@@ -9,52 +9,34 @@ The speed spec is issue #268; the real phones' own numbers come from `just field
 All of it is headless Chrome on this machine: a phone-sized screen (411 or 412 wide, 2.625 device
 pixels), the processor slowed 1, 2, 4 or 6 times, the network slowed (150 ms added, 9 Mbit/s down, 3 up).
 
-- **A whole game, every moment timed**: `just phone-frames --cpu 4 --games 1 --out f.json` (it existed).
-  A tap's first change is the picture on the screen (Chrome's own frames of it), not the page's frame: in the build
-  players get, the drawing thread's time is in it. A step is over once its last picture is on the screen.
-  **An opening ends at its last change**: its last working frame or the last change of the picture, the later one
-  (`tool/phone_frames/stillness.py`; two seconds of a blinking caret alone tell it, and are not counted; a file still
-  coming, or a picture owed for longer than a caret's beat, starts the two seconds again).
-  The JavaScript build draws a caret in the page's own frame, 230 to 390 ms at 4x: such frames are told by their half-second
-  beat (checked on one saved run's two openings, not on a live one).
-  A wait that ran out of time instead is said, with the pictures owed, and marked in the table ("the wait gave up").
-  The run ends without a number when the phone ran another build than the one asked for (the app falls back to
-  JavaScript by itself), or drew the WebAssembly one on the page's own thread though `PHONE_FRAMES_HEADERS` did not change
-  the headers; the build that ran is printed and is `ran` in the JSON.
-- **What each moment was spent on**: run it with `PHONE_FRAMES_FLAGS=--no-strip-wasm` (the build keeps its functions' names) and
-  `--trace t.json`, then `tool/chrome_bench/causes.py f.raw.json t.json --wasm-symbols <build>/canvaskit/skwasm.js.symbols`.
-  It ends with the ranking: every moment's main-thread ms by phase of a frame (build, layout, paint, torn edges, text
-  layout, picture decoding), dearest first. Phases overlap (a LayoutBuilder builds inside layout): never add them up.
-  Without names a phase is a dash.
-  It reads Chrome's own trace (a trace Chrome cut short is said, and a moment past its end has no numbers): the page's main thread by kind of work and by part of the app, the
-  functions by name, and the graphics process's time. For the JavaScript build give
-  `--map <build>/main.dart.js.map` (made with `--source-maps`) and `--wasm-symbols <build>/canvaskit/chromium/canvaskit.js.symbols`.
-  The raw file's `mem` has a traced run's memory once a second: ms, script heap, drawing library (CanvasKit's or skwasm's), in bytes.
+- **A whole game, every moment timed**: `just phone-frames --cpu 4 --games 1 --out f.json`.
+  A tap's first change is the picture on the screen, not the page's frame: in the build players get, the drawing
+  thread's time is in it. A step is over once its last picture is on the screen, **an opening at its last change**
+  (`tool/phone_frames/stillness.py`: a blinking caret is not one). A wait that ran out of time is marked in the table
+  ("the wait gave up"). The run ends without a number when the phone ran another build than the one asked for
+  (`tool/phone_frames/build_ran.py`).
+- **What each moment was spent on**: run it with `PHONE_FRAMES_FLAGS=--no-strip-wasm` (the build keeps its functions'
+  names; without them a phase is a dash) and `--trace t.json`, then
+  `tool/chrome_bench/causes.py f.raw.json t.json --wasm-symbols <build>/canvaskit/skwasm.js.symbols`.
+  It ends with the ranking: every moment's main-thread ms by phase of a frame, dearest first. Phases overlap: never add
+  them up. For the JavaScript build give `--map <build>/main.dart.js.map` (made with `--source-maps`) and
+  `--wasm-symbols <build>/canvaskit/chromium/canvaskit.js.symbols`.
+  The raw file's `mem` has a traced run's memory once a second: ms, script heap, drawing library, in bytes.
   A traced run is slower: take names and shares from it, times from an untraced run.
-- **Opening the app**: `just phone-frames --openings` (`tool/chrome_bench/openings.py`: first and repeat visits, cold and by a
-  table's link, bytes, processor time, long tasks; `--trace <folder>`). An app already served, the live one too: `tool/chrome_bench/start.py`.
-- **A change against main**: `PHONE_FRAMES_FRONTEND=<checkout>/frontend just phone-frames ...` measures another checkout the same way.
-- **The words it looks for** are the measured app's own, by copy key (`tool/phone_frames/app_words.py`).
-  A reworded control needs no bench edit; a key the app lacks stops the run before the build, with one line naming the key and its file.
+- **Opening the app**: `just phone-frames --openings` (`tool/chrome_bench/openings.py`). An app already served, the live
+  one too: `tool/chrome_bench/start.py`.
+- **A change against main**: `just speed-verdict <base>`; or `PHONE_FRAMES_FRONTEND=<checkout>/frontend just phone-frames ...`
+  measures another checkout the same way.
+- **The words it looks for** are the measured app's own, by copy key (`tool/phone_frames/app_words.py`): a reworded
+  control needs no bench edit.
 
 ### Other builds
 
 Plain `just phone-frames` (and so `just speed-verdict` and `just play-through`) builds what players get: the WebAssembly
-build, with the live build's flags (`frontend/tool/vercel_build.sh`) and served with its headers (`frontend/vercel.json`).
-The settings are in `tool/phone_frames/build_kind.sh`:
-
-- The JavaScript build alone, what a browser that cannot run the other gets: `PHONE_FRAMES_BUILD=js just phone-frames ...`
-- One checkout, two builds, a verdict: `just speed-verdict HEAD HEAD --base-env PHONE_FRAMES_BUILD=js`
-  (`--head-env` sets the other side; each side gets only its own settings).
-  "Across moments": slower on 16 of 16 is a shift, not "level".
-- `PHONE_FRAMES_FLAGS` adds build flags (split at spaces, no quotes);
-  `PHONE_FRAMES_HEADERS="Name: value; Name: value"` replaces the headers (a value cannot hold `;`; empty sends none).
-
-The build and its flags name its folder and are in its stamp; headers are not, since they do not change the build.
-
-The wasm build draws on a thread of its own (the drawing thread). causes.py prints
-`drawing thread busy N ms: ...` for each moment and its worst frame (JSON `worker_busy_ms`, `worker_kinds_ms`);
-a build without one says "no drawing thread", and a moment the trace does not cover says "NOT IN THE TRACE".
+build, with the live build's flags and headers. `PHONE_FRAMES_BUILD=js` is the JavaScript build alone, what a browser
+that cannot run the other gets; extra flags and other headers: `tool/phone_frames/build_kind.sh`.
+One checkout, two builds, a verdict: `just speed-verdict HEAD HEAD --base-env PHONE_FRAMES_BUILD=js` (`--head-env` sets
+the other side). "Across moments": slower on 16 of 16 is a shift, not "level".
 
 ### What the lab can and cannot say
 
@@ -88,19 +70,4 @@ night pick, so what comes after it rests on one traced run (a trace slows the ph
 
 - **Every screen rests.** 0 frames in 3 s on the table, set-up and end board; 2 to 6 on 01, join, card,
   night, talk and vote (the clock's second, the sky). A resting clock screen costs the main thread 25 to 40 ms a second.
-- **What a step costs the main thread** (traced, ms of work), measured before a torn piece at rest was kept as one drawing (#487):
-
-| step | all |
-|---|---|
-| Start the game, the deal, your card (265 frames) | 3243 |
-| vote to end board | 1741 |
-| night to talk | 1674 |
-| Start a table | 1549 |
-| talk to vote | 1322 |
-| card to night | 1047 |
-| set-up: add a role | 922 |
-| set-up: take it out | 705 |
-| hold the card | 641 |
-| Play again | 639 |
-| Edit to set-up | 600 |
-| a friend joins (each) | 140 to 206 |
+- **What a step costs the main thread**: the table in issue #542 (measured before #487). The dearest: the deal, 3243 ms.

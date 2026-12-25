@@ -6,10 +6,8 @@ cases are lost. Its flags, what counts as caught, missed or broken, and what a s
 the docstring of `tool/replay.py`. The cases: `tool/replay_cases.py`. By hand only, never on GitHub;
 it goes through the heavy queue and, in a helper's shell, is a job (`just heavy --ask <job>`).
 
-- A bug case names the commit that fixed it; the replay reverses that change in a scratch worktree.
-  A guard case is one small edit (a guard test skipped, words added with no line) and the rule that must fail it.
-- Only a failed assertion of the expected test is a catch; Flutter's `[E]` is credited for any
-  failure of the named test.
+- A guard case is one small edit (a guard test skipped, words added with no line) and the rule that must fail it.
+- Flutter's `[E]` is credited for any failure of the named test, not only a failed assertion.
 
 What it cannot tell:
 

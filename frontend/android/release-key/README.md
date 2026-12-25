@@ -18,9 +18,7 @@ installs only. We'll rotate it when publishing."
 | File | What |
 |---|---|
 | `midnight-village-public.jks` | The keystore (PKCS12, RSA 2048, valid 100 years from 22 Nov 2026). |
-| `key.properties` | Its file name, alias and passwords, read by `../app/build.gradle.kts`. All four values are plainly named `midnight-village-public`. |
-
-Alias: `midnight-village-public`. Store and key password: `midnight-village-public`.
+| `key.properties` | Its file name, alias and passwords, read by `../app/build.gradle.kts`. |
 
 SHA-256 fingerprint (what `assetlinks.json` carries):
 
@@ -39,14 +37,13 @@ key disagree.
 
 ## What this does to people who already have the app
 
-Until now release APKs were signed with the debug key. Android refuses to update an app
+The first release APKs were signed with the debug key. Android refuses to update an app
 in place with a different signing key: **anyone with an older APK uninstalls once**, then
 installs the new one. (Their seat at a table is the server's; reopening restores it.)
 
 ## Replacing it (before a store release)
 
-1. Make a private key (`keytool -genkeypair ...`) and keep it, and its passwords, in the
-   build's secrets (never here).
+1. Make a private key (`keytool -genkeypair ...`) and keep it, and its passwords, in the build's secrets.
 2. Make `build.gradle.kts` read it from there, and delete this folder.
 3. Put the new SHA-256 in `assetlinks.json` (Google Play's app signing may use a
    different key again: add its fingerprint too) and redeploy the web app.

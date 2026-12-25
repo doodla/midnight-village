@@ -8,9 +8,8 @@ What a checkout needs before `just check` and `just test` pass.
 tool/bootstrap_container.sh
 ```
 
-It installs the tools below, starts Postgres, sets its password and runs `tool/setup_env.sh`
-(about three minutes; safe to run again). The cloud environment's own setup script does not set up this
-repository.
+It installs the tools below, starts Postgres and runs `tool/setup_env.sh` (about three minutes; safe to run again). The
+cloud environment's own setup script does not set up this repository.
 
 ## Tools (what the command installs)
 
@@ -26,37 +25,26 @@ repository.
 tool/setup_env.sh <db_name>
 ```
 
-It starts Postgres, writes `backend/.env` from `backend/.env.example` (or fixes the existing
-one) with that `DB_NAME`, turns on the commit gate, then runs `just install` in `backend/` and
-`flutter pub get` in `frontend/`.
+It starts Postgres, writes `backend/.env` with that `DB_NAME`, turns on the commit gate and installs both sides'
+dependencies.
 
-- **A worktree needs no setup to check and test**: `just check` uses the tools in `uv.lock`
-  (`uv run --group lint`), and the recipes that use the database write a missing
-  `backend/.env` themselves (`tool/ensure_env.sh`, named after the folder). `setup_env.sh` is
-  for choosing the name and installing everything up front.
-- **Quiet worktrees lose their build output**: one with no source change for three hours
-  and no process in it is cleared at the next session start (the files are made again by the
-  recipes). `just tidy` also removes a worktree whose pull request has merged, when nothing in
-  it is uncommitted (`just tidy --dry-run` to see first).
-- **Every test run has its own database**: pytest builds `test_<DB_NAME>_<process id>`
-  (`backend/config/test_database.py`), so two runs side by side, in one checkout or in two,
-  never share one (on one machine: the process id is what tells them apart). A run that was killed leaves its database behind; the next run drops it.
-  `DB_NAME` itself is only the development database (`just dev`, `just migrate`): give a
-  worktree its own when its migrations differ.
-- **`DJANGO_SETTINGS_MODULE` never goes in `backend/.env`**: it makes the tests run under the
-  development settings.
-- **Harness runs go side by side**: `just test-harness` and `just harness-serve` each take
-  `HARNESS_PORT`, or a free port they pick (harness-serve prints it), and the test-harness run
-  stops only the backend it started (its own process group, a hard kill after 5 s). They share
-  the database `midnight_village_harness`; one migrates it at a time.
+- **A worktree needs no setup to check and test**: the recipes write a missing `backend/.env` themselves
+  (`tool/ensure_env.sh`, named after the folder). `setup_env.sh` is for choosing the name and installing up front.
+- **Quiet worktrees lose their build output** at the next session start: no source change for three hours and no process
+  in it. `just tidy` also removes a worktree whose pull request has merged, when nothing in it is uncommitted
+  (`just tidy --dry-run` to see first).
+- **Every test run has its own database** (`backend/config/test_database.py`), so runs side by side never share one.
+  `DB_NAME` itself is only the development database (`just dev`, `just migrate`): give a worktree its own when its
+  migrations differ.
+- **`DJANGO_SETTINGS_MODULE` never goes in `backend/.env`**: it makes the tests run under the development settings.
+- **Harness runs go side by side**: `just test-harness` and `just harness-serve` each take `HARNESS_PORT`, or a free port
+  they pick. They share the database `midnight_village_harness`; one migrates it at a time.
 - **Timer tests are not timing-dependent**: they wait for the timer itself to finish
   (`backend/tests/timer_threads.py`). A failure under load is a real failure.
 
 ## The web integration test in the cloud container
 
-`just test-integration-ci` drives `frontend/integration_test/auth_flow_test.dart` in headless
-Chrome through `flutter drive`, which needs a chromedriver of Chrome's own version on port 4444
-(CI installs both, `.github/workflows/flutter-tests.yml`). The container's chromedriver may not
+`just test-integration-ci` needs a chromedriver of Chrome's own version on port 4444. The container's may not
 match its Chrome: download the matching one from Chrome for Testing
 (`https://storage.googleapis.com/chrome-for-testing-public/<chrome version>/linux64/chromedriver-linux64.zip`),
 start `chromedriver --port=4444`, then `CHROME_EXECUTABLE=<that chrome> just test-integration-ci`.

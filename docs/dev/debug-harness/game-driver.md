@@ -6,37 +6,15 @@ fixed scenarios are the runners' (`contract.md`). Each command prints JSON; a re
 printed, not raised.
 
 Start the harness backend (`cd backend && HARNESS_PORT=8001 just harness-serve`); the driver
-targets `127.0.0.1:8001` unless `DRIVER_API_BASE=http://127.0.0.1:<port>/api`.
+targets `127.0.0.1:8001` unless `DRIVER_API_BASE=http://127.0.0.1:<port>/api`. Then, in `backend`:
 
 ```bash
-cd backend
 uv run tools/game_driver.py setup --spec tools/specs/<spec>.json   # → game_id + player ids
-uv run tools/game_driver.py me            --game <id> --player Alice
-uv run tools/game_driver.py ready         --game <id> --player Alice        # the look or ready to vote; --not un-readies
-uv run tools/game_driver.py choose        --game <id> --player Alice --picks '[{"player_id": 1061}]'
-uv run tools/game_driver.py advance-wave   --game <id>
-uv run tools/game_driver.py vote          --game <id> --player Alice --target 1062   # locks; --pick only picks
-uv run tools/game_driver.py end-discussion --game <id>
-uv run tools/game_driver.py reveal-votes   --game <id>
-uv run tools/game_driver.py results        --game <id>
-uv run tools/game_driver.py oracle         --game <id>   # the referee's ground truth
-uv run tools/game_driver.py fire-timer     --game <id> --key voting
+uv run tools/game_driver.py choose --game <id> --player Alice --picks '[{"player_id": 1061}]'
 ```
 
-`setup` keeps the players' tokens in `backend/.driver/session-<id>.json` (gitignored). The
-first player of the spec is the host. Every stage command reads that player's `me` first and
-sends its `stage` (and a choose's `chosen`), as the app does.
-
-A spec (`backend/tools/specs/`):
-
-```jsonc
-{
-  "players": ["Alice", "Bob", "Carol", "Dave", "Eve"],
-  "roles":   {"Alice": "Werewolf", "Bob": "Seer", "Carol": "Robber", "Dave": "Villager", "Eve": "Villager"},
-  "center":  ["Werewolf", "Troublemaker", "Minion"],
-  "timers":  { }   // optional
-}
-```
+Every command and the shape of a spec: the script's docstring. Besides, `ready --not` un-readies, and a spec may hold
+`"timers": { }`. `setup` keeps the players' tokens in `backend/.driver/session-<id>.json` (gitignored).
 
 - **Every length is 0 unless `timers` says otherwise**, so nothing moves on the clock and the
   driver makes every move; give real values (or use `fire-timer`) to test timing.
