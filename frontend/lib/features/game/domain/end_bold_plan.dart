@@ -84,10 +84,14 @@ class BoldEndPlan {
       );
     }
 
+    final ropes = boldRopes(places, result.hanged);
     final middle = _middleWords(
       places,
       [for (final role in result.centre) paper(role, BoldEnd.role)],
-      [for (var i = 0; i < papers.length; i++) wordOn(i, BoldMetrics.wordRest)],
+      [
+        for (var i = 0; i < papers.length; i++) wordOn(i, BoldMetrics.wordRest),
+        for (final rope in ropes) rope.ring,
+      ],
       few: few,
     );
     final at = placeBoldVotes(
@@ -136,7 +140,7 @@ class BoldEndPlan {
             wordSize: BoldEnd.role,
           ),
       ],
-      ropes: boldRopes(places, result.hanged),
+      ropes: ropes,
     );
   }
 
@@ -164,7 +168,8 @@ class BoldEndPlan {
   bool leftward(int friend) =>
       places.friends[friend].dx <= places.size.width / 2;
 
-  /// The winner's sprig, on the card's outer upper corner.
+  /// The winner's sprig, on the card's outer upper corner; it stands on the
+  /// role's word where that had to go up.
   Rect sprig(int friend) {
     final card = cards[friend].box;
     final size = (card.width * BoldEnd.sprigShare).clamp(
@@ -173,9 +178,10 @@ class BoldEndPlan {
     );
     final out = size * BoldEnd.sprigOut;
     final wide = size * BoldEnd.sprigWide;
+    final top = card.top - size * BoldEnd.sprigUp;
     return Rect.fromLTWH(
       leftward(friend) ? card.left - out : card.right + out - wide,
-      card.top - size * BoldEnd.sprigUp,
+      math.min(top, cards[friend].word.top - size),
       wide,
       size,
     );
@@ -210,7 +216,7 @@ class BoldEndPlan {
 /// Where the center cards' words lie. Three side by side have room at the foot
 /// of their cards only on a board with few friends: on any other, and where
 /// they would touch, the middle one is at its card's top. The outer ones never
-/// lie on the word of a friend beside them.
+/// lie on the word of a friend beside them, nor under a rope.
 List<Rect> _middleWords(
   BoardPlaces places,
   List<Size> papers,

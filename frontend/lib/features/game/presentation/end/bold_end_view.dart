@@ -254,7 +254,13 @@ class _BoldEndViewState extends State<BoldEndView> {
                 ),
               for (final r in plan.ropes)
                 at(r.strip, BoldEndStrip(rope: r, picture: rope)),
-              for (final c in plan.middle) at(c.box, card(c), turn: c.tilt),
+              // The outer cards' words reach over the middle card.
+              for (final i in const [1, 0, 2])
+                at(
+                  plan.middle[i].box,
+                  card(plan.middle[i]),
+                  turn: plan.middle[i].tilt,
+                ),
               for (final r in plan.ropes)
                 at(
                   r.ring,

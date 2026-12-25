@@ -51,27 +51,39 @@ class BoldFootPlan {
       again.width,
       again.height - BoldEnd.againEdge,
     );
-    final says = starts == null
-        ? const BoldText([], 0)
-        : _starts(
-            starts,
-            face.width - 2 * BoldEnd.footSide,
-            textScale,
-            measure,
-          );
-    final under = says.height(BoldEnd.footLine);
-    final label = fit(
+    // The words of both share the paper: what one takes the other has not, and
+    // "Play again" stays the larger.
+    BoldText labelOver(BoldText says) => fit(
       const [EndCopy.playAgain],
       big ? BoldEnd.againTextBig : BoldEnd.againText,
-      // The words of both share the paper: what one takes the other has not.
-      starts == null || says.lines.length > 1
+      says.lines.length > 1
           ? face
-          : Rect.fromLTWH(face.left, face.top, face.width, face.height - under),
+          : Rect.fromLTWH(
+              face.left,
+              face.top,
+              face.width,
+              face.height - says.height(BoldEnd.footLine),
+            ),
       BoldFace.strong,
     );
+    var from = BoldEnd.startsText * textScale;
+    BoldText under() => starts == null
+        ? const BoldText([], 0)
+        : _starts(starts, face.width - 2 * BoldEnd.footSide, from, measure);
+    var says = under();
+    var label = labelOver(says);
+    while (from > BoldEnd.nameLeast &&
+        label.size < says.size * BoldEnd.againOver) {
+      from = math.max(BoldEnd.nameLeast, from - BoldEnd.smaller);
+      says = under();
+      label = labelOver(says);
+    }
     final more = math.max(
       0.0,
-      under + label.height(BoldEnd.footLine) + 2 - face.height,
+      says.height(BoldEnd.footLine) +
+          label.height(BoldEnd.footLine) +
+          2 -
+          face.height,
     );
     again = Rect.fromLTRB(
       again.left,
@@ -131,19 +143,10 @@ class BoldFootPlan {
   );
 }
 
-BoldText _starts(
-  String starts,
-  double room,
-  double textScale,
-  BoldMeasure measure,
-) {
+BoldText _starts(String starts, double room, double from, BoldMeasure measure) {
   double Function(String) at(double size) =>
       (text) => measure(BoldFace.foot, text, size);
-  for (
-    var size = BoldEnd.startsText * textScale;
-    size > BoldEnd.nameLeast;
-    size -= BoldEnd.smaller
-  ) {
+  for (var size = from; size > BoldEnd.nameLeast; size -= BoldEnd.smaller) {
     final lines = boldLines(starts, room, wide: at(size));
     if (lines != null && lines.length == 1) return BoldText(lines, size);
   }

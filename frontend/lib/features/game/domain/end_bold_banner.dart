@@ -27,7 +27,7 @@ class BoldBannerPlan {
     final room = width - (BoldEnd.bannerPixels.width - flat.width) * scale;
     final most = math.max(
       flat.height * scale,
-      places.top - top - tall + flat.height * scale,
+      places.top - top - tall + flat.height * scale - BoldEnd.bannerCurl,
     );
     final text = _set(
       sayings,
@@ -37,10 +37,8 @@ class BoldBannerPlan {
       wide: big,
       measure: measure,
     );
-    final more = math.max(
-      0.0,
-      text.height(BoldEnd.bannerLine) - flat.height * scale,
-    );
+    final over = text.height(BoldEnd.bannerLine) - flat.height * scale;
+    final more = over > 0 ? over + BoldEnd.bannerCurl : 0.0;
     final box = Rect.fromLTWH(
       (places.size.width - width) / 2,
       top,
@@ -54,7 +52,7 @@ class BoldBannerPlan {
         box.left + flat.left * scale,
         box.top + flat.top * scale,
         room,
-        flat.height * scale + more,
+        flat.height * scale + math.max(0, over),
       ),
       text: text,
     );
@@ -78,7 +76,7 @@ class BoldBannerPlan {
 }
 
 /// The first of [sayings] that fits, as large as it does; who won begins a line
-/// of its own.
+/// of its own, and each sentence keeps to one where a little smaller does it.
 BoldText _set(
   List<BoldSaying> sayings, {
   required double room,
@@ -88,19 +86,27 @@ BoldText _set(
   required BoldMeasure measure,
 }) {
   final least = math.min(from, BoldEnd.bannerLeast);
-  for (final saying in sayings) {
-    if (saying.wide && !wide) continue;
+  BoldText? whole(BoldSaying saying, double least, int lines) {
     for (var size = from; size >= least; size -= BoldEnd.bannerSmaller) {
       double w(String text) => measure(BoldFace.name, text, size);
       final died = boldLines(saying.died, room, wide: w);
       final won = boldLines(saying.won, room, wide: w);
       if (died == null || won == null) continue;
       final text = BoldText([...died, ...won], size);
-      if (text.lines.length <= saying.lines &&
+      if (text.lines.length <= lines &&
           text.height(BoldEnd.bannerLine) <= height) {
         return text;
       }
     }
+    return null;
+  }
+
+  for (final saying in sayings) {
+    if (saying.wide && !wide) continue;
+    final text =
+        whole(saying, math.max(least, from * BoldEnd.bannerWhole), 2) ??
+        whole(saying, least, saying.lines);
+    if (text != null) return text;
   }
   double w(String text) => measure(BoldFace.name, text, least);
   return BoldText([

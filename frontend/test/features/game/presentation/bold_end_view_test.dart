@@ -6,11 +6,13 @@ import 'package:midnight_village/design_system/primitives/pending.dart';
 import 'package:midnight_village/features/game/domain/game_outcome.dart';
 import 'package:midnight_village/features/game/presentation/end/bold_end_banner.dart';
 import 'package:midnight_village/features/game/presentation/end/bold_end_cards.dart';
+import 'package:midnight_village/features/game/presentation/end/bold_end_foot.dart';
 import 'package:midnight_village/features/game/presentation/end/bold_end_names.dart';
 import 'package:midnight_village/features/game/presentation/end/bold_end_rope.dart';
 import 'package:midnight_village/features/game/presentation/end/end_foot.dart'
     show EndAct;
 
+import '../../../helpers/finger.dart';
 import '../domain/end_bold_cases.dart';
 import 'bold_end_harness.dart';
 
@@ -69,6 +71,12 @@ void main() {
                 );
                 expect(paper.place.textSize, greaterThanOrEqualTo(14));
               }
+              final foot = tester.widget<BoldEndFoot>(_all(BoldEndFoot)).plan;
+              expect(
+                foot.starts.size,
+                lessThan(foot.againText.size),
+                reason: why,
+              );
               final page = (Offset.zero & size).inflate(0.5);
               for (final text in _texts(tester)) {
                 final what = '"${text.text}" $why ${text.at}';
@@ -98,6 +106,28 @@ void main() {
                 lessThanOrEqualTo(banner.plan.words.height + 0.5),
                 reason: why,
               );
+              final cards = tester
+                  .widgetList<BoldEndCard>(_all(BoldEndCard))
+                  .map((card) => card.card)
+                  .toList();
+              for (final ring in tester.widgetList<BoldEndRing>(
+                _all(BoldEndRing),
+              )) {
+                for (final card in cards.take(3)) {
+                  final under = card.word.deflate(1).overlaps(ring.rope.ring);
+                  expect(under, isFalse, reason: '${card.role} $why');
+                }
+              }
+              for (final sprig in _all(BoldEndSprig).evaluate()) {
+                final box = tester.getRect(
+                  find.byWidget(sprig.widget, skipOffstage: false),
+                );
+                for (final card in cards.skip(3)) {
+                  if (!card.box.overlaps(box)) continue;
+                  final on = card.word.deflate(1).overlaps(box);
+                  expect(on, isFalse, reason: '${card.role} $why');
+                }
+              }
               for (final element in _all(Pressable).evaluate()) {
                 final box = element.size!;
                 expect(box.width, greaterThanOrEqualTo(44), reason: why);
@@ -140,6 +170,18 @@ void main() {
     }
   });
 
+  testWidgets('who won keeps to one line of the banner', (tester) async {
+    for (final size in const [Size(360, 640), Size(411, 915)]) {
+      for (final game in endCases) {
+        final end = BoldEndHarness(game);
+        await end.pump(tester, size: size);
+        final banner = tester.widget<BoldEndBanner>(_all(BoldEndBanner));
+        final said = banner.plan.text.lines.last;
+        expect(said, matches(RegExp(r'^[A-Z]')), reason: '${game.name}: $said');
+      }
+    }
+  });
+
   testWidgets('the foot does what it says, for the host and for a guest', (
     tester,
   ) async {
@@ -147,15 +189,15 @@ void main() {
     final host = BoldEndHarness(_case('16c'));
     await host.pump(tester, size: phone, pictures: true);
     expect(find.text('You start'), findsOneWidget);
-    await tester.tap(find.text('Leave'));
-    await tester.tap(find.text('What\nhappened'));
-    await tester.tap(find.text('Play again'));
+    await pressLikeAFinger(tester, find.text('Leave'));
+    await pressLikeAFinger(tester, find.text('What\nhappened'));
+    await pressLikeAFinger(tester, find.text('Play again'));
     expect(host.taps, ['leave', 'story true', 'play again']);
 
     final guest = BoldEndHarness(_case('16c'), host: false, hostName: 'Ann');
     await guest.pump(tester, size: phone, pictures: true);
     expect(find.text('Ann starts'), findsOneWidget);
-    await tester.tap(find.text('Play again'));
+    await pressLikeAFinger(tester, find.text('Play again'));
     expect(guest.taps, ['mark']);
     guest
       ..marks = const EndMarks(again: {5})
@@ -163,7 +205,7 @@ void main() {
     await tester.pumpWidget(guest.build());
     expect(find.text('Play again'), findsNothing);
     expect(find.text('Go again'), findsNothing);
-    await tester.tap(find.text('In').last);
+    await pressLikeAFinger(tester, find.text('In').last);
     expect(guest.taps, ['mark', 'mark']);
   });
 
@@ -171,21 +213,24 @@ void main() {
       'said', (tester) async {
     final end = BoldEndHarness(_case('16c'), busy: EndAct.leave);
     await end.pump(tester, size: const Size(360, 640), pictures: true);
-    await tester.tap(find.text('Leave'));
+    await pressLikeAFinger(tester, find.text('Leave'));
     expect(end.taps, isEmpty);
     end
       ..busy = null
       ..failure = RequestFailure.notSent;
     await tester.pumpWidget(end.build());
     await tester.pump(const Duration(seconds: 1));
-    await tester.tap(find.bySemanticsLabel(RegExp('Try again')).first);
+    await pressLikeAFinger(
+      tester,
+      find.bySemanticsLabel(RegExp('Try again')).first,
+    );
     expect(end.taps, ['try again']);
   });
 
   testWidgets('the cog is there where there are settings', (tester) async {
     final end = BoldEndHarness(_case('16c'), settings: true);
     await end.pump(tester, size: const Size(360, 640), pictures: true);
-    await tester.tap(find.bySemanticsLabel('Settings'));
+    await pressLikeAFinger(tester, find.bySemanticsLabel('Settings'));
     expect(end.taps, ['settings']);
   });
 

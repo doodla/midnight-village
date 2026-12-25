@@ -95,6 +95,12 @@ abstract final class BoldEnd {
   static const bannerLeast = 14.0;
   static const bannerLine = 1.08;
   static const bannerSmaller = 0.5;
+
+  /// How far the words may shrink to keep each sentence on one line.
+  static const bannerWhole = 0.75;
+
+  /// What a taller paper keeps free under its words, where its ends curl in.
+  static const bannerCurl = 8.0;
   static const bannerPixels = Size(1460, 477);
   static const bannerFlat = Rect.fromLTRB(250, 133, 1210, 330);
   static const bannerSlice = Rect.fromLTRB(300, 140, 1130, 330);
@@ -124,6 +130,9 @@ abstract final class BoldEnd {
   static const againText = 18.0;
   static const againTextBig = 21.0;
   static const startsText = 14.0;
+
+  /// "Play again" is at least this much larger than who starts.
+  static const againOver = 1.2;
   static const footLeast = 12.0;
   static const nameLeast = 14.0;
   static const smaller = 0.5;
