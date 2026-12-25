@@ -3,8 +3,8 @@ this commit. The last step of every hand-over (`WALL`) waits for them; it never 
 
 - **The pull request** is opened by the hand-over as a DRAFT, from the title and
   description its author wrote (`--draft <file>`, held to GitHub's own rules for them
-  first), and only once every step here passed and a reviewer has read the branch: a round
-  of GitHub's checks takes 74 minutes of its machines, a reviewer's remark another one.
+  first), once the fast steps here passed. A round of GitHub's checks takes 74 minutes of
+  its machines, so every remark is mended in one push.
 - **What GitHub runs is not run here too** (`CHECKS`), but for a change to GitHub's own
   jobs (.github/): a job emptied there is green, so that runs whole here as well. Which
   checks are required is read from the branch it goes into, never from the piece.

@@ -103,7 +103,7 @@ repeats its checks (`tool/live_proof.py`) reads GitHub's runs, not a claim, and 
 checks, builds or releases the game always waits for main: it could vouch for itself.
 Tools may still be joined and checked once, but never what the required checks or the release
 run: `tool/checks_reach.py` finds that, and a test holds the list (`ALONE`, `tool/train.py`) to it.
-A hand-over opens its draft on a second word, after the review, and says READY only on GitHub's green for that commit (`tool/handover_github.py`).
+A hand-over opens its draft on `--draft <words>`, once the fast checks passed, and says READY only on GitHub's green for that commit (`tool/handover_github.py`).
 
 ## Adding a check
 

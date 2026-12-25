@@ -8,8 +8,7 @@ Its first line is one of four, and only one says READY:
   piece since. `just handover --wait <file>` looks again and takes READY back.
 - **FAILED**: a step failed; its name and first failing line follow.
 - **STILL RUNNING, NOT READY**: steps are running or have not started; it says which.
-  **REVIEW NOW** stands there once every step here passed: a reviewer reads the branch,
-  and only then is the draft opened. GitHub's checks cost its machines, reading does not.
+  **REVIEW NOW** stands there once every step here passed and no pull request is open.
 - **STOPPED, NOT READY**: not every step ran on the tip's files (the worktree differed, or
   the run ended first), and why.
 """
@@ -205,7 +204,7 @@ def first_line(state: dict) -> str:
     if said == "REVIEW":
         return (
             f"**{word}**: REVIEW NOW: every step here passed on {head} and every reached"
-            " state is drawn; no pull request yet. Once a reviewer has read it:"
+            " state is drawn; no pull request yet:"
             " `just handover <file> --draft <words>` opens the draft and GitHub begins."
         )
     left = to_run(state)

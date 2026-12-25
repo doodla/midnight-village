@@ -6,10 +6,10 @@
 """The last thing a builder runs, and the only way to hand a piece over. It answers on the
 fast checks within a minute or so, and runs the slow steps without the builder waiting.
 
-    just handover <file> --draft <words>   once a reviewer has read the branch: it opens the
-                                   pull request, as a draft, with the title and
+    just handover <file> --draft <words>   the same, and once the fast steps passed it opens
+                                   the pull request, as a draft, with the title and
                                    description in <words>
-    just handover <file>           first: the fast steps now, then the slow ones in the background;
+    just handover <file>           the fast steps now, then the slow ones in the background;
                                    <file> is the file the hand-over writes (a new file in
                                    the scratchpad: never one git tracks, never one that is
                                    already there and is not an earlier hand-over)
@@ -38,10 +38,10 @@ from facts, not from a summary.
    is rewritten as each step ends; its first line says READY only when every step passed
    on the commit it names (tool/handover_file.py). A second `just handover` on the same
    commit attaches to the run, or returns its result.
-5. Once every step here passed the file says REVIEW NOW: reviewers and critics start. When
-   they have read, `--draft <words>` opens the pull request as a DRAFT
-   (tool/handover_github.py) and GitHub judges: its required checks on exactly this commit
-   are the last step.
+5. `--draft <words>` opens the pull request as a DRAFT (tool/handover_github.py) once the
+   fast steps passed, and GitHub judges beside the steps and the reading here: its required
+   checks on exactly this commit are the last step. Without a pull request the file says
+   REVIEW NOW once every step here passed.
 6. The file also gives the "Guards changed" and "Words added" lines the pull request
    needs, the words that changed, and whether a spec file was touched.
 
@@ -217,8 +217,6 @@ def tip_state(argv: list[str], piece) -> tuple[dict, Path]:
     }
     before, again = handover_run.load(path), "--again" in argv
     kept = piece_kept.Kept(ROOT)
-    # a draft opens only when an earlier command had said REVIEW NOW on this commit
-    state["offered"] = bool(before) and handover_file.reviewable(before)
     state["steps"] = handover_run.steps_state(steps, piece.is_fast, before, again, kept)
     handover_run.drawn(state, path)
     handover_github.mark(state)
@@ -312,11 +310,7 @@ def run(state: dict, path: Path, started: float, draft=None) -> str | None:
         fast_failure(state)
     if said not in ("RUNNING", "REVIEW") or (said == "REVIEW" and not draft):
         return said
-    if draft and not (said == "REVIEW" and state["offered"]):
-        print("\nhandover: no draft yet: `--draft` again once a reviewer has read it.")
-        if said == "REVIEW":
-            return said
-    elif draft:
+    if draft:
         try:
             state["pull"] = handover_github.open_draft(state, *draft)
         except handover_github.Doubt as doubt:

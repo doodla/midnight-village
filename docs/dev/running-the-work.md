@@ -67,7 +67,7 @@ through the remote `send_message` tool. No other cloud sessions.
 **The waiting rule.** A long check is a job: start it, carry on, ask once at the end with
 `just heavy --ask <job>` (under 3.5 minutes; exit 3: ask again). Never poll (a hook refuses it: `.claude/hooks/poll_guard.py`).
 
-**Side by side.** Open the draft as soon as the fast checks pass. GitHub's checks, the one reading and the one play
+**Side by side.** `just handover <file> --draft <words>` opens the draft once the fast checks passed. GitHub's checks, the one reading and the one play
 start together and none waits for another; all three on the last commit, and it is the lead's to say yes.
 `just handover <file>` draws the pictures for the reader and is no gate. Mend everything found in one push: each push
 takes most of GitHub's machines for a round.

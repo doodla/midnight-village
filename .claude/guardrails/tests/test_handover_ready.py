@@ -91,7 +91,7 @@ class GitHubJudges(Piece):
     def draft(self) -> tuple[int, str]:
         return self.main("--draft", str(self.words), pull=self.none)
 
-    def test_a_draft_opens_on_the_second_word_once_every_step_here_passed(self):
+    def test_without_the_word_no_draft_opens_and_the_file_says_review_now(self):
         with self.opening() as opened:
             code, _ = self.main(pull=self.none)
             self.assertEqual(
@@ -116,28 +116,13 @@ class GitHubJudges(Piece):
         self.assertIn("handover: clashes with #8 theirs in a.txt", said)
         self.assertIn("- Clashes with #8 theirs in a.txt.", self.file.read_text())
 
-    def test_no_draft_when_a_step_has_to_run_again_after_review_now(self):
+    def test_the_first_command_opens_the_draft_beside_the_slow_steps(self):
+        self.steps = [*self.steps, ("a slow one", ".", ["sleep", "0"])]
         with self.opening() as opened:
-            self.assertEqual(self.main(pull=self.none)[0], 4)
-            self.steps = [*self.steps, ("a slow one", ".", ["sleep", "0"])]
             code, said = self.draft()
-        self.assertEqual((code, opened.call_count, self.start.call_count), (3, 0, 1))
-        self.assertIn("no draft yet", said)
-
-    def test_a_draft_asked_for_before_review_now_was_said_opens_nothing(self):
-        fast, slow = ("a check", ".", ["true"]), ("a slow one", ".", ["sleep", "0"])
-        for steps, code, started in (([fast], 4, 0), ([fast, slow], 3, 1), ([], 4, 0)):
-            with self.subTest(steps), self.opening() as opened:
-                self.start.reset_mock()
-                (self.root / "b.txt").write_text(f"{len(steps)} steps\n")
-                self.commit(self.root, "another commit")
-                self.push()
-                self.steps = steps
-                said = self.draft()
-                self.assertEqual((said[0], opened.call_count), (code, 0), said[1])
-                self.assertEqual(self.start.call_count, started)
-                self.assertIn("no draft yet", said[1])
-                self.assertNotIn("GitHub's required checks", said[1].split("wrote")[1])
+        self.assertEqual((code, opened.call_count, self.start.call_count), (3, 1, 1))
+        self.assertIn("opened pull request #9, a draft", said)
+        self.assertRegex(said, "2 steps still to run(.*\n)+.*a slow one\n.*GitHub")
 
     def test_no_draft_on_a_red_step(self):
         self.steps = [("a check", ".", ["false"])]
