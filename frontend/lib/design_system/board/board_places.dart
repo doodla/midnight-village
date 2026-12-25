@@ -276,7 +276,6 @@ class BoardPlaces {
   /// The least between two signs.
   static const signsApart = 6.0;
 
-  /// The paper with "Center" on it.
   static Size _centerPaper(bool big) =>
       big ? const Size(72, 24) : const Size(68, 21);
 
