@@ -23,8 +23,8 @@ final _pages01 = <ScreenEntry>[
   ),
   // Any screen that broke.
   ..._rebuilt('01-broken', null, {
-    '': pumpBroken,
-    '-x2': const _AtText(2, pumpBroken),
+    '': const _NoMain(_broken, pumpBroken),
+    '-x2': const _NoMain(_broken, pumpBroken, scale: 2),
   }),
   // What 01's taps look like while they are on their way and when they fail.
   ..._rebuilt('01-join', null, {
@@ -70,6 +70,7 @@ final _pages01 = <ScreenEntry>[
   }),
 ];
 
+const _broken = 'a lost sign: its "Try again" is a scrap, not a plaque';
 const _atTheDoor = 'waiting for the next game: nothing to do';
 
 Future<void> _pumpDoorLongName(WidgetTester tester) =>
