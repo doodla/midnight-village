@@ -2330,6 +2330,14 @@
       "description": "Someone other than the host changes the deck."
     },
     {
+      "name": "http/lobby/settings_offer",
+      "kind": "http",
+      "method": "PATCH",
+      "path": "/lobbies/{code}/",
+      "status": 200,
+      "description": "Set for five with cards for five while four are here: a change's answer carries the offer too."
+    },
+    {
       "name": "http/lobby/settings_seats",
       "kind": "http",
       "method": "PATCH",

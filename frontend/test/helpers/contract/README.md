@@ -16,7 +16,7 @@ This folder:
 - `contract_shape.dart` is the guard: every body registered on `MockHttpClient` (hook installed by `frontend/test/flutter_test_config.dart`) and every event pushed with
   `MockWebSocketChannel.addServerEvent` must match the samples of that endpoint+status / event type:
   no key path the server never sends, no other JSON type, no always-sent key missing
-  (dictionary keys such as role names in `settings.roles` and `deck_preview`, and player ids, are wildcards).
+  (dictionary keys such as role names in `settings.roles`, `deck_preview` and `deal.offer`, and player ids, are wildcards).
   Variants, not a union: only the samples of the payload's own situation count
   (the `phase` of a `/me/` or `phase_change`, a prompt's `role_acting_as`, a night result's kind, for each `night_results` entry too), so a night-only key in a
   discussion `/me/` is refused; when no sample has that situation, all samples of the endpoint count.

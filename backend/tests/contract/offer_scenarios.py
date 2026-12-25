@@ -78,7 +78,18 @@ def offer_table(run: Recording) -> None:
         about="An offer the game no longer makes, here the same tap again: "
         "`offer_moved`, nothing changes.",
     )
-    t.call("PATCH", "Ana", LOBBY, {"settings": {"seats": None}})
+    t.record(
+        "lobby/settings_offer",
+        "PATCH",
+        "Ana",
+        LOBBY,
+        {"settings": {"roles": {**FOR_SIX, "Villager": 2}, "seats": 5}},
+        status=200,
+        about="Set for five with cards for five while four are here: a change's answer "
+        "carries the offer too.",
+    )
+    for_four = {"roles": {**FOR_SIX, "Villager": 1}, "seats": None}
+    t.call("PATCH", "Ana", LOBBY, {"settings": for_four})
     t.call("POST", "Eli", JOIN)
     more = t.record(
         "lobby/offer_for_more",

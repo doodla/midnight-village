@@ -115,6 +115,7 @@ class _Table {
         'need': need,
         'have': have,
         'seats': seats,
+        'offer': null,
       },
     });
   }
