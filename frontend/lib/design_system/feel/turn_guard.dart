@@ -76,6 +76,10 @@ class TurnGuard {
     _forget();
     final seen = _seen = FootGuard._start();
     _frame = PlatformDispatcher.instance.frameData.frameNumber;
+    debugPrint(
+      'GUARD turn $_turns built, '
+      'clock ${DateTime.now().millisecondsSinceEpoch}',
+    );
     if (!FootGuard.drawsBehind) return;
     _asks = Timer.periodic(
       const Duration(milliseconds: 50),
@@ -97,8 +101,31 @@ class TurnGuard {
       _glass = FootGuard.drawsBehind
           ? seen.elapsed - frames.last.after(frame)
           : frame.toGlass;
+      debugPrint(
+        'GUARD turn $_turns word ${seen.elapsed.inMilliseconds} ms after '
+        'built, on the glass at ${_glass!.inMilliseconds} ms, '
+        'frame ${frame.frameNumber - wanted} later, '
+        'clock ${DateTime.now().millisecondsSinceEpoch}',
+      );
       return;
     }
+  }
+
+  /// For the film: what became of a finger on a card, and how long after the
+  /// turn's first picture it landed.
+  void _tells(String what) {
+    final seen = _seen;
+    final landed = seen == null ? null : seen.elapsed - _Fingers.late;
+    final glass = _glass;
+    final since = landed == null
+        ? 'before the turn was built'
+        : glass == null
+        ? '${landed.inMilliseconds} ms after built, no word of a picture yet'
+        : '${(landed - glass).inMilliseconds} ms after the first picture';
+    debugPrint(
+      'GUARD turn $_turns card $what, $since, '
+      'clock ${DateTime.now().millisecondsSinceEpoch}',
+    );
   }
 
   /// Whether a finger landing now was on its way before the turn was there.
@@ -167,11 +194,13 @@ class _RenderCardMark extends RenderProxyBox {
     if (guard == null) return;
     if (event is PointerDownEvent) {
       _nothing.addPointer(event);
+      if (takes) guard._tells(entry is _Early ? 'let go' : 'taken');
       if (entry is! _Early) _landed[event.pointer] = guard._turns;
     } else if (event is PointerUpEvent || event is PointerCancelEvent) {
       final landed = _landed.remove(event.pointer);
       // The lift is heard here before any tap: this one's is taken.
       if (takes && landed != null && landed != guard._turns) {
+        guard._tells('let go at its lift, down since the turn before');
         _nothing.take(event.pointer);
       }
     }

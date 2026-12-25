@@ -209,6 +209,10 @@ class FootGuard with WidgetsBindingObserver {
   void _shown() {
     _seen = _start();
     _frame = PlatformDispatcher.instance.frameData.frameNumber;
+    debugPrint(
+      'GUARD built, sleeps ${_sleeps?.inMilliseconds} ms, '
+      'clock ${DateTime.now().millisecondsSinceEpoch}',
+    );
     if (drawsBehind) _askForWord();
   }
 
@@ -239,6 +243,13 @@ class FootGuard with WidgetsBindingObserver {
       _glass = drawsBehind
           ? seen.elapsed - frames.last.after(frame)
           : frame.toGlass;
+      final word = seen.elapsed;
+      debugPrint(
+        'GUARD word ${word.inMilliseconds} ms after built, on the glass at '
+        '${_glass!.inMilliseconds} ms, frame ${frame.frameNumber - wanted} '
+        'later, sleeps ${_sleeps?.inMilliseconds} ms, '
+        'clock ${DateTime.now().millisecondsSinceEpoch}',
+      );
       return;
     }
   }
