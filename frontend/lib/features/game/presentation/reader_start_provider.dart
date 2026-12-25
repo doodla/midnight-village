@@ -8,7 +8,8 @@ import '../../../core/storage/tab_storage.dart';
 import '../../../core/web/reader_start.dart';
 import '../../auth/domain/auth_state.dart';
 import '../../auth/presentation/auth_notifier.dart';
-import '../../lobby/presentation/join_flow.dart' show joinDraftProvider;
+import '../../lobby/presentation/join_flow.dart'
+    show joinDraftProvider, joinFlowProvider;
 import '../../lobby/presentation/scan/scan_session.dart';
 import '../../lobby/presentation/where_am_i_provider.dart';
 import '../domain/game_me.dart' show GamePhase;
@@ -32,7 +33,10 @@ final readerStartProvider = Provider<ReaderStart?>((ref) {
     openTab: ref.read(tabOpenerProvider),
     reload: () => ref.read(pageReloadProvider)(),
     busy: () =>
-        _inGame(ref) || tapsOnTheWay(ref) || ref.read(scanSessionProvider).open,
+        _inGame(ref) ||
+        tapsOnTheWay(ref) ||
+        ref.read(joinFlowProvider).busy != null ||
+        ref.read(scanSessionProvider).open,
     kept: (field) => _kept(ref, field),
   );
   void requestsChanged() {
@@ -43,6 +47,10 @@ final readerStartProvider = Provider<ReaderStart?>((ref) {
   ref.onDispose(() {
     playerRequestsOut.removeListener(requestsChanged);
     start.dispose();
+  });
+  // The seat is read after the join's own answer.
+  ref.listen(joinFlowProvider.select((flow) => flow.busy), (_, busy) {
+    if (busy == null) start.settled();
   });
   start.begin();
   return start;

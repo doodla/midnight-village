@@ -146,6 +146,17 @@ void main() {
     expect(reloads, 1);
   }, semanticsEnabled: false);
 
+  testWidgets('put away, it hears nothing more', (tester) async {
+    start().dispose();
+    await show(tester, field: true);
+    readerOn();
+    await show(tester, field: false);
+    await show(tester, field: true);
+    expect(reloads, 0);
+    expect(tab.read(ReaderStart.key), isNull);
+    readerOff();
+  }, semanticsEnabled: false);
+
   testWidgets('without a reader nothing happens', (tester) async {
     start();
     await show(tester, field: true);

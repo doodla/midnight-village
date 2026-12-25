@@ -2,9 +2,12 @@ import 'dart:async';
 
 import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_secure_storage_platform_interface/flutter_secure_storage_platform_interface.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:midnight_village/app.dart';
 import 'package:midnight_village/core/requests/player_request.dart';
+import 'package:midnight_village/core/storage/refused_storage.dart';
 import 'package:midnight_village/core/storage/tab_storage.dart';
 import 'package:midnight_village/core/storage/tab_storage_provider.dart';
 import 'package:midnight_village/features/auth/domain/auth_state.dart';
@@ -15,6 +18,7 @@ import 'package:midnight_village/features/game/presentation/new_build_provider.d
 import 'package:midnight_village/features/game/presentation/reader_start_provider.dart';
 import 'package:midnight_village/features/lobby/domain/where_am_i.dart';
 import 'package:midnight_village/features/lobby/presentation/join_flow.dart';
+import 'package:midnight_village/features/lobby/presentation/scan/scan_session.dart';
 import 'package:midnight_village/features/lobby/presentation/where_am_i_provider.dart';
 
 // The page starting once more for a screen reader (`ReaderStart`), held by
@@ -147,6 +151,86 @@ void main() {
     expect(reloads, 1);
     readerOff();
     page.dispose();
+  }, semanticsEnabled: false);
+
+  testWidgets('a join still reading its seat: the start waits for it', (
+    tester,
+  ) async {
+    final page = open();
+    await field(tester, '');
+    final flow = page.read(joinFlowProvider.notifier)
+      // ignore: invalid_use_of_protected_member, invalid_use_of_visible_for_testing_member
+      ..state = const JoinFlowState(busy: JoinWay.join);
+    await playerRequest((_) async {});
+    readerOn();
+    await tester.pump(Duration.zero);
+    expect(reloads, 0);
+
+    // ignore: invalid_use_of_protected_member, invalid_use_of_visible_for_testing_member
+    flow.state = const JoinFlowState();
+    await page.pump();
+    await tester.pump(Duration.zero);
+    expect(reloads, 1);
+    readerOff();
+    page.dispose();
+  }, semanticsEnabled: false);
+
+  testWidgets('the scanner open is not closed by a start', (tester) async {
+    final page = open();
+    page.read(scanSessionProvider.notifier).open();
+    await field(tester, '');
+    readerOn();
+    expect(reloads, 0);
+    readerOff();
+    page.dispose();
+  }, semanticsEnabled: false);
+
+  testWidgets('a half-typed code starts, and is there after it', (
+    tester,
+  ) async {
+    final page = open();
+    page
+        .read(joinDraftProvider.notifier)
+        .keep(const JoinDraft(code: 'K7Q', codeOpen: true));
+    await field(tester, 'K7Q');
+    readerOn();
+    expect(reloads, 1);
+    readerOff();
+    page.dispose();
+    final next = open();
+    expect(next.read(joinDraftProvider).code, 'K7Q');
+    next.dispose();
+  }, semanticsEnabled: false);
+
+  testWidgets('a browser that keeps no sign-in never starts anew', (
+    tester,
+  ) async {
+    final kept = FlutterSecureStoragePlatform.instance;
+    mindRefusedStorage(refuses: () => true);
+    addTearDown(() {
+      mindRefusedStorage(refuses: () => false);
+      FlutterSecureStoragePlatform.instance = kept;
+    });
+    final page = open();
+    expect(page.read(readerStartProvider), isNull);
+    page.dispose();
+  }, semanticsEnabled: false);
+
+  testWidgets('the app starts it, before any field', (tester) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          inBrowserProvider.overrideWithValue(true),
+          tabOpenerProvider.overrideWithValue(() => tab),
+          pageReloadProvider.overrideWithValue(() async => reloads++),
+        ],
+        child: const App(),
+      ),
+    );
+    final page = ProviderScope.containerOf(tester.element(find.byType(App)));
+    expect(page.read(readerStartProvider.exists), isTrue);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(minutes: 1));
   }, semanticsEnabled: false);
 
   testWidgets('the installed app never starts anew', (tester) async {
