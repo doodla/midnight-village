@@ -11,8 +11,8 @@ The app loads these and draws none of them itself. Each is the app's own torn pa
 its grain and its shadow, drawn by test_screens/board_pieces_test.dart; no image model.
 Another paper is another line in PAPERS; what the board itself loads must also stand in
 `PieceShape` (lib/design_system/board/board_pictures.dart), and the drawing fails where
-the two differ. `--only` takes names, `cards` (every card back and the blank front) and
-`glow` too. Without it everything is cut again.
+the two differ. `--only` takes names, and `cards` for every card back and the blank
+front. Without it everything is cut again.
 """
 
 import argparse
@@ -47,7 +47,7 @@ PAPERS = [
 
 
 def main():
-    names = {name for name, *_ in PAPERS} | {"cards", "glow"}
+    names = {name for name, *_ in PAPERS} | {"cards"}
     parser = argparse.ArgumentParser()
     parser.add_argument("--only", nargs="+", choices=sorted(names), default=names)
     parser.add_argument("--out", type=pathlib.Path, default=BOARD)

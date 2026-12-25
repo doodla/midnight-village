@@ -8,10 +8,12 @@
     tool/board_moment.py --check [--js]        (builds, serves, and runs this)
     tool/board_uploads.py http://localhost:8790
 
-A picture that goes up inside a movement is a hitch on a real phone, so after `ready`
-there must be none, in the first play and in the second. What the page draws with is
+A picture that goes up inside a movement is a hitch on a real phone, so there must be
+none while the light changes or the own card opens and closes, in the first play and in
+the second. One that goes up while all stands still between the two is told, not
+counted: the board takes the next hour in there. What the page draws with is
 wrapped before anything loads, also in the worker the WebAssembly build draws in; every
-picture's size is noted as it goes up. Strips lower than SIDE are letters, not pictures.
+picture's size and time are noted as it goes up. Strips lower than SIDE are letters, not pictures.
 It exits 1 where a play sent one. Needs Chrome (CHROME, default /usr/bin/google-chrome).
 """
 
@@ -39,7 +41,10 @@ WRAP = r"""
       return new Plain(URL.createObjectURL(new Blob([body], {type: 'text/javascript'})), options);
     };
   }
-  const say = (size) => page ? window.uploads.push(size) : wire.postMessage(size);
+  const say = (size) => {
+    const told = [...size, performance.timeOrigin + performance.now()];
+    if (page) window.uploads.push(told); else wire.postMessage(told);
+  };
   for (const kind of [self.WebGL2RenderingContext, self.WebGLRenderingContext]) {
     if (!kind) continue;
     for (const [name, at] of [['texImage2D', 3], ['texSubImage2D', 4]]) {
@@ -56,14 +61,25 @@ WRAP = r"""
 """
 
 
-def pictures(sizes):
-    return [(w, h) for w, h in sizes if min(w, h) >= SIDE]
+# When something moves in the last play, from and to, in the uploads' own time.
+MOVES = """
+() => {
+  const last = (name) =>
+    performance.timeOrigin + performance.getEntriesByName(name).at(-1).startTime;
+  const light = last('light:start');
+  return [[light, light + window.mvLightTakes], [last('card-open:start'), last('run:end')]];
+}
+"""
 
 
-def told(sizes):
-    weight = sum(w * h * 4 for w, h in sizes) / 1e6
-    each = ", ".join(f"{w}x{h}" for w, h in sizes)
-    return f"{weight:.1f} MB in {len(sizes)} pictures" + (f": {each}" if each else "")
+def pictures(noted):
+    return [(w, h, at) for w, h, at in noted if min(w, h) >= SIDE]
+
+
+def told(noted):
+    weight = sum(w * h * 4 for w, h, _ in noted) / 1e6
+    each = ", ".join(f"{w}x{h}" for w, h, _ in noted)
+    return f"{weight:.1f} MB in {len(noted)} pictures" + (f": {each}" if each else "")
 
 
 async def main(address):
@@ -94,8 +110,12 @@ async def main(address):
         for play in range(1, PLAYS + 1):
             await page.evaluate("window.mvPlay()")
             during = await until("back")
-            sent += len(during)
-            print(f"play {play}:", told(during))
+            moves = await page.evaluate(MOVES)
+            moving = [up for up in during if any(a <= up[2] <= b for a, b in moves)]
+            sent += len(moving)
+            print(f"play {play}, while something moves:", told(moving))
+            still = [up for up in during if up not in moving]
+            print("  while all stands still:", told(still))
             print(
                 "  the way back to dusk, not the night's:", told(await until("ready"))
             )

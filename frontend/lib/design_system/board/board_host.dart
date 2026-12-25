@@ -71,7 +71,6 @@ class BoardStage extends StatefulWidget {
     super.key,
     this.hour,
     this.pictures = const [],
-    this.lampOut = false,
     this.onStill,
     required this.child,
   });
@@ -83,10 +82,6 @@ class BoardStage extends StatefulWidget {
   /// What this stage draws beside [BoardPictures.stock]: read now, and kept for
   /// as long as a stage names it.
   final List<ArtImage> pictures;
-
-  /// The lantern does not burn while this stage is on the board: what the phone
-  /// asked for did not come. It hangs at [BoardShape.lampOn].
-  final bool lampOut;
 
   /// Told the hour each time the light has changed and everything on the ground
   /// stands still; and once as this stage comes, if it does already.
@@ -114,9 +109,7 @@ class _BoardStageState extends State<BoardStage> {
   @override
   void didUpdateWidget(BoardStage old) {
     super.didUpdateWidget(old);
-    if (old.hour != widget.hour ||
-        old.lampOut != widget.lampOut ||
-        !listEquals(old.pictures, widget.pictures)) {
+    if (old.hour != widget.hour || !listEquals(old.pictures, widget.pictures)) {
       _host?._changed();
     }
   }
@@ -150,7 +143,6 @@ class _BoardHostState extends State<BoardHost> {
 
   /// The hour everything stands still in; null while it changes.
   BoardHour? _still;
-  var _lampOut = false;
   var _grounded = false;
   var _laid = false;
 
@@ -189,12 +181,10 @@ class _BoardHostState extends State<BoardHost> {
   void _follow() {
     final hour = _stages.lastOrNull?.widget.hour ?? _hour ?? BoardHour.dusk;
     final laid = _stages.isNotEmpty;
-    final lampOut = _stages.lastOrNull?.widget.lampOut ?? _lampOut;
-    if (hour != _hour || laid != _laid || lampOut != _lampOut) {
-      if (hour != _hour && hour.painted) _still = null;
+    if (hour != _hour || laid != _laid) {
+      if (hour != _hour) _still = null;
       setState(() {
         _laid = laid;
-        _lampOut = lampOut;
         if (laid) _hour = hour;
       });
     }
@@ -291,7 +281,6 @@ class _BoardHostState extends State<BoardHost> {
                   builder: (context, room) => BoardGround(
                     places: _placed(context, room.biggest),
                     hour: hour,
-                    lampOut: _lampOut,
                     onReady: () {
                       _grounded = true;
                       _show();
@@ -312,7 +301,7 @@ class _BoardHostState extends State<BoardHost> {
         if (_laid && !_view.up)
           GroundScope(
             ground: GroundKind.night,
-            child: IgnorePointer(child: LampAhead(lit: !_lampOut)),
+            child: const IgnorePointer(child: LampAhead()),
           ),
       ],
     ),

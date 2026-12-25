@@ -3,7 +3,6 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/widgets.dart';
 
-import '../layout/space.dart';
 import '../skin/art_set.dart';
 import '../skin/skin.dart';
 import 'board_card.dart';
@@ -14,16 +13,15 @@ import 'board_pictures.dart';
 import 'frame_shown.dart';
 
 /// What everything on the board stands on: the sky, the moon, the roofs, the
-/// painted cloth and the lantern on it. One widget that stays, whatever the
+/// painted cloth and the lamp on it. One widget that stays, whatever the
 /// hour.
 ///
 /// A new [hour] comes in three movements, one after the other: the moon goes
-/// to its place, the light changes, the lantern swings once and hangs still.
+/// to its place, the light changes, the lamp swings once and hangs still.
 /// Then nothing here runs. An hour says for itself how long its light takes
 /// ([BoardHour.light]) and when it begins, and a moon nobody sees move takes no
 /// time. With reduced motion it is one step; so is an hour that is not the next
-/// one, on a phone that comes late: it finds that hour standing there. An hour
-/// not painted yet ([BoardHour.painted]) changes nothing.
+/// one, on a phone that comes late: it finds that hour standing there.
 ///
 /// A picture that is lost is asked for again until it comes ([PictureReader]):
 /// the board comes up without it, and an hour waits for its own in the light
@@ -33,16 +31,12 @@ class BoardGround extends StatefulWidget {
     super.key,
     required this.places,
     required this.hour,
-    this.lampOut = false,
     this.onReady,
     this.onStill,
   });
 
   final BoardPlaces places;
   final BoardHour hour;
-
-  /// The lantern does not burn: no warm light on the cloth, at any hour.
-  final bool lampOut;
 
   /// Told once, when the first hour's pictures are unpacked, but for the lost.
   final VoidCallback? onReady;
@@ -53,7 +47,6 @@ class BoardGround extends StatefulWidget {
 
   static const moonGoes = Duration(milliseconds: 900);
   static const lanternSwings = LanternSwing.takes;
-  static const lampTurns = Motion.settle;
 
   @override
   State<BoardGround> createState() => _BoardGroundState();
@@ -77,13 +70,6 @@ class _BoardGroundState extends State<BoardGround>
     value: 1,
   );
 
-  /// How far the lantern burns: 1 lit, 0 out.
-  late final _burn = AnimationController(
-    vsync: this,
-    duration: BoardGround.lampTurns,
-    value: widget.lampOut ? 0 : 1,
-  );
-
   /// The coming light's strength: never nothing, so it is taken in before.
   late final _change = _light.drive(
     Tween(
@@ -105,10 +91,8 @@ class _BoardGroundState extends State<BoardGround>
   Future<List<PictureRead>>? _tried;
   BoardHour? _readingHour;
   ui.Image? _moonPicture;
-  ui.Image? _lantern;
-  ui.Image? _glow;
 
-  late BoardHour _shown = widget.hour.painted ? widget.hour : BoardHour.dusk;
+  late BoardHour _shown = widget.hour;
   late BoardHour _from = _shown;
 
   /// Which change is the latest: an older one that comes back from reading or
@@ -141,16 +125,6 @@ class _BoardGroundState extends State<BoardGround>
     if (old.hour != widget.hour || old.places.shape != widget.places.shape) {
       _follow();
     }
-    if (old.lampOut != widget.lampOut) _turnLamp();
-  }
-
-  void _turnLamp() {
-    final to = widget.lampOut ? 0.0 : 1.0;
-    if (MediaQuery.disableAnimationsOf(context)) {
-      _burn.value = to;
-    } else {
-      unawaited(_burn.animateTo(to));
-    }
   }
 
   void _follow() {
@@ -161,7 +135,7 @@ class _BoardGroundState extends State<BoardGround>
     } else if (_turn == _beginning) {
       return;
     } else if (widget.hour != _shown) {
-      if (widget.hour.painted) unawaited(_go(widget.hour));
+      unawaited(_go(widget.hour));
     } else if (_asked) {
       unawaited(_takeBack());
     }
@@ -181,25 +155,20 @@ class _BoardGroundState extends State<BoardGround>
   Future<PictureRead> _read(ArtImage art) =>
       _reader.read(art, DefaultAssetBundle.of(context));
 
-  /// The two pictures of [hour], as the first try left them.
-  Future<List<PictureRead>> _readLight(BoardHour hour) {
-    final art = context.skin.art;
-    final shape = widget.places.shape;
-    return Future.wait([
-      _read(hour.plate(art, shape)),
-      _read(hour.roofs(art, shape)),
-    ]);
-  }
+  /// The pictures of [hour], as the first try left them.
+  Future<List<PictureRead>> _readLight(BoardHour hour) => Future.wait(
+    hour.pictures(context.skin.art, widget.places.shape).map(_read),
+  );
 
   static Future<LightPictures> _whole(Future<List<PictureRead>> reads) async {
-    final [plate, roofs] = await reads;
-    return LightPictures(
-      plate.image ?? await plate.later,
-      roofs.image ?? await roofs.later,
-    );
+    final all = <ui.Image?>[];
+    for (final (:image, :later) in await reads) {
+      all.add(image ?? await later);
+    }
+    return LightPictures(all);
   }
 
-  /// The pictures of [hour], both of them, read once however often they are
+  /// The pictures of [hour], all of them, read once however often they are
   /// asked for, until they are the board's ([_coming]) or let go of ([_letGo]).
   Future<LightPictures> _readFor(BoardHour hour) {
     if (_readingHour != hour) {
@@ -239,18 +208,16 @@ class _BoardGroundState extends State<BoardGround>
       widget.onStill?.call(_shown);
     }
 
-    if (_shown.next.painted) {
-      final reading = _readFor(_shown.next);
-      final tried = await _tried!;
-      if (tried.any((read) => read.later != null)) tell();
-      final coming = await reading;
-      if (!mounted || turn != _turn) return;
-      setState(() {
-        _coming = coming;
-        _light.value = 0;
-      });
-      await frameShown();
-    }
+    final reading = _readFor(_shown.next);
+    final tried = await _tried!;
+    if (tried.any((read) => read.later != null)) tell();
+    final coming = await reading;
+    if (!mounted || turn != _turn) return;
+    setState(() {
+      _coming = coming;
+      _light.value = 0;
+    });
+    await frameShown();
     tell();
   }
 
@@ -258,23 +225,17 @@ class _BoardGroundState extends State<BoardGround>
     final turn = _beginning = ++_turn;
     _asked = false;
     final folder = '${context.skin.art.folder}/board';
-    final (light, rest) = await (
+    final (light, moon) = await (
       _readLight(_shown),
-      Future.wait([
-        _read(ArtImage('$folder/moon.webp', pixels: const Size(250, 282))),
-        _read(ArtImage('$folder/lantern.webp', pixels: const Size(264, 456))),
-        _read(ArtImage('$folder/glow.webp', pixels: const Size(240, 240))),
-      ]),
+      _read(ArtImage('$folder/moon.webp', pixels: const Size(250, 282))),
     ).wait;
     if (!mounted || turn != _turn) {
-      for (final read in [...light, ...rest]) {
+      for (final read in [...light, moon]) {
         read.image?.dispose();
         read.whenLate((image) => image.dispose());
       }
       return;
     }
-    final [plate, roofs] = light;
-    final [moon, lantern, glow] = rest;
     final first = _now == null;
     _beginning = 0;
     _drop();
@@ -283,39 +244,27 @@ class _BoardGroundState extends State<BoardGround>
       _moon.value = 1;
       _light.value = 1;
       _swing.value = 1;
-      _now = LightPictures(plate.image, roofs.image);
+      _now = LightPictures([for (final read in light) read.image]);
       _lit = _shown;
       _moonPicture = moon.image;
-      _lantern = lantern.image;
-      _glow = glow.image;
       _from = _shown;
     });
-    _heal(light, rest);
+    _heal(light, moon);
     if (first) widget.onReady?.call();
-    await (widget.hour != _shown && widget.hour.painted
-        ? _go(widget.hour)
-        : _ahead());
+    await (widget.hour != _shown ? _go(widget.hour) : _ahead());
   }
 
   /// What was lost as the board came up takes its place when it comes.
-  void _heal(List<PictureRead> light, List<PictureRead> rest) {
-    final [plate, roofs] = light;
-    final [moon, lantern, glow] = rest;
+  void _heal(List<PictureRead> light, PictureRead moon) {
     final (made, lit) = (_made, _lit);
-    bool same() => _made == made && _lit == lit;
-    _put(
-      plate,
-      () => same() && _now?.plate == null,
-      (image) => _now = LightPictures(image, _now?.roofs),
-    );
-    _put(
-      roofs,
-      () => same() && _now?.roofs == null,
-      (image) => _now = LightPictures(_now?.plate, image),
-    );
+    for (final (i, read) in light.indexed) {
+      _put(
+        read,
+        () => _made == made && _lit == lit && _now?.all[i] == null,
+        (image) => _now = _now!.having(i, image),
+      );
+    }
     _put(moon, () => _moonPicture == null, (image) => _moonPicture = image);
-    _put(lantern, () => _lantern == null, (image) => _lantern = image);
-    _put(glow, () => _glow == null, (image) => _glow = image);
   }
 
   void _put(
@@ -399,14 +348,12 @@ class _BoardGroundState extends State<BoardGround>
   }
 
   void _drop() {
-    final (now, moon, lantern, glow) = (_now, _moonPicture, _lantern, _glow);
+    final (now, moon) = (_now, _moonPicture);
     _letGo();
     unawaited(
       letGoWhenGone(() {
         now?.dispose();
         moon?.dispose();
-        lantern?.dispose();
-        glow?.dispose();
       }),
     );
   }
@@ -418,7 +365,6 @@ class _BoardGroundState extends State<BoardGround>
     _moon.dispose();
     _light.dispose();
     _swing.dispose();
-    _burn.dispose();
     _drop();
     super.dispose();
   }
@@ -428,7 +374,6 @@ class _BoardGroundState extends State<BoardGround>
     final now = _now;
     final places = widget.places;
     if (now == null || _late) return const SizedBox.expand();
-    final lamp = BoardShape.lampOn(places.size);
     return ExcludeSemantics(
       child: Stack(
         children: [
@@ -437,33 +382,13 @@ class _BoardGroundState extends State<BoardGround>
             now: now,
             coming: _coming,
             change: _change,
+            swing: _swing,
             between: Positioned.fill(
               child: RepaintBoundary(
                 child: CustomPaint(
                   painter: MoonWay(_moon, _moonPicture, places, _from, _shown),
                 ),
               ),
-            ),
-          ),
-          Positioned.fromRect(
-            rect: BoardShape.glowOn(places.size),
-            child: RepaintBoundary(
-              child: RawImage(
-                image: _glow,
-                fit: BoxFit.fill,
-                opacity: BothStrengths(
-                  _light.drive(Tween(begin: _from.glow, end: _shown.glow)),
-                  _burn,
-                ),
-              ),
-            ),
-          ),
-          Positioned.fromRect(
-            rect: lamp,
-            child: Flow(
-              delegate: LanternSwing(_swing, lamp.size),
-              clipBehavior: Clip.none,
-              children: [CustomPaint(painter: LanternPaint(_burn, _lantern))],
             ),
           ),
         ],

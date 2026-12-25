@@ -65,8 +65,8 @@ class BoldNight extends ConsumerStatefulWidget {
     this.hour,
     this.onStill,
     this.offline = false,
-  }) : failing = false,
-       onRetry = null;
+    this.onRetry,
+  }) : failing = false;
 
   /// The board before the night is known (its `/me/` on the way, or no window
   /// open): the same board at dusk, its title, no cards on it. What comes lands
@@ -94,7 +94,8 @@ class BoldNight extends ConsumerStatefulWidget {
   final bool failing;
   final VoidCallback? onRetry;
 
-  /// This phone does not reach the server: the lamp is out until it does.
+  /// This phone does not reach the server: "Try again" hangs beside the lamp
+  /// until it does.
   final bool offline;
 
   /// As `NightBoard`'s; [prompt] and [face] are null while it waits.
@@ -375,7 +376,6 @@ class _BoldNightState extends ConsumerState<BoldNight>
   Widget build(BuildContext context) => BoardStage(
     hour: _hour,
     pictures: _needs,
-    lampOut: _lost,
     onStill: (hour) {
       _still = hour;
       _tellStill();
@@ -434,6 +434,7 @@ class _BoldNightState extends ConsumerState<BoldNight>
           places: places,
           lost: _lost,
           waits: _waits,
+          taken: _hangs ? _taken(places) : const [],
           onRetry: widget.onRetry,
         ),
       if (widget.prompt?.sleeps ?? false) BoardRests(places: places),
@@ -479,6 +480,15 @@ class _BoldNightState extends ConsumerState<BoldNight>
       yield _touch(places.touchAt(i), friend.name, PlayerPick(friend.id));
     }
   }
+
+  /// Where a card or a name hangs.
+  List<Rect> _taken(BoardPlaces places) => [
+    for (var i = 0; i < 3; i++) places.centerAt(i),
+    for (var i = 0; i < _friends.length; i++) ...[
+      places.cardAt(i),
+      _signAt(places, i),
+    ],
+  ];
 
   Rect _signAt(BoardPlaces places, int friend) =>
       places.signAt(friend, _names[friend].width);

@@ -27,12 +27,20 @@ void main() {
     ('5-friends', Size(412, 760), 5, 1.0, 0.0),
     ('text-2', Size(390, 844), 10, 2.0, 47.0),
     ('text-2', Size(360, 640), 10, 2.0, 0.0),
+    ('text-2', Size(320, 568), 10, 2.0, 0.0),
+    ('3-friends', Size(411, 915), 3, 1.0, 0.0),
+    ('4-friends', Size(360, 640), 4, 1.0, 0.0),
     ('text-2', Size(320, 454), 10, 2.0, 0.0),
     ('waiting', Size(390, 844), 10, 1.0, 47.0),
     ('failing', Size(411, 915), 10, 1.0, 0.0),
     ('failing', Size(360, 640), 10, 1.0, 0.0),
     ('failing-text-2', Size(411, 915), 10, 2.0, 0.0),
     ('failing-text-2', Size(360, 640), 10, 2.0, 0.0),
+    ('offline', Size(411, 915), 10, 1.0, 0.0),
+    ('offline', Size(360, 640), 10, 1.0, 0.0),
+    ('offline', Size(320, 454), 10, 1.0, 0.0),
+    ('offline-text-2', Size(411, 915), 10, 2.0, 0.0),
+    ('offline-text-2', Size(360, 640), 10, 2.0, 0.0),
   ]) {
     final name = '${size.width.round()}x${size.height.round()}-$state';
     testWidgets(name, (tester) async {
@@ -44,6 +52,7 @@ void main() {
         inset: inset,
         waiting: state == 'waiting' || state.startsWith('failing'),
         failing: state.startsWith('failing'),
+        offline: state.startsWith('offline'),
       );
       await board.pump(tester, size: size, ratio: 2);
       await board.settle(tester);
@@ -51,6 +60,23 @@ void main() {
       debugDisableShadows = true;
     });
   }
+
+  // Every hour with the night's cards on it: the evening goes through them.
+  testWidgets('411x915-10 by day and at sunset', (tester) async {
+    debugDisableShadows = false;
+    final board = BoldHarness(tenLong(recordedMe('me_choose_prompt_seer')));
+    await board.pump(tester, size: const Size(411, 915), ratio: 2);
+    await board.settle(tester);
+    for (final hour in [BoardHour.day, BoardHour.sunset]) {
+      board
+        ..hour = hour
+        ..stills = 0;
+      await tester.pumpWidget(board.build());
+      await board.settle(tester);
+      await _save(tester, '411x915-10-${hour.name}');
+    }
+    debugDisableShadows = true;
+  });
 
   for (final size in const [
     Size(411, 915),

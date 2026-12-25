@@ -8,8 +8,9 @@ our own drawings as references, composed by our own script. No other source.
   each hour's own light, so nothing but the light differs between them.
 - `roofs_*`: the strip of roofs cut out of the same picture, which the moon
   passes behind.
-- `moon`, `lantern`: laid over the board by the app.
-- `lamp_*`: the lantern alone, off its bracket, in each hour's light; the bracket is in the board.
+- `moon`: laid over the board by the app.
+- `lamp_*`: the lantern alone with its halo, off its bracket, in each hour's light, laid over the board by
+  the app; bracket and pool of light are in the board.
 - `windows/*`: a lit window, 120 pixels with its frame in the middle 64, with each token's own sign
   (`../tokens/`) cut dark into its glass by our script.
 
@@ -28,4 +29,3 @@ again after a card back changes.
 - `front_*`: the blank front of the viewer's own card.
 - `sign_*`: the paper under a friend's name and under "Center". `own_*`: the one under "You".
 - `title_*`: the paper at the top of the board.
-- `glow`: the lantern's light on the cloth.

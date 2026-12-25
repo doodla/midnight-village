@@ -64,8 +64,8 @@ void main() {
     'board/night_411x915',
     'board/roofs_night_411x915',
     'board/moon.',
-    'board/lantern',
-    'board/glow',
+    'board/lamp_dusk',
+    'board/lamp_night',
     'board/title_',
     '/tokens/',
     '/roles/seer',
@@ -89,8 +89,7 @@ void main() {
         hangsWhole(tester, me);
         expect(without(tester), 0);
         final light = tester.widget<BoardLight>(find.byType(BoardLight));
-        expect(light.now.plate, isNotNull);
-        expect(light.now.roofs, isNotNull);
+        expect(light.now.all, everyElement(isNotNull));
         expect(
           tester.widget<BoardGround>(find.byType(BoardGround)).hour,
           BoardHour.night,

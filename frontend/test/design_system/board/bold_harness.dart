@@ -119,6 +119,7 @@ class BoldHarness {
       prompt: prompt,
       face: report.you(prompt),
       told: told ?? report.toldOn(prompt),
+      onRetry: () => retries++,
       became: report.became,
       countdown: Countdown.held(14),
       onChoose: (stage, picks) async {

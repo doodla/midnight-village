@@ -1,8 +1,8 @@
 // How each hour comes to the painted board, frame by frame: when the moon
-// moves, when the light begins, and how long it takes. The morning and the
-// sunset are taken as painted here.
+// moves, when the light begins, how long it takes, and what is drawn for it.
 
 import 'dart:async';
+import 'dart:ui' as ui;
 
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -18,19 +18,8 @@ import 'bold_harness.dart' show HeardBundle;
 
 const _ms = Duration(milliseconds: 1);
 
-/// The morning and the sunset have no pictures yet: the dusk's and the night's
-/// stand in for them.
-class _Painted extends HeardBundle {
-  _Painted({super.lost, super.losses});
-
-  @override
-  String file(String key) => key
-      .replaceFirst('${BoardHour.day.name}_', '${BoardHour.dusk.name}_')
-      .replaceFirst('${BoardHour.sunset.name}_', '${BoardHour.night.name}_');
-}
-
 /// Holds one hour's pictures back until [open].
-class _Gate extends _Painted {
+class _Gate extends HeardBundle {
   _Gate(this.hour);
 
   final BoardHour hour;
@@ -38,7 +27,7 @@ class _Gate extends _Painted {
 
   @override
   Future<ByteData> load(String key) async {
-    if (key.contains('/board/') && key.contains('${hour.name}_')) {
+    if (key.contains('/board/') && key.contains(hour.name)) {
       await open.future;
     }
     return super.load(key);
@@ -47,7 +36,7 @@ class _Gate extends _Painted {
 
 class _Board {
   _Board(this.tester, {this.still = false, HeardBundle? pictures})
-    : pictures = pictures ?? _Painted();
+    : pictures = pictures ?? HeardBundle();
 
   final HeardBundle pictures;
 
@@ -131,9 +120,6 @@ class _Board {
 }
 
 void main() {
-  setUp(() => BoardHour.allPainted = true);
-  tearDown(() => BoardHour.allPainted = false);
-
   Future<_Board> board(
     WidgetTester tester,
     BoardHour at, {
@@ -181,6 +167,51 @@ void main() {
     expect(evening.moonMoves, isFalse);
     expect(evening.light, isNull, reason: 'the sunset alone');
   });
+
+  for (final from in BoardHour.values) {
+    final to = from.next;
+    testWidgets('from the ${from.name} to the ${to.name} the coming board is '
+        'drawn unseen first, no more than two are drawn at once, and the lamp '
+        'fades with them by its own paint', (tester) async {
+      final evening = await board(tester, from);
+      final coming = evening._light.coming!;
+      List<RawImage> drawn(ui.Image? now, ui.Image? next) => [
+        for (final image in tester.widgetList<RawImage>(find.byType(RawImage)))
+          if (image.image == now || image.image == next) image,
+      ];
+      List<RawImage> plates() => [
+        for (final element in find.byType(RawImage).evaluate())
+          if (element.size == const Size(411, 915)) element.widget as RawImage,
+      ];
+      final unseen = plates().last;
+      expect(plates(), hasLength(2));
+      expect(unseen.image, same(coming.plate));
+      expect(unseen.opacity!.value, inExclusiveRange(0, 0.005));
+
+      await evening.show(to);
+      while (evening.moonMoves || evening.light != null) {
+        final all = plates();
+        expect(all.length, lessThanOrEqualTo(2));
+        if (evening._light.coming case final next?) {
+          expect(next, same(coming), reason: 'what was drawn unseen');
+          final [_, lamp] = drawn(evening._light.now.lamp, next.lamp);
+          expect(lamp.opacity!.value, all.last.opacity!.value);
+        }
+        await tester.pump(_ms * 20);
+        if (evening.hour != to) break;
+      }
+      expect(evening._light.now.lamp, same(coming.lamp));
+      for (final layer in [Opacity, FadeTransition, AnimatedOpacity]) {
+        expect(
+          find.descendant(
+            of: find.byType(BoardGround),
+            matching: find.byType(layer),
+          ),
+          findsNothing,
+        );
+      }
+    });
+  }
 
   testWidgets('from the sunset to the next dusk no moon crosses the sky', (
     tester,
@@ -257,7 +288,11 @@ void main() {
   }
 
   for (final hour in [BoardHour.night, BoardHour.sunset]) {
-    for (final picture in ['${hour.name}_', 'roofs_${hour.name}_']) {
+    for (final picture in [
+      '${hour.name}_',
+      'roofs_${hour.name}_',
+      'lamp_${hour.name}',
+    ]) {
       testWidgets('$picture lost three times as the ${hour.name} is asked for: '
           'the board is seen in the light it has, and the hour comes with its '
           'picture', (tester) async {
@@ -265,7 +300,7 @@ void main() {
         AskedAgain.debugOnError = null;
         addTearDown(() => AskedAgain.debugOnError = loud);
         addTearDown(() async => tester.pumpWidget(const SizedBox()));
-        final lost = _Painted(lost: 'board/$picture', losses: 3);
+        final lost = HeardBundle(lost: 'board/$picture', losses: 3);
         final evening = _Board(tester, pictures: lost);
         await evening.show(BoardHour.dusk);
         await evening.read();
@@ -286,8 +321,7 @@ void main() {
         expect(lost.askedAgain, 4);
         expect(evening.told.last, hour);
         expect(evening._light.now.plate, isNot(same(dusk)));
-        expect(evening._light.now.plate, isNotNull);
-        expect(evening._light.now.roofs, isNotNull);
+        expect(evening._light.now.all, everyElement(isNotNull));
       });
     }
   }

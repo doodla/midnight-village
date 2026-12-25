@@ -166,18 +166,6 @@ void main() {
           sharp: number('sharp'),
         );
       }
-      if (!only.contains('glow')) return;
-      const box = Rect.fromLTWH(0, 0, 240, 240);
-      final light = ui.PictureRecorder();
-      Canvas(light).drawRect(
-        box,
-        Paint()
-          ..shader = const RadialGradient(
-            colors: [Color(0x66FFB850), Color(0x22FFA03A), Color(0x00FFA03A)],
-            stops: [0, 0.4, 0.68],
-          ).createShader(box),
-      );
-      await _write('glow', await light.endRecording().toImage(240, 240));
     });
   });
 }

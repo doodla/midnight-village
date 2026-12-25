@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
 
@@ -15,15 +14,16 @@ import '../skin/skin.dart';
 import 'board_places.dart';
 
 /// What the lamp of the board says, to a screen reader and with a scrap where a
-/// tap can help: lit, it waits for something; out ([lost]), that did not come,
-/// or this phone is offline. The lamp itself is the board's
-/// (`BoardStage.lampOut`).
+/// tap can help: it waits for something, or that is [lost]: it did not come, or
+/// this phone is offline. The lamp itself is the board's and burns as the hour
+/// says: the scrap is all there is to see of a loss.
 class LampWords extends StatefulWidget {
   const LampWords({
     super.key,
     required this.places,
     required this.lost,
     this.waits = false,
+    this.taken = const [],
     this.onRetry,
   });
 
@@ -32,6 +32,9 @@ class LampWords extends StatefulWidget {
 
   /// The screen has nothing to show until it comes.
   final bool waits;
+
+  /// What hangs on the board already: the scrap covers none of it.
+  final Iterable<Rect> taken;
 
   /// Asks for what is lost now; null: it is only asked for by itself.
   final VoidCallback? onRetry;
@@ -63,15 +66,15 @@ class _LampWordsState extends State<LampWords>
           ),
         ),
         if (widget.onRetry case final retry? when widget.lost)
-          Positioned(
-            left: lamp.right + Space.sm,
-            right: Space.sm,
-            top: math.max(
-              places.titleFoot,
-              lamp.center.dy - PaperScrap.touchHeight / 2,
+          Positioned.fromRect(
+            rect: BoardShape.besideLamp(
+              places.size,
+              height: PaperScrap.touchHeight,
+              under: places.titleFoot,
+              taken: widget.taken,
             ),
             child: Align(
-              alignment: Alignment.topLeft,
+              alignment: Alignment.centerRight,
               child: PaperScrap(label: BannerCopy.tryAgain, onTap: retry),
             ),
           ),
@@ -83,9 +86,7 @@ class _LampWordsState extends State<LampWords>
 /// The lamp of a board whose own pictures are still on their way: drawn, where
 /// the board's will hang, once the wait is long enough to see.
 class LampAhead extends StatefulWidget {
-  const LampAhead({super.key, required this.lit});
-
-  final bool lit;
+  const LampAhead({super.key});
 
   @override
   State<LampAhead> createState() => _LampAheadState();
@@ -121,17 +122,18 @@ class _LampAheadState extends State<LampAhead>
       return Stack(
         children: [
           if (_signed)
-            Positioned(
-              left: lamp.left,
-              top: lamp.top,
+            Positioned.fromRect(
+              rect: lamp,
               child: Semantics(
                 container: true,
                 liveRegion: true,
-                label: widget.lit ? SpokenCopy.working : BannerCopy.offline,
-                child: HangingLantern(
-                  lit: widget.lit,
-                  cord: 0,
-                  size: lamp.width,
+                label: SpokenCopy.working,
+                child: Center(
+                  child: HangingLantern(
+                    lit: true,
+                    cord: 0,
+                    size: lamp.width * 0.66,
+                  ),
                 ),
               ),
             ),

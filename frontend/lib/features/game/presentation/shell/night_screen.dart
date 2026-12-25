@@ -52,7 +52,8 @@ class NightScreen extends ConsumerWidget {
 
   final ValueChanged<BoardKeep>? onKeep;
 
-  /// The painted board's: the first `/me/` cannot be read, and reads it now.
+  /// The painted board's: the first `/me/` cannot be read; [onRetry] reads it
+  /// now, for a phone that is [offline] too.
   final bool failing;
   final VoidCallback? onRetry;
 
@@ -110,6 +111,7 @@ class NightScreen extends ConsumerWidget {
         choose: choose,
         onKeep: onKeep,
         offline: offline,
+        onRetry: onRetry,
       );
     }
     return NightBoard(

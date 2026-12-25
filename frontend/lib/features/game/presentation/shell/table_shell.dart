@@ -327,6 +327,7 @@ class _TableShellState extends ConsumerState<TableShell>
           kept: kept,
           onKeep: _keep,
           offline: offline,
+          onRetry: readNow,
         ),
         false,
       ),

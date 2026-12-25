@@ -38,7 +38,7 @@ its line out.
   with it for themselves: `just tap-hold` (a hold on the board is a part there too) and `frontend/tool/board_moment.py`.
 - One board for the evening: `BoardHost`, in `HomeGate` around its change of screens. It owns the ground, the hour and every picture. How a
   screen is laid on it:
-  1. The screen is one `BoardStage(hour:, pictures:, lampOut:, onStill:, child:)`. It builds no `BoardGround` and reads no picture itself.
+  1. The screen is one `BoardStage(hour:, pictures:, onStill:, child:)`. It builds no `BoardGround` and reads no picture itself.
   2. `hour` is the hour it wants; null keeps the one there is. While two stages change over, the arriving one decides.
   3. `pictures` are the ones it needs beside `BoardPictures.stock`; they are read now and kept as long as a stage names them. No bundle: a
      stage builds its own list (`BoardPictures.back`, `art.token(...)`).
@@ -48,12 +48,14 @@ its line out.
      (`frameShown`), or after `HealTiming.firstRetry` without the slow ones.
   5. `child` fills the screen and has no ground of its own. Its places come from `BoardPlaces` or its own on the same `BoardShape`.
   6. A foot of papers is `BoardWithFoot` inside `child`: it tells the layer how high the foot reaches. The ground never moves for it.
-  7. The lamp speaks for a wait or a loss: `lampOut: true` puts it out, and `LampWords` in `child` says it aloud, with "Try again" beside it
-     where a tap can help. Never a second lantern, nothing in the middle. It hangs at `BoardShape.lampOn(screen)`.
+  7. The lamp is part of the hour's light (`BoardHour.pictures`), whatever the line does. A lost line shows one thing: the paper "Try again"
+     left of it, `LampWords` in `child`, which says a wait or a loss aloud too. Give it what hangs there (`taken`): it covers no card and
+     no name. Never a second lantern. The lamp's place, its ring and the paper's room are in `BoardShape`.
   8. `onStill` comes when the light has changed and nothing moves: a movement of the stage's own begins then.
   9. In `TableShell` its stage is `onBoard`, so the change to it is `TableChanges.ontoBoard`.
   10. A test puts a `BoardHost` over it, as `bold_harness.dart` does.
-- A lost picture is asked for again until it comes (`PictureReader`, by `AskedAgain`'s own waits); a lost paper is plain meanwhile. The board comes up without it, and an hour waits for its own two.
+- A lost picture is asked for again until it comes (`PictureReader`, by `AskedAgain`'s own waits);
+  a lost paper is plain meanwhile. The board comes up without it, and an hour waits for its own pictures.
 - A sign is as wide as its name is written, never more than the board planned (`NameFit.widest`): `board_places_test.dart` lays real names.
 - The app loads its papers and draws none: `frontend/tool/board_papers.py` cuts them.
 - No picture may go up to the graphics side inside a movement: `frontend/tool/board_moment.py --check` counts them, by hand, not on GitHub.
