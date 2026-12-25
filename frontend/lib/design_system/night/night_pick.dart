@@ -118,6 +118,10 @@ enum ChooseState {
 
   /// The server has it.
   landed,
+
+  /// Answered, and not stored ([ChooseAnswer.stale]): what the server has
+  /// instead is being read.
+  notStored,
 }
 
 /// What became of a choose, from the server's answer (or its absence).
@@ -125,9 +129,13 @@ enum ChooseAnswer {
   /// `200`: the server has the picks.
   taken,
 
-  /// A `409` (`wrong_stage`, `already_chosen`): the stage has moved on or
-  /// the server already has this phone's choose. Nothing to retry; the
+  /// `409 already_chosen`: the server already has this turn's choose. The
   /// caller fetches `/me/` again.
+  already,
+
+  /// Any other `409` (`wrong_stage`): what it was for has moved on, and the
+  /// server stored nothing. Nothing to retry; the caller fetches `/me/`
+  /// again.
   stale,
 
   /// Any other `4xx`: the server took nothing.
@@ -137,11 +145,13 @@ enum ChooseAnswer {
   /// have arrived.
   notSent;
 
-  /// The answer to a choose that came back with [status].
-  static ChooseAnswer fromStatus(int status) => switch (status) {
-    >= 200 && < 300 => taken,
-    409 => stale,
-    >= 400 && < 500 => refused,
-    _ => notSent,
-  };
+  /// The answer to a choose that came back with [status] and, refused, the
+  /// body's [code].
+  static ChooseAnswer fromStatus(int status, {Object? code}) =>
+      switch (status) {
+        >= 200 && < 300 => taken,
+        409 => code == 'already_chosen' ? already : stale,
+        >= 400 && < 500 => refused,
+        _ => notSent,
+      };
 }

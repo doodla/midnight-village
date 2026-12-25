@@ -13,7 +13,6 @@ import 'package:midnight_village/design_system/faces/held_face.dart';
 import 'package:midnight_village/design_system/primitives/face_down_card.dart';
 import 'package:midnight_village/design_system/primitives/hold_to_reveal.dart';
 import 'package:midnight_village/design_system/primitives/name_tag.dart';
-import 'package:midnight_village/design_system/primitives/notice.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/design_system/teach/learned_store.dart';
 import 'package:midnight_village/features/game/domain/game_me.dart';
@@ -34,12 +33,12 @@ import '../../../helpers/shell_setup.dart';
 import '../../../helpers/truncated_text.dart';
 import '../../../helpers/said.dart';
 
-/// The label on the screen's one primary button.
-String _button(WidgetTester tester) =>
-    tester.widget<PrimaryButton>(find.byType(PrimaryButton).last).label;
+PrimaryButton _plaque(WidgetTester tester) =>
+    tester.widget<PrimaryButton>(find.byType(PrimaryButton).last);
 
-ButtonPhase _phase(WidgetTester tester) =>
-    tester.widget<PrimaryButton>(find.byType(PrimaryButton).last).phase;
+String _button(WidgetTester tester) => _plaque(tester).label;
+
+ButtonPhase _phase(WidgetTester tester) => _plaque(tester).phase;
 
 /// This phone alone is ready at a table of five.
 const _oneReady = '1 of 5 ready';
@@ -307,9 +306,8 @@ void main() {
       await s.close(tester);
     });
 
-    testWidgets('Ready shows "Ready ✓" on the tap and sends the stage', (
-      tester,
-    ) async {
+    testWidgets('Ready goes down on the tap and sends the stage; "Ready ✓" '
+        'once the server has it', (tester) async {
       final s = await ShellSetup.pump(
         tester,
         recordedMe('me_look_stage'),
@@ -328,9 +326,11 @@ void main() {
       await pressLikeAFinger(tester, find.byType(PrimaryButton).last);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 10));
-      // Before any answer: a check and the count, one line.
-      expect(_button(tester), _oneReady);
-      expect(_phase(tester), ButtonPhase.done);
+      // Before any answer: held down, not ready, this phone still waited for.
+      expect(_plaque(tester).tap, ButtonTap.sending);
+      expect(_phase(tester), ButtonPhase.ready);
+      expect(find.text(_oneReady), findsNothing);
+      expect(_waitsOn(tester), ['Ana', 'Ben', 'Cleo', 'Dev', 'Esme']);
       expect(s.lastBody('/ready/'), {
         'stage': recordedMe('me_look_stage')['stage'],
         'ready': true,
@@ -339,9 +339,9 @@ void main() {
       replies.releaseAll();
       await s.settle(tester);
       expect(_button(tester), _oneReady);
-      // This phone's own Ready takes its tag away at once, the others' stay;
-      // then the server's pending, read with this
-      // phone's flag from one /me/ (the event, arriving before that is
+      // A check and the count, one line: the answer takes this phone's own
+      // tag away, the others' stay; then the server's pending, read with
+      // this phone's flag from one /me/ (the event, arriving before that is
       // confirmed, fetches it): still one, never two.
       expect(_waitsOn(tester), ['Ben', 'Cleo', 'Dev', 'Esme']);
       expect(find.text(_oneReady), findsOneWidget);
@@ -439,7 +439,7 @@ void main() {
       await s.close(tester);
     });
 
-    testWidgets('a Ready that got no answer: "Not sent." and Try again, '
+    testWidgets('a Ready that got no answer: "Try again" on the button, '
         'which sends the same again at once and reads /me/ beside it', (
       tester,
     ) async {
@@ -455,8 +455,9 @@ void main() {
       await tester.pump();
       await pressLikeAFinger(tester, find.byType(PrimaryButton).last);
       await s.settle(tester);
-      expect(said(BannerCopy.notSent), findsOneWidget);
-      expect(_phase(tester), ButtonPhase.done, reason: 'still shown');
+      expect(_plaque(tester).tap, ButtonTap.lost);
+      expect(find.text(BannerCopy.tryAgain), findsOneWidget);
+      expect(_phase(tester), ButtonPhase.ready, reason: 'not done');
 
       final body = s.lastBody('/ready/');
       final replies = s.http.hold(
@@ -470,12 +471,13 @@ void main() {
       await tester.pump();
       expect(s.posts('/ready/'), sent + 1);
       expect(s.lastBody('/ready/'), body);
-      expect(said(BannerCopy.notSent), findsNothing);
+      expect(_plaque(tester).tap, ButtonTap.sendingAgain);
       replies.releaseAll();
       await s.settle(tester);
       expect(s.meFetches, greaterThan(fetched));
       expect(s.posts('/ready/'), sent + 1);
-      expect(said(BannerCopy.notSent), findsNothing);
+      expect(find.text(BannerCopy.tryAgain), findsNothing);
+      expect(_button(tester), _oneReady);
       await s.close(tester);
     });
   });
@@ -552,8 +554,8 @@ void main() {
       });
     }
 
-    testWidgets('Choose: "Chosen" at once, one choose with the stage, and '
-        'its answer is the whole of it', (tester) async {
+    testWidgets('Choose: down on the tap, "Chosen" with the answer; one choose '
+        'with the stage, and its answer is the whole of it', (tester) async {
       final me = recordedMe('me_choose_prompt_seer');
       final s = await ShellSetup.pump(tester, me, learned: Cue.values.toSet());
       await s.settle(tester);
@@ -562,9 +564,15 @@ void main() {
       await tester.pump();
       expect(_button(tester), 'See Cleo');
       final fetched = s.meFetches;
+      final replies = s.http.hold(
+        method: 'POST',
+        path: '/onuw/games/${s.gameId}/action/',
+      );
       await pressLikeAFinger(tester, find.byType(PrimaryButton).last);
       await tester.pump();
-      expect(_button(tester), NightCopy.chosen);
+      expect(_button(tester), 'See Cleo');
+      expect(_plaque(tester).tap, ButtonTap.sending);
+      replies.releaseAll();
       await s.settle(tester);
       expect(s.posts('/action/'), 1);
       final body = s.lastBody('/action/') as Map;
@@ -609,8 +617,9 @@ void main() {
       await tester.pump();
       await pressLikeAFinger(tester, find.byType(PrimaryButton).last);
       await s.settle(tester);
-      expect(said(BannerCopy.notSent), findsOneWidget);
-      expect(_button(tester), NightCopy.chosen);
+      expect(_plaque(tester).tap, ButtonTap.lost);
+      expect(find.text(BannerCopy.tryAgain), findsOneWidget);
+      expect(find.text(NightCopy.chosen), findsNothing);
       final first = s.lastBody('/action/');
 
       final replies = s.http.hold(
@@ -627,12 +636,13 @@ void main() {
       await s.settle(tester);
       expect(s.posts('/action/'), sent + 1);
       expect(s.lastBody('/action/'), first);
-      expect(said(BannerCopy.notSent), findsNothing);
+      expect(find.text(BannerCopy.tryAgain), findsNothing);
+      expect(_button(tester), NightCopy.chosen);
       await s.close(tester);
     });
 
-    testWidgets('a choose that landed by itself after "Not sent.": the notice '
-        'goes, nobody tapping, and the result opens', (tester) async {
+    testWidgets('a choose that landed by itself after "Try again": "Chosen", '
+        'nobody tapping, and the result opens', (tester) async {
       final s = await ShellSetup.pump(
         tester,
         recordedMe('me_choose_prompt_seer'),
@@ -644,33 +654,41 @@ void main() {
       await tester.pump();
       await pressLikeAFinger(tester, find.byType(PrimaryButton).last);
       await s.settle(tester);
-      expect(said(BannerCopy.notSent), findsOneWidget);
+      expect(find.text(BannerCopy.tryAgain), findsOneWidget);
 
       s.answerPost('/action/', 'game/choose_submitted_seer');
       await tester.pump(testHealTiming.maxRetry * 2);
       await s.settle(tester);
 
-      expect(said(BannerCopy.notSent), findsNothing);
       expect(find.text(BannerCopy.tryAgain), findsNothing);
       expect(_button(tester), NightCopy.chosen);
       expect(find.byType(HeldFace), findsOneWidget);
       await s.close(tester);
     });
 
-    /// The board says what [LiveGame.tapOf] says of the choose.
-    void agrees(WidgetTester tester, ShellSetup s, TapState at) {
+    /// The board says what [LiveGame.tapOf] says of the choose. On its way
+    /// after it was lost, the button still says "Try again": up when it goes
+    /// by itself, down when the player pressed it ([tried]).
+    void agrees(
+      WidgetTester tester,
+      ShellSetup s,
+      TapState at, {
+      bool tried = false,
+    }) {
       final game = ProviderScope.containerOf(
         tester.element(find.byType(NightScreen)),
       ).read(liveGameProvider(s.gameId)).requireValue;
       expect(game.tapOf(OutboxLane.choose), at);
       expect(
         _button(tester),
-        at == TapState.none ? 'See Cleo' : NightCopy.chosen,
+        at == TapState.landed ? NightCopy.chosen : 'See Cleo',
       );
-      expect(
-        said(BannerCopy.notSent),
-        at == TapState.lost ? findsOneWidget : findsNothing,
-      );
+      expect(_plaque(tester).tap, switch (at) {
+        TapState.none || TapState.landed => ButtonTap.rest,
+        TapState.lost => ButtonTap.lost,
+        TapState.sending => tried ? ButtonTap.sendingAgain : ButtonTap.lost,
+        TapState.notStored => ButtonTap.sending,
+      });
     }
 
     final ways = <String, Future<void> Function(WidgetTester, ShellSetup)>{
@@ -688,7 +706,7 @@ void main() {
       },
       'the line back, then the "Try again" of the frame before':
           (tester, s) async {
-            final press = tester.widget<Notice>(find.byType(Notice)).onAction!;
+            final press = _plaque(tester).onPressed!;
             s.socket(connected: false);
             await tester.pump();
             s.socket(connected: true);
@@ -729,6 +747,7 @@ void main() {
             tester,
             s,
             way == 'by itself' ? TapState.lost : TapState.sending,
+            tried: way.contains('"Try again"'),
           );
 
           copies.releaseAll();
@@ -798,8 +817,6 @@ void main() {
       await pressLikeAFinger(tester, _seat(other.name));
       await tester.pump();
       await pressLikeAFinger(tester, find.byType(PrimaryButton).last);
-      await tester.pump();
-      expect(_button(tester), NightCopy.chosen);
       await s.settle(tester);
       // Her follow-up turn: armed, nothing picked.
       expect(_button(tester), NightCopy.chooseNone);

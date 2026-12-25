@@ -3,9 +3,8 @@ import 'package:midnight_village/features/game/domain/server_clock.dart';
 
 // The phone's idea of the server's clock only ever moves forward: each answer
 // says the server's clock had reached at least some moment, and the highest
-// such floor wins. The owner's recording (28 November 2026) showed the talk's
-// clock jump back 2 to 3 seconds every few seconds: each `/me/` answer carried
-// the live host's held `Date` and set the clock back to it.
+// such floor wins. An answer whose stamp is old (the live host holds `Date` for
+// seconds) must never set the clock back to it.
 
 void main() {
   final start = DateTime.utc(2026, 11, 28, 9, 21, 31);
@@ -57,11 +56,24 @@ void main() {
     expect(clock.now(), start.add(const Duration(milliseconds: 150)));
   });
 
-  test("with no Date ever read the phone's own clock is one more floor", () {
-    clock.heard(start.subtract(const Duration(minutes: 3)));
+  test("only an answer with no readable time makes the phone's own clock one "
+      'more floor', () {
+    final opened = start.subtract(const Duration(minutes: 3));
+    clock.heard(opened);
+    expect(clock.now(), opened);
+    expect(clock.heard(null, stamp: true), isTrue);
     expect(clock.now(), start);
     clock.heard(start.add(const Duration(seconds: 2)));
     expect(clock.now(), start.add(const Duration(seconds: 2)));
+  });
+
+  test('the first answer tells the clocks to read again, moved or not; the '
+      'same answer again does not', () {
+    clock.heard(phone);
+    expect(clock.answered, isFalse);
+    expect(clock.heard(phone, stamp: true), isTrue);
+    expect(clock.answered, isTrue);
+    expect(clock.heard(phone, stamp: true), isFalse);
   });
 
   test("a phone whose own clock is minutes off reads the server's", () {
@@ -92,6 +104,7 @@ void main() {
   test("a phone's clock set forward with no Date ever read moves its own "
       'floor too', () {
     clock.heard(start.subtract(const Duration(minutes: 3)));
+    clock.heard(null, stamp: true);
     setPhone(20);
     pass(1000);
     expect(clock.now(), start.add(const Duration(seconds: 1)));

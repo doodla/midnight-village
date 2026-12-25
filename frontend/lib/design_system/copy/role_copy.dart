@@ -1,20 +1,29 @@
 part of 'copy.dart';
 
-/// The role text (single source for the 04 face, 03b and the role name on
-/// faces): a tag; rows of a small label and short lines (at most two, one
-/// per case: "Night", the Hunter's "Vote", "Wins"); then the shared line,
-/// set apart as a rule of the game (owner, 24 November 2026: "different
-/// formatting so it's easier to parse").
+/// The role text (single source for the 04 face, "You" at night and 03b): a
+/// tag, then what the role does tonight, how it wins, and what is true of its
+/// card by morning. Whole sentences: the 8 words a sentence hold for every
+/// line but these (operator, 24 December 2026). A line that names a role which
+/// may not be in the game says so in itself ([RoleLine]).
 abstract final class RoleCopy {
-  static const nightLabel = DeckCopy.night;
-  static const voteLabel = DeckCopy.vote;
-  static const winsLabel = Words._('Wins');
-  static const shared = Words._('You are your last card.');
-  static const villageWins = Words._('A Werewolf dies.');
-  static const villageNoWerewolf = Words._('No Werewolf player: nobody dies.');
+  // The headings, one over each step of the card.
+  static const tonight = Words._('Tonight');
 
-  // Tags. Never a role's own name (owner, 24 November 2026: "a double
-  // label"): the Werewolf team's is "Werewolf team" (`RoleCopy.werewolfTeam`).
+  /// [tonight] where no night is being played (03b).
+  static const atNight = Words._('At night');
+  static const vote = Words._('If the vote kills you');
+
+  /// Over a win that is a condition ("A Werewolf dies."), and over one that
+  /// says as whom or when ("As your new card wins.").
+  static const winsIf = Words._('You win if');
+  static const wins = Words._('You win');
+  static const morning = Words._('By morning');
+
+  /// On a small card that is any player's.
+  static const player = Words._('Player');
+
+  // Tags. Never a role's own name again (owner's rule, 24 November 2026):
+  // the Werewolf team's is [werewolfTeam].
   static const village = Words._('Village');
   static const alone = Words._('Alone');
   static const copies = Words._('Copies');
@@ -23,28 +32,136 @@ abstract final class RoleCopy {
   /// the name twice.
   static const werewolfTeam = Template('{role} team');
 
-  static const werewolfNight = Words._('See the other Werewolves.');
-  static const werewolfAlone = Words._('Alone: you may see 1 center card.');
-  static const werewolfWins = Words._('No Werewolf and no Tanner dies.');
-  static const minionNight = Words._('See the Werewolves.');
-  static const minionUnseen = Words._("They don't see you.");
-  static const minionWins = Words._('With the Werewolves, even if you die.');
-  static const minionNoWerewolf = Words._(
-    "No Werewolf player: another dies. The Tanner doesn't count.",
+  static const werewolfNight = Words._(
+    'See who the other Werewolves are. Alone? '
+    'You may look at 1 of the 3 cards in the center.',
   );
-  static const masonNight = Words._('See the other Mason.');
-  static const seerNight = Words._("See 1 player's card or 2 center cards.");
-  static const robberNight = Words._('Swap with a player. See your new card.');
+  static const minionNight = Words._(
+    "See who the Werewolves are. They don't see you.",
+  );
+  static const masonNight = Words._(
+    'See who the other Masons are. None? '
+    "The other card went to the center. You don't look.",
+  );
+  static const seerNight = Words._(
+    "You may look at 1 player's card, or 2 of the 3 cards in the center.",
+  );
+  static const robberNight = Words._(
+    'You may swap cards with a player. Then you see your new card.',
+  );
   static const troublemakerNight = Words._(
-    "Swap 2 other players' cards. Don't look.",
+    "You may swap the cards of 2 other players. You don't see them.",
   );
-  static const drunkNight = Words._("Swap with a center card. Don't look.");
-  static const insomniacNight = Words._('At dawn, see your own card.');
-  static const hunterVote = Words._('Your pick dies with you.');
-  static const sleep = Words._('Sleep.');
-  static const tannerWins = Words._('You die.');
+  static const drunkNight = Words._(
+    'Swap your card with 1 of the 3 cards in the center. '
+    "You don't see your new card.",
+  );
+  static const insomniacNight = Words._(
+    'You wake last and look at your own card. Has it been swapped?',
+  );
   static const doppelgangerNight = Words._(
-    "Copy a player's role. Act as that role.",
+    "Look at 1 player's card. "
+    'You become that role and do tonight what it does.',
   );
-  static const doppelgangerWins = Words._('As the role you copy.');
+
+  /// The same on the sheet, where no night is being played.
+  static const doppelgangerAtNight = Words._(
+    "Look at 1 player's card. You become that role and do what it does.",
+  );
+  static const sleep = Words._('You sleep.');
+  static const seeNothing = Words._('You see nothing.');
+
+  // Tonight, once the server has said who the partners are: they stand beside
+  // the words, so the words say only what they are.
+  static const otherWerewolves = Words._('The other Werewolves.');
+  static const otherWerewolf = Words._('The other Werewolf.');
+  static const otherMasons = Words._('The other Masons.');
+  static const otherMason = Words._('The other Mason.');
+  static const minionUnseen = Words._("They don't see you.");
+
+  static const hunterVote = Words._('The player you voted for dies too.');
+
+  static const villageWins = Words._(
+    'A Werewolf dies. Or nobody dies, if no player is a Werewolf.',
+  );
+  static const werewolfWins = RoleLine(
+    'No Werewolf dies[tanner:, and no Tanner dies].',
+  );
+  static const minionWins = RoleLine(
+    'If a player is a Werewolf: when no Werewolf[tanner: and no Tanner] dies. '
+    "Your own death doesn't matter.",
+  );
+  static const minionNoWerewolf = RoleLine(
+    'If no player is a Werewolf: when someone else dies.'
+    "[tanner: The Tanner doesn't count.]",
+  );
+  static const robberWins = RoleLine(
+    'As the card you end with wins. '
+    'It may be Village[tanner:, Werewolf or Tanner| or Werewolf].',
+  );
+  static const drunkWins = RoleLine(
+    'As your new card wins. '
+    'It may be Village[tanner:, Werewolf or Tanner| or Werewolf].',
+  );
+  // With neither a Werewolf nor a Minion in the set.
+  static const robberWinsNoWerewolf = RoleLine(
+    'As the card you end with wins.[tanner: It may be Village or Tanner.]',
+  );
+  static const drunkWinsNoWerewolf = RoleLine(
+    'As your new card wins.[tanner: It may be Village or Tanner.]',
+  );
+  static const doppelgangerWins = Words._(
+    'As that role wins. Your phone shows you its card, with all it does.',
+  );
+  static const tannerWins = Words._(
+    'You die. So get the others to vote for you.',
+  );
+
+  static const maySwap = Words._(
+    'Someone may swap your card. '
+    'Then you are your new card, and win as it does. Nobody tells you.',
+  );
+  static const doppelgangerMorning = RoleLine(
+    'Someone may swap your card. '
+    'Then you are your new card, and win as it does. '
+    'Nobody tells you[insomniac:, unless you copied the Insomniac].',
+  );
+  static const robberMorning = Words._(
+    'You are the card you took, if you took one. '
+    'Someone may swap your card. Then you are that new card. '
+    'Nobody tells you.',
+  );
+  static const drunkMorning = Words._(
+    'You are the card from the center, not the Drunk. '
+    'Nobody swaps it after you. Nobody tells you which card it is.',
+  );
+
+  // The same mornings in a set where no other card can swap this one.
+  static const nobodySwaps = Words._('No other player can swap your card.');
+  static const robberMorningUnswapped = Words._(
+    'You are the card you took, if you took one. '
+    'No other player can swap your card.',
+  );
+  static const copiedDrunkMorningUnswapped = Words._(
+    'You are the card from the center, not the Drunk. '
+    'No other player can swap your card. Nobody tells you which card it is.',
+  );
+
+  static const insomniacMorning = Words._(
+    "You win as the card you saw. It won't change again.",
+  );
+
+  // By morning, on the card a Doppelganger has become, where the dealt role's
+  // words are not true of her (rules check, 24 December 2026): a copied Drunk
+  // swaps before the others do, and a copied Insomniac may see her own card.
+  static const copiedDrunkMorning = Words._(
+    'You are the card from the center, not the Drunk. '
+    'Someone may swap your card. Then you are that new card. '
+    'Nobody tells you.',
+  );
+  static const copiedInsomniacMorning = Words._(
+    'You win as the card you saw. '
+    'If it is still your own, you win as the Insomniac. '
+    "It won't change again.",
+  );
 }

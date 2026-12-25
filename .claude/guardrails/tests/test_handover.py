@@ -280,6 +280,7 @@ class TheFile(unittest.TestCase):
             ],
         )
         self.assertTrue(text.startswith("**READY**"))
+        self.assertIn("`/x/<state>-<width>x<height>.png`", text)
         self.assertLess(text.index("/x/sheet-1.png"), text.index("## Ready"))
 
     def test_a_failed_step_is_not_ready_and_its_first_failure_is_named(self):

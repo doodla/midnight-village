@@ -5,6 +5,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../../core/api/api_exception.dart';
 import '../../../core/healing/healing.dart';
+import '../../../core/healing/read_on_return.dart';
 import '../../../core/host/host_change.dart';
 import '../../../core/logging/app_logger.dart';
 import '../../../core/requests/player_request.dart';
@@ -217,7 +218,7 @@ class LobbyNotifier extends _$LobbyNotifier
     if (seed != null) return _first(seed.lobby);
 
     // Fetch initial lobby state
-    final read = await service.fetchLobby(code);
+    final read = await readOnReturn(ref, () => service.fetchLobby(code));
     if (!ref.mounted) return read;
     final lobbyState = _first(read);
     _askWhereIfMoved(_base ?? lobbyState);

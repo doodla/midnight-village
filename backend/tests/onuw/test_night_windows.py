@@ -498,7 +498,8 @@ class TestMinimumWindowLength:
             self.ROLES, night_min_window_seconds=8, night_wave_seconds=30
         )
         night.start()
-        assert night.timer_delays(2) == [30]  # the maximum, set when it opened
+        # The latest close, set when it opened: the maximum and the extra night time.
+        assert night.timer_delays(2) == [40]
 
         night.post("wolf", "see_team")
         night.post("seer", "skip")
@@ -542,7 +543,8 @@ class TestMinimumWindowLength:
             night.choose(name)
 
         assert night.refresh().phase == Phase.NIGHT
-        assert night.timer_delays(2) == [30]  # nothing earlier was scheduled
+        # Nothing earlier was scheduled than the maximum and the extra night time.
+        assert night.timer_delays(2) == [40]
 
         night.fire_timer(2)
 
@@ -1085,7 +1087,8 @@ class TestFixedDoppelgangerWindow:
         night.start()
         night.fire_timer(1)
 
-        assert night.timer_delays(2) == [30]  # night_wave_seconds, not the fixed length
+        # night_wave_seconds and the extra night time, not the fixed length
+        assert night.timer_delays(2) == [40]
 
     def test_zero_turns_the_fixed_length_off(self, make_night) -> None:
         # 0: window 1 closes like window 2, as soon as every phone with a choice
@@ -1248,7 +1251,7 @@ class TestBadStoredTimerValues:
         assert night.timer_delays(1) == [10]  # default fixed length
         night.host_close_window()
         assert night.refresh().current_wave == 2
-        assert night.timer_delays(2) == [30]  # default maximum
+        assert night.timer_delays(2) == [40]  # default maximum and extra time
         night.host_close_window()
 
         assert night.refresh().phase == Phase.DISCUSSION

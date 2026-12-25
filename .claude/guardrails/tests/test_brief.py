@@ -3,9 +3,13 @@
 Run with: uv run --no-project python -m unittest discover -s .claude/guardrails/tests
 """
 
+import contextlib
+import io
 import re
+import subprocess
 import sys
 import unittest
+import unittest.mock
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[3]
@@ -160,6 +164,24 @@ class FromTheSources(unittest.TestCase):
         sections = self.tool.spec_sections((REPO / self.tool.SPEC).read_text())
         for number in ("01", "02", "03", "04", "05", "06", "07", "08", "09", "10"):
             self.assertIn(number, sections, f"no per-screen section for {number}")
+
+
+class WhoElse(unittest.TestCase):
+    def test_a_server_that_never_answers_does_not_hold_the_brief(self):
+        tool, real = load(), subprocess.run
+
+        def run(command, **how):
+            if "fetch" in command:
+                raise subprocess.TimeoutExpired(command, how["timeout"])
+            return real(command, **how)
+
+        said = io.StringIO()
+        with (
+            unittest.mock.patch.object(tool.subprocess, "run", run),
+            contextlib.redirect_stderr(said),
+        ):
+            self.assertEqual(tool.others_in(set()), {})
+        self.assertIn("GitHub did not answer", said.getvalue())
 
 
 class TheScreensBrief(unittest.TestCase):

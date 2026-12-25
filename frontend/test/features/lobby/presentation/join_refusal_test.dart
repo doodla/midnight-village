@@ -44,7 +44,6 @@ State _view(WidgetTester tester) => tester.state(find.byType(JoinView));
 const _refusals = [
   ('join_not_found', 404, BannerCopy.lobbyNotFound),
   ('join_full', 400, BannerCopy.lobbyFull),
-  ('join_closed', 400, BannerCopy.lobbyClosed),
   ('join_already_at_table', 409, BannerCopy.alreadyInLobby),
 ];
 

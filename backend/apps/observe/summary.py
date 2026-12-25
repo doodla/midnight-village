@@ -24,6 +24,9 @@ and one of the play before its tab was hidden. This keeps only:
   (5xx); ``lost_taps``: per kind of tap (``vocabulary.LOST_TAPS``), how many were
   ``lost`` and how many ``landed`` later by themselves (one lost in the summary before
   may land in this one). Never what was picked.
+* ``errors``: per screen, how often the app broke there, by ``<where> <what>``
+  (``vocabulary.ERROR_WHERE``, ``ERROR_WHAT``). Never the error's text. A summary of
+  errors alone is kept: an app that breaks as it opens is tapped by nobody.
 
 ``clean`` returns ``(summary, device)``, or None when what came is not a summary.
 """
@@ -136,6 +139,13 @@ def _tally(names: tuple[str, ...]) -> Any:
     return entry
 
 
+def _errors(value: Any) -> dict[str, int]:
+    """One screen's errors: a kind and how often, at most ``MOST_FAILED``."""
+    return _map(
+        value, vocabulary.error, lambda v: min(_count(v) or 0, MOST_FAILED) or None
+    )
+
+
 def _frames(value: Any) -> dict[str, Any] | None:
     if not isinstance(value, dict):
         return None
@@ -234,11 +244,13 @@ def clean(raw: Any) -> tuple[dict[str, Any], str] | None:
         summary["failed"] = failed
     if lost := _map(raw.get("lost_taps"), vocabulary.lost_tap, _tally(LOST_COUNTS)):
         summary["lost_taps"] = lost
+    if errors := _map(raw.get("errors"), vocabulary.screen, _errors):
+        summary["errors"] = errors
     if stalls := _stalls(raw.get("stalls")):
         summary["stalls"] = stalls
     if raw.get("restart") in RESTARTS:
         summary["restart"] = raw["restart"]
-    if not summary["taps"] and not summary["requests"]:
+    if not (summary["taps"] or summary["requests"] or errors):
         return None
     agent = env.get("agent")
     return summary, device(agent if isinstance(agent, str) else "")

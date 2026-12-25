@@ -99,8 +99,8 @@ SERVER: tuple[Break, ...] = (
         edits=(
             Edit(
                 ".github/workflows/backend-tests.yml",
-                "    needs: [backend, privacy-wide]\n",
-                "    needs: [backend]\n",
+                "    needs: [proof, backend, privacy-wide]\n",
+                "    needs: [proof, backend]\n",
                 within="  backend-checks:",
             ),
         ),

@@ -93,11 +93,19 @@ class SheetClose extends StatelessWidget {
 class SheetScaffold extends StatelessWidget {
   const SheetScaffold({
     super.key,
-    required this.child,
+    required Widget this.child,
     this.actions = const [],
-  });
+  }) : builder = null;
 
-  final Widget child;
+  /// A sheet whose body is laid out for the height it has over [actions].
+  const SheetScaffold.sized({
+    super.key,
+    required Widget Function(double room) this.builder,
+    this.actions = const [],
+  }) : child = null;
+
+  final Widget? child;
+  final Widget Function(double room)? builder;
 
   /// Buttons along the bottom; each takes its own width unless wrapped in
   /// [Expanded].
@@ -148,7 +156,14 @@ class SheetScaffold extends StatelessWidget {
             children: [
               // A sheet taller than the screen (large text, a small phone)
               // scrolls its body; the actions stay in reach.
-              Flexible(child: SingleChildScrollView(child: child)),
+              Flexible(
+                child: builder == null
+                    ? SingleChildScrollView(child: child)
+                    : LayoutBuilder(
+                        builder: (context, box) =>
+                            FadingScroll(child: builder!(box.maxHeight)),
+                      ),
+              ),
               if (actions.isNotEmpty) ...[
                 const SizedBox(height: Space.lg),
                 Row(spacing: Space.smPlus, children: actions),

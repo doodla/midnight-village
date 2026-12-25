@@ -259,7 +259,7 @@ class Table:
         """The way the app sends it: a request to a stage-scoped endpoint of a game
         names the stage the game is in NOW (read from
         ``/me/``'s own function), unless the scenario names one (a stale token), and
-        a ``choose`` answers the caller's prompt as it is now (``chosen``), unless
+        a ``choose`` or ``pick`` answers the caller's prompt as it is now (``chosen``), unless
         the scenario names a count (a resend)."""
         if not game_id or not path.endswith(self.STAGE_ENDPOINTS):
             return body
@@ -271,7 +271,7 @@ class Table:
         staged = dict(body or {})
         if "stage" not in staged:
             staged["stage"] = stage_token(game)
-        if staged.get("action_type") == "choose" and "chosen" not in staged:
+        if staged.get("action_type") in ("choose", "pick") and "chosen" not in staged:
             # The prompt the phone answers: its own count in the open window.
             pr = (
                 PlayerRole.objects.filter(
@@ -635,7 +635,12 @@ def recording(capture_on_commit: Callable[..., Any]) -> Generator[Recording]:
         )
     clock = Clock(START)
     with (
-        override_settings(CHANNEL_LAYERS=RECORDING_LAYER),
+        # A phone grows quiet by the database's clock, which nothing here stops: on a
+        # slow machine a seat would be gone in one run and not in the next. Half an
+        # hour: longer than any run; a test that wants one gone ages its row by more.
+        override_settings(
+            CHANNEL_LAYERS=RECORDING_LAYER, ONUW_PRESENCE_STALE_SECONDS=1800
+        ),
         patch("django.utils.timezone.now", new=clock),
         patch("apps.core.models.generate_lobby_code", side_effect=iter(LOBBY_CODES)),
         patch("apps.core.timers._arm"),

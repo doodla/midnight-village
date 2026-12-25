@@ -336,7 +336,8 @@ def _night_ready_to_close(
     window length still applies). A phone with a choice still inside its grace
     period holds the window open; so does a table where every phone is away (gone,
     or dropped and still inside its grace period): nobody is there to be told, so
-    only a phone coming back, the window's own deadline or the host closes it.
+    only a phone coming back, the window's end (``basics.stage_ends_at``) or the host
+    closes it.
 
     ``ignore_recent_drops`` is for rebuilding timers after a restart, where
     every player has just been stamped disconnected only because no socket

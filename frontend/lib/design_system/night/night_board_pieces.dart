@@ -9,6 +9,12 @@ mixin _NightBoardPieces on ConsumerState<NightBoard> {
   // What this half uses of the other, defined in [_NightBoardState].
   abstract List<NightPick> _picks;
   bool get _opened;
+  bool get _peeked;
+  bool get _asksToLook;
+  int get _lifts;
+  void _looks();
+  bool _slowTap();
+  void _shows(bool shown);
   GlobalKey get _clock;
   void _putAway();
   void _tap(NightPick pick);
@@ -18,13 +24,13 @@ mixin _NightBoardPieces on ConsumerState<NightBoard> {
   /// takes the first touch (and Back) and puts it away. The board keeps its
   /// place in the tree either way, so opening rebuilds nothing of it.
   Widget _withResult(Widget board) => BackHandler(
-    open: _opened,
+    open: _opened || _peeked,
     onBack: _putAway,
     child: Stack(
       fit: StackFit.expand,
       children: [
         board,
-        if (_opened)
+        if (_opened || _peeked)
           Positioned.fill(
             child: UntilTouched(
               child: Semantics(
@@ -34,7 +40,10 @@ mixin _NightBoardPieces on ConsumerState<NightBoard> {
                 child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
                   excludeFromSemantics: true,
-                  onTapDown: (_) => _putAway(),
+                  // Looked at on a tap, a finger resting on it keeps it.
+                  onTapDown: (_) {
+                    if (_opened) _putAway();
+                  },
                 ),
               ),
             ),
@@ -303,13 +312,15 @@ mixin _NightBoardPieces on ConsumerState<NightBoard> {
     final hold = TeachingHold(
       target: NightCopy.you,
       face: widget.face,
-      clearOf: widget.became || widget.face.pages.first.told != null
-          ? _clock
-          : null,
-      open: _opened,
-      onRevealChanged: (shown) {
-        if (!shown) _putAway();
-      },
+      // Under the clock and in one place, whoever looks: the talk draws it
+      // there too, under its own.
+      clearOf: _clock,
+      open: _opened || _peeked,
+      asked: _peeked,
+      onSlowTap: _slowTap,
+      onRevealed: _looks,
+      faceKey: widget.link?.face,
+      onRevealChanged: _shows,
       // The place presses under a finger on it; on the card, the card alone.
       cover: (teaching) => Pressable(
         builder: (context, press, child) => GestureDetector(
@@ -339,6 +350,8 @@ mixin _NightBoardPieces on ConsumerState<NightBoard> {
                 owner: seat.token,
                 selected: _picks.contains(const SelfPick()),
                 teaching: teaching,
+                asks: _asksToLook,
+                lifts: _lifts,
                 onTap: pick,
               ),
             ),

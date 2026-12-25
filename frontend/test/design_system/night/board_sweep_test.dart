@@ -260,7 +260,9 @@ void main() {
         await _pump(tester, BoardPage(viewer: viewer, textScale: scale));
         final fit = _titleFit(
           tester,
-          viewer.prompt.kind.title,
+          viewer == Viewer.windowOneSleeper
+              ? NightCopy.nightFalls
+              : viewer.prompt.kind.title,
           noOrphan: scale == 1,
         );
         drawn.add('${viewer.name} ${fit.size.toStringAsFixed(1)}');

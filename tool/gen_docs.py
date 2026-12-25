@@ -14,8 +14,7 @@ So each such fact lives in a block the tool writes:
     <!-- end generated -->
 
 NAME is one of BLOCKS: the commands of a CLAUDE.md (each recipe's own comment in its
-justfile, and the steps of a recipe that is only steps), the design system's files
-(one line per folder), the screens and the sizes
+justfile, and the steps of a recipe that is only steps), the screens and the sizes
 they are judged at (from the app and the tests), GitHub's required checks (from the
 workflows and the ruleset, tool/github_checks.py) and the agents (their front matter).
 
@@ -27,7 +26,6 @@ import json
 import re
 import subprocess
 import sys
-import textwrap
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -44,7 +42,6 @@ DOCUMENTS = [
     "backend/CLAUDE.md",
     "frontend/CLAUDE.md",
     "docs/claude-architecture.md",
-    "frontend/lib/design_system/README.md",
 ]
 # The recipes each CLAUDE.md names, in its order: (justfile they are described from, names).
 COMMANDS = {
@@ -115,6 +112,8 @@ def comment(justfile: str, name: str) -> str:
         if re.match(rf"^@?{re.escape(name)}(?:\s[^:]*)?:(?!=)", line)
     )
     block = []
+    while lines[at - 1].startswith("["):  # `[no-cd]` and its like
+        at -= 1
     while at > 0 and lines[at - 1].startswith("#"):
         at -= 1
         block.insert(0, lines[at].lstrip("#").strip())
@@ -242,63 +241,7 @@ def agents() -> str:
     return "\n".join(rows) + "\n"
 
 
-KIT = "frontend/lib/design_system"
-# tool/doc_lines.py's longest line.
-LONG = 200
-# The kit's folders a screen builds from, in the order the map lists them.
-KIT_FOLDERS = ["primitives", "faces", "night", "teach", "feel", "layout", "skin"]
-DECLARATION = re.compile(
-    r"^(?:(?:abstract|base|final|sealed|interface|mixin)\s+)*"
-    r"(?:class|enum|mixin|typedef|extension(?:\s+type)?)\s+([A-Z]\w*)"
-    r"|^(?:[A-Z][\w<>?, ]*|void)\s+([a-z]\w*)(?:<[^>(]*>)?\(",
-    re.M,
-)
-
-
-def dart_declarations(source: str) -> list[tuple[str, str]]:
-    """(name, its doc comment as one line) for each public top-level declaration."""
-    lines = source.splitlines()
-    found = []
-    for at, line in enumerate(lines):
-        m = DECLARATION.match(line)
-        if not m:
-            continue
-        doc, up = [], at - 1
-        while up >= 0 and lines[up].startswith("@"):
-            up -= 1
-        while up >= 0 and lines[up].startswith("///"):
-            doc.insert(0, lines[up][3:].strip())
-            up -= 1
-        ends = [i for i, said in enumerate(doc) if not said or said.startswith("- ")]
-        doc = doc[: ends[0]] if ends else doc
-        said = re.sub(r"\[([\w.]+)\]", r"`\1`", " ".join(doc))
-        found.append((m[1] or m[2], said))
-    return found
-
-
-def kit_parts() -> str:
-    """One line per folder of the kit: the files that declare a public part. What a
-    part does is its own doc comment; this only says where to look."""
-    rows = []
-    for folder in KIT_FOLDERS:
-        files = [
-            str(path.relative_to(ROOT / KIT / folder).with_suffix(""))
-            for path in sorted((ROOT / KIT / folder).rglob("*.dart"))
-            if not path.name.endswith(".g.dart") and dart_declarations(path.read_text())
-        ]
-        if files:
-            rows += textwrap.wrap(
-                f"- `{folder}/`: " + ", ".join(f"`{f}`" for f in files),
-                LONG,
-                subsequent_indent="  ",
-                break_long_words=False,
-                break_on_hyphens=False,
-            )
-    return "\n".join(rows) + "\n"
-
-
 BLOCKS = {
-    "kit parts": kit_parts,
     "commands root": lambda: commands("root"),
     "commands backend": lambda: commands("backend"),
     "commands frontend": lambda: commands("frontend"),

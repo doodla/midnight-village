@@ -164,6 +164,14 @@ List<RenderPressLayer> _pressed(WidgetTester tester) {
   return out;
 }
 
+/// Down for its answer, whoever touches what (`Pressable.held`): no finger's
+/// press.
+bool _held(RenderPressLayer press) =>
+    (press.debugCreator! as DebugCreator).element
+        .findAncestorWidgetOfExactType<Pressable>()
+        ?.held ??
+    false;
+
 bool _inside(RenderObject r, RenderObject? of) {
   for (RenderObject? p = r; p != null; p = p.parent) {
     if (identical(p, of)) return true;
@@ -210,7 +218,9 @@ Future<List<String>> touchProblems(WidgetTester tester) async {
     (Offset(4, screen.height / 2), 'the bare edge of the screen'),
   ];
   final problems = <String>[];
-  for (final (point, what, taker) in _takers(tester, screen)) {
+  // The last built first: what lies open over the screen (08's sounds) goes
+  // away at a touch beside it, so its own parts are asked before that.
+  for (final (point, what, taker) in _takers(tester, screen).reversed) {
     final before = _pressed(tester).toSet();
     final gesture = await tester.startGesture(point);
     await frames();
@@ -253,7 +263,10 @@ Future<List<String>> touchProblems(WidgetTester tester) async {
       FocusManager.instance.primaryFocus?.unfocus();
     }
     await frames();
-    final down = _pressed(tester);
+    final down = [
+      for (final p in _pressed(tester))
+        if (!_held(p)) p,
+    ];
     final after = _parts(tester, layout: false);
     if (down.length > 1) {
       problems.add('a touch on $what presses ${down.length} parts at once');

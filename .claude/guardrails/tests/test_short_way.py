@@ -25,6 +25,7 @@ class Release(ReleaseRepo):
     def setUp(self):
         super().setUp()
         self.dead = False
+        self.paths: list[str] = []
         self.now, self.answers = 0.0, {}  # answers: {part of a path: (status, body)}
         self.refused, self.refused_part = 200, "nothing"
         self.at: dict[
@@ -59,6 +60,7 @@ class Release(ReleaseRepo):
         if url.endswith("/api/health/"):
             return 200, {"commit": promote_live.remote_head("live-server")}
         path = url.split(f"/repos/{NAME}/", 1)[1]
+        self.paths.append(path.split("?")[0])
         for part, answer in self.answers.items():
             if part in path:
                 return answer
@@ -160,6 +162,8 @@ class Release(ReleaseRepo):
         self.assertEqual(code, 0, said)
         self.assertIn("not open yet", said)
         self.assertTrue(100 <= self.now < 300, self.now)
+        for run in old:  # GitHub answers about 1,000 requests an hour
+            self.assertEqual(self.paths.count(f"actions/runs/{run['id']}/jobs"), 1)
         self.assertEqual(promote_live.remote_head("live-server"), merge)
 
     def test_whatever_github_answers_wrongly_means_waiting(self):

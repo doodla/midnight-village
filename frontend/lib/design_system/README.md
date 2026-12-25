@@ -9,12 +9,12 @@ its line out.
 ## Where information a player asks for appears
 
 - It opens as a sheet from the bottom edge (`showSkinSheet` with a `SheetScaffold`), the same place whatever was tapped, never a popover at the touch point.
-- Not yet moved to the sheet: the held face of "You" on the night board, and the night on the end board (the owner asked on 23 November 2026 for it to open as this sheet).
+- Not yet moved to the sheet: the held face of "You" on the night board, and the night on the end board (the owner asked for the sheet, 23 November 2026).
 
 ## The dress: plain, or paper (one switch per screen)
 
 - Paper today (the owner, one by one): 01, 02, 03, 04, 06, 08, 09 and the end board; every other screen is plain until the owner chooses it.
-- The plain dress is each component's own code, kept exactly as it is: the owner has not asked for those screens.
+- The plain dress is each component's own code, kept exactly as it is.
 - A new game-wide scope (ground, dress, card back, Werewolf portrait) is added in `GameScopes` (`frontend/lib/design_system/skin/game_scopes.dart`), nowhere else.
 - The paper language (owner, 23 November 2026): the primary is one amber piece on a darker backing; a secondary is a
   bone scrap; a quiet action is plain serif words; chips and tags are cut-paper tags; picked and done are the
@@ -36,14 +36,15 @@ its line out.
 
 - Copy a screen from the component sheet, which rebuilds each mock from the kit, not from a mock's pixels.
 - A new font is registered with its OFL licence in `frontend/lib/main.dart`, and only the weights the type roles use ship.
-- A torn piece is a `TornPaper` (`deckledPaper` makes one), never a plain `ShapeDecoration` over a `DeckleBorder`: it is drawn once and shown from that
-  drawing each time something round it repaints (`paint_cache_test.dart` fails a piece drawn again); a test that reads paint calls walks inside `drawnStraight`.
+- A torn piece is a `TornPaper` (`deckledPaper` makes one), never a plain `ShapeDecoration` over a `DeckleBorder`: it is drawn once
+  (`paint_cache_test.dart`); a test that reads paint calls walks inside `drawnStraight`.
 
 ## Press and Ambient (`feel/`)
 
 - A finger down as the page goes to the back or loses its focus is let go for everything it was on (`LostFingers`, once, in `App`): its lift may never come.
 - A phone held sideways sees only `UprightSign` (`Upright`, once, in `App`). The app under it stays mounted, running and laid out as when last upright; fingers are let go, Back does nothing.
 - A tap or hold presses its own `Pressable` (`settled_parts.dart` finds each), not a barrier, `UntilTouched` or fields; a hold showing its face gives the press back.
+- A button only the server can answer: `PrimaryButton.tap`, `SentTap`; one whose next tap undoes it, in `DoublePressOnce`.
 - A locked part keeps `enabled` and still answers a press; only a part that must not move turns it off.
 - `ControlTaps` hears every tap a `Pressable` takes or a screen reader makes.
 - `Ambient.continuous` is only for something whose job is to show a wait (`HangingLantern`, `BusyGlow`).
@@ -53,8 +54,8 @@ its line out.
 
 - A change of screen is declared once, a `PhaseChange` (`frontend/lib/design_system/feel/phase_change.dart`); the shell plays it
   (`SceneSwitcher`, `CardFlight`); a screen never times its own arrival. The game's: `TableChanges`; any other is the crossfade.
-- Nothing in a change waits: the arriving screen takes every touch from its first frame; a touch settles the change
-  and is that control's press. Reduce motion: a cut (`act_time_test.dart`, `dawn_taps_test.dart`, `nightfall_taps_test.dart`).
+- Nothing in a change waits: the arriving screen takes every touch from its first frame (its foot: `FootGuard`); a touch
+  settles the change and is that control's press. Reduce motion: a cut (`act_time_test.dart`, `dawn_taps_test.dart`, `nightfall_taps_test.dart`).
 - A change moves only what is painted: a slide, a fold, one fade of a layer. No blur, filter, saveLayer, new
   full-screen layer, or clip, mask or path per frame; a fold never takes a picture of the screen.
 - A carried card is face down in every frame; what a change brings is decoded while the screen before it is up (`ArtAhead`).
@@ -63,14 +64,16 @@ its line out.
 - The nightfall is the same stage the other way (`SkyTurn.nightfall`), no sun: the table's evening drains behind the
   roofs (`lightEbbs`), the moon rises alone and rests behind 04's card; on 06, or on 04's wait, it becomes that
   screen's own moon (`MoonHome`); the wait's village moon follows it there, under its clouds (`SceneLead`).
-- At both the friends' houses stand on the hill behind the roofs (`VillageScope`), one window each, turning in seat
-  order (`windowsDark`, `windowsLight`): an ember for a dropped phone, dark for one who left. Never by role or act.
+- At both, and as play again brings all home (`SkyTurn.evening`), the friends' houses stand on the hill behind the roofs
+  (`VillageScope`), one window each, turning in seat order (`windowsDark`, `windowsLight`, `windowsHome`): an ember for a
+  dropped phone (at play again lit), dark for one who left. Never by role or act.
+  On 04's wait, which brings its own village, they go out as it rises (`housesGo`).
 - The vote opening is the same stage by day (`SkyTurn.afternoon`): the sun steps a short way on (`sunSteps`), never sets.
 - The vote ending is the dusk (`SkyTurn.dusk`): the sun sets behind the roofs, the sky reddens, the birds come, and
   the village goes as one to the band the end board tells it (`SkyHome`). Once it is home the board's own sky takes
   over, drawn the same, and the gallows, which only that band has, fade in where they stand (`LayeredArt.fades`).
-- A held frame's data landing once the frame stands lands on it (`SceneSwitcher.landed`): on 04's wait the village stays,
-  its title and lantern fold away and the card stands from that frame (`TableChanges.cardLands`, `card_lands_test.dart`);
+- A held frame's data landing once the frame stands lands on it (`SceneSwitcher.landed`): on 04's wait the village and
+  title stay, its lantern folds away and the card stands from that frame (`TableChanges.cardLands`, `card_lands_test.dart`);
   on 09's and 10's the board does (`TableChanges.boardLands`).
 - A full-screen tap that only finishes a motion (the end board) is no button to a screen reader (`excludeFromSemantics`); every button primitive carries its own tap in its semantics.
 
@@ -78,23 +81,3 @@ its line out.
 
 - Only the shell drives the theme (`Sounds.claimTheme()`), and nothing sets it from a `dispose`: the switcher keeps two screens alive at once.
 - The field recorder names a tap by its screen and the kind of control (`control_kind.dart`), never its words, so a summary holds no name, role, card or vote.
-
-## Where the parts are (made from the files)
-
-<!-- generated by tool/gen_docs.py (kit parts): run it with --fix, never edit by hand -->
-- `primitives/`: `art_picture`, `art_precache`, `board_card_back`, `board_pieces`, `busy_glow`, `card_back_paper`, `card_link`, `chips`, `clock_banner`, `clock_candle`, `coiled_rope`, `count_badge`,
-  `countdown`, `cut_paper`, `cut_title`, `death_mark`, `deck_pile`, `deckle`, `deckle_parts`, `deckled_paper`, `dots`, `drawn`, `end_lantern`, `face_down_card`, `fanned`, `finger_hold`, `fit_line`,
-  `furled_scroll`, `hanging_lantern`, `hold_to_reveal`, `icon_action`, `lantern_pool`, `layered_art`, `mood`, `name_tag`, `night_rail`, `notice`, `nudge`, `one_light`, `panels`, `paper_banner`,
-  `paper_card`, `paper_flip`, `paper_grain`, `paper_lantern`, `paper_light`, `paper_mark`, `paper_piece`, `paper_pin`, `paper_scrap`, `paper_seal`, `pending`, `player_row`, `player_token`,
-  `primary_button`, `primary_button_kinds`, `qr_picture`, `role_card`, `role_rules`, `role_sheet_body`, `rule`, `scene_switcher`, `scrap_label`, `screen_frame`, `screen_frame_layout`,
-  `screen_lantern`, `sealed_note`, `secondary_button`, `sheet_scaffold`, `skin_field`, `sky_stage`, `sky_stage_dusk`, `sliced_art`, `square_foot`, `story_card`, `swap_arrows`, `tag_chip`,
-  `text_action`, `text_backing`, `tilted_paper`, `torn_paper`, `twine`, `until_touched`, `value_stepper`, `viewfinder`, `vote_slip`, `vote_tag`, `waiting_sign`, `you_seal`, `you_tag`
-- `faces/`: `face_content`, `face_night_prompt`, `face_team`, `held_face`, `night_report`, `spoken_pieces`
-- `night/`: `board_layout`, `choose_prompt`, `night_board`, `night_pick`, `night_story`, `night_story_view`, `own_night_card`, `pick_rule`, `story_plan`
-- `teach/`: `cue_wave`, `hold_cue`, `learned_store`, `teach_once`, `teaching_hold`
-- `feel/`: `ambient`, `card_flight`, `control_taps`, `glide`, `haptics`, `lost_fingers`, `part_mark`, `parted_screen`, `parted_screen_parts`, `phase_change`, `press`, `press_paint`, `sounds`,
-  `upright`, `upright_sign`
-- `layout/`: `space`
-- `skin/`: `art_set`, `card_back`, `card_back_scope`, `dress`, `dress_inventory`, `dress_style`, `elevation`, `end_art`, `game_scopes`, `ground`, `ground_scope`, `mood_palette`, `paper_parts`, `skin`,
-  `skin_choice`, `skin_id`, `skin_shape`, `skin_theme`, `skin_tilt`, `skin_type`, `system_bars`, `werewolf_portrait`
-<!-- end generated -->

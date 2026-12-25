@@ -12,7 +12,7 @@
 // clock tick redraws the clock alone.
 //
 // The catalogue is swept in [sweepShards] parts, one test file each
-// (`sweep_1of4_test.dart` ...), so `flutter test` runs them side by side.
+// (`sweep_1of6_test.dart` ...), so `flutter test` runs them side by side.
 // sweep_all.dart is the whole sweep in one file, for a deliberate break to
 // run one named state wherever the parts put it.
 import 'package:flutter_test/flutter_test.dart';
@@ -29,7 +29,7 @@ import '../helpers/still_screen.dart';
 import 'not_yet_swept.dart';
 
 /// How many parts the sweep runs in.
-const sweepShards = 4;
+const sweepShards = 6;
 
 /// `--dart-define=SWEEP_ALL=true` sweeps the states in the to-do list too,
 /// and prints what fails, one line each, for the list.
@@ -57,14 +57,10 @@ ScreenRule _ownCardDrawn(String id) =>
 
 /// The catalogue's night board states (screen 06), each at its own text
 /// size: a finger holds the own card on each (`ownCardProblems`), on a
-/// fresh pump at every phone size. A board kept past its turn leaves at the
-/// first touch (`ScreenEntry.leavesAtTouch`): it has no own card to hold after.
+/// fresh pump at every phone size.
 List<ScreenEntry> touchedEntries() => [
   for (final entry in screenCatalogue)
-    if (entry.build != null &&
-        entry.id.startsWith('06-') &&
-        !entry.leavesAtTouch)
-      entry,
+    if (entry.build != null && entry.id.startsWith('06-')) entry,
 ];
 
 /// The `main` of part [shard] (1 to [parts]); one part is the whole sweep

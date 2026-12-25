@@ -5,6 +5,16 @@ part of 'deck_screen.dart';
 // cards; and `showRoleSheet`, 03b: a card's details, which 02 opens too.
 // Part of deck_screen.dart.
 
+typedef _PlayersRead = ({
+  int? seats,
+  int present,
+  (int, int) range,
+  bool open,
+  ({int count, int most})? practice,
+  bool canSwitch,
+  bool canPractise,
+});
+
 /// How many players the game is for: a stepper over the server's range
 /// ([range]: never below who is here, never above what the table holds);
 /// below 3, "Any" (an open table), while [open] (the deck is automatic) and
@@ -23,6 +33,19 @@ class _Players extends StatelessWidget {
     this.onPracticeSwitch,
     this.onPractice,
   });
+
+  static _PlayersRead read(DeckViewState page) => (
+    seats: page.lobby.table.seats,
+    present: page.lobby.seatedCount,
+    range: DeckViewState._seatsRange(page.lobby),
+    // "Any" never quietly drops a deck of the host's own.
+    open: page.lobby.table.autoDeck,
+    practice: page.lobby.practiceOn
+        ? (count: page.lobby.practiceCount, most: page.lobby.practiceLimit)
+        : null,
+    canSwitch: page.widget.onPracticeSwitch != null,
+    canPractise: page.widget.onPractice != null,
+  );
 
   final int? seats;
   final int present;
@@ -162,6 +185,8 @@ class DeckCount extends StatelessWidget {
   }
 }
 
+typedef _LengthRow = ({Length length, int seconds, (int, int) range});
+
 /// Every length the server has, each a row: its name and a stepper over its
 /// value, within the range the server takes now, in [Length] order; the
 /// Doppelganger's only while the deck holds one. The rows stay even: every
@@ -170,9 +195,20 @@ class DeckCount extends StatelessWidget {
 /// every name beside its stepper, or every name over it. A server that
 /// sends no lengths: none.
 class _Lengths extends StatelessWidget {
-  const _Lengths({required this.lobby, required this.onLength});
+  const _Lengths({required this.rows, required this.onLength});
 
-  final LobbyState lobby;
+  static List<_LengthRow> read(DeckViewState page) {
+    final lobby = page.lobby;
+    final doppelganger = lobby.tableCards.containsKey(RoleId.doppelganger);
+    return [
+      for (final length in Length.values)
+        if (length != Length.doppelganger || doppelganger)
+          if (lobby.secondsOf(length) case final seconds?)
+            (length: length, seconds: seconds, range: lobby.rangeOf(length)),
+    ];
+  }
+
+  final List<_LengthRow> rows;
   final void Function(Length length, int seconds) onLength;
 
   /// The widest text a length shows anywhere in its range (by characters:
@@ -191,13 +227,7 @@ class _Lengths extends StatelessWidget {
   Widget build(BuildContext context) {
     final skin = context.skin;
     final ground = context.ground;
-    final doppelganger = lobby.tableCards.containsKey(RoleId.doppelganger);
-    final shown = [
-      for (final length in Length.values)
-        if (length != Length.doppelganger || doppelganger)
-          if (lobby.secondsOf(length) case final seconds?) (length, seconds),
-    ];
-    if (shown.isEmpty) return const SizedBox.shrink();
+    if (this.rows.isEmpty) return const SizedBox.shrink();
     final style = skin.typography.action;
     final scaler = MediaQuery.textScalerOf(context);
     double width(String text) {
@@ -213,14 +243,12 @@ class _Lengths extends StatelessWidget {
     }
 
     var widest = '';
-    for (final (length, _) in shown) {
-      final (least, most) = lobby.rangeOf(length);
+    for (final (:length, seconds: _, range: (least, most)) in this.rows) {
       final own = _widest(length, least, most);
       if (width(own) > width(widest)) widest = own;
     }
     final rows = [
-      for (final (length, seconds) in shown)
-        _row(length, seconds, widest, style, ground.text),
+      for (final row in this.rows) _row(row, widest, style, ground.text),
     ];
     return OutlinePanel(
       child: LayoutBuilder(
@@ -248,13 +276,12 @@ class _Lengths extends StatelessWidget {
   }
 
   LabelledStepper _row(
-    Length length,
-    int seconds,
+    _LengthRow row,
     String widest,
     TextStyle type,
     Color ink,
   ) {
-    final (least, most) = lobby.rangeOf(length);
+    final (:length, :seconds, range: (least, most)) = row;
     return LabelledStepper(
       label: lengthLabel(length),
       caption: lengthCaption(length),
@@ -299,18 +326,13 @@ class _Chips extends StatelessWidget {
   );
 }
 
-/// Every role, face up, lit with its count when in [deck]: a tap puts one
+/// Every role, face up, lit with its count when in the deck: a tap puts one
 /// in, a lit card's minus takes one out, a hold reads it. Three across, or
 /// two where three would set a name ("Doppelganger") under the 14 px
 /// caption floor (a 320-wide phone, large text).
 class _Grid extends StatelessWidget {
-  const _Grid({
-    required this.deck,
-    required this.onAdd,
-    required this.onRemove,
-  });
+  const _Grid({required this.onAdd, required this.onRemove});
 
-  final Map<RoleId, int> deck;
   final ValueChanged<RoleId> onAdd;
   final ValueChanged<RoleId> onRemove;
 
@@ -348,16 +370,21 @@ class _Grid extends StatelessWidget {
         childAspectRatio: RoleCard.gridCellAspect,
         children: [
           for (final role in deckOrder)
-            RoleCard(
-              role: role,
-              count: deck[role] ?? 0,
-              lit: (deck[role] ?? 0) > 0,
-              onTap: () => onAdd(role),
-              // From this widget's own context: under the page's frame, so the
-              // sheet is lit and dressed as the page is.
-              onLongPress: () => unawaited(showRoleSheet(context, role)),
-              onRemove: () => onRemove(role),
-              removeLabel: SpokenCopy.takeOut.fill({'role': role.displayName}),
+            _Part(
+              read: (page) => page.lobby.tableCards[role] ?? 0,
+              build: (context, count) => RoleCard(
+                role: role,
+                count: count,
+                lit: count > 0,
+                onTap: () => onAdd(role),
+                // From this widget's own context: under the page's frame, so
+                // the sheet is lit and dressed as the page is.
+                onLongPress: () => unawaited(showRoleSheet(context, role)),
+                onRemove: () => onRemove(role),
+                removeLabel: SpokenCopy.takeOut.fill({
+                  'role': role.displayName,
+                }),
+              ),
             ),
         ],
       );
@@ -370,7 +397,7 @@ class _Grid extends StatelessWidget {
 Future<void> showRoleSheet(BuildContext context, RoleId role) =>
     showSkinSheet<void>(
       context,
-      builder: (sheet) => SheetScaffold(
+      builder: (sheet) => SheetScaffold.sized(
         actions: [
           const Spacer(),
           // Quiet: the screen under the sheet keeps the one amber.
@@ -379,6 +406,6 @@ Future<void> showRoleSheet(BuildContext context, RoleId role) =>
             onPressed: () => Navigator.of(sheet).pop(),
           ),
         ],
-        child: RoleSheetBody(role),
+        builder: (room) => RoleSheetBody(role, room: room),
       ),
     );

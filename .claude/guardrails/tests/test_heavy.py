@@ -439,6 +439,15 @@ class KeptApart(Heavy):
         )
         self.assertTrue(uses(["just", "screens"], ROOT))
         self.assertEqual(uses(["uv", "run", "pytest"], tree), [])
+        for line in (
+            "cd frontend && flutter test",
+            "true; just screens",
+            "timeout 900 flutter test",
+            "(A=1 just screens)",
+        ):
+            self.assertTrue(uses(["bash", "-c", line], ROOT), line)
+        for line in ("echo hi && uv run pytest", "echo just screens"):
+            self.assertEqual(uses(["bash", "-c", line], tree), [], line)
 
 
 class Looking(unittest.TestCase):
@@ -497,6 +506,42 @@ class Looking(unittest.TestCase):
         self.addCleanup(os.close, other)
         self.assertTrue(heavy.is_held(self.lock))
         self.assertFalse(heavy.try_lock(other))
+
+
+class AsItWasTyped(Heavy):
+    """`just heavy`, through the real recipe: the quotes, the folder and the options."""
+
+    def just(self, *words, cwd=ROOT):
+        return subprocess.run(
+            ["just", "heavy", *words],
+            cwd=cwd, env=self.env, capture_output=True, text=True, timeout=BOUND,
+        )  # fmt: skip
+
+    def test_the_quotes_are_kept(self):
+        done = self.just("bash", "-c", 'echo "one  two"; echo "$0"', "it's $HOME")
+        self.assertEqual(done.stdout, "one  two\nit's $HOME\n", done.stderr)
+
+    def test_one_text_is_a_shells_line(self):
+        self.assertEqual(self.just("echo one && echo two").stdout, "one\ntwo\n")
+
+    def test_it_runs_in_the_folder_it_was_typed_in(self):
+        for folder in (ROOT, ROOT / "frontend", ROOT / "tool" / "phone_frames"):
+            self.assertEqual(self.just("pwd", cwd=folder).stdout.strip(), str(folder))
+
+    def test_no_words_run_nothing_and_say_so(self):
+        for words in ([""], ["  "], ["--start", ""]):
+            done = self.just(*words)
+            self.assertEqual(
+                (done.returncode, "nothing to run" in done.stderr), (2, True)
+            )
+        self.assertNotIn("Traceback", self.just("bash", "-c").stderr)
+
+    def test_an_option_nobody_knows_runs_nothing(self):
+        for words in (["--stop", "x"], ["--start", "--soon", "true"], ["--name", "x"]):
+            done = self.just(*words)
+            self.assertNotEqual(done.returncode, 0, words)
+            self.assertIn("nothing was run. Known: --status", done.stderr, words)
+        self.assertEqual(list((self.tmp / "state").glob("jobs/*")), [])
 
 
 class Usage(Heavy):
@@ -623,7 +668,7 @@ class EveryHeavyRecipeUsesIt(unittest.TestCase):
                 "job_run.run_steps(", (ROOT / "tool" / tool).read_text(), tool
             )
         root = (ROOT / "justfile").read_text()
-        self.assertRegex(root, r"(?m)^heavy \*args:\n    @tool/heavy\.py \{\{args\}\}")
+        self.assertRegex(root, r'(?m)^heavy \*args:\n    @".*/tool/heavy\.py" "\$@"$')
         # A speed measurement holds every slot: a test suite beside it skews its numbers.
         self.assertIn(
             "tool/heavy.py --alone --name phone-frames -- tool/phone_frames/run.sh",

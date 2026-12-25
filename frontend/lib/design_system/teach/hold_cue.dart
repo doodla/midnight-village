@@ -5,7 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../copy/copy.dart';
 import '../feel/ambient.dart';
 import '../layout/space.dart';
-import '../primitives/hold_to_reveal.dart';
+import '../primitives/hold_press.dart';
 import '../skin/skin.dart';
 import '../primitives/paper_light.dart';
 import '../primitives/paper_piece.dart';

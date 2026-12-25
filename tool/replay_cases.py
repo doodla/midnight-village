@@ -142,7 +142,7 @@ CASES: list[Case] = [
         "1c327245",
         "the seal stirred at night",
         widget(
-            F + "features/game/presentation/talk_opens_sealed_test.dart",
+            F + "features/game/presentation/talk_opens_sealed_all.dart",
             "before a hold",
         ),
     ),

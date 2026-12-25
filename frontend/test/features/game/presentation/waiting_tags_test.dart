@@ -609,6 +609,7 @@ void main() {
                   )
                 : VoteView(
                     me: told(left: left),
+                    pick: told(left: left).myVote?.choice,
                     clock: null,
                     onPick: (_) {},
                     onLock: (_) {},

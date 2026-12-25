@@ -21,6 +21,7 @@ abstract final class DeckCopy {
   /// the role ([RoleId] names are not words).
   static const look = Words._('Look');
   static const night = Words._('Night');
+  static const nightExtra = Words._('Extra time');
   static const nightMinimum = Words._('Night minimum');
   static const talk = Words._('Talk');
   static const vote = Words._('Vote');
@@ -55,6 +56,7 @@ abstract final class DeckCopy {
   /// Vote say it themselves).
   static const lookCaption = Words._('See your card');
   static const nightCaption = Words._('Time to act');
+  static const nightExtraCaption = Words._('To finish choosing');
   static const doppelgangerCaption = Words._('Acts first');
   static const nightMinimumCaption = Words._('Shortest night');
   static const droppedPhoneCaption = Words._('Wait before skipping');

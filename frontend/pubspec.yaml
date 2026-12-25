@@ -28,6 +28,7 @@ dependencies:
 
   # Storage
   flutter_secure_storage: ^11.2.0
+  flutter_secure_storage_platform_interface: ^2.1.1
 
   # Data classes
   freezed_annotation: ^3.1.0
@@ -93,6 +94,10 @@ flutter:
     - assets/skins/shadow_paper/end/
     - assets/skins/shadow_paper/dawn/
     - assets/skins/shadow_paper/village/
+    # The tune (lib/design_system/feel/sounds.dart), asked for only by the
+    # phone that plays it.
+    - assets/sounds/
+    - assets/sounds/board/
     # Shown on the licences page (registerFontLicences in lib/main.dart).
     - assets/fonts/gloock/OFL.txt
     - assets/fonts/figtree/OFL.txt

@@ -186,12 +186,12 @@ class EndFootBand extends StatelessWidget {
     );
   }
 
-  /// "What happened" and the middle cards, who starts the next game on its
-  /// slip, then the buttons. "What happened" stands at the left of the cards
-  /// when it fits there (on two lines if that makes it fit), else under them;
-  /// there, on a low phone ([EndMetrics.lowPhone]), the slip stands beside it.
+  /// "What happened" left of the middle cards when it fits there (on two lines
+  /// if that makes it fit), else under them; who starts the next game on its
+  /// slip, beside it on a low phone ([EndMetrics.lowPhone]); then the buttons.
   Widget _rows(BuildContext context, double width, double between) {
     final cards = _MiddleCards(roles: centre);
+    final fitted = FittedBox(fit: BoxFit.scaleDown, child: cards);
     // While the night plays the same scrap leads back to the result: as wide
     // as the wider of its two labels, so nothing beside it moves.
     double wide(String day) => math.max(
@@ -225,7 +225,7 @@ class EndFootBand extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.end,
             children: [
               if (beside != null) ...[scrap(beside), const Spacer()],
-              cards,
+              Flexible(flex: beside == null ? 1 : 0, child: fitted),
             ],
           ),
         ),

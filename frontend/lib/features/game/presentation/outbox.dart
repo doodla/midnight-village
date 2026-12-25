@@ -22,9 +22,17 @@ enum Leg {
   /// goes again by itself.
   unsent,
 
-  /// Answered (taken, or 409 stale): still shown until a `/me/` fetched
-  /// after the answer comes back, so an older `/me/` cannot undo the tap.
+  /// The server has it: still shown until a `/me/` fetched after the answer
+  /// comes back, so an older `/me/` cannot undo the tap.
   confirming,
+
+  /// Answered, and not stored ([ChooseAnswer.stale]): not sent again, and
+  /// still the tap shown until a `/me/` fetched after the answer says what
+  /// the server has.
+  notStored;
+
+  /// The server has answered it.
+  bool get answered => this == confirming || this == notStored;
 }
 
 /// How far this phone's latest tap of a lane has come, for the screens
@@ -41,6 +49,10 @@ enum TapState {
 
   /// The server has it; a `/me/` read after its answer turns it to [none].
   landed,
+
+  /// The server answered without storing it; a `/me/` read after its answer
+  /// turns it to [none].
+  notStored,
 }
 
 /// One tap's request in the [Outbox].
@@ -71,7 +83,7 @@ class OutboxItem {
   final int? asked;
   final Leg leg;
 
-  /// While [Leg.confirming]: the first `/me/` fetch number sent after the
+  /// Once [Leg.answered]: the first `/me/` fetch number sent after the
   /// answer. A fetch from then on shows the server's own state.
   final int confirmAfter;
 
@@ -125,7 +137,7 @@ String? laneKey(OutboxLane lane, GameMe me) => switch (lane) {
 };
 
 /// What this phone has tapped that `/me/` may not show yet, by lane: the
-/// one request per lane in flight, unsent or confirming, and the latest tap
+/// one request per lane sent and not yet settled ([Leg]), and the latest tap
 /// queued behind it. A confirming one stays underneath a newer tap that takes
 /// its place, until a `/me/` shows it. What the screens show of this phone's
 /// taps is derived from it ([on]); nothing else holds tap state.
@@ -139,7 +151,7 @@ class Outbox {
   final Map<OutboxLane, OutboxItem> _queued;
   final Map<OutboxLane, OutboxItem> _beneath;
 
-  /// The request in flight, unsent or confirming.
+  /// The request sent last ([Leg]).
   OutboxItem? current(OutboxLane lane) => _current[lane];
 
   /// The latest tap waiting behind it.
@@ -160,8 +172,7 @@ class Outbox {
   /// A tap that is not settled: waiting, in flight or unsent. (One that was
   /// answered and only waits for `/me/` to show it is settled.)
   bool get hasTapsOnTheWay =>
-      _queued.isNotEmpty ||
-      _current.values.any((item) => item.leg != Leg.confirming);
+      _queued.isNotEmpty || _current.values.any((item) => !item.leg.answered);
 
   Outbox withCurrent(OutboxItem item) {
     final lane = item.lane;
@@ -198,12 +209,12 @@ class Outbox {
 
   /// After the `/me/` [me] of fetch number [fetch] is applied: a tap of a
   /// stage or turn that has ended is gone (queued, in flight or unsent: a
-  /// "Try again" dies with its stage), and a confirming one is gone once a
+  /// "Try again" dies with its stage), and an answered one is gone once a
   /// fetch sent after its answer shows the server's own state.
   Outbox afterFetch(GameMe me, int fetch) {
     bool keep(OutboxItem item) =>
         item.key == laneKey(item.lane, me) &&
-        !(item.leg == Leg.confirming && fetch >= item.confirmAfter);
+        !(item.leg.answered && fetch >= item.confirmAfter);
     Map<OutboxLane, OutboxItem> kept(Map<OutboxLane, OutboxItem> items) => {
       for (final e in items.entries)
         if (keep(e.value)) e.key: e.value,
@@ -220,6 +231,7 @@ class Outbox {
       Leg.queued || Leg.inFlight => TapState.sending,
       Leg.unsent => TapState.lost,
       Leg.confirming => TapState.landed,
+      Leg.notStored => TapState.notStored,
     };
   }
 

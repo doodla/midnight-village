@@ -246,7 +246,8 @@ String _$authRepositoryHash() => r'833c3aaef5bca9ba35799a3c74f84a55afaa6f2d';
 /// Uses [AuthInterceptor] to add bearer tokens to every request and handle
 /// 401 responses by refreshing the access token. On refresh failure, the
 /// interceptor signals auth failure by invalidating [authProvider], which
-/// resets auth state to unauthenticated.
+/// resets auth state to unauthenticated. The sign-in is renewed ahead of its
+/// end too ([SignInRenewal]), also when the phone wakes near or past it.
 
 @ProviderFor(authenticatedClient)
 final authenticatedClientProvider = AuthenticatedClientProvider._();
@@ -256,7 +257,8 @@ final authenticatedClientProvider = AuthenticatedClientProvider._();
 /// Uses [AuthInterceptor] to add bearer tokens to every request and handle
 /// 401 responses by refreshing the access token. On refresh failure, the
 /// interceptor signals auth failure by invalidating [authProvider], which
-/// resets auth state to unauthenticated.
+/// resets auth state to unauthenticated. The sign-in is renewed ahead of its
+/// end too ([SignInRenewal]), also when the phone wakes near or past it.
 
 final class AuthenticatedClientProvider
     extends
@@ -271,7 +273,8 @@ final class AuthenticatedClientProvider
   /// Uses [AuthInterceptor] to add bearer tokens to every request and handle
   /// 401 responses by refreshing the access token. On refresh failure, the
   /// interceptor signals auth failure by invalidating [authProvider], which
-  /// resets auth state to unauthenticated.
+  /// resets auth state to unauthenticated. The sign-in is renewed ahead of its
+  /// end too ([SignInRenewal]), also when the phone wakes near or past it.
   AuthenticatedClientProvider._()
     : super(
         from: null,
@@ -307,7 +310,7 @@ final class AuthenticatedClientProvider
 }
 
 String _$authenticatedClientHash() =>
-    r'6544e735a60a0ed6b7ab57364915cd715653b87d';
+    r'0058e578892dc020d7b9183df0cfb49ce9fcb95f';
 
 /// Manages authentication state.
 ///

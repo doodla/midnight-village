@@ -27,15 +27,18 @@ ALONE = frozenset(
 tool/app_tests.py tool/astral_only.py tool/brief.py tool/brief_areas.py tool/brief_docs.py
 tool/brief_names.py tool/by_path.py tool/change_base.py tool/check_file_sizes.py
 tool/check_instruction_links.py tool/check_instruction_links.sh tool/checks_reach.py
+tool/commit_msg.py
 tool/context_budget.py tool/copy_page.py tool/deployed_check.py tool/deployed_deep.py
 tool/deployed_drawing_thread.py tool/deployed_sockets.py tool/deployed_timing.py
 tool/doc_lines.py tool/drawn_from.py tool/ensure_env.sh tool/failed_tests.py tool/foreground.py
 tool/gen_docs.py tool/github_checks.py tool/guard_edits.py tool/guardrail_run.py tool/heavy.py
-tool/heavy_uses.py tool/job_ask.py tool/job_run.py tool/jobs.py tool/live_proof.py
+tool/heavy_uses.py tool/job_ask.py tool/job_log.py tool/job_run.py tool/jobs.py tool/live_builds.py tool/live_due.py tool/live_proof.py
+tool/main_red.py tool/main_round.py
 tool/owner_words.py tool/path_without.py tool/piece_kept.py tool/piece_screens.py
 tool/previous_build_check.sh tool/promote_live.py tool/pub_flag.py tool/release.py
 tool/release_note.py tool/repo_files.py tool/revert_release.py tool/root_recipes.py tool/skills.py
-tool/state_reach.py tool/tool_imports.py tool/train.py tool/words_added.py
+tool/state_reach.py tool/test_parts.py tool/test_times.py tool/tool_imports.py tool/train.py
+tool/words_added.py
 """.split()
 )
 # What judges this tool itself: weakened beside others, nobody would look at it.

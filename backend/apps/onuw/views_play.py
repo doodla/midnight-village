@@ -21,7 +21,7 @@ from rest_framework.views import APIView
 from apps.core import asked as ask
 
 from .basics import AlreadyActedError
-from .choose_night import CHOOSE_ERROR_CODES, submit_choose
+from .choose_night import CHOOSE_ERROR_CODES, submit_choose, submit_pick
 from .models import Game, PlayerRole
 from .night_flow import advance_wave
 from .night_results import acknowledge_night_results
@@ -48,7 +48,7 @@ logger = logging.getLogger(__name__)
 
 
 class NightActionView(APIView):
-    """A phone's ``choose`` for the open night window."""
+    """A phone's ``pick`` and ``choose`` for the open night window."""
 
     permission_classes = [IsAuthenticated]
 
@@ -62,7 +62,13 @@ class NightActionView(APIView):
         prompt still expects. The only refusals are ``wrong_stage`` (409),
         ``already_chosen`` (409) and ``bad_request`` (400), none of them depending
         on the caller's role. What the picks MEAN is the server's business
-        (``choose_night``)."""
+        (``choose_night``).
+
+        ``"action_type": "pick"`` with the same keys and a required ``asked`` tells
+        the server which cards are tapped and not confirmed: they count if the window
+        closes on them. The answer is ``{"status": "picked", "picks": [...]}``; a tap
+        older than the newest one judged gets 409 ``stale_request``, and once the
+        prompt has had its choose 409 ``already_chosen``. Nobody else is told."""
         try:
             game = Game.objects.get(id=game_id)
         except Game.DoesNotExist, ValueError, ValidationError:
@@ -71,13 +77,19 @@ class NightActionView(APIView):
                 status=status.HTTP_404_NOT_FOUND,
             )
         body = request.data if isinstance(request.data, dict) else {}
-        if body.get("action_type") != "choose" or "picks" not in body:
+        action = body.get("action_type")
+        if action not in ("choose", "pick") or "picks" not in body:
             return _bad_request("Invalid action.")
         answered = body.get("chosen")
         # A plain JSON integer only (a bool is not a count): required, so a resend
         # can always be told from a new choose.
         if type(answered) is not int or answered < 0:
             return _bad_request("chosen is required (the prompt's chosen).")
+        asked, refusal = ask.read(body) if action == "pick" else (None, None)
+        if refusal is not None:
+            return refusal
+        if action == "pick" and asked is None:
+            return _bad_request("asked is required (when the phone was tapped).")
         stage, refusal = _stage_of(request)
         if refusal is not None:
             return refusal
@@ -86,16 +98,18 @@ class NightActionView(APIView):
                 {"detail": "You are not a player in this game."},
                 status=status.HTTP_403_FORBIDDEN,
             )
+        taps = (game, request.user.id, body["picks"], stage, answered)
         try:
-            errors, answer = submit_choose(
-                game,
-                request.user.id,
-                body["picks"],
-                stage,
-                answered,
-            )
+            if asked is not None:
+                errors = submit_pick(*taps, asked)
+                answer = {"status": "picked", "picks": body["picks"]}
+            else:
+                errors, more = submit_choose(*taps)
+                answer = {"status": "submitted", **more}
         except WrongStageError:
             return _wrong_stage()
+        except ask.StaleRequestError as stale:
+            return ask.stale_response(stale.newest)
         except AlreadyActedError:
             return Response(
                 {"detail": "You have already chosen.", "code": "already_chosen"},
@@ -109,7 +123,7 @@ class NightActionView(APIView):
                 },
                 status=status.HTTP_400_BAD_REQUEST,
             )
-        return Response({"status": "submitted", **answer})
+        return Response(answer)
 
 
 class NightResultsSeenView(APIView):
@@ -150,8 +164,9 @@ class NightResultsSeenView(APIView):
 
 
 class WaveAdvanceView(APIView):
-    """Close the current night window now (host only): a phone that has not chosen
-    gets its role's default. In the look stage it opens the night."""
+    """Close the current night window now (host only): cards tapped and not
+    confirmed count, a phone with none gets its role's default. In the look stage it
+    opens the night."""
 
     permission_classes = [IsAuthenticated]
 

@@ -2,9 +2,11 @@ import 'dart:io';
 
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:midnight_village/core/audio/audio_backend.dart';
 import 'package:midnight_village/core/audio/sound_set.dart';
 import 'package:midnight_village/core/storage/device_preferences.dart';
 import 'package:midnight_village/design_system/feel/sounds.dart';
+import 'package:midnight_village/design_system/primitives/sound_shapes.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/audio/fake_audio_backend.dart';
@@ -38,6 +40,12 @@ List<String> missingAssets(SoundSet sounds, String pubspec) {
   ];
 }
 
+/// The shell of a phone at a table it opened.
+ThemeDriver _atOwnTable() {
+  Sounds.opened('K7QX4M');
+  return Sounds.claimTheme()..at('K7QX4M');
+}
+
 void main() {
   final pubspec = File('pubspec.yaml').readAsStringSync();
 
@@ -58,8 +66,33 @@ void main() {
     expect(missingAssets(sounds, pubspec), ['assets/sounds/knock.ogg']);
   });
 
-  test('nothing is chosen yet: the catalogue is empty', () {
-    expect(Sounds.catalogue.isEmpty, isTrue);
+  test('one tune, one file: the table, the night, the dawn, the '
+      'heart and the vote', () {
+    final theme = Sounds.catalogue.theme;
+    expect(theme.keys, [
+      ThemeVariant.table,
+      ThemeVariant.night,
+      ThemeVariant.dawn,
+      ThemeVariant.heart,
+      ThemeVariant.vote,
+    ]);
+    expect({for (final file in theme.values) ...file.paths}, hasLength(2));
+    expect(Sounds.catalogue.cues, isEmpty);
+  });
+
+  test('every sound on the board has a picture and a spoken name, and no '
+      'file, picture or name is left over', () {
+    final names = {for (final sound in Sounds.board) sound.name};
+    for (final name in names) {
+      expect(soundShape(name), isNotNull, reason: name);
+      expect(soundNames[name], isNotNull, reason: name);
+    }
+    final files = {
+      for (final file in Directory('assets/sounds/board').listSync()) file.path,
+    };
+    expect(files, {
+      for (final file in Sounds.catalogue.board.values) ...file.paths,
+    });
   });
 
   group('Sounds', () {
@@ -92,7 +125,7 @@ void main() {
     test('a theme asked for before the start plays on the first touch', () {
       fakeAsync((async) {
         final backend = FakeAudioBackend();
-        Sounds.claimTheme().set(ThemeVariant.night);
+        _atOwnTable().set(ThemeVariant.night);
         Sounds.startWith(sounds, () => backend, watchLifecycle: false);
         async.flushMicrotasks();
         expect(backend.opens, 0);
@@ -102,20 +135,24 @@ void main() {
       });
     });
 
-    test('the theme has one owner: a second claim fails, a released one '
-        'drives nothing and frees the claim', () {
+    test('the theme has one owner: a shell that arrives takes it over, the '
+        'one before drives nothing, and the last one gone it fades', () {
       fakeAsync((async) {
         final backend = FakeAudioBackend();
         Sounds.startWith(sounds, () => backend, watchLifecycle: false);
         async.flushMicrotasks();
+        final leaving = _atOwnTable()..set(ThemeVariant.night);
         backend.tap();
-        final shell = Sounds.claimTheme()..set(ThemeVariant.night);
-        expect(Sounds.claimTheme, throwsStateError);
-        shell.release();
+        final arriving = Sounds.claimTheme();
         async.flushMicrotasks();
-        shell.set(null);
+        leaving
+          ..set(null)
+          ..at(null)
+          ..release();
         expect(backend.loops.single.fadedAt, isNull, reason: 'still plays');
-        expect(Sounds.claimTheme, returnsNormally);
+        expect(Sounds.on.value, isTrue);
+        arriving.release();
+        expect(backend.loops.single.fadedAt, isNotNull);
       });
     });
 
@@ -124,18 +161,22 @@ void main() {
         final backend = FakeAudioBackend();
         Sounds.startWith(sounds, () => backend, watchLifecycle: false);
         async.flushMicrotasks();
+        _atOwnTable();
         backend.tap();
         Sounds.setVolume(0.25);
         async.flushMicrotasks();
         expect(backend.masterGain, 0.25);
-        Sounds.setMuted(true);
+        Sounds.turn(on: false);
         async.flushMicrotasks();
         expect(backend.masterGain, 0);
 
         final again = SoundSettings();
         again.restore();
         async.flushMicrotasks();
-        expect(again.value, const SoundLevel(muted: true, volume: 0.25));
+        expect(
+          again.value,
+          const SoundLevel(muted: true, volume: 0.25, playsAt: 'K7QX4M'),
+        );
       });
     });
 
@@ -163,13 +204,157 @@ void main() {
       fakeAsync((async) {
         SharedPreferences.setMockInitialValues({SoundSettings.mutedKey: '1'});
         final backend = FakeAudioBackend();
-        Sounds.claimTheme().set(ThemeVariant.night);
+        Sounds.claimTheme()
+          ..at('K7QX4M')
+          ..set(ThemeVariant.night);
         Sounds.startWith(sounds, () => backend, watchLifecycle: false);
         async.flushMicrotasks();
         backend.tap();
         async.flushMicrotasks();
         expect(backend.opens, 0);
         expect(backend.decodes, isEmpty);
+      });
+    });
+
+    test('one phone at a table plays: a phone that joined fetches and opens '
+        'nothing until its player turns the sound on', () {
+      fakeAsync((async) {
+        final backend = FakeAudioBackend();
+        Sounds.startWith(sounds, () => backend, watchLifecycle: false);
+        async.flushMicrotasks();
+        Sounds.claimTheme()
+          ..at('K7QX4M')
+          ..set(ThemeVariant.night);
+        backend.touch();
+        async.flushMicrotasks();
+        expect(Sounds.on.value, isFalse);
+        expect(backend.opens, 0);
+        expect(backend.fetches, isEmpty);
+
+        Sounds.turn(on: true);
+        async.flushMicrotasks();
+        expect(Sounds.on.value, isTrue);
+        backend.touch();
+        async.flushMicrotasks();
+        expect(backend.loops.single.variant, ThemeVariant.night);
+      });
+    });
+
+    test('the phone that opened a table plays there, not at the next one it '
+        'joins; turned off, it stays off at the next one it opens', () {
+      fakeAsync((async) {
+        final shell = Sounds.claimTheme();
+        Sounds.opened('AAAAAA');
+        shell.at('AAAAAA');
+        expect(Sounds.on.value, isTrue);
+        shell.at('BBBBBB');
+        expect(Sounds.on.value, isFalse);
+        Sounds.turn(on: true);
+        expect(Sounds.on.value, isTrue);
+        Sounds.turn(on: false);
+        Sounds.opened('CCCCCC');
+        shell.at('CCCCCC');
+        expect(Sounds.on.value, isFalse);
+        Sounds.turn(on: true);
+        expect(Sounds.on.value, isTrue);
+      });
+    });
+
+    test('a phone that plays no tune opens its soundboard: asked for only '
+        'then, heard on it, and silent again once the talk is left', () {
+      fakeAsync((async) {
+        final backend = FakeAudioBackend();
+        Sounds.startWith(
+          Sounds.catalogue,
+          () => backend,
+          watchLifecycle: false,
+        );
+        async.flushMicrotasks();
+        Sounds.claimTheme().at('K7QX4M');
+        backend.touch();
+        expect(backend.fetches, isEmpty);
+        expect(backend.opens, 0);
+
+        backend.activation = true;
+        Sounds.openBoard();
+        backend.activation = false;
+        async.flushMicrotasks();
+        expect(backend.decodes, hasLength(Sounds.board.length));
+        expect(backend.loops, isEmpty, reason: 'no tune comes with it');
+        Sounds.strike(Sounds.board.first);
+        expect(Sounds.struck.value, Sounds.board.first);
+        expect(backend.on, [Sounds.catalogue.board.values.first.paths.first]);
+
+        Sounds.leaveBoard();
+        expect(Sounds.struck.value, isNull);
+        expect(backend.on, isEmpty);
+        expect(backend.masterGain, 0);
+        async.elapse(const Duration(seconds: 5));
+        expect(backend.current, AudioState.suspended);
+      });
+    });
+
+    test('turned off, the soundboard is silent and says so', () {
+      fakeAsync((async) {
+        final backend = FakeAudioBackend();
+        Sounds.startWith(
+          Sounds.catalogue,
+          () => backend,
+          watchLifecycle: false,
+        );
+        async.flushMicrotasks();
+        expect(Sounds.silenced.value, isFalse);
+        Sounds.turn(on: false);
+        expect(Sounds.silenced.value, isTrue);
+        Sounds.openBoard();
+        Sounds.strike(Sounds.board.first);
+        async.flushMicrotasks();
+        expect(backend.opens, 0);
+        expect(Sounds.struck.value, isNull);
+      });
+    });
+
+    test('one setting made while the device is still being read leaves the '
+        'others as they were left', () {
+      for (final (key, set) in [
+        (SoundSettings.mutedKey, (SoundSettings s) => s.setMuted(false)),
+        (SoundSettings.volumeKey, (SoundSettings s) => s.setVolume(0.9)),
+        (SoundSettings.playsAtKey, (SoundSettings s) => s.setPlaysAt('BBBBBB')),
+      ]) {
+        fakeAsync((async) {
+          SharedPreferences.setMockInitialValues({
+            SoundSettings.mutedKey: '1',
+            SoundSettings.volumeKey: '0.3',
+            SoundSettings.playsAtKey: 'AAAAAA',
+          });
+          final settings = SoundSettings()..restore();
+          set(settings);
+          async.flushMicrotasks();
+          expect(
+            settings.value,
+            SoundLevel(
+              muted: key != SoundSettings.mutedKey,
+              volume: key == SoundSettings.volumeKey ? 0.9 : 0.3,
+              playsAt: key == SoundSettings.playsAtKey ? 'BBBBBB' : 'AAAAAA',
+            ),
+            reason: key,
+          );
+        });
+      }
+    });
+
+    test('a table opened while the device is still being read is not '
+        'forgotten', () {
+      fakeAsync((async) {
+        SharedPreferences.setMockInitialValues({
+          SoundSettings.playsAtKey: 'AAAAAA',
+        });
+        final shell = Sounds.claimTheme();
+        Sounds.startWith(sounds, FakeAudioBackend.new, watchLifecycle: false);
+        Sounds.opened('BBBBBB');
+        shell.at('BBBBBB');
+        async.flushMicrotasks();
+        expect(Sounds.on.value, isTrue);
       });
     });
   });

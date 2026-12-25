@@ -18,6 +18,9 @@ abstract final class JoinCopy {
   static const lastWon = Words._('You won last game');
   static const lastLost = Words._('You lost last game');
 
+  /// Joined while the table plays: seated by itself when it can be.
+  static const nextGame = Words._("You're in the next game");
+
   /// Only in an Android browser, at the foot: a quiet link to the app's file.
   static const getApp = Words._('Get the app');
 }

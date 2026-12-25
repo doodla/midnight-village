@@ -1,6 +1,9 @@
 """Tests for JWT authentication endpoints."""
 
+from datetime import timedelta
+
 from django.urls import reverse
+from django.utils import timezone
 
 import pytest
 from rest_framework import status
@@ -91,7 +94,7 @@ class TestRenewalNeverCostsTheSeat:
 
         assert first.status_code == status.HTTP_200_OK
         assert second.status_code == status.HTTP_200_OK
-        # Rotation still slides the week: each answer carries a new refresh token.
+        # Rotation still slides the 90 days: each answer carries a new refresh token.
         assert first.data["refresh"] != token
         assert second.data["refresh"] != token
         # And the rotated one works too.
@@ -105,6 +108,56 @@ class TestRenewalNeverCostsTheSeat:
 
         assert out.status_code < 300
         assert _refresh(api_client, token).status_code == status.HTTP_401_UNAUTHORIZED
+
+
+def _signed_in(user, *, days_ago: float, lifetime: timedelta | None = None) -> str:
+    """The refresh token of a sign-in made ``days_ago`` and not used since."""
+    token = RefreshToken.for_user(user)
+    token.set_exp(
+        from_time=timezone.now() - timedelta(days=days_ago), lifetime=lifetime
+    )
+    return str(token)
+
+
+class TestAPhoneUnusedForWeeksIsStillKnown:
+    """Friends meet every few weeks: a sign-in lasts 90 days without use."""
+
+    @pytest.mark.parametrize(("days", "answer"), [(8, 200), (89, 200), (91, 401)])
+    def test_a_sign_in_unused_for_90_days_ends(self, api_client, user, days, answer):
+        token = _signed_in(user, days_ago=days)
+
+        assert _refresh(api_client, token).status_code == answer
+
+    def test_a_renewal_starts_the_90_days_again(self, api_client, user):
+        renewed = _refresh(api_client, _signed_in(user, days_ago=89)).data["refresh"]
+
+        left = RefreshToken(renewed)["exp"] - timezone.now().timestamp()
+        assert left == pytest.approx(timedelta(days=90).total_seconds(), abs=60)
+
+    def test_a_sign_in_from_the_7_day_build_gets_90_at_its_next_renewal(
+        self, api_client, user
+    ):
+        week = timedelta(days=7)
+        used = _refresh(api_client, _signed_in(user, days_ago=6, lifetime=week))
+        unused = _refresh(api_client, _signed_in(user, days_ago=8, lifetime=week))
+
+        left = RefreshToken(used.data["refresh"])["exp"] - timezone.now().timestamp()
+        assert left > timedelta(days=89).total_seconds()
+        assert unused.status_code == status.HTTP_401_UNAUTHORIZED
+
+    def test_an_old_sign_in_finds_no_seat_its_player_has_left(self, api_client, user):
+        token = _signed_in(user, days_ago=60)
+        api_client.force_authenticate(user=user)
+        url, body = reverse("core:lobby-list"), {"game_type": "onuw"}
+        code = api_client.post(url, body, format="json").data["code"]
+
+        def seat():
+            access = _refresh(APIClient(), token).data["access"]
+            return _read_as(access).data["table"]
+
+        assert seat()["lobby_code"] == code
+        api_client.post(reverse("core:lobby-leave", kwargs={"code": code}))
+        assert seat() is None
 
 
 class TestAnAccountThatIsGoneAnswers401:

@@ -12,6 +12,7 @@ import os
 import sys
 import time
 import unittest
+from datetime import UTC, datetime
 from pathlib import Path
 from unittest import mock
 
@@ -200,11 +201,7 @@ class Groups(ReleaseRepo):
 
     def test_nobody_cuts_off_what_main_is_still_checking(self):
         self.pull(1, {"backend/apps/a.py": "2\n"})
-        for workflow in (
-            "backend-tests.yml",
-            "flutter-tests.yml",
-            "deployed-check.yml",
-        ):
+        for workflow in ("backend-tests.yml", "flutter-tests.yml"):
             for status in ("in_progress", "pending", "queued"):
                 with self.subTest(workflow, status=status):
                     run = self.running(3, workflow)
@@ -218,6 +215,44 @@ class Groups(ReleaseRepo):
         self.assertIn("about 7 min left", str(raised.exception))
         run.update(status="completed", conclusion="failure")
         release.finish(["1"], say=self.said.append)  # one that may mend a red main
+
+    def test_a_release_waits_for_the_live_check_only_after_too_many_without_one(self):
+        most = mock.patch.object(release, "AT_MOST", 2)
+        most.start()
+        self.addCleanup(most.stop)
+        for number in (1, 2):
+            self.pull(number, {"backend/apps/b.py": f"{number}\n"})
+            self.moving(self.running(3, "deployed-check.yml"), "completed")
+            release.finish([str(number)], say=self.said.append)
+            self.assertEqual(self.github.pulls[-1]["state"], "closed")
+            self.github.check(self.main(), "push", "main")
+            self.github.live_check(self.main(), tried="skipped")
+        self.pull(3, {"backend/apps/b.py": "3\n"})
+        self.refuses("deployed-check.yml of", "3", step=release.finish)
+
+    def moving(self, run: dict, status: str) -> None:
+        step = {"name": live_proof.MOVE_STEP, "status": status}
+        self.github.jobs[run["id"]][0]["steps"] = [step]
+
+    def test_nobody_cuts_off_the_release_while_it_moves_the_live_branches(self):
+        self.pull(1, {"backend/apps/a.py": "2\n"})
+        run = self.running(3, "deployed-check.yml")
+        self.refuses("deployed-check.yml of", "1", step=release.finish)  # not begun
+        self.moving(run, "in_progress")
+        self.refuses("deployed-check.yml of", "1", step=release.finish)
+        self.moving(run, "completed")
+        release.finish(["1"], say=self.said.append)
+        self.assertEqual(self.github.pulls[0]["state"], "closed")
+
+    def test_the_try_after_a_failed_one_or_in_doubt_is_not_cut_off(self):
+        self.pull(1, {"backend/apps/a.py": "2\n"})
+        last = self.github.live_check(self.first, "failure", tried="failure")
+        run = self.running(3, "deployed-check.yml")
+        self.moving(run, "completed")
+        self.refuses("deployed-check.yml of", "1", step=release.finish)
+        last.update(conclusion="success")
+        self.github.jobs[last["id"]] = []  # nobody can say how that try ended
+        self.refuses("deployed-check.yml of", "1", step=release.finish)
 
     def test_a_run_that_has_just_begun_or_is_about_to_is_waited_for(self):
         self.pull(1, {"backend/apps/a.py": "2\n"})
@@ -429,6 +464,16 @@ class Groups(ReleaseRepo):
         checks[1]["conclusion"] = "cancelled"
         self.github.check("0" * 40, "push", "main")  # green, on something not live
         self.refuses("not finished checking", "1", "2", step=release.finish)
+
+    def test_a_full_round_that_is_due_refuses_no_group_and_a_red_main_does(self):
+        """Waiting would never clear it: only a merge makes main check in full again."""
+        self.two()
+        self.day = datetime(2026, 1, 2, 0, 1, tzinfo=UTC)
+        checks = [r for r in self.github.runs if r["head_sha"] == self.first]
+        with mock.patch.dict(checks[1], conclusion="failure"):
+            self.refuses("main is red", "1", "2", step=release.finish)
+        release.finish(["1", "2"], say=self.said.append)
+        self.assertNotEqual(self.main(), self.first)
 
     def test_a_merge_that_slips_in_between_stops_the_rest(self):
         self.two()

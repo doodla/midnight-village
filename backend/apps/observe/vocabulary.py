@@ -43,6 +43,7 @@ SCREENS = frozenset(
         # HomeGate's own places, and the recorder's first
         "opening",
         "elsewhere",
+        "door",
     }
 )
 CONTROLS = frozenset(
@@ -61,6 +62,17 @@ CONTROLS = frozenset(
         "stepper",
         "hold",
         "text_field",
+        "sound",
+        "horn",
+        # The soundboard's pictures: what nobody taps goes.
+        "sound_gasp",
+        "sound_boo",
+        "sound_crickets",
+        "sound_drum",
+        "sound_cat",
+        "sound_clock",
+        "sound_door",
+        "sound_howl",
         "other",
     }
 )
@@ -90,6 +102,25 @@ SOCKET_EVENTS = frozenset(
 )
 # The taps whose loss a phone counts (``PlayerTap``, frontend/lib/core/perf/perf.dart).
 LOST_TAPS = frozenset({"ack", "choose", "ready", "vote"})
+# An error the app itself did not catch: where it broke (the part of Flutter that said
+# so; ``async``, code nobody waited for) and what kind it was, by its class
+# (``request``: a failed request nobody waited for). Never its
+# text (``PerfRecorder.broke``, frontend/lib/core/perf/perf.dart).
+ERROR_WHERE = frozenset(
+    {"widgets", "rendering", "gestures", "scheduler", "async", "other"}
+)
+ERROR_WHAT = frozenset(
+    {
+        "type",
+        "range",
+        "state",
+        "format",
+        "unsupported",
+        "request",
+        "flutter",
+        "other",
+    }
+)
 METHODS = frozenset({"GET", "POST", "PUT", "PATCH", "DELETE"})
 # What the server counts of itself (``counts.add``): a game's lazy repair failed.
 SERVER_COUNTS = frozenset({"repair_failed"})
@@ -169,6 +200,11 @@ def screen(label: str) -> bool:
 
 def lost_tap(label: str) -> bool:
     return label in LOST_TAPS
+
+
+def error(label: str) -> bool:
+    where, _, what = label.partition(" ")
+    return where in ERROR_WHERE and what in ERROR_WHAT
 
 
 def request(label: str) -> bool:

@@ -55,6 +55,7 @@ STAGE_KEYS = (
     "night_wave_seconds",
     "discussion_seconds",
     "voting_seconds",
+    "night_extra_seconds",
 )
 
 
@@ -161,7 +162,9 @@ class TestStageStartedAt:
             self._play(night, clock, lengths)
 
     def _play(self, night: Night, clock: Clock, lengths: dict[str, int]) -> None:
-        look, window_1, wave, talk_for, vote_for = (lengths[k] for k in STAGE_KEYS)
+        look, window_1, wave, talk_for, vote_for, extra = (
+            lengths[k] for k in STAGE_KEYS
+        )
         deal(night)
         # The look stage.
         assert clock_of_every_seat(night) == (
@@ -190,7 +193,7 @@ class TestStageStartedAt:
             iso(w2),
             iso(w2 + timedelta(seconds=wave)),
         )
-        lasts(night, "wave:2", wave)
+        lasts(night, "wave:2", wave + extra)
 
         # Every phone with a choice chooses before the window ends: the talk opens.
         clock.advance(wave / 4)
@@ -255,16 +258,17 @@ class TestStageStartedAt:
         night = make_night(ROLES, CENTER, voting_seconds=VOTE)
         night.start()
         to_voting(night)
-        started, _ = clock_of_every_seat(night)
+        started, shown = clock_of_every_seat(night)
+        assert shown is not None
 
-        clock.advance(VOTE + 30)  # the server was down past the deadline
+        clock.advance(VOTE - 5)  # the server is back just before the deadline
         with night.committed():
             recovery._grant_reconnect_allowance(night.refresh())
 
         later_start, later_deadline = clock_of_every_seat(night)
         assert later_start == started == iso(T0)
         assert later_deadline is not None
-        assert datetime.fromisoformat(later_deadline) > clock.now
+        assert datetime.fromisoformat(later_deadline) > datetime.fromisoformat(shown)
 
 
 class TestVoteTargets:

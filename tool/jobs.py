@@ -14,6 +14,7 @@ helper never waits on it past its prompt cache and never writes a loop to poll i
                                    one line each, one exit code (tool/job_ask.py).
     just heavy --status [<job>]    at once: queued behind how many, running which step, done
     just heavy --again <job>       runs a job's commands again, in the asker's environment
+    just heavy --cancel <job>      stops a job of this worktree, queued or running
     tool/jobs.py front <name> [--queue] -- <command...>   a long recipe's one line (below)
 
 A long recipe (`just screens`, `just test`, `just gate-full`, ...) is `front`. It runs the
@@ -55,6 +56,7 @@ import heavy
 import job_run
 import piece_kept
 from change_base import MAIN
+from heavy_uses import command_of
 from job_run import FAILED, PASSED, RUNNING, SKIPPED, WAITING, a_state, load, save
 
 KEEP = 80
@@ -323,16 +325,14 @@ def running(steps: list[dict], root: Path) -> list[tuple[Path, dict]]:
     return found
 
 
-def supersede(path: Path, by: str) -> None:
-    """Stops a job whose files changed since it started: nobody can use its answer."""
+def stop(path: Path, why: str) -> None:
+    """Stops a job, queued or running, and writes down why."""
     info = job_run.holder(lock_of(path))
     if info:
-        job_run.stop(info, lock_of(path))
+        job_run.stop(info, lock_of(path), why=why)
     state = None if alive(path) else load(path)
     if state and verdict(state) not in ("PASSED", FAILED):
-        state.setdefault("run", {})["stopped"] = (
-            f"the files changed: job {by} runs on them"
-        )
+        state.setdefault("run", {})["stopped"] = why
         state["run"].setdefault("ended", time.time())
         publish(state, path)
 
@@ -358,7 +358,7 @@ def create(
     path = named(name)
     for old, state in others:
         if state.get("files") != files:
-            supersede(old, path.parent.name)
+            stop(old, f"the files changed: job {path.parent.name} runs on them")
     for row in rows:
         row["status"] = WAITING
     state = {
@@ -484,10 +484,9 @@ def start(argv: list[str], front: bool = False) -> int:
             name, args = args[1], args[2:]
         else:
             queue, args = args[0] == "--queue", args[1:]
-    if args[:1] == ["--"]:
-        args = args[1:]
+    args, refused = command_of(args)
     if not args:
-        print(__doc__, file=sys.stderr)
+        print(refused or __doc__, file=sys.stderr)
         return 2
     if front and foreground_reason(os.environ, args):
         os.execvp(args[0], args)
@@ -509,6 +508,30 @@ def again(job: str) -> int:
     new, how = create(name, steps, Path(state["cwd"]), queue, again=True)
     print(started_text(new, how))
     return 0
+
+
+def cancel(job: str) -> int:
+    path = find(job)
+    if path is None:
+        print(f"heavy: no job {job}.", file=sys.stderr)
+        return 2
+    state, live = look(path)
+    if state.get("root") != str(worktree(Path.cwd())):
+        print(
+            f"heavy: {job} is not this worktree's: run this in {state.get('root')}, if it"
+            " is yours.",
+            file=sys.stderr,
+        )
+        return 2
+    if live:
+        stop(path, "cancelled")
+        state, live = look(path)
+    said = "still stopping" if live else verdict(state)
+    if said in ("QUEUED", "RUNNING"):
+        said += ", its run is not up yet and was not stopped: cancel it again"
+        live = True
+    print(f"job {job}: {said}")
+    return int(live)
 
 
 def run(path: Path) -> int:
@@ -534,6 +557,8 @@ def main(argv: list[str]) -> int:
         return status(rest[0] if rest else None)
     if word == "--again" and len(rest) == 1:
         return again(rest[0])
+    if word == "--cancel" and len(rest) == 1:
+        return cancel(rest[0])
     print(__doc__, file=sys.stderr)
     return 2
 

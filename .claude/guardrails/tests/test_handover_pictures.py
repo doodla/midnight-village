@@ -26,6 +26,13 @@ sys.path.insert(0, str(REPO / "tool"))
 from by_path import load as load_from  # noqa: E402
 
 
+def swap(case: unittest.TestCase, module, **names) -> None:
+    """The names in a module every test shares, put back when `case` ends."""
+    patch = mock.patch.multiple(module, **names)
+    patch.start()
+    case.addCleanup(patch.stop)
+
+
 def load(name: str, root: Path):
     module = load_from(REPO / "tool" / f"{name}.py")
     module.ROOT = root
@@ -419,6 +426,236 @@ class Reached(unittest.TestCase):
             "a branch that draws main with another flag must not reuse main's pictures",
         )
 
+    def test_this_change_s_key_follows_what_is_drawn_and_the_tools_that_draw(self):
+        self.pictures.drawn_from.FLUTTER = {"flutter": ("7.1.0", "rev-7.1.0")}
+        self.pictures.drawn_from.DEFAULT_FLUTTER = Path("/nonexistent/flutter")
+        key = self.pictures.own_key(self.base)
+        self.assertTrue(key.startswith(f"own-{self.pictures.main_key(self.base)}"))
+        words = self.repo.commit({"docs/a.md": "words", "backend/apps/x.py": "server"})
+        self.assertEqual(self.pictures.own_key(words), key)
+        for path in ("frontend/lib/screen.dart", *self.pictures.drawn_from.TOOLS):
+            before = self.pictures.own_key("HEAD")
+            changed = self.repo.commit({path: f"// {path}\n"})
+            self.assertNotEqual(self.pictures.own_key(changed), before, path)
+
+
+class DrawnFromTheCommit(unittest.TestCase):
+    """A real repo, and a drawing that copies the screen's source into the picture: what
+    is shown for a commit is that commit's, whatever happens to the worktree meanwhile."""
+
+    SCREEN = "frontend/lib/screen.dart"
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        top = Path(self.tmp.name)
+        (top / "repo").mkdir()
+        self.repo = Repo(top / "repo")
+        self.base = self.repo.commit({**APP, ".gitignore": "build/\n"})
+        self.head = self.repo.commit({self.SCREEN: "// this change\n"})
+        self.pictures = load("handover_pictures", self.repo.root)
+        swap(
+            self,
+            self.pictures.drawn_from,
+            ROOT=self.repo.root,
+            FLUTTER={"flutter": ("7.1.0", "rev-7.1.0")},
+            DEFAULT_FLUTTER=Path("/nonexistent/flutter"),
+            flutter_for=lambda pin: "flutter",
+        )
+        store = mock.patch.dict(os.environ, {"MAIN_PICTURES_DIR": str(top / "store")})
+        store.start()
+        self.addCleanup(store.stop)
+        self.pictures.sheets = lambda run, out, states: {
+            "changed": [],
+            "new": [],
+            "missing": [],
+            "sheets": [],
+            "run": str(run),
+        }
+        self.drawn, self.meanwhile = 0, lambda: None
+        self.pictures.draw = self.draw
+
+    def draw(self, checkout, states, width, height, out, what):
+        self.drawn += 1
+        self.meanwhile()
+        out.mkdir(parents=True, exist_ok=True)
+        source = (checkout / self.SCREEN).read_text()
+        look = (checkout / "frontend/test_screens/look_test.dart").read_text()
+        for state in states:
+            (out / f"{state}.png").write_text(source + look)
+        (out / "states.txt").write_text("\n".join(states))
+        return True
+
+    def shown(self, head: str, side: str = "after") -> set[str]:
+        out = self.repo.root / "frontend" / "build" / "handover"
+        with contextlib.redirect_stdout(io.StringIO()):
+            run = self.pictures.pictures(["09-vote"], self.base, out, head)["run"]
+        return {p.read_text() for p in Path(run).glob(f"*/{side}/*.png")}
+
+    def edit(self, path=None, text="// EDITED\n"):
+        (self.repo.root / (path or self.SCREEN)).write_text(text)
+
+    def test_an_edit_while_it_draws_never_reaches_a_picture(self):
+        self.meanwhile = self.edit
+        first = self.shown(self.head)
+        self.assertEqual(len(first), 1)
+        self.assertIn("this change", *first)
+        self.repo.git("checkout", "--", ".")
+        self.meanwhile = lambda: None
+        self.assertEqual(self.shown(self.head), first, "the same commit again")
+        self.drawn = 0
+        later = self.repo.commit({"docs/a.md": "words"})
+        self.assertEqual(self.shown(later), first, "a later commit takes what is kept")
+        self.assertEqual(self.drawn, 0)
+
+    def stops(self, meanwhile, names):
+        """A drawing its checkouts were touched in keeps nothing: the next one, here and at
+        a later commit, shows the commit's own."""
+        one = threading.Lock()  # two parts draw at once
+
+        def alone():
+            with one:
+                meanwhile()
+
+        self.meanwhile = alone
+        with self.assertRaises(SystemExit) as said:
+            self.shown(self.head)
+        self.assertIn("Fix:", str(said.exception))
+        self.assertRegex(str(said.exception), names)
+        self.meanwhile = lambda: None
+        self.repo.git("checkout", "--", ".")
+        for head in (self.head, self.repo.commit({"docs/a.md": "words"})):
+            for side, own in (("after", "// this change\n"), ("before", "import")):
+                (picture,) = self.shown(head, side)
+                self.assertTrue(picture.startswith(own), picture)
+                self.assertNotIn("EDITED", picture)
+
+    def test_an_edit_that_reaches_the_checkouts_keeps_nothing(self):
+        def everywhere():
+            for path in (self.repo.root / "frontend").rglob("screen.dart"):
+                path.write_text("// EDITED\n")
+
+        self.stops(everywhere, "screen.dart")
+
+    def test_each_side_s_checkout_is_watched(self):
+        look = self.repo.root / "frontend" / "build" / "look"
+        for held, path in (
+            ("head", self.SCREEN),
+            ("head", "frontend/lib/new.dart"),
+            ("handover-base", self.SCREEN),
+            ("handover-base", "frontend/test_screens/look_test.dart"),
+        ):
+            with self.subTest(held=held, path=path):
+                shutil.rmtree(self.pictures.store(), ignore_errors=True)
+                shutil.rmtree(self.repo.root / "frontend/build", ignore_errors=True)
+                self.repo.git("worktree", "prune")
+                self.stops(
+                    lambda h=held, p=path: (look / h / p).write_text("EDITED"), path
+                )
+
+    def test_a_checkout_moved_to_another_commit_keeps_nothing(self):
+        other = self.repo.commit({self.SCREEN: "// EDITED by another commit\n"})
+        self.repo.git("checkout", "-q", self.head)
+        self.stops(lambda: self.pictures.head_checkout(other), "no longer stands at")
+
+    def test_a_drawing_file_taken_away_meanwhile_is_named(self):
+        look = "frontend/test_screens/look_test.dart"
+        held = self.repo.root / "frontend/build/look/handover-base" / look
+        self.meanwhile = lambda: held.unlink(missing_ok=True)
+        self.pictures.draw = lambda *_: self.meanwhile() or True
+        with self.assertRaises(SystemExit) as said:
+            self.shown(self.head)
+        self.assertIn(look, str(said.exception))
+
+    def test_a_new_commit_is_drawn_from_its_own_files(self):
+        self.shown(self.head)
+        later = self.repo.commit({self.SCREEN: "// a later change\n"})
+        self.assertIn("a later change", *self.shown(later))
+
+    def test_a_list_of_states_that_changes_and_changes_back_is_shown_whole(self):
+        first = self.shown(self.head)
+        out = self.repo.root / "frontend" / "build" / "handover"
+        shutil.rmtree(self.pictures.store())
+        self.pictures.draw = lambda *_: False
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.pictures.pictures(["09-vote", "10-end"], self.base, out, self.head)
+        self.pictures.draw = self.draw
+        self.assertEqual(self.shown(self.head), first)
+
+    def test_each_commit_s_sheets_have_a_folder_of_their_own(self):
+        asked = []
+        plain = self.pictures.sheets
+        self.pictures.sheets = lambda run, out, states: (
+            asked.append(out) or plain(run, out, states)
+        )
+        later = self.repo.commit({self.SCREEN: "// a later change\n"})
+        for head in (self.head, later):
+            self.shown(head)
+        self.assertEqual([p.name for p in asked], [self.head[:12], later[:12]])
+
+    def test_the_sheets_of_old_commits_go_and_none_stands_outside_a_commit_s_folder(
+        self,
+    ):
+        home = self.repo.root / "frontend" / "build" / "handover"
+        for age, tip in enumerate(("newer", "new", "old", "older")):
+            (home / "tips" / tip).mkdir(parents=True)
+            (home / "tips" / tip / "sheet-1.png").write_text(tip)
+            (home / "tips" / tip / "state.json").write_text("{}")
+            os.utime(home / "tips" / tip, (1000 - age, 1000 - age))
+        (home / "09-vote-412x915.png").write_text("an older tool's")
+        self.shown(self.head)
+        left = sorted(str(p.relative_to(home)) for p in home.glob("**/sheet-1.png"))
+        self.assertEqual(left, ["tips/new/sheet-1.png", "tips/newer/sheet-1.png"])
+        self.assertEqual(list(home.glob("*.png")), [])
+        self.assertEqual(len(list(home.glob("tips/*/state.json"))), 4)
+
+    def test_main_is_drawn_by_the_commit_s_drawing_not_an_edited_one(self):
+        self.edit("frontend/test_screens/look_test.dart")
+        self.assertNotIn("EDITED", *self.shown(self.head, "before"))
+
+    def test_an_edit_left_in_the_checkout_is_undone_before_the_next_drawing(self):
+        self.shown(self.head)
+        held = self.repo.root / "frontend" / "build" / "look" / "head"
+        (held / self.SCREEN).write_text("// EDITED\n")
+        (held / "frontend/lib/left.dart").write_text("// EDITED\n")
+        again = self.pictures.head_checkout(self.head)
+        self.assertEqual((again / self.SCREEN).read_text(), "// this change\n")
+        self.assertFalse((again / "frontend/lib/left.dart").exists())
+
+    def test_a_checkout_that_lost_its_git_is_made_again_and_no_work_is_undone(self):
+        held = self.pictures.head_checkout(self.head)
+        for commit in (self.head, self.repo.commit({"docs/a.md": "words"})):
+            (held / ".git").unlink()
+            self.edit()
+            again = self.pictures.head_checkout(commit)
+            self.assertEqual((again / self.SCREEN).read_text(), "// this change\n")
+            mine = (self.repo.root / self.SCREEN).read_text()
+            self.assertEqual(mine, "// EDITED\n", "the builder's own edit stays")
+            self.repo.git("checkout", "--", ".")
+
+    def test_a_lock_a_killed_git_left_does_not_stop_the_next_run(self):
+        held = self.pictures.head_checkout(self.head)
+        (
+            Path(self.repo.git("-C", str(held), "rev-parse", "--git-dir").strip())
+            / "index.lock"
+        ).write_text("")
+        again = self.pictures.head_checkout(self.head)
+        self.assertEqual((again / self.SCREEN).read_text(), "// this change\n")
+
+    def test_a_checkout_whose_making_was_killed_is_made_again(self):
+        held = self.pictures.head_checkout(self.head)
+        self.repo.git("worktree", "lock", "--reason", "initializing", str(held))
+        shutil.rmtree(held)
+        again = self.pictures.head_checkout(self.head)
+        self.assertEqual((again / self.SCREEN).read_text(), "// this change\n")
+
+    def test_the_estimate_stands_when_a_flutter_is_not_installed(self):
+        def missing(*_):
+            raise RuntimeError("no such Flutter here")
+
+        swap(self, self.pictures.drawn_from, main_key=missing)
+        self.assertGreater(self.pictures.seconds(["09-vote"], self.base, self.head), 0)
+
 
 class FakeDraw:
     """Draws by writing a picture and a word count for every state the checkout has."""
@@ -437,8 +674,8 @@ class FakeDraw:
         return True
 
 
-class MainKept(unittest.TestCase):
-    """Main's side is drawn once per key on this machine; every worktree reuses it."""
+class StoreCase(unittest.TestCase):
+    """A store of its own, and drawings that are not real."""
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -448,8 +685,18 @@ class MainKept(unittest.TestCase):
         self.store = top / "store"
         os.environ["MAIN_PICTURES_DIR"] = str(self.store)
         self.addCleanup(os.environ.pop, "MAIN_PICTURES_DIR", None)
-        self.pictures.base_checkout = lambda base: Path("/main")
-        self.pictures.main_key = lambda base: f"key-{base}"
+        self.pictures.base_checkout = lambda base, head: Path("/main")
+        self.pictures.head_checkout = lambda head: top
+        self.pictures.stop_if_touched = lambda *_: None  # no real checkouts here
+        self.pictures.main_key = lambda base, head="": f"key-{base}"
+        self.key_of = lambda head: f"own-{head[:4]}"
+        self.pictures.own_key = lambda head: self.key_of(head)
+        swap(
+            self,
+            self.pictures.drawn_from,
+            pin_at=lambda *_: "",
+            flutter_for=lambda pin: "flutter",
+        )
         self.draw = FakeDraw(
             {
                 str(top): {"09-vote", "08-talk", "12-new"},
@@ -475,6 +722,10 @@ class MainKept(unittest.TestCase):
 
     def main_calls(self):
         return [c for c in self.draw.calls if c[0] == "/main"]
+
+
+class MainKept(StoreCase):
+    """Main's side is drawn once per key on this machine; every worktree reuses it."""
 
     def test_a_second_change_on_the_same_main_draws_only_its_own_side(self):
         states = ["08-talk", "09-vote", "12-new"]
@@ -510,7 +761,7 @@ class MainKept(unittest.TestCase):
             self.run_for(f"{number}" * 40, ["09-vote"], base)
             time.sleep(0.01)
         self.assertEqual(
-            sorted(p.name for p in self.store.iterdir() if p.is_dir()),
+            sorted(p.name for p in self.store.glob("key-*") if p.is_dir()),
             ["key-b2", "key-b3"],
         )
 
@@ -751,6 +1002,121 @@ class MainKept(unittest.TestCase):
         self.assertGreater(warm, 60)
         self.pictures.WORKERS = 1
         self.assertGreater(self.pictures.seconds(states, "b2"), 900)
+
+
+class OwnKept(StoreCase):
+    """This change's side is kept by what it is drawn from, as main's is."""
+
+    def own_calls(self):
+        return [c for c in self.draw.calls if c[0] != "/main"]
+
+    def same_key(self):
+        self.key_of = lambda head: "own-same"
+
+    def test_a_commit_that_touches_nothing_drawn_draws_nothing(self):
+        self.same_key()
+        states = ["08-talk", "09-vote", "12-new"]
+        first = Path(self.run_for("a" * 40, states)["run"])
+        was = {p.relative_to(first): p.read_text() for p in first.rglob("after/*.png")}
+        self.draw.calls.clear()
+        run = Path(self.run_for("c" * 40, states)["run"])
+        self.assertEqual(self.draw.calls, [])
+        self.assertEqual(
+            {p.relative_to(run): p.read_text() for p in run.rglob("after/*.png")}, was
+        )
+        self.assertEqual(len(was), 6)
+        words = run / "412x915" / "after" / "09-vote.words"
+        self.assertEqual(words.read_text(), "3")
+
+    def test_only_the_states_not_kept_are_drawn(self):
+        self.same_key()
+        self.run_for("a" * 40, ["09-vote"])
+        self.draw.calls.clear()
+        self.run_for("c" * 40, ["08-talk", "09-vote"])
+        self.assertEqual({c[1] for c in self.own_calls()}, {("08-talk",)})
+
+    def test_another_key_draws_its_own(self):
+        self.run_for("a" * 40, ["09-vote"])
+        self.draw.calls.clear()
+        self.run_for("c" * 40, ["09-vote"])
+        self.assertEqual(len(self.own_calls()), 2)
+
+    def test_a_drawing_that_failed_is_not_kept(self):
+        self.same_key()
+
+        def fails(*args):
+            self.draw(*args)
+            return False
+
+        self.pictures.draw = fails
+        with contextlib.redirect_stderr(io.StringIO()):
+            self.run_for("a" * 40, ["09-vote"])
+        self.assertEqual(list(self.store.glob("own-same/*/*.png")), [])
+
+    def test_it_never_stands_in_for_main(self):
+        self.same_key()
+        self.run_for("a" * 40, ["09-vote"])
+        for picture in self.store.glob("key-b1/*/*.png"):
+            self.assertIn("/main", picture.read_text())
+
+    def test_main_s_keys_and_changes_own_are_pruned_apart(self):
+        self.pictures.KEEP = 2
+        for number in range(4):
+            self.run_for(f"{number}" * 40, ["09-vote"])
+            time.sleep(0.01)
+        self.assertEqual(
+            sorted(p.name for p in self.store.iterdir() if p.is_dir()),
+            ["key-b1", "own-1111", "own-2222", "own-3333"],
+        )
+
+    def test_a_run_that_drew_nothing_costs_no_other_its_pictures(self):
+        for number in range(3):
+            self.run_for(f"{number}" * 40, ["09-vote"])
+            time.sleep(0.01)
+        self.pictures.draw = lambda *args: False
+        for number in range(3, 6):
+            with contextlib.redirect_stderr(io.StringIO()):
+                self.run_for(f"{number}" * 40, ["09-vote"])
+        self.pictures.draw = self.draw
+        for number in range(3):
+            self.assertTrue(
+                self.pictures.filled(self.store / f"own-{number * 1111:04}")
+            )
+
+    def test_its_key_is_held_while_it_draws(self):
+        fake, held = self.draw, []
+
+        def another_prunes(*args):
+            for other in ("own-x", "own-y", "own-z"):
+                (self.store / other / "1x1").mkdir(parents=True, exist_ok=True)
+                (self.store / other / "1x1" / "s.png").write_text("")
+            self.pictures.prune(self.store / "own-z")
+            held.append((self.store / "own-aaaa").is_dir())
+            return fake(*args)
+
+        self.pictures.draw = another_prunes
+        self.run_for("a" * 40, ["09-vote"])
+        self.assertTrue(held and all(held))
+
+    def test_the_words_are_kept_before_the_picture(self):
+        landed, real = [], os.replace
+
+        def replace(source, target):
+            if "own-" in str(target):
+                landed.append(Path(target).suffix)
+            real(source, target)
+
+        with mock.patch.object(self.pictures.os, "replace", replace):
+            self.run_for("a" * 40, ["09-vote"])
+        self.assertEqual(landed, [".words", ".png"] * 2)
+
+    def test_the_estimate_counts_nothing_for_what_is_kept(self):
+        self.same_key()
+        states = [f"s{n:03}" for n in range(100)]
+        self.draw.has[str(self.pictures.ROOT)] |= set(states)
+        self.draw.has["/main"] |= set(states)
+        self.run_for("a" * 40, states)
+        self.assertLess(self.pictures.seconds(states, "b1", "c" * 40), 60)
 
 
 @unittest.skipUnless(importlib.util.find_spec("PIL"), "needs Pillow")

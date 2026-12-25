@@ -1,4 +1,4 @@
-"""The night: every phone with a choice sends a ``choose``.
+"""The night: every phone with a choice sends a ``choose``, and before it its ``pick``s.
 
 The phone-facing half of the night lives here (choose storage, the close rule, the
 prompt, the one group event), behind a narrow set of entry points that ``services``
@@ -34,9 +34,12 @@ The rules this module keeps:
 * A phone with nothing to choose (its prompt's ``kind`` is ``none``) sends nothing:
   its prompt says ``chooses_left`` 0 from the start. Window 2 closes when every
   present phone WITH a choice has chosen, never before the minimum length, else at
-  the deadline; a sleeper is never waited for. Who taps is an accepted tell (first
-  time play spec, section 8). A choose from a sleeper is still taken (the same
-  answer as anyone's) and does nothing.
+  its end (``basics.stage_ends_at``); a sleeper is never waited for. Who taps is an
+  accepted tell (first time play spec, section 8). A choose from a sleeper is still
+  taken (the same answer as anyone's) and does nothing.
+* A ``pick`` tells the server what is tapped before it is confirmed (``submit_pick``).
+  It is no choose: nothing waits for it or counts it. A window that closes on one
+  takes it as the choose it would have been (``night_picks``).
 * Every request names the stage it was aimed at (``protocol``): a request for a stage
   that is over is refused with ``WrongStageError`` under the Game lock and stores
   nothing.
@@ -51,11 +54,13 @@ from typing import Any
 
 from django.db import transaction
 
+from apps.core import asked as ask
 from apps.core.wire import public_name
 
 from . import (
     basics,
     night_flow,
+    night_picks,
     night_results,
     night_window,
     readiness,
@@ -65,8 +70,6 @@ from . import (
 from .engine.choose import (
     build_choose_prompt,
     chooses_left,
-    interpret_choice,
-    is_lone_werewolf,
     max_chooses,
     parse_picks,
 )
@@ -168,36 +171,17 @@ def _take_choose(
         if picks is None:
             return [CHOOSE_BAD_PICKS]
 
-        acting = turns.get_player_acting_role_for_wave(pr, window)
-        # One look: a Doppelganger who has not copied has had her look (her first
-        # choose, whatever it held), so a later choose of hers reads as nothing.
-        reads = acting is not None and not (acting == "Doppelganger" and chosen >= 1)
-        reading = None
-        lone = acting == "Werewolf" and is_lone_werewolf(state, user_id)
-        if reads:
-            reading = interpret_choice(acting, picks, lone_werewolf=lone)
+        reading = night_picks.read(state, pr, window, picks)
+        acting, reads = reading.acting, reading.reads
         # A phone with nothing to choose that sends one anyway learns nothing early.
-        has_turn = chooses_left(window, acting, chosen, lone_werewolf=lone) > 0
-
-        data: dict[str, Any] = dict(pr.night_action_data)
-        data[f"chose_{window}"] = chosen + 1
-        if reads:
-            # A role with something to do this window: the latest choose replaces
-            # what an earlier one stored (a Doppelganger's follow-up replaces her
-            # look's record; the look itself is already resolved and logged).
-            data.pop("action_type", None)
-            data.pop("targets", None)
-            data["wave"] = window
-            data["role_acting_as"] = acting
-            if reading is not None:
-                data["action_type"] = reading.action_type
-                data["targets"] = reading.targets
+        has_turn = chooses_left(window, acting, chosen, lone_werewolf=reading.lone) > 0
+        data = night_picks.stored(pr, window, reading)
         if reads and has_turn:
             # What the close will show the caller, when nothing else chosen in
             # the window can change it: shown from now on (``night_results``). A
             # phone with no turn keeps what its turn's opening told it.
             data.pop(turns.early_key(window), None)
-            early = settled.entry(game, state, user_id, window, acting, reading)
+            early = settled.entry(game, state, user_id, window, acting, reading.action)
             if early is not None:
                 data[turns.early_key(window)] = early
         pr.night_action_data = data
@@ -214,6 +198,58 @@ def _take_choose(
             settled.tell_after_the_look(game)
         if readiness._night_ready_to_close(game):
             night_flow._close_or_defer(game)
+        return []
+
+
+def submit_pick(
+    game: Game,
+    user_id: int,
+    raw_picks: object,
+    stage: str,
+    answered: int,
+    asked: int,
+) -> list[str]:
+    """A phone's ``pick``: the cards tapped so far, kept unread until the window
+    closes (``night_picks``). Returns the list of errors (empty = stored), refused as
+    a choose is: ``CHOOSE_ERROR_CODES``, ``WrongStageError``; a prompt that has had
+    its choose raises ``basics.AlreadyActedError``; a tap older than the newest one
+    judged for this prompt (``apps.core.asked``) raises ``StaleRequestError``, last,
+    as the vote does. No cards take the tap back; the newest ``asked`` stays, so an
+    older tap still on its way cannot put them back.
+
+    Nobody is told and nothing is moved: no event, no count, no close check, no sign
+    of life. The role is not even looked up.
+    """
+    with transaction.atomic():
+        game = Game.objects.select_for_update().get(id=game.id)
+        require_stage(game, stage, expected=NIGHT_CHOOSE_STAGES)
+        window = game.current_wave
+        pr = PlayerRole.objects.select_for_update().get(game=game, user_id=user_id)
+
+        chosen = turns.chose_count(pr, window)
+        if answered > chosen:
+            return [CHOOSE_BAD_COUNT]
+        if answered < chosen or chosen >= max_chooses(window):
+            raise basics.AlreadyActedError(CHOOSE_ALREADY)
+        picks = parse_picks(
+            raw_picks,
+            own_id=user_id,
+            player_ids=set(game.player_roles.values_list("user_id", flat=True)),
+            center_count=len(game.center_cards),
+        )
+        if picks is None:
+            return [CHOOSE_BAD_PICKS]
+        scope = [stage, chosen]
+        newest = ask.newer(pr.asked, "pick", scope, asked)
+        if newest is not None:
+            raise ask.StaleRequestError(newest)
+
+        pr.asked = ask.noted(pr.asked, ["pick"], scope, asked)
+        pr.night_action_data = {
+            **pr.night_action_data,
+            night_picks.key(window): {"chosen": chosen, "picks": raw_picks},
+        }
+        pr.save(update_fields=["asked", "night_action_data"])
         return []
 
 
@@ -255,19 +291,21 @@ def prompt_for(
     game: Game, pr: PlayerRole, state: GameState | None = None
 ) -> dict[str, Any] | None:
     """The prompt the caller reads from ``GET /me/`` in an open window: every player
-    has one, shaped alike (``engine.choose.build_choose_prompt``). ``state``: the
+    has one, shaped alike (``engine.choose.build_choose_prompt``), with the
+    caller's own tapped, unconfirmed cards (``picks``). ``state``: the
     game's engine state when the caller built it already from every row it read
     (``basics.game_state_from``), else it is read here."""
     window = game.current_wave
     if game.phase != Phase.NIGHT or window not in (1, 2):
         return None
-    return build_choose_prompt(
+    prompt = build_choose_prompt(
         state if state is not None else basics.build_game_state(game),
         pr.user_id,
         window,
         turns.prompt_role(pr, window),
         turns.chose_count(pr, window),
     )
+    return {**prompt, "picks": night_picks.tapped(pr, window)}
 
 
 __all__ = [
@@ -276,4 +314,5 @@ __all__ = [
     "answer_for",
     "prompt_for",
     "submit_choose",
+    "submit_pick",
 ]

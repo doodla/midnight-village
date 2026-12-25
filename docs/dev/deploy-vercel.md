@@ -28,12 +28,14 @@ joined branch's (below). Its docstring lists what a proof needs. **Any doubt wai
 checks, as before**; so do, always, a migration and a change to what checks, builds or releases the
 game (`PROTECTED` in the script: workflows, tools, justfiles, hooks, libraries, build settings).
 
-* **Main's own checks still run**, to the end unless a newer merge replaces them: its run holds both
-  changes, but a red one then says only that one of them broke it. A test that fails only sometimes can now show after
-  the change is live. Then "main is red" says so, and nothing more takes the short way until main
-  is green. At most one release is ever ahead of main's checks.
-* **After a failed or cut-off live check** only a way back takes it: exactly a tree that was live
-  and passed its live check, not below the floor, no migration in between.
+* **Main skips its own checks for a merge that takes this short way** (`tool/main_round.py`): the same files
+  already passed them, and the run says "Proved by" with the links. Anything that waits runs them in full, to the
+  end unless a newer merge replaces them. So does the first merge a day or 25 changes after the last full round,
+  and every merge while the issue "main is red" is open. A test that fails only sometimes can show after the change
+  is live: that issue then says that these files had passed before.
+* **After a failed live check** only a way back takes it: exactly a tree that was live
+  and passed its live check, not below the floor, no migration in between. About one release in ten has such
+  a check of its own, so a way back mostly waits for main's checks like any other merge.
 * **`just release` is the one way to merge**, for one change too (`tool/release.py`):
   - `just release --merge 477` merges it. It goes live quickly when its checks ran with all of main in it;
   - `just release 477 474` joins up to four green pull requests on a branch of their own, which GitHub
@@ -43,8 +45,9 @@ game (`PROTECTED` in the script: workflows, tools, justfiles, hooks, libraries, 
     so does what the required checks or the release really run (`ALONE` in `tool/train.py`);
   - when the joined checks are red nothing merges, and `--merge` says who steps out.
 * **Turns:** a merge replaces main's running checks, so a steady stream of merges would leave main never
-  checked and nothing would go live. `just release --merge` refuses while a run on main (its checks or
-  the live check) goes on or is about to begin, and says who is first and how long is left. A
+  checked and nothing would go live. `just release --merge` refuses while main's own checks
+  go on or are about to begin, or the release job still moves the live branches, and says who is first
+  and how long is left; it waits for the try of the live game only while the last one failed, or after 20 changes without one. A
   way back after a failed live check does not wait. GitHub's auto-merge, `gh pr merge` and a
   merge by `gh api` keep no turns: the Bash guard refuses them and names the command to use.
 * **Joined branches left over after a merge** do nothing. Only a person can delete them, on GitHub's branches page.
@@ -202,9 +205,13 @@ Android browser only. It is not a required check; a failed build leaves the prev
 ## The check after each merge
 
 "Deployed Check" (`.github/workflows/deployed-check.yml`, `tool/deployed_check.py`; its
-docstring lists the steps) moves the live branches, waits for both builds to serve the merged
-commit, then plays a real Start, Join, deal and restart against the live addresses with no
-account, and every guest leaves at the end.
+docstring lists the steps) moves the live branches. **Once ten changes went in since the last try, it also
+tries the live game** (`tool/live_due.py`; nobody plays yet, so not after every release): it waits for both
+builds to serve the merged commit, then plays a real Start, Join, deal and restart against the live addresses with no
+account, and every guest leaves at the end. Not due, its job "Live game works after the merge" shows as
+skipped and the run says "NOT DUE": nothing reads that as passed. After a failure every release is tried until one
+passes. To look at it now: "Run workflow" on `main` (its pass is not counted, its failure is). **After every release** `tool/live_builds.py` reads on GitHub
+whether Vercel built what each live branch holds, and a failed build is a red run; when Vercel did not say, the live game is tried, due or not.
 **How long it took** (`--timings`, `tool/deployed_timing.py`): every request of this step is timed over a connection kept open,
 and each read is repeated five times and the settings change three.
 The run's summary on GitHub shows a table per kind of request: the caller's time (first, median, worst)
@@ -216,8 +223,8 @@ A report only: no number fails the check (the runner's network is noisy; a budge
 The database and Redis are asked twice, seconds apart, before that step is red (`tool/deployed_deep.py`); red, it
 says why the database failed: `slow` (no connection in time), `slow_query` (connected, no answer in time), `refused` or `error`.
 It leaves five guest accounts per run (`Deploy check A`, `B`, `C`, ...; no table, no game).
-The run also says which changes the release carried, which went live before it without a passed
-check, and the one command that undoes it.
+The run also says which changes the release carried, which went in since the last try that passed (the
+suspects when it fails), and the one command that undoes the release.
 When it fails the run is red on `main` with one `ok` or `FAIL` line per step: players may be
 looking at a broken game, so go back (below). By hand:
 `uv run tool/deployed_check.py --api <server origin> --app <app origin>`.
@@ -287,7 +294,7 @@ Nobody copies a report by hand: the live app measures itself, and the numbers la
   `FIELD_REPORT_KEY` (an environment variable; unset, the report is closed to everyone and the summaries are kept).
   With the key on both sides, `FIELD_REPORT_KEY=... just field-report` (`tool/field_report.py`) prints the
   last summaries merged; its options and parts: `backend/apps/observe/README.md`.
-  `backend/tests/core/test_open_routes.py` checks every route: no 5xx for a hostile body, and nothing a caller sends comes back
+  `backend/tests/core/test_open_routes.py` checks every route: no 5xx for a hostile body or address, and nothing a caller sends comes back
   to anyone without an account.
 - **Not free, so not on** (each needs Pro): Speed Insights Plus, Observability Plus, drains, Web Analytics custom
   events. On Hobby, Observability keeps 12 hours with no latency figures and runtime logs keep 1 hour.

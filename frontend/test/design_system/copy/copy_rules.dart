@@ -1,3 +1,4 @@
+import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/models/role.dart';
 
 // The copy rules of docs/specs/frontend/first-time-play.md, section 1, as
@@ -120,11 +121,24 @@ const banned = [
 ];
 
 /// Lines that use a banned word and stay, each by a decision in the spec:
-/// 09's change of a given vote (issue #339), not 02's removed "Change".
-const bannedKept = <String>{'Change to {name}'};
+/// 09's change of a given vote (issue #339), not 02's removed "Change", and
+/// the Insomniac's card that will not (role cards, 24 December 2026).
+const bannedKept = <String>{
+  'Change to {name}',
+  RoleCopy.insomniacMorning,
+  RoleCopy.copiedInsomniacMorning,
+};
 
-/// Rule 9: the one question.
-const onlyQuestion = 'Who dies today?';
+/// Rule 9: the two questions, each answered at its own tap.
+const questions = ["Who's with you?", 'Who dies today?'];
+
+/// The role cards' lines that ask, each by a decision in the spec (24 December
+/// 2026): the case a player is in, named as she would ask it.
+const questionKept = <String>{
+  RoleCopy.werewolfNight,
+  RoleCopy.masonNight,
+  RoleCopy.insomniacNight,
+};
 
 /// Rule 6: gestures are never explained in text. The cue's one word is an
 /// exception, and so are the lines in [gestureKept].
@@ -146,14 +160,21 @@ const bannerMax = 6;
 const spokenMax = 8;
 
 /// What is wrong with [line] wherever it is shown: rule 9 (sentence length,
-/// "!", the one question, the banned list) and rule 6 (gestures).
-List<String> lineViolations(String line, {bool isCue = false}) => [
+/// "!", the one question, the banned list) and rule 6 (gestures). A role card's
+/// sentences ([onRoleCard]) may be longer (24 December 2026), nothing else's.
+List<String> lineViolations(
+  String line, {
+  bool isCue = false,
+  bool onRoleCard = false,
+}) => [
   for (final s in sentences(line))
-    if (wordCount(s) > sentenceMax)
+    if (!onRoleCard && wordCount(s) > sentenceMax)
       '"$s" is a sentence of ${wordCount(s)} words (at most $sentenceMax)',
   if (line.contains('!')) '"$line" has a "!"',
-  if (line.contains('?') && line != onlyQuestion)
-    '"$line" asks a question; the only one is "$onlyQuestion"',
+  if (line.contains('?') &&
+      !questions.contains(line) &&
+      !questionKept.contains(line))
+    '"$line" asks a question; the only ones are $questions',
   for (final phrase in banned)
     if (_contains(line, phrase) && !bannedKept.contains(line))
       '"$line" uses the banned "$phrase"',

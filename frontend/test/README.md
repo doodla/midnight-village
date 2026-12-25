@@ -17,8 +17,8 @@ screen gallery, films and the cold-read pack). Server payloads in tests:
   Figtree stand-in and nothing is fetched.
 - A test that asserts words reads them from the app's copy, never a typed copy of them; a
   literal only where the test means to pin that wording.
-- A test reads nothing an earlier test left: GitHub cuts every file's tests into parts
-  (`just test-widgets`), so the earlier one may have run on another machine.
+- A test reads nothing an earlier test left. GitHub deals whole files over parts by their measured
+  time (`just test-widgets`, `tool/test_parts.py`): cut a file of over two minutes into files.
 - No sleeps: a fake clock, or a bounded wait on the condition.
 - Lists of what does not hold yet (`not_yet_swept.dart`, `restNotYet`, `settled_not_yet.dart`,
   `_notYetSwept`) only shrink.
@@ -50,8 +50,8 @@ Every state is also held to the stage clock
 (`frontend/test/helpers/stage_clock.dart`) and watched at rest
 (`frontend/test/helpers/still_screen.dart`: no frame but from a source on `restSources`). A
 sweep renders in the screen's own dress (`sweep_dress_test.dart`). Every place the app waits
-and every request that can fail has a state in the catalogue. The suite runs the sweep in four
-parts (`sweep_1of4_test.dart` ...); `sweep_all.dart`, which it skips, is the whole sweep in one
+and every request that can fail has a state in the catalogue. The suite runs the sweep in
+parts (`sweep_1of6_test.dart` ...); `sweep_all.dart`, which it skips, is the whole sweep in one
 file, so a deliberate break runs one named state of it wherever the parts put that state.
 
 ## How long the tests take

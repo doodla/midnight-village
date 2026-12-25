@@ -7,11 +7,13 @@ import '../../../design_system/night/night_pick.dart';
 export '../../../design_system/night/night_pick.dart' show ChooseAnswer;
 
 /// What became of any stage-scoped request (choose, ready, vote, the host's
-/// advance / end talk / reveal): the same four outcomes as the board's
+/// advance / end talk / reveal): the same outcomes as the board's
 /// [ChooseAnswer], read the same way ([ChooseAnswer.fromStatus]):
 /// - `taken` (2xx);
-/// - `stale` (409: `wrong_stage`, `already_chosen`, `vote_locked`): the
-///   stage moved on or the server already has it; not an error, the caller
+/// - `already` (`409 already_chosen`): the server already has it; the caller
+///   fetches `/me/`;
+/// - `stale` (any other 409: `wrong_stage`, `vote_locked`, `stale_request`):
+///   it came too late and nothing was stored; not an error, the caller
 ///   fetches `/me/`;
 /// - `refused` (any other 4xx): the server took nothing;
 /// - `notSent` (no answer, or a 5xx): it may not have arrived.
@@ -23,9 +25,13 @@ typedef StageAnswer = ChooseAnswer;
 /// The answer to a request that failed with [error].
 StageAnswer stageAnswerOf(DioException error) {
   final status = error.response?.statusCode;
+  final body = error.response?.data;
   return status == null
       ? ChooseAnswer.notSent
-      : ChooseAnswer.fromStatus(status);
+      : ChooseAnswer.fromStatus(
+          status,
+          code: body is Map ? body['code'] : null,
+        );
 }
 
 /// A stage request's answer and, when it was taken, the server's body (a

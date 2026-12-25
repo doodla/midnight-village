@@ -20,6 +20,7 @@ wall (see git_guard.py); GitHub's ruleset on the live branches is.
 
 import fnmatch
 import subprocess
+import time
 
 LIVE = ("live-server", "live-app")
 WITH_VALUE = {"-o", "--push-option", "--repo", "--receive-pack", "--exec"}
@@ -31,6 +32,50 @@ WHY = (
 )
 
 
+# One question may take PATIENCE seconds, all of one command's together ALTOGETHER: less
+# than the 30 s settings.json gives the hook, whose answer is lost when it overruns.
+PATIENCE, ALTOGETHER = 8, 25
+_clock = {"began": 0.0}
+
+
+def start_clock() -> None:
+    _clock["began"] = time.monotonic()
+
+
+def time_for(most: float) -> float:
+    """How long a question may take: `most`, or what is left once the clock runs."""
+    if not _clock["began"]:
+        return most
+    return max(0.1, min(most, _clock["began"] + ALTOGETHER - time.monotonic()))
+
+
+class NoAnswer(Exception):
+    """Git did not answer, so nobody can tell what the command would do."""
+
+
+def ask_git(cwd: str, *args: str) -> subprocess.CompletedProcess:
+    """What git says; NoAnswer, never a guess, when it says nothing in time."""
+    again = " The machine is probably busy: run the same command again."
+    try:
+        got = subprocess.run(
+            ["git", "-C", cwd, *args],
+            capture_output=True,
+            text=True,
+            timeout=time_for(PATIENCE),
+        )
+        if got.returncode >= 0:
+            return got
+        why = "was killed"
+    except subprocess.TimeoutExpired:
+        why = "did not answer in time"
+    except OSError as e:
+        why, again = f"could not run ({e})", ""
+    raise NoAnswer(
+        f"`git {' '.join(args)}` {why}, so this command could not be checked and was"
+        f" not run.{again}"
+    )
+
+
 def where_current_goes(cwd: str) -> list[str]:
     """The current branch, and the branch `git push` would send it to (when it says)."""
     names = []
@@ -38,12 +83,7 @@ def where_current_goes(cwd: str) -> list[str]:
         ["symbolic-ref", "--short", "-q", "HEAD"],
         ["rev-parse", "--symbolic-full-name", "@{push}"],
     ):
-        try:
-            got = subprocess.run(
-                ["git", "-C", cwd, *args], capture_output=True, text=True, timeout=5
-            )
-        except (OSError, subprocess.SubprocessError):
-            continue
+        got = ask_git(cwd, *args)
         if got.returncode == 0 and got.stdout.strip():
             name = got.stdout.strip()
             # refs/remotes/<remote>/<branch>: the branch on the remote

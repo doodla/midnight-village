@@ -84,7 +84,7 @@ class _Dusk extends CustomPainter {
   }) : super(repaint: turn);
 
   /// How far the sky has deepened and the light ebbed, from the scene's clock.
-  static Animation<(double, double)> turnOf(Animation<double> clock) => _Watch(
+  static Animation<(double, double)> turnOf(Animation<double> clock) => Watched(
     clock,
     (t) => (
       Motion.nightComes.transform(t.clamp(0.0, 1.0)),

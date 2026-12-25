@@ -198,10 +198,10 @@ LEAKS: tuple[Break, ...] = (
         "where am I (/me/table/) answers the werewolves' ids: no role word in it",
         Edit(
             "backend/apps/onuw/hooks.py",
-            '        return {"game_id": str(game.id), "phase": game.phase}',
-            '        return {"game_id": str(game.id), "phase": game.phase, "w": sorted('
-            'game.player_roles.filter(original_role="Werewolf")'
-            '.values_list("user_id", flat=True))}',
+            '        return {"game_id": str(game["id"]), "phase": game["phase"]}',
+            '        return {"game_id": str(game["id"]), "phase": game["phase"], "w":'
+            ' sorted(PlayerRole.objects.filter(game=game["id"],'
+            ' original_role="Werewolf").values_list("user_id", flat=True))}',
         ),
         viewers=True,
     ),
@@ -315,6 +315,7 @@ LEAKS: tuple[Break, ...] = (
                 '            if "center_index" in str(raw_picks):\n'
                 '                return [CHOOSE_BAD_PICKS + " " + game.center_cards[0]]\n'
                 "            return [CHOOSE_BAD_PICKS]\n",
+                within="_take_choose",
             ),
         ),
         tests=(

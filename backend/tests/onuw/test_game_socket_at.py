@@ -30,10 +30,9 @@ from apps.onuw.models import Game, Phase, PlayerRole
 from tests.onuw.seating import Seated, seat_game
 from tests.onuw.test_play_again import Table
 from tests.onuw.test_stage_order import IN_ORDER, UNREADABLE
-from tests.sockets import (  # noqa: F401  (no_session_left: a fixture, named above the tests)
+from tests.sockets import (
     Trips,
     dialled,
-    no_session_left,
     signed,
     up_to_a_mark,
     up_to_the_beat,
@@ -42,7 +41,6 @@ from tests.sockets import (  # noqa: F401  (no_session_left: a fixture, named ab
 pytestmark = [
     pytest.mark.integration,
     pytest.mark.django_db(transaction=True),
-    pytest.mark.usefixtures("no_session_left"),
 ]
 
 in_db = database_sync_to_async

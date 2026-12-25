@@ -6,11 +6,12 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/faces/held_face.dart';
-import 'package:midnight_village/design_system/night/night_board.dart';
+import 'package:midnight_village/design_system/night/night_frame.dart';
 import 'package:midnight_village/design_system/night/night_pick.dart';
 import 'package:midnight_village/design_system/primitives/face_down_card.dart';
 import 'package:midnight_village/design_system/primitives/hold_to_reveal.dart';
 import 'package:midnight_village/design_system/primitives/paper_card.dart';
+import 'package:midnight_village/design_system/primitives/paper_mark.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/design_system/primitives/clock_banner.dart';
 import 'package:midnight_village/design_system/skin/skin_tilt.dart';
@@ -37,6 +38,7 @@ ChooseAnswer _answered(String sample) => ChooseAnswer.fromStatus(
   ContractSamples.index
       .firstWhere((s) => s.name == 'http/game/$sample')
       .status!,
+  code: ContractSamples.map('http/game/$sample')['code'],
 );
 
 void main() {
@@ -63,7 +65,7 @@ void main() {
       (Viewer.loneWerewolf, NightCopy.loneWerewolfTitle),
       (Viewer.doppelganger, NightCopy.doppelgangerTitle),
       (Viewer.villager, CommonCopy.nightTitle),
-      (Viewer.windowOneSleeper, CommonCopy.nightTitle),
+      (Viewer.windowOneSleeper, NightCopy.nightFalls),
     ]) {
       await BoardHarness.of(viewer).pump(tester);
       expect(find.text(title), findsOneWidget, reason: viewer.name);
@@ -397,37 +399,37 @@ void main() {
     }
   });
 
-  testWidgets('a sleeper is asked nothing: no button, "Nothing to do" in its '
-      'place, and a tap bobs a card and picks or sends nothing', (
-    tester,
-  ) async {
-    final board = BoardHarness.of(Viewer.villager);
-    expect(board.prompt.sleeps, isTrue);
-    await board.pump(tester);
-    expect(button(tester), (NightCopy.nothingToDo, ButtonPhase.done));
+  testWidgets(
+    'a sleeper is asked only to look at their own card, then '
+    '"Nothing to do" is in its place; a tap bobs a card and picks or sends nothing',
+    (tester) async {
+      final board = BoardHarness.of(Viewer.villager);
+      expect(board.prompt.sleeps, isTrue);
+      await board.pump(tester);
+      expect(button(tester), (NightCopy.whoIsWithYou, ButtonPhase.ready));
 
-    await tapCard(tester, ben.name);
-    // The card lifts and settles: a fidget, never a pick.
-    final bob = find.ancestor(
-      of: find.text(ben.name),
-      matching: find.byType(CueWave),
-    );
-    expect(bob, findsWidgets);
-    await tapCard(tester, NightCopy.middle);
-    await tapCard(tester, NightCopy.you);
-    await tester.pump(const Duration(seconds: 1));
-    expect(lifted(tester), isEmpty);
-    await pressLikeAFinger(tester, find.byType(PrimaryButton));
-    await tester.pump();
-    expect(board.sent, isEmpty);
-    expect(button(tester), (NightCopy.nothingToDo, ButtonPhase.done));
+      await tapCard(tester, ben.name);
+      // The card lifts and settles: a fidget, never a pick.
+      final bob = find.ancestor(
+        of: find.text(ben.name),
+        matching: find.byType(CueWave),
+      );
+      expect(bob, findsWidgets);
+      await tapCard(tester, NightCopy.middle);
+      await tapCard(tester, NightCopy.you);
+      await tester.pump(const Duration(seconds: 1));
+      expect(lifted(tester), isEmpty);
+      expect(board.sent, isEmpty);
+      // A tap on "You" was the look (own_card_look_test.dart).
+      expect(button(tester), (NightCopy.nothingToDo, ButtonPhase.done));
 
-    // Holding "You" still shows the card and that there is nothing to do.
-    final press = await tester.startGesture(tester.getCenter(you));
-    await tester.pump(HoldToReveal.holdDelay);
-    expect(find.text(NightCopy.noChoice), findsOneWidget);
-    await press.up();
-  });
+      // Holding "You" still shows the card: she sleeps.
+      final press = await tester.startGesture(tester.getCenter(you));
+      await tester.pump(HoldToReveal.holdDelay);
+      expect(find.text(RoleCopy.sleep), findsOneWidget);
+      await press.up();
+    },
+  );
 
   testWidgets('a sleeper in a first game is not waved at to pick', (
     tester,
@@ -557,10 +559,10 @@ void main() {
     expect(board.prompt.choosesLeft, 0);
     await board.pump(tester);
     await tapCard(tester, NightCopy.left);
-    await pressLikeAFinger(tester, find.byType(PrimaryButton));
+    await pressLikeAFinger(tester, find.byType(WaitingMark));
     await tester.pump();
     expect(board.sent, isEmpty);
-    expect(button(tester), (NightCopy.nothingToDo, ButtonPhase.done));
+    expect(find.byType(HeldFace), findsNothing);
   });
 
   group('a phone whose turn the server already has starts at "Chosen"', () {
@@ -591,7 +593,7 @@ void main() {
   testWidgets('a new stage starts a fresh board', (tester) async {
     final board = BoardHarness.of(Viewer.windowOneSleeper);
     await board.pump(tester);
-    expect(button(tester), (NightCopy.nothingToDo, ButtonPhase.done));
+    expect(find.byType(WaitingMark), findsOneWidget);
     board.show(recordedMe('me_choose_prompt_drunk'));
     await tester.pumpWidget(board.build());
     expect(lifted(tester), isEmpty);
@@ -599,7 +601,30 @@ void main() {
   });
 
   group('what became of a choose', () {
-    testWidgets('no answer: "Not sent." and "Try again" sends the same picks '
+    testWidgets('on its way: down under its own words, the picks lifted and '
+        'fixed, no second send; then "Chosen"', (tester) async {
+      final answer = Completer<ChooseAnswer>();
+      final board = BoardHarness.of(Viewer.seer, answer: () => answer.future);
+      await board.pump(tester);
+      await tapCard(tester, cleo.name);
+      await _choose(tester);
+      PrimaryButton plaque() => tester.widget(find.byType(PrimaryButton));
+      expect(plaque().tap, ButtonTap.sending);
+      expect(button(tester), ('See Cleo', ButtonPhase.ready));
+      expect(find.text(NightCopy.chosen), findsNothing);
+      await tapCard(tester, ben.name);
+      expect(lifted(tester), [cleo.name]);
+      await _choose(tester);
+      expect(board.sent, hasLength(1));
+
+      answer.complete(ChooseAnswer.taken);
+      await tester.pump();
+      await tester.pump();
+      expect(button(tester), (NightCopy.chosen, ButtonPhase.done));
+      expect(lifted(tester), [cleo.name]);
+    });
+
+    testWidgets('no answer: "Try again" on the button sends the same picks '
         'to the same stage', (tester) async {
       final board = BoardHarness.of(
         Viewer.seer,
@@ -608,8 +633,9 @@ void main() {
       await board.pump(tester);
       await tapCard(tester, cleo.name);
       await _choose(tester);
-      expect(said(BannerCopy.notSent), findsOneWidget);
-      expect(button(tester), (NightCopy.chosen, ButtonPhase.done));
+      expect(said(BannerCopy.notSent), findsNothing);
+      expect(find.text(BannerCopy.tryAgain), findsOneWidget);
+      expect(find.text(NightCopy.chosen), findsNothing);
       expect(lifted(tester), [cleo.name]);
       expect(
         board.container.read(learnedCuesProvider),
@@ -619,7 +645,8 @@ void main() {
       board.answer = () async => _answered('choose_submitted_seer');
       await pressLikeAFinger(tester, find.text(BannerCopy.tryAgain));
       await tester.pump();
-      expect(said(BannerCopy.notSent), findsNothing);
+      expect(find.text(BannerCopy.tryAgain), findsNothing);
+      expect(button(tester), (NightCopy.chosen, ButtonPhase.done));
       expect(board.stages, [board.prompt.stage, board.prompt.stage]);
       expect(board.sent, [
         [PlayerPick(cleo.id)],
@@ -631,8 +658,20 @@ void main() {
       );
     });
 
-    for (final refusal in ['choose_wrong_stage', 'choose_already_chosen']) {
-      testWidgets('$refusal: done, never "Try again"', (tester) async {
+    for (final (refusal, shown, tap) in [
+      (
+        'choose_wrong_stage',
+        ('See ${cleo.name}', ButtonPhase.ready),
+        ButtonTap.sending,
+      ),
+      (
+        'choose_already_chosen',
+        (NightCopy.chosen, ButtonPhase.done),
+        ButtonTap.rest,
+      ),
+    ]) {
+      testWidgets('$refusal: ${tap.held ? 'still held' : 'done'}, never "Try '
+          'again"', (tester) async {
         final board = BoardHarness.of(
           Viewer.seer,
           answer: () async => _answered(refusal),
@@ -640,8 +679,12 @@ void main() {
         await board.pump(tester);
         await tapCard(tester, cleo.name);
         await _choose(tester);
-        expect(said(BannerCopy.notSent), findsNothing);
-        expect(button(tester), (NightCopy.chosen, ButtonPhase.done));
+        expect(find.text(BannerCopy.tryAgain), findsNothing);
+        expect(button(tester), shown);
+        expect(
+          tester.widget<PrimaryButton>(find.byType(PrimaryButton)).tap,
+          tap,
+        );
       });
     }
 
@@ -654,7 +697,7 @@ void main() {
       await board.pump(tester);
       await tapCard(tester, cleo.name);
       await _choose(tester);
-      expect(said(BannerCopy.notSent), findsNothing);
+      expect(find.text(BannerCopy.tryAgain), findsNothing);
       expect(button(tester), ('See Cleo', ButtonPhase.ready));
       expect(lifted(tester), [cleo.name]);
     });
@@ -674,7 +717,7 @@ void main() {
       await tester.pumpWidget(board.build());
       late.complete(ChooseAnswer.notSent);
       await tester.pump();
-      expect(said(BannerCopy.notSent), findsNothing);
+      expect(find.text(BannerCopy.tryAgain), findsNothing);
     });
   });
 
@@ -778,9 +821,9 @@ void main() {
           .renderObject<RenderParagraph>(find.text(text).first)
           .textScaler
           .scale(1);
-      expect(scaleOf(NightCopy.you), NightBoard.labelScale);
-      expect(scaleOf(NightCopy.drunkTitle), NightBoard.labelScale);
-      expect(scaleOf(NightCopy.chooseNone), NightBoard.buttonScale);
+      expect(scaleOf(NightCopy.you), NightFrame.labelScale);
+      expect(scaleOf(NightCopy.drunkTitle), NightFrame.labelScale);
+      expect(scaleOf(NightCopy.chooseNone), NightFrame.buttonScale);
       expect(tester.takeException(), isNull);
     });
   });

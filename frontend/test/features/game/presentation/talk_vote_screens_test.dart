@@ -26,6 +26,8 @@ import 'package:midnight_village/features/game/presentation/shell/vote_screen.da
 import '../../../helpers/component_sheet.dart' show holdDown;
 import '../../../helpers/contract/contract_samples.dart';
 import '../../../helpers/contract/server_json.dart';
+import '../../../helpers/live_game_setup.dart' show serverNow;
+import '../../../helpers/mock_http_client.dart';
 import '../../../helpers/sheet/sheet_data.dart' as sheet;
 import '../../../helpers/shell_setup.dart';
 import '../../../helpers/truncated_text.dart';
@@ -76,7 +78,7 @@ Future<void> _tryAgainLands(
   expect(s.meFetches, greaterThan(fetched), reason: 'read beside it');
   final bodies = _bodies(s, endpoint);
   expect(bodies, everyElement(equals(bodies.first)));
-  expect(said(BannerCopy.notSent), findsNothing);
+  expect(find.text(BannerCopy.tryAgain), findsNothing);
 }
 
 /// The vote's slip of [name].
@@ -178,8 +180,8 @@ void main() {
       await s.close(tester);
     });
 
-    testWidgets('Ready, then not: each shows on the tap; the second waits for '
-        'the first and they reach the server in tap order', (tester) async {
+    testWidgets('Ready, then not: each shows once the server has it; a tap '
+        'while the first is on its way sends nothing', (tester) async {
       final me = recordedMe('me_discussion_choose_seer');
       final s = await ShellSetup.pump(
         tester,
@@ -195,28 +197,39 @@ void main() {
       s.answerPost('/ready/', 'game/ready_talk');
       await pressLikeAFinger(tester, find.byType(PrimaryButton).last);
       await tester.pump();
-      expect(_button(tester), '1 of 5 ready', reason: 'before an answer');
-      expect(_phase(tester), ButtonPhase.on, reason: 'never locked');
-      expect(_done(tester), 1, reason: 'counted');
-
-      s.answerPost('/ready/', 'game/ready_talk_off');
+      expect(_button(tester), TalkCopy.readyToVote, reason: 'no answer yet');
+      expect(_phase(tester), ButtonPhase.ready);
+      expect(_done(tester), 0, reason: 'not counted');
       await pressLikeAFinger(tester, find.byType(PrimaryButton).last);
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 10));
-      expect(_button(tester), TalkCopy.readyToVote);
-      expect(_done(tester), 0);
-      expect(s.posts('/ready/'), 1, reason: 'one in flight at a time');
+      expect(s.posts('/ready/'), 1, reason: 'held down');
 
       replies.release();
       await s.settle(tester);
-      expect(s.posts('/ready/'), 2);
+      expect(_button(tester), '1 of 5 ready');
+      expect(_phase(tester), ButtonPhase.on, reason: 'never locked');
+      expect(_done(tester), 1, reason: 'counted');
+
+      // The recorded one is another player's: the count is Ana's here.
+      s.http.answer(
+        'POST',
+        '/onuw/games/${s.gameId}/ready/',
+        withValues(ContractSamples.map('http/game/ready_talk_off'), {
+          'progress': me['progress'],
+        }),
+      );
+      await pressLikeAFinger(tester, find.byType(PrimaryButton).last);
+      await tester.pump();
+      expect(_phase(tester), ButtonPhase.on, reason: 'still ready there');
+      expect(_done(tester), 1);
       replies.releaseAll();
       await s.settle(tester);
+      expect(_button(tester), TalkCopy.readyToVote);
+      expect(_done(tester), 0);
       expect(_bodies(s, '/ready/'), [
         {'ready': true, 'stage': me['stage'], 'asked': _asked},
         {'ready': false, 'stage': me['stage'], 'asked': _asked},
       ]);
-      expect(_button(tester), TalkCopy.readyToVote);
       await s.close(tester);
     });
 
@@ -333,8 +346,8 @@ void main() {
       s.failPost('/ready/');
       await pressLikeAFinger(tester, find.byType(PrimaryButton).last);
       await s.settle(tester);
-      expect(said(BannerCopy.notSent), findsOneWidget);
-      expect(_phase(tester), ButtonPhase.on, reason: 'still shown');
+      expect(find.text(BannerCopy.tryAgain), findsOneWidget);
+      expect(_phase(tester), ButtonPhase.ready, reason: 'not ready there');
 
       await _tryAgainLands(tester, s, '/ready/', 'game/ready_talk');
       await s.close(tester);
@@ -362,7 +375,8 @@ void main() {
       s.answerPost('/ready/', 'game/ready_talk');
       await pressLikeAFinger(tester, find.byType(PrimaryButton).last);
       await tester.pump();
-      expect(_phase(tester), ButtonPhase.on, reason: 'Ready at once');
+      await s.settle(tester);
+      expect(_phase(tester), ButtonPhase.on, reason: 'ready, My night unheld');
 
       for (final time in ['first', 'again']) {
         final finger = await holdDown(tester, find.byType(SealedNote));
@@ -521,67 +535,119 @@ void main() {
       await s.close(tester);
     });
 
-    testWidgets('pick, then vote: both show on the tap; the vote goes after '
-        'the pick; the row is sealed, the others stay; the cue is learned', (
-      tester,
-    ) async {
+    testWidgets(
+      'pick, then vote: the pick shows on the tap, the vote once '
+      'the server has it; the vote goes after the pick; the row is sealed, the others stay; the cue is learned',
+      (tester) async {
+        final me = recordedMe('me_voting_unpicked');
+        final s = await ShellSetup.pump(
+          tester,
+          me,
+          learned: _everything.difference({Cue.voteLock}),
+        );
+        await s.settle(tester);
+        final replies = s.http.hold(
+          method: 'POST',
+          path: '/onuw/games/${s.gameId}/vote/',
+        );
+        // Ana settles on Cleo: the recorded pick that names her.
+        s.answerPost('/vote/', 'game/vote_repicked');
+        await pressLikeAFinger(tester, voteRow(sheet.cleo.name));
+        await tester.pump();
+        expect(_row(tester, sheet.cleo.name).picked, isTrue);
+        expect(_button(tester), 'Vote for Cleo');
+        expect(_phase(tester), ButtonPhase.ready);
+
+        s.answerPost('/vote/', 'game/vote_locked');
+        await pressLikeAFinger(tester, find.byType(PrimaryButton).last);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 10));
+        expect(_button(tester), 'Vote for Cleo');
+        expect(_phase(tester), ButtonPhase.ready);
+        expect(_row(tester, sheet.cleo.name).picked, isTrue);
+        expect(_row(tester, sheet.cleo.name).sealed, isFalse);
+        expect(s.posts('/vote/'), 1, reason: 'the vote waits for the pick');
+
+        replies.release();
+        await s.settle(tester);
+        replies.releaseAll();
+        await s.settle(tester);
+        expect(_bodies(s, '/vote/'), [
+          {
+            'target_player_id': sheet.cleo.id,
+            'lock': false,
+            'stage': me['stage'],
+            'asked': _asked,
+          },
+          {
+            'target_player_id': sheet.cleo.id,
+            'lock': true,
+            'stage': me['stage'],
+            'asked': _asked,
+          },
+        ]);
+        _expectAtRest(tester);
+        _expectGivenTo(tester, sheet.cleo.name);
+        final container = ProviderScope.containerOf(
+          tester.element(find.byType(VoteScreen)),
+        );
+        expect(container.read(learnedCuesProvider), contains(Cue.voteLock));
+
+        // A tap on another row after the vote only lifts it: nothing is sent
+        // until "Change to".
+        await pressLikeAFinger(tester, voteRow(sheet.ben.name));
+        await s.settle(tester);
+        expect(s.posts('/vote/'), 2);
+        expect(_button(tester), 'Change to Ben');
+        await s.close(tester);
+      },
+    );
+
+    testWidgets('a server stamp half a second ahead: the clock is at 0 early, '
+        'and a vote is still given', (tester) async {
       final me = recordedMe('me_voting_unpicked');
+      final server = _before(me, 0).subtract(const Duration(milliseconds: 400));
+      final ahead = serverNow(server.add(const Duration(milliseconds: 500)));
       final s = await ShellSetup.pump(
         tester,
         me,
-        learned: _everything.difference({Cue.voteLock}),
+        clock: server,
+        learned: _everything,
+        before: (s) => s.answerMe(me, now: ahead),
       );
       await s.settle(tester);
-      final replies = s.http.hold(
+      final sky = tester.widget<ClockBanner>(find.byType(ClockBanner));
+      expect(sky.countdown?.secondsNow, 0);
+
+      // At 0 the phone reads `/me/` until the stage changes, so each answer
+      // has the vote as the server holds it.
+      s.http.answerEach(
         method: 'POST',
         path: '/onuw/games/${s.gameId}/vote/',
+        answer: (request) {
+          final lock = (request.data as Map)['lock'] as bool;
+          s
+            ..answerPost(
+              '/vote/',
+              lock ? 'game/vote_locked' : 'game/vote_repicked',
+            )
+            ..answerMe(
+              recordedMe(lock ? 'me_voting_locked' : 'me_voting_picked'),
+              now: ahead,
+            );
+        },
       );
-      // Ana settles on Cleo: the recorded pick that names her.
-      s.answerPost('/vote/', 'game/vote_repicked');
       await pressLikeAFinger(tester, voteRow(sheet.cleo.name));
-      await tester.pump();
-      expect(_row(tester, sheet.cleo.name).picked, isTrue);
-      expect(_button(tester), 'Vote for Cleo');
-      expect(_phase(tester), ButtonPhase.ready);
-
-      s.answerPost('/vote/', 'game/vote_locked');
+      await s.settle(tester);
       await pressLikeAFinger(tester, find.byType(PrimaryButton).last);
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 10));
-      _expectAtRest(tester);
+      await s.settle(tester);
+      expect(_bodies(s, '/vote/').last, {
+        'target_player_id': sheet.cleo.id,
+        'lock': true,
+        'stage': me['stage'],
+        'asked': _asked,
+      });
       _expectGivenTo(tester, sheet.cleo.name);
-      expect(s.posts('/vote/'), 1, reason: 'the vote waits for the pick');
-
-      replies.release();
-      await s.settle(tester);
-      replies.releaseAll();
-      await s.settle(tester);
-      expect(_bodies(s, '/vote/'), [
-        {
-          'target_player_id': sheet.cleo.id,
-          'lock': false,
-          'stage': me['stage'],
-          'asked': _asked,
-        },
-        {
-          'target_player_id': sheet.cleo.id,
-          'lock': true,
-          'stage': me['stage'],
-          'asked': _asked,
-        },
-      ]);
-      _expectAtRest(tester);
-      final container = ProviderScope.containerOf(
-        tester.element(find.byType(VoteScreen)),
-      );
-      expect(container.read(learnedCuesProvider), contains(Cue.voteLock));
-
-      // A tap on another row after the vote only lifts it: nothing is sent
-      // until "Change to".
-      await pressLikeAFinger(tester, voteRow(sheet.ben.name));
-      await s.settle(tester);
-      expect(s.posts('/vote/'), 2);
-      expect(_button(tester), 'Change to Ben');
       await s.close(tester);
     });
 
@@ -749,7 +815,7 @@ void main() {
       await s.close(tester);
     });
 
-    testWidgets('a lock that got no answer: "Not sent." and Try again, which '
+    testWidgets('a lock that got no answer: "Try again" on the button, which '
         'sends the same lock once more', (tester) async {
       final s = await ShellSetup.pump(
         tester,
@@ -760,8 +826,9 @@ void main() {
       s.failPost('/vote/');
       await pressLikeAFinger(tester, find.byType(PrimaryButton).last);
       await s.settle(tester);
-      expect(said(BannerCopy.notSent), findsOneWidget);
-      expect(_phase(tester), ButtonPhase.done, reason: 'still shown');
+      expect(find.text(BannerCopy.tryAgain), findsOneWidget);
+      expect(_phase(tester), ButtonPhase.ready, reason: 'not given');
+      expect(_row(tester, sheet.cleo.name).sealed, isFalse);
 
       await _tryAgainLands(tester, s, '/vote/', 'game/vote_locked');
       await s.close(tester);

@@ -90,6 +90,18 @@ void _hosts(TableSetup s, String name) {
     ..event(_hostChanged(s, name));
 }
 
+/// `/me/table/` has failed until its waits are long, and the next has begun.
+Future<void> _whereFailsAndWaits(WidgetTester tester, TableSetup s) async {
+  s.http.answer('GET', '/me/table/', 'Server Error', status: 503);
+  s.container(tester).invalidate(myTableProvider);
+  for (var i = 0; i < 25; i++) {
+    await tester.pump(const Duration(seconds: 1));
+  }
+  for (final asked = _asked(s); _asked(s) == asked;) {
+    await tester.pump(const Duration(milliseconds: 500));
+  }
+}
+
 /// 02 as any guest of Ana's has it: her name the loudest line, nothing of the
 /// host's.
 void _guestOf02(WidgetTester tester) {
@@ -274,6 +286,48 @@ void main() {
     expect(_asked(s) - asked, 1);
     await _press(tester, s, TableCopy.editDeck);
     expect(find.byType(DeckScreen), findsOneWidget);
+    await s.close(tester);
+  });
+
+  testWidgets('the host is back while where the stand-in sits failed to be '
+      'read and waits for its next try: 03 closes, asked once, at once', (
+    tester,
+  ) async {
+    final s = await _benOn03(tester);
+    await _whereFailsAndWaits(tester, s);
+    final asked = _asked(s);
+    _hosts(s, 'Ana');
+    await tester.pump(const Duration(milliseconds: 1));
+    expect(_asked(s) - asked, 1);
+    await s.settle(tester);
+    _guestOf02(tester);
+    expect(_asked(s) - asked, 1);
+    await s.close(tester);
+  });
+
+  testWidgets('a lobby sends the read that waits for its next try, and the '
+      'host is back before it lands: another replaces it, and 03 closes', (
+    tester,
+  ) async {
+    final s = await _benOn03(tester);
+    await _whereFailsAndWaits(tester, s);
+    final asked = _asked(s);
+    final old = s.http.hold(method: 'GET', path: '/me/table/');
+    s.event(
+      _update(withValues(s.lobby!, {'rev': (s.lobby!['rev'] as int) + 1})),
+    );
+    await tester.pump(const Duration(milliseconds: 1));
+    expect(_asked(s) - asked, 1, reason: 'the one that waited');
+    s.http.stopHolding(method: 'GET', path: '/me/table/');
+    _hosts(s, 'Ana');
+    await tester.pump(const Duration(milliseconds: 1));
+    expect(_asked(s) - asked, 2, reason: 'the one out cannot know');
+    await s.settle(tester);
+    _guestOf02(tester);
+    old.releaseAll();
+    await s.settle(tester);
+    _guestOf02(tester);
+    expect(_asked(s) - asked, 2);
     await s.close(tester);
   });
 

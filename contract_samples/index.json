@@ -906,6 +906,14 @@
       "description": "A game that does not exist."
     },
     {
+      "name": "http/game/me_pick",
+      "kind": "http",
+      "method": "GET",
+      "path": "/onuw/games/{game_id}/me/",
+      "status": 200,
+      "description": "/me/ after a pick: `action_prompt.picks` holds the caller's own tapped cards; nothing else moved."
+    },
+    {
       "name": "http/game/me_results",
       "kind": "http",
       "method": "GET",
@@ -1152,6 +1160,38 @@
       "path": "/onuw/games/{game_id}/me/",
       "status": 200,
       "description": "The playtest pack (game 7): Esme's /me/ as the vote opens."
+    },
+    {
+      "name": "http/game/pick",
+      "kind": "http",
+      "method": "POST",
+      "path": "/onuw/games/{game_id}/action/",
+      "status": 200,
+      "description": "A card tapped and not confirmed: it counts if the window closes on it. Nobody else is told."
+    },
+    {
+      "name": "http/game/pick_already_chosen",
+      "kind": "http",
+      "method": "POST",
+      "path": "/onuw/games/{game_id}/action/",
+      "status": 409,
+      "description": "A pick after the confirm: the confirm stands."
+    },
+    {
+      "name": "http/game/pick_asked_missing",
+      "kind": "http",
+      "method": "POST",
+      "path": "/onuw/games/{game_id}/action/",
+      "status": 400,
+      "description": "A pick that does not say when it was tapped (`asked` is required)."
+    },
+    {
+      "name": "http/game/pick_stale",
+      "kind": "http",
+      "method": "POST",
+      "path": "/onuw/games/{game_id}/action/",
+      "status": 409,
+      "description": "A pick tapped before a newer one already judged for this prompt: the newer pick stays."
     },
     {
       "name": "http/game/players_discussion",
@@ -1978,6 +2018,14 @@
       "description": "A player joins the table."
     },
     {
+      "name": "http/lobby/leave_game_dealt",
+      "kind": "http",
+      "method": "POST",
+      "path": "/lobbies/{code}/leave/",
+      "status": 409,
+      "description": "A Leave tapped before the first deal that arrives after it (`after_game`, the game `/me/table/` named at the tap, is another one now): nothing changes."
+    },
+    {
       "name": "http/lobby/leave_not_found",
       "kind": "http",
       "method": "POST",
@@ -2106,6 +2154,14 @@
       "description": "Play again at a table opened the way the app opens it (its settings carry the starting set): the lobby, waiting."
     },
     {
+      "name": "http/lobby/play_again_game_dealt",
+      "kind": "http",
+      "method": "POST",
+      "path": "/lobbies/{code}/play-again/",
+      "status": 409,
+      "description": "A Play again tapped after an earlier game that arrives once the next is dealt: nothing changes."
+    },
+    {
       "name": "http/lobby/play_again_not_finished",
       "kind": "http",
       "method": "POST",
@@ -2192,6 +2248,46 @@
       "path": "/lobbies/{code}/practice/",
       "status": 200,
       "description": "The count lowered: the newest practice player gets up."
+    },
+    {
+      "name": "http/lobby/rename_in_another_game",
+      "kind": "http",
+      "method": "POST",
+      "path": "/lobbies/{code}/rename/",
+      "status": 409,
+      "description": "A rename at a waiting table by someone who plays in a running game at another: nothing changes."
+    },
+    {
+      "name": "http/lobby/rename_in_game",
+      "kind": "http",
+      "method": "POST",
+      "path": "/lobbies/{code}/rename/",
+      "status": 409,
+      "description": "A rename once the game is dealt: nothing changes."
+    },
+    {
+      "name": "http/lobby/rename_no_name",
+      "kind": "http",
+      "method": "POST",
+      "path": "/lobbies/{code}/rename/",
+      "status": 400,
+      "description": "A rename with no name (or one a new guest could not have)."
+    },
+    {
+      "name": "http/lobby/rename_not_member",
+      "kind": "http",
+      "method": "POST",
+      "path": "/lobbies/{code}/rename/",
+      "status": 403,
+      "description": "A rename at a table you are not at."
+    },
+    {
+      "name": "http/lobby/renamed",
+      "kind": "http",
+      "method": "POST",
+      "path": "/lobbies/{code}/rename/",
+      "status": 200,
+      "description": "A player changes their own name: the table's body, which every phone there hears as `lobby_update`."
     },
     {
       "name": "http/lobby/settings_back_to_auto",

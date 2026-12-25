@@ -45,11 +45,12 @@ abstract interface class PerfRecorder {
   /// A player request ([playerRequest]) starts: its mark, or null.
   RequestMark? playerRequestStarted();
 
-  /// A tap got no usable answer (none in time, or the server failed) and the
-  /// phone knows it: once per tap, not per try.
+  /// A tap got no usable answer (none in time, or the server failed) and is
+  /// called lost ("Not sent."; an ack says nothing): once per tap, not per
+  /// try (`CountedTap`).
   void tapLost(PlayerTap kind);
 
-  /// A tap that was lost reached the server without another tap.
+  /// The server has a tap that was lost, by itself or by "Try again": once.
   void tapLanded(PlayerTap kind);
 
   /// A message arrived on the socket at [url] (never recorded: only its

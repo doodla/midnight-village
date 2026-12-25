@@ -38,7 +38,7 @@ THE_LOCK = ("FOR UPDATE", 'FROM "core_lobby"')
 THE_PERSON = ("UPDATE", 'FROM "core_user"')
 THE_SEAT = ('INSERT INTO "core_lobbymember"',)
 
-Tap = tuple[int, str]
+Tap = tuple[int, str] | tuple[int, str, dict[str, Any]]
 Answer = tuple[int, str | None]
 
 DONE: Answer = (200, None)
@@ -86,12 +86,12 @@ class Sent(threading.Thread):
         step: tuple[str, ...] = THE_LOCK,
     ) -> None:
         super().__init__(daemon=True)
-        seat, name = tap
+        seat, name, *body = tap
         self.client = APIClient(raise_request_exception=False)
         self.client.credentials(**table.clients[seat]._credentials)
         created = name == CREATE
         self.url = reverse(name, kwargs=None if created else {"code": table.code})
-        self.body = {"game_type": "onuw"} if created else {}
+        self.body = body[0] if body else {"game_type": "onuw"} if created else {}
         self.around = around(step, before, after)
         self.reply: Any = None
         self.start()

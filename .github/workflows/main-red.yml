@@ -1,8 +1,9 @@
 # Main is red: say so in one place, and take it back when main is green.
 #
-# Every merge is checked again on main itself, and the recorded breaks once a week. Two pull
-# requests that were each green can still break main between them, and the next builder would
-# meet the failure as if it were theirs. After each of main's own runs, tool/main_red.py opens ONE
+# A merge is checked again on main itself unless the same files already passed
+# (tool/main_round.py), and the recorded breaks run once a week. Two pull requests that were
+# each green can still break main between them, and the next builder would meet the failure
+# as if it were theirs. After each of main's own runs, tool/main_red.py opens ONE
 # issue titled "main is red" (or adds a line to it), and closes it when the newest run of
 # every watched workflow on main has passed.
 #
@@ -29,10 +30,12 @@ jobs:
       contents: read
       actions: read
       issues: write  # the one "main is red" issue, nothing else
+      pull-requests: read  # whether the same files had passed before the merge
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
+          fetch-depth: 0  # the merge and its pull request, to compare their files
           persist-credentials: false  # main_red.py writes the issue through gh, not git
 
       - name: Install uv

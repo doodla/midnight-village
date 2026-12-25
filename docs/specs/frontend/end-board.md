@@ -11,7 +11,7 @@ A notice board in the village square at dawn, lit by one lantern. A banner says 
 every player's card is pinned on it, the winners bigger and in the light. The owner: small scraps,
 with air between the scraps, the center cards and the plaque. Its foot: your own card's line (3a), then "Leave" and
 "Play again" on every phone, no "Edit deck" (that is the table's, 02). The host's Play again takes the table back at
-once; a guest's marks them as wanting another game.
+once, home over the hill (`TableChanges.playAgain`); a guest's marks them as wanting another game.
 
 ## 1. Rules that hold everywhere
 
@@ -38,6 +38,9 @@ once; a guest's marks them as wanting another game.
 
 - The banner is red when the Werewolf team wins, or the Tanner without the village; bone otherwise, whoever you are
   (never red because this player lost).
+- When No one had as many votes as the most voted, the banner says why they hang all the same: "A tie hangs Dev."
+  Not with one vote each, a tie between friends only, No one ahead, or a Hunter's shot. With no room for a long name
+  it says "Dev hanged.": the name matters more than the reason, and a count comes last (`endBannerOf`).
 - A Doppelganger's card shows the role she copied, its strip "Doppelganger".
 - Vote tags hang **under the hanged cards only; when nobody is hanged, under every card**. A vote for no one hangs
   under the No one card. Tags whose names are short share a line (`TagPack`), at every table size; a long one has
@@ -97,7 +100,7 @@ this foot a strip of paper is a button.
 - **Names are whole; the words give way:** what goes first is `EndOwnLine`'s order, last of all it folds. "You now"
   never goes.
 - **It never moves the board:** its room is there from the first frame. While What happened plays it is away.
-- **It hides no hanged card.** Which games lose votes under the edge: `end_own_line_sweep_test.dart`.
+- **It hides no hanged card.** Which games lose votes under the edge: `end_own_line_sweep_run.dart`.
 
 ## 4. Copy
 
@@ -143,8 +146,13 @@ Tokens are from `docs/design/feel.md` section 2 (`Motion`). No literal durations
 
 ### The host plays again while a guest's What happened plays
 
-- **The guest stays in it.** The board does not move; the banner shows `StoryCopy.newGame` in place of the step's
+- **A guest whose last tap there was "Play again" goes to the table (02) with the host,** with no other tap. Taken back,
+  "Leave" tapped since, or What happened opened since: the later wish wins, and they stay in it. A take-back the
+  server refuses as too late counts as the tap below.
+- **Any other guest stays in it.** The board does not move; the banner shows `StoryCopy.newGame` in place of the step's
   line, until the next step or a step back.
+- **One tap on "Play again" (or "Go again") then takes them to the table (02),** also when the tap came just before
+  the news.
 - **The phone goes to the table (02) when the story ends.** No timer, no countdown. The host's own goes at once.
 - **A deal that comes first wins:** the phone goes into the new game, never through 02.
 

@@ -16,6 +16,8 @@ here at all: they are the ways that are wanted.
 import re
 import subprocess
 
+from push_rules import time_for
+
 CALLERS = {"gh", "curl"}
 # no `.*` in front: it would read a long line again from every place in it
 MERGE = re.compile(
@@ -34,7 +36,7 @@ def base_of(repo: str, number: str) -> str:
             ["gh", "api", f"{repo}/pulls/{number}", "--jq", ".base.ref"],
             capture_output=True,
             text=True,
-            timeout=10,
+            timeout=time_for(10),
         )
     except (OSError, subprocess.SubprocessError):
         return ""

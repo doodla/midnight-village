@@ -225,33 +225,35 @@ void main() {
         },
       );
 
-      test('rolls back userId write when displayName write fails', () async {
-        when(
-          () => mockStorage.write(key: 'user_id', value: '123'),
-        ).thenAnswer((_) async {});
+      test('rolls back displayName write when userId write fails', () async {
         when(
           () => mockStorage.write(key: 'display_name', value: 'TestUser'),
+        ).thenAnswer((_) async {});
+        when(
+          () => mockStorage.write(key: 'user_id', value: '123'),
         ).thenThrow(Exception('Storage full'));
-        when(() => mockStorage.delete(key: 'user_id')).thenAnswer((_) async {});
+        when(
+          () => mockStorage.delete(key: 'display_name'),
+        ).thenAnswer((_) async {});
 
         await expectLater(
           () => userStorage.saveUser(id: 123, displayName: 'TestUser'),
           throwsA(isA<Exception>()),
         );
 
-        verify(() => mockStorage.delete(key: 'user_id')).called(1);
+        verify(() => mockStorage.delete(key: 'display_name')).called(1);
       });
 
       test('rethrows original error even if rollback fails', () async {
         final originalError = Exception('Storage full');
         when(
-          () => mockStorage.write(key: 'user_id', value: '123'),
+          () => mockStorage.write(key: 'display_name', value: 'TestUser'),
         ).thenAnswer((_) async {});
         when(
-          () => mockStorage.write(key: 'display_name', value: 'TestUser'),
+          () => mockStorage.write(key: 'user_id', value: '123'),
         ).thenThrow(originalError);
         when(
-          () => mockStorage.delete(key: 'user_id'),
+          () => mockStorage.delete(key: 'display_name'),
         ).thenThrow(Exception('Rollback failed'));
 
         await expectLater(
@@ -260,10 +262,10 @@ void main() {
         );
       });
 
-      test('propagates error when first write (user_id) fails', () async {
+      test('propagates error when first write (display_name) fails', () async {
         final storageError = Exception('Keychain unavailable');
         when(
-          () => mockStorage.write(key: 'user_id', value: '123'),
+          () => mockStorage.write(key: 'display_name', value: 'TestUser'),
         ).thenThrow(storageError);
 
         await expectLater(
@@ -271,13 +273,11 @@ void main() {
           throwsA(same(storageError)),
         );
 
-        // Verify display_name write was never attempted
-        verifyNever(
-          () => mockStorage.write(key: 'display_name', value: 'TestUser'),
-        );
+        // Verify user_id write was never attempted
+        verifyNever(() => mockStorage.write(key: 'user_id', value: '123'));
         // Verify no cleanup was attempted (nothing to clean up)
-        verifyNever(() => mockStorage.delete(key: 'user_id'));
         verifyNever(() => mockStorage.delete(key: 'display_name'));
+        verifyNever(() => mockStorage.delete(key: 'user_id'));
       });
     });
 

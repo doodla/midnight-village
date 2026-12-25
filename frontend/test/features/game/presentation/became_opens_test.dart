@@ -151,7 +151,7 @@ void main() {
       expect(
         find.descendant(
           of: _held,
-          matching: find.text(NightCopy.doppelgangerLook),
+          matching: find.text(RoleCopy.doppelgangerNight),
         ),
         findsNothing,
         reason: when,
@@ -171,7 +171,7 @@ void main() {
     me.releaseAll();
     await s.settle(tester);
     expect(
-      find.descendant(of: _held, matching: find.text(NightCopy.seer)),
+      find.descendant(of: _held, matching: find.text(RoleCopy.seerNight)),
       findsOneWidget,
       reason: 'her own turn leads once it is there',
     );

@@ -116,6 +116,31 @@ const _sites = [
     ').copyWith(textScaler: TextScaler.linear(scaler.scale(1) * line.share)),',
     'the end board\'s own line set smaller until it fits one line, floor kept',
   ),
+  _Site(
+    'design_system/faces/role_steps_card.dart',
+    ').copyWith(textScaler: TextScaler.linear(plan.scale)),',
+    'a role card drawn at the text size its plan was measured at',
+  ),
+  _Site(
+    'design_system/faces/role_steps_card.dart',
+    'fontSize: style.fontSize! * size,',
+    'a role\'s or a player\'s long name set smaller until it stands whole',
+  ),
+  _Site(
+    'design_system/faces/role_steps_planner.dart',
+    'scaler: TextScaler.linear(scale * size),',
+    'the role card measuring words at a candidate size',
+  ),
+  _Site(
+    'design_system/faces/step_pictures.dart',
+    'child: FittedBox(',
+    'a name scaled down to the width of its little card, never cut',
+  ),
+  _Site(
+    'design_system/faces/step_places.dart',
+    'least => type.nameSmall.copyWith(fontSize: ReadingFloor.caption),',
+    'the strip over a little card at the reading floor on a small phone',
+  ),
 ];
 
 /// Every hand-set style, scaling or text wrapper in lib/, as `path: line`.

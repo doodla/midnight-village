@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/models/role.dart';
+import 'package:midnight_village/design_system/feel/sounds.dart';
 import 'package:midnight_village/design_system/primitives/busy_glow.dart';
 import 'package:midnight_village/design_system/primitives/clock_banner.dart';
 import 'package:midnight_village/design_system/primitives/coiled_rope.dart';
@@ -32,6 +33,8 @@ import 'package:midnight_village/design_system/primitives/scrap_label.dart';
 import 'package:midnight_village/design_system/primitives/secondary_button.dart';
 import 'package:midnight_village/design_system/primitives/sheet_scaffold.dart';
 import 'package:midnight_village/design_system/primitives/skin_field.dart';
+import 'package:midnight_village/design_system/primitives/sound_board.dart';
+import 'package:midnight_village/design_system/primitives/sound_switch.dart';
 import 'package:midnight_village/design_system/primitives/tag_chip.dart';
 import 'package:midnight_village/design_system/primitives/text_action.dart';
 import 'package:midnight_village/design_system/primitives/text_backing.dart';
@@ -157,6 +160,33 @@ final List<PartSample> partsCatalogue = [
         onPressed: state == PartState.locked ? null : () {},
       ),
     ),
+  for (final on in [true, false])
+    PartSample(
+      'SoundSwitch',
+      on ? PartState.picked : PartState.rest,
+      (c) => SoundSwitch(on: on, onTap: () {}),
+    ),
+  for (final open in [true, false])
+    PartSample(
+      'SoundHorn',
+      open ? PartState.picked : PartState.rest,
+      (c) => SizedBox(
+        width: 60,
+        height: 72,
+        child: SoundHorn(open: open, onTap: () {}),
+      ),
+    ),
+  PartSample(
+    'SoundKey',
+    PartState.rest,
+    (c) => ColoredBox(
+      color: c.skin.night.ground,
+      child: SizedBox(
+        width: 90,
+        child: SoundKey(sound: Sounds.catalogue.board.keys.first),
+      ),
+    ),
+  ),
   for (final state in [PartState.rest, PartState.picked, PartState.locked])
     PartSample(
       'GlyphButton',

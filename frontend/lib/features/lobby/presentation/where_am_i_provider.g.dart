@@ -15,7 +15,8 @@ part of 'where_am_i_provider.dart';
 /// moves it from what `/me/` says, `MyTable.inGameAt`). Coming back to
 /// the app reads it again at once, whatever the screen: an event missed
 /// while the phone slept is healed by that one read. A failed fetch is
-/// retried until it succeeds ([retryForever]). At a waiting table or a
+/// retried until it succeeds ([retryForever]), at once as the network
+/// returns ([readOnReturn]). At a waiting table or a
 /// finished game, where only an event would say the table moved on, it is
 /// also polled slowly ([HealTiming.tablePoll]) while the socket that would
 /// hear its news is down ([SocketHealth]): the backstop, never the way
@@ -38,7 +39,8 @@ final myTableProvider = MyTableProvider._();
 /// moves it from what `/me/` says, `MyTable.inGameAt`). Coming back to
 /// the app reads it again at once, whatever the screen: an event missed
 /// while the phone slept is healed by that one read. A failed fetch is
-/// retried until it succeeds ([retryForever]). At a waiting table or a
+/// retried until it succeeds ([retryForever]), at once as the network
+/// returns ([readOnReturn]). At a waiting table or a
 /// finished game, where only an event would say the table moved on, it is
 /// also polled slowly ([HealTiming.tablePoll]) while the socket that would
 /// hear its news is down ([SocketHealth]): the backstop, never the way
@@ -62,7 +64,8 @@ final class MyTableProvider
   /// moves it from what `/me/` says, `MyTable.inGameAt`). Coming back to
   /// the app reads it again at once, whatever the screen: an event missed
   /// while the phone slept is healed by that one read. A failed fetch is
-  /// retried until it succeeds ([retryForever]). At a waiting table or a
+  /// retried until it succeeds ([retryForever]), at once as the network
+  /// returns ([readOnReturn]). At a waiting table or a
   /// finished game, where only an event would say the table moved on, it is
   /// also polled slowly ([HealTiming.tablePoll]) while the socket that would
   /// hear its news is down ([SocketHealth]): the backstop, never the way
@@ -99,7 +102,7 @@ final class MyTableProvider
   }
 }
 
-String _$myTableHash() => r'794cec43d958ef27b319bae7eac25cc548c60321';
+String _$myTableHash() => r'2288b96b6c572d18dcbde712bf870a23b5a430a9';
 
 @ProviderFor(seatSeed)
 final seatSeedProvider = SeatSeedProvider._();

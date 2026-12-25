@@ -24,6 +24,7 @@ import '../../../helpers/shell_setup.dart';
 // (dawn_taps_test.dart): the card and Ready answer the first touch on them,
 // whenever 04's own `/me/` comes and with reduce motion. A touch on a part
 // that has not stood ends the nightfall at once and is that control's press.
+// Ready alone takes none in the first half second (`FootGuard`).
 
 const _ms = Duration(milliseconds: 1);
 
@@ -142,7 +143,22 @@ void main() {
   ];
   for (final control in _controls) {
     for (final path in paths) {
-      for (final wait in [0, 100, 300]) {
+      for (final wait in [0, 100, 300, 500]) {
+        if (control.name == 'Ready' &&
+            path.late + wait < Motion.footWakes.inMilliseconds) {
+          testWidgets('Ready, ${path.name}: a touch ${wait}ms after it is '
+              'there was the table\'s, and does nothing', (tester) async {
+            final s = await _atTable(tester, still: path.still);
+            await _nightfall(tester, s, late: _ms * path.late);
+            await tester.pump(_ms * wait);
+            final found = control.find();
+            final at = tester.getCenter(found);
+            expect(_reaches(tester, found, at), isFalse);
+            expect(await control.press(tester, s, at), isFalse);
+            await s.close(tester);
+          });
+          continue;
+        }
         testWidgets('${control.name}, ${path.name}: a touch ${wait}ms after '
             'it is there answers at once', (tester) async {
           final s = await _atTable(tester, still: path.still);

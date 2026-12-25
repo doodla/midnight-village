@@ -6,12 +6,15 @@ import 'package:flutter/widgets.dart';
 import '../../core/update/stale_smell.dart';
 
 import '../faces/held_face.dart';
+import '../faces/role_steps_plan.dart';
 import '../load_once_bundle.dart';
 import '../models/role.dart';
 import '../skin/art_set.dart';
 import '../skin/card_back.dart';
+import '../skin/end_art.dart';
 import '../skin/skin.dart';
 import '../skin/werewolf_portrait.dart';
+import 'death_mark.dart';
 import 'deck_pile.dart';
 import 'face_down_card.dart';
 import 'role_card.dart';
@@ -37,6 +40,11 @@ List<(ArtImage, Size)> secretArt(
         (skin.art.role(role, wolf: wolf), thumbnail),
   ],
   for (final size in FaceDownSize.values) (skin.art.cardBack(back), size.mock),
+  // On the card that dies with the Hunter.
+  (
+    skin.art.end.piece(EndPiece.ribbon),
+    Size(RoleStepsPlan.ribbon, DeathMark.ribbonHeight(RoleStepsPlan.ribbon)),
+  ),
   // A face that saw no card (the moon over the sleeping village).
   (skin.art.sleepingVillage, HeldFace.portraitBox),
 ];

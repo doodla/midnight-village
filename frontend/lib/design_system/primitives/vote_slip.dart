@@ -17,6 +17,7 @@ import 'paper_piece.dart';
 import 'paper_seal.dart';
 import 'player_row.dart';
 import 'player_token.dart';
+import 'vote_stamp.dart';
 import 'you_tag.dart';
 
 /// A player on the vote's board (09): a slip of bone paper laid on the felt
@@ -31,11 +32,11 @@ import 'you_tag.dart';
 /// - [picked]: lifted, with the paper mark on its corner (in a picked tag's
 ///   navy wax, so it stands off the bone): chosen, not yet final (the amber
 ///   plaque under the board still asks to give it).
-/// - [sealed]: the vote given to this row (the owner's red row and seal,
-///   22 November 2026): the slip is cut in dried-blood red with bone words,
-///   and a [PaperSeal] lands on the sigil's lower corner (in place at once on
-///   a slip that opened sealed). The one red here that is not the Werewolf
-///   team's, and only on a given vote.
+/// - [stamped]: the vote is put on this row: a [PaperSeal] is pressed on the
+///   sigil's lower corner. On bone it is given and on its way.
+/// - [sealed]: the server has it (the owner's red row and seal, 22 November
+///   2026): dried-blood red with bone words runs from the seal over the slip
+///   ([VoteStamp]). The one red here that is not the Werewolf team's.
 /// - [dimmed]: lies down into the felt (the paper solid, its shadow gone)
 ///   and its sigil and name dim alike.
 /// - [practice]: "Practice" after the name, on its line.
@@ -56,11 +57,13 @@ class VoteSlip extends StatefulWidget {
     this.stretch = 0,
     this.picked = false,
     this.sealed = false,
+    bool? stamped,
     this.dimmed = false,
     this.practice = false,
     this.state = TagState.plain,
     this.onTap,
-  }) : noOne = false;
+  }) : noOne = false,
+       stamped = stamped ?? sealed;
 
   const VoteSlip.noOne({
     super.key,
@@ -68,13 +71,15 @@ class VoteSlip extends StatefulWidget {
     this.stretch = 0,
     this.picked = false,
     this.sealed = false,
+    bool? stamped,
     this.dimmed = false,
     this.onTap,
   }) : token = null,
        name = VoteCopy.noOne,
        practice = false,
        state = TagState.plain,
-       noOne = true;
+       noOne = true,
+       stamped = stamped ?? sealed;
 
   final TokenId? token;
   final String name;
@@ -84,6 +89,9 @@ class VoteSlip extends StatefulWidget {
   final double stretch;
   final bool picked;
   final bool sealed;
+
+  /// The seal is on this row; where not said, wherever it is [sealed].
+  final bool stamped;
   final bool dimmed;
   final bool practice;
   final TagState state;
@@ -130,15 +138,36 @@ class VoteSlip extends StatefulWidget {
   State<VoteSlip> createState() => _VoteSlipState();
 }
 
-class _VoteSlipState extends State<VoteSlip> {
-  /// The slip opened already sealed: no stamp to play (read as it opens,
-  /// not when the seal is first drawn).
-  late final bool _openedSealed;
+class _VoteSlipState extends State<VoteSlip> with TickerProviderStateMixin {
+  late final _stamp = VoteStamp(
+    vsync: this,
+    stamped: widget.stamped,
+    given: widget.sealed,
+    onChanged: () => setState(() {}),
+  );
 
   @override
   void initState() {
     super.initState();
-    _openedSealed = widget.sealed;
+    // Made as it opens, so a slip that opens given plays no stamp.
+    _stamp;
+  }
+
+  @override
+  void didUpdateWidget(VoteSlip old) {
+    super.didUpdateWidget(old);
+    if (old.stamped == widget.stamped && old.sealed == widget.sealed) return;
+    _stamp.follow(
+      stamped: widget.stamped,
+      given: widget.sealed,
+      still: Motion.within(context, Motion.quick) == Duration.zero,
+    );
+  }
+
+  @override
+  void dispose() {
+    _stamp.dispose();
+    super.dispose();
   }
 
   bool get _tappable => widget.onTap != null && !widget.dimmed;
@@ -170,38 +199,46 @@ class _VoteSlipState extends State<VoteSlip> {
     );
   }
 
+  /// Your vote is on this row, as it is drawn: a change on its way has taken
+  /// it off.
+  bool get _yours => widget.sealed && widget.stamped;
+
   /// What is said after the name: your vote is on it, and where its player
   /// is.
   String? get _spoken {
     final said = [
-      if (widget.sealed) SpokenCopy.yourVote,
+      if (_yours) SpokenCopy.yourVote,
       if (widget.state == TagState.pending) SpokenCopy.stillToGo,
       if (widget.state == TagState.gone) CommonCopy.left,
     ];
     return said.isEmpty ? null : said.join(', ');
   }
 
-  @override
-  Widget build(BuildContext context) {
+  /// The seal's middle on a slip laid out as [slip]: where the red starts.
+  Offset _sealMiddle(Size slip) {
+    final sigil = widget.size.token.size;
+    final seal = sigil * VoteSlip.sealShare;
+    final inset = seal * (PaperSeal.tiltReach + 0.5);
+    return Offset(
+      Space.sm + sigil - inset,
+      (slip.height + sigil) / 2 - inset - PaperSeal.drop,
+    );
+  }
+
+  /// The slip's paper with all that is on it, whole in each of its two
+  /// colours: the red is cut over the bone, never blended from it (a grey
+  /// between them that neither ink reads on).
+  Widget _paper(
+    BuildContext context,
+    Animation<double> press, {
+    required bool red,
+  }) {
     final w = widget;
-    if (!context.dress.isPaper) {
-      return PlayerRow(
-        token: w.token,
-        name: w.name,
-        size: w.size,
-        stretch: w.stretch,
-        picked: w.picked,
-        sealed: w.sealed,
-        dimmed: w.dimmed,
-        practice: w.practice,
-        onTap: w.onTap,
-      );
-    }
     final skin = context.skin;
     final ground = context.ground;
     const part = PaperPart.scrap;
-    final night = w.noOne && !w.sealed;
-    final ink = w.sealed
+    final night = w.noOne && !red;
+    final ink = red
         ? ground.onDanger
         : night
         ? skin.night.text
@@ -218,11 +255,12 @@ class _VoteSlipState extends State<VoteSlip> {
           PlayerToken(w.token, size: w.size.token, ringColor: ink),
         // Stamped inside the sigil's lower right corner, so it never hangs
         // below the paper or reaches the name.
-        if (w.sealed)
+        // One seal: on the red as soon as there is any.
+        if (_stamp.hasSeal && red == _stamp.hasRed)
           Positioned(
             right: seal * PaperSeal.tiltReach,
             bottom: seal * PaperSeal.tiltReach + PaperSeal.drop,
-            child: PaperSeal(size: seal, lands: !_openedSealed),
+            child: PaperSeal(size: seal, landing: _stamp.seal),
           ),
       ],
     );
@@ -253,18 +291,15 @@ class _VoteSlipState extends State<VoteSlip> {
         ],
       ),
     );
-    Widget paper(Animation<double> press) => PaperPiece(
-      // The red is cut in on the frame of the lock, never blended from bone
-      // (a grey between them that neither ink reads on).
-      key: ValueKey(w.sealed),
+    return PaperPiece(
       part: part,
       id: (w.token, w.name),
       // Once locked, the others lie down into the felt: solid paper, never
       // a see-through ghost of it.
       pressed: w.dimmed,
-      press: press,
+      press: AnimationMax(press, _stamp.dip),
       lifted: w.picked,
-      fill: w.sealed
+      fill: red
           ? ground.danger
           : night
           ? Color.lerp(
@@ -283,17 +318,53 @@ class _VoteSlipState extends State<VoteSlip> {
         ),
       ),
     );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final w = widget;
+    if (!context.dress.isPaper) {
+      return PlayerRow(
+        token: w.token,
+        name: w.name,
+        size: w.size,
+        stretch: w.stretch,
+        picked: w.picked,
+        sealed: w.sealed,
+        dimmed: w.dimmed,
+        practice: w.practice,
+        onTap: w.onTap,
+      );
+    }
     // The navy wax of a picked tag, so the mark stands off the bone.
     Widget shown(Animation<double> press) => PaperMarkCorner(
-      shown: w.picked && !w.sealed,
+      shown: w.picked && !_stamp.hasSeal,
       seal: true,
-      child: paper(press),
+      child: Stack(
+        fit: StackFit.passthrough,
+        clipBehavior: Clip.none,
+        children: [
+          if (!_stamp.allRed) _paper(context, press, red: false),
+          if (_stamp.hasRed)
+            ClipPath(
+              key: const ValueKey(VoteStamp),
+              clipper: RedReach(
+                run: _stamp.red,
+                seal: _stamp.seal,
+                from: _sealMiddle,
+                round: w.size.token.size * VoteSlip.sealShare * 0.7,
+              ),
+              clipBehavior: _stamp.allRed ? Clip.none : Clip.antiAlias,
+              child: _paper(context, press, red: true),
+            ),
+        ],
+      ),
     );
     return Semantics(
       label: w.name,
       value: _spoken,
       button: _tappable ? true : null,
-      selected: _tappable || w.sealed ? w.picked || w.sealed : null,
+      selected: _tappable || _yours ? w.picked || _yours : null,
       enabled: w.dimmed ? false : null,
       excludeSemantics: true,
       onTap: _tappable ? w.onTap : null,

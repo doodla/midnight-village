@@ -2,6 +2,7 @@
 // pumped to fixed times, a PNG per frame and one strip of them side by side.
 // Run it with `just scene-frames` (see frontend/CLAUDE.md); it is not part of
 // `just flutter-test`. The same run on a shell that crossfades gives the "before".
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
@@ -9,6 +10,7 @@ import 'dart:ui' as ui;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
+import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/layout/space.dart';
 import 'package:midnight_village/design_system/primitives/sky_stage.dart';
 import 'package:midnight_village/design_system/teach/learned_store.dart';
@@ -20,7 +22,10 @@ import 'package:midnight_village/features/game/presentation/shell/vote_screen.da
 import 'package:midnight_village/features/game/presentation/shell/your_card_screen.dart';
 import 'package:midnight_village/features/lobby/presentation/at_table_screen.dart';
 
+import '../test/helpers/contract/contract_samples.dart';
 import '../test/helpers/contract/server_json.dart' show serverMyTable;
+import '../test/helpers/finger.dart';
+import '../test/helpers/mock_http_client.dart';
 import '../test/helpers/outcome_samples.dart';
 import '../test/helpers/shell_setup.dart';
 
@@ -42,12 +47,12 @@ const _label = String.fromEnvironment(
 const _frames = 8;
 const _stepMs = int.fromEnvironment('SCENE_FRAMES_STEP_MS');
 
-const _width = 390.0;
-const _height = 844.0;
+const _tall = Size(390, 844);
+const _short = Size(360, 640);
 const _ratio = 2.0;
 
-Future<void> _phone(WidgetTester tester) async {
-  tester.view.physicalSize = const Size(_width * _ratio, _height * _ratio);
+Future<void> _phone(WidgetTester tester, [Size size = _tall]) async {
+  tester.view.physicalSize = size * _ratio;
   tester.view.devicePixelRatio = _ratio;
   addTearDown(tester.view.reset);
   WidgetsApp.debugAllowBannerOverride = false;
@@ -157,6 +162,116 @@ void _writeStrip(List<img.Image> frames, String to) {
 }
 
 void main() {
+  for (final (name, viewer, open, ofTen, size) in [
+    ('again', 'Ana', false, false, _tall),
+    ('again-guest', 'Ben', false, false, _tall),
+    ('again-reveal', 'Ben', null, false, _tall),
+    ('again-story', 'Ana', true, false, _tall),
+    ('again-ten', 'Ana', false, true, _tall),
+    ('again-ten-short', 'Ana', false, true, _short),
+    ('again-guest-short', 'Ben', false, true, _short),
+  ]) {
+    testWidgets('$name: the end board back to the table', (tester) async {
+      await _phone(tester, size);
+      final results = recordedResults(ofTen ? 'results_ten_moved' : 'results');
+      final players = (results['players'] as List).cast<Map>();
+      final names = [for (final p in players) p['display_name'] as String];
+      final me = resultsMeFor(
+        results,
+        viewer: viewer == 'Ana' ? names.first : names[1],
+        host: names.first,
+      );
+      final early = open == null;
+      final s = await ShellSetup.pump(
+        tester,
+        early ? recordedMe('me_voting_locked') : me,
+        learned: Cue.values.toSet(),
+        before: (s) => s.answerResults(results),
+      );
+      await s.settle(tester);
+      await _loadPictures(tester);
+      if (early) {
+        s.answerMe(me);
+        s.resume();
+      }
+      for (var i = 0; i < (early ? 36 : 140); i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      await _loadPictures(tester);
+      if (open ?? false) {
+        await pressLikeAFinger(
+          tester,
+          find.bySemanticsLabel(EndCopy.whatHappened).first,
+        );
+        for (var i = 0; i < 20; i++) {
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+        await _loadPictures(tester);
+      }
+      final code = s.me['lobby_code'] as String;
+      final again = {...s.playedAgain(), 'code': code};
+      final seat = (again['players'] as List).first as Map;
+      again['players'] = [
+        for (final p in players)
+          {
+            ...seat,
+            'user': {'id': p['player_id'], 'display_name': p['display_name']},
+            'token': p['token'],
+          },
+      ];
+      if (ofTen) {
+        final deck = {
+          ...(again['deck_cards'] as Map).cast<String, int>(),
+          'Villager': 3,
+          'Doppelganger': 1,
+          'Drunk': 1,
+          'Minion': 1,
+        };
+        again
+          ..['deck_cards'] = deck
+          ..['settings'] = {'roles': deck}
+          ..['deal'] = {'ok': true, 'need': 13, 'have': 13, 'seats': null};
+      }
+      final host = players.first['player_id'];
+      again['original_host_id'] = host;
+      again['host'] = {'id': host, 'display_name': names.first};
+      s.http.answer('POST', '/lobbies/$code/play-again/', again);
+      s.http.answer('GET', '/lobbies/$code/', again);
+      void waits() => s.answerTable(
+        serverMyTable(
+          code: code,
+          isHost: viewer == 'Ana',
+          gameId: s.gameId,
+          phase: 'results',
+        ),
+      );
+      if (viewer == 'Ana') {
+        await pressLikeAFinger(
+          tester,
+          find.text(EndCopy.playAgain).first,
+          beforeLift: waits,
+        );
+      } else {
+        waits();
+        s.lobbyWs.addServerEvent(
+          jsonEncode({
+            'type': 'lobby_update',
+            'data': {...again, 'rev': 1000},
+          }),
+        );
+        s.ws.addServerEvent(ContractSamples.map('ws/game/play_again'));
+      }
+      await _film(
+        tester,
+        name,
+        arrived: find.byType(AtTableScreen),
+        over: Motion.playAgain + _lead,
+        frames: 12,
+      );
+      await s.close(tester);
+    });
+  }
+
   testWidgets('nightfall: the deal to the card', (tester) async {
     final s = await _atTable(tester);
     await _film(
@@ -187,6 +302,7 @@ void main() {
       frames: 5,
       midway: (_nightfall + _letGo, held.releaseAll),
       trigger: () {
+        s.hearsTheDeal(tester);
         s.answerMe(recordedMe('me_look_stage'));
         s.resume();
       },

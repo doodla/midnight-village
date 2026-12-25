@@ -172,6 +172,27 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
     });
 
+    testWidgets('joining by a link goes on in the same page: home never '
+        'starts again under the friend who joins', (tester) async {
+      final router = await pumpRouterApp(
+        tester,
+        authState: AuthState.authenticated(User(id: 1, displayName: 'Alice')),
+      );
+      router.go('/join/V9YC2J');
+      await _settle(tester);
+      final gate = tester.element(find.byType(HomeGate));
+
+      router.go('/');
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+
+      expect(find.byType(HomeGate, skipOffstage: false), findsOneWidget);
+      expect(tester.element(find.byType(HomeGate)), same(gate));
+
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 1));
+    });
+
     testWidgets('the /debug page (dev builds): Back returns to the app', (
       tester,
     ) async {

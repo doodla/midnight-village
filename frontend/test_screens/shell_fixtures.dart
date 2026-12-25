@@ -3,16 +3,21 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
+import 'package:midnight_village/design_system/feel/sounds.dart';
 import 'package:midnight_village/design_system/models/role.dart';
 import 'package:midnight_village/design_system/primitives/face_down_card.dart';
 import 'package:midnight_village/design_system/primitives/sealed_note.dart';
+import 'package:midnight_village/design_system/primitives/sound_board.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/design_system/skin/ground.dart';
 import 'package:midnight_village/design_system/skin/ground_scope.dart';
 import 'package:midnight_village/design_system/skin/skin_choice.dart';
 import 'package:midnight_village/design_system/teach/learned_store.dart';
+import 'package:midnight_village/design_system/night/own_night_card.dart';
 import 'package:midnight_village/features/game/presentation/shell/waits.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
+import '../test/core/audio/fake_audio_backend.dart';
 import '../test/helpers/component_sheet.dart' show holdDown;
 import '../test/helpers/sheet/sheet_data.dart' as sheet;
 import '../test/helpers/contract/contract_samples.dart';
@@ -83,11 +88,21 @@ Future<void> pumpYourCardHeld(WidgetTester tester) async {
 Future<void> pumpYourCardHeldMinion(WidgetTester tester) =>
     pumpYourCardHeldAs(tester, 'Minion');
 
-/// 04 held on the phone of whoever was dealt [role] (game 9's deal; a value
-/// changed), for the roles whose art or words are the widest cases.
-Future<void> pumpYourCardHeldAs(WidgetTester tester, String role) async {
+/// 04 held on the phone of whoever was dealt [role] (game 9's deal, its deck
+/// with that role in it and [without] another; values changed).
+Future<void> pumpYourCardHeldAs(
+  WidgetTester tester,
+  String role, {
+  String? without,
+}) async {
   final me = sheet.recordedMe('me_auto_deck_9');
   (me['your_role'] as Map<String, dynamic>)['original_role'] = role;
+  final deck = (me['roles_in_game'] as List).cast<Map<String, dynamic>>();
+  me['roles_in_game'] = [
+    for (final one in deck)
+      if (one['role'] != without) one,
+    if (!deck.any((one) => one['role'] == role)) {'role': role, 'count': 1},
+  ];
   await _shell(tester, me, learned: const {});
   await holdDown(tester, find.byType(FaceDownCard));
 }
@@ -153,23 +168,47 @@ Future<void> pumpNightLoading(WidgetTester tester) =>
     _shell(tester, sheet.recordedMe('me_choose_prompt_seer'), holdMe: true);
 
 /// 06 as the window opens: nothing picked, the "You" ring (first board).
-Future<void> pumpNightBoard(WidgetTester tester, {double textScale = 1}) =>
-    _shell(
-      tester,
-      sheet.recordedMe('me_choose_prompt_seer'),
-      textScale: textScale,
-    );
+Future<ShellSetup> pumpNightBoard(
+  WidgetTester tester, {
+  double textScale = 1,
+}) => _shell(
+  tester,
+  sheet.recordedMe('me_choose_prompt_seer'),
+  textScale: textScale,
+);
 
 /// 06 on a phone with nothing to choose (Esme, the Villager): the village
-/// sleeps, "Nothing to do" quiet in the button's place.
+/// sleeps, and is asked once to look at their own card.
 Future<void> pumpNightSleeper(WidgetTester tester) =>
     _shell(tester, sheet.recordedMe('me_choose_prompt_villager'));
 
+/// 06 on every other phone while the Doppelganger looks.
+Future<void> pumpNightNotYet(WidgetTester tester) =>
+    _shell(tester, sheet.recordedMe('me_choose_prompt_window1_sleeper'));
+
+/// The same, their card held.
+Future<void> pumpNightSleeperHeld(WidgetTester tester) async {
+  await pumpNightSleeper(tester);
+  await _holdYou(tester);
+}
+
+/// The same, once they have looked: "Nothing to do" in the button's place.
+Future<void> pumpNightSleeperLooked(WidgetTester tester) async {
+  await pumpNightSleeper(tester);
+  final you = find.byType(OwnNightCard);
+  if (you.evaluate().isEmpty) return;
+  final finger = await holdDown(tester, you);
+  await finger.up();
+  await tester.pump();
+  await tester.pump();
+}
+
 /// 06 with Cleo picked: "See Cleo".
-Future<void> pumpNightPicked(WidgetTester tester) async {
-  await pumpNightBoard(tester);
+Future<ShellSetup> pumpNightPicked(WidgetTester tester) async {
+  final setup = await pumpNightBoard(tester);
   await pressLikeAFinger(tester, find.text(sheet.cleo.name).last);
   await tester.pump();
+  return setup;
 }
 
 /// 06 on the Seer's phone with one center card picked: "Choose 1 more".
@@ -240,9 +279,9 @@ Future<void> pumpNightChosenSeen(
 
 /// 06 on the phone of a role told its team when it woke (#341: a Werewolf
 /// of a pack, the Minion, a Mason; game 8; the lone Werewolf, game 7), "You"
-/// held: the team as the end board's cards, "You" first (a Minion's own small
-/// under them).
-/// [long]: ten at the table, the team's names as long as the server allows.
+/// held: her role's card, the team in its picture, a named card each.
+/// [long]: ten at the table, the team's names as long as the server allows, or
+/// as [names] has them.
 /// [only]: so many are told of (a value changed); 0: a lone Mason, a Minion
 /// with no Werewolves. [copied]: a Doppelganger copied her way onto it: three
 /// Werewolves or Masons in all, the most there can be.
@@ -252,16 +291,20 @@ Future<void> pumpNightTeamHeld(
   bool long = false,
   int? only,
   bool copied = false,
+  Map<String, String>? names,
 }) async {
   final me = sheet.recordedMe(recordedPrompt);
-  if (long) sheet.tableOf(me, add: 1, rename: _longTeam);
+  final renamed = {if (long) ..._longTeam, ...?names};
+  if (renamed.isNotEmpty) {
+    sheet.tableOf(me, add: long ? 1 : 0, rename: renamed);
+  }
   sheet.teamTold(
     me,
     (told) => [
       for (final name in (copied ? sheet.withDoppelganger(told) : told).take(
         only ?? told.length + 1,
       ))
-        long ? _longTeam[name] ?? name : name,
+        renamed[name] ?? name,
     ],
   );
   await _shell(tester, me);
@@ -278,6 +321,18 @@ Future<void> _holdYou(WidgetTester tester) async {
   if (you.evaluate().isEmpty) return;
   await holdDown(tester, you);
 }
+
+/// Game 8's team with names of ten letters, and of fourteen.
+const tenLetterTeam = {
+  'Ana': 'Maximilian',
+  'Cleo': 'Clementine',
+  'Ida': 'Bernadette',
+};
+const fourteenLetterTeam = {
+  'Ana': 'Alexandra Wood',
+  'Cleo': 'Theodora Black',
+  'Ida': 'Bartholomew K.',
+};
 
 /// Game 8's long names, the team's at the server's 20 characters.
 final _longTeam = {
@@ -463,16 +518,8 @@ Future<void> pumpTalkOneLongWord(WidgetTester tester) => _shell(
 /// A name of one word as long as the server allows.
 const _longWord = 'Bartholomewfernandez';
 
-/// 08 when a ready got no answer: "Not sent." with "Try again".
-Future<void> pumpTalkNotSent(WidgetTester tester) async {
-  final setup = await pumpTalkSeer(tester, learned: Cue.values.toSet());
-  setup.failPost('/ready/');
-  await pressLikeAFinger(tester, find.byType(PrimaryButton).last);
-  await setup.settle(tester);
-}
-
 /// 08 on a recorded talk [me], every cue learned.
-Future<void> pumpTalkAt(WidgetTester tester, Map<String, dynamic> me) =>
+Future<ShellSetup> pumpTalkAt(WidgetTester tester, Map<String, dynamic> me) =>
     _shell(tester, me, learned: Cue.values.toSet());
 
 /// 08 at game 8's nine-seat table, on the Drunk's phone.
@@ -503,6 +550,37 @@ Future<void> pumpTalkTenLong(WidgetTester tester) => pumpTalkAt(
   tester,
   sheet.tenLong(sheet.recordedMe('me_discussion_choose_drunk')),
 );
+
+/// 08 at ten with long names, the soundboard open and its last sound on.
+Future<void> pumpTalkSounds(WidgetTester tester) async {
+  addTearDown(Sounds.reset);
+  // ignore: invalid_use_of_visible_for_testing_member
+  SharedPreferences.setMockInitialValues({});
+  Sounds.reset();
+  final backend = FakeAudioBackend();
+  await Sounds.startWith(
+    Sounds.catalogue,
+    () => backend,
+    watchLifecycle: false,
+  );
+  await pumpTalkTenLong(tester);
+  await pressLikeAFinger(tester, find.byType(SoundHorn));
+  await tester.pump();
+  await pressLikeAFinger(tester, find.byType(SoundKey).last);
+  await tester.pump();
+  // Nothing left to put to sleep when the picture is taken down, whatever is
+  // touched on it: the output is gone and opens no more.
+  backend
+    ..discard()
+    ..everything = StateError('no output');
+}
+
+/// 08 where this phone's sound was turned off: no horn.
+Future<void> pumpTalkSilenced(WidgetTester tester) async {
+  addTearDown(Sounds.reset);
+  Sounds.turn(on: false);
+  await pumpTalkSeer(tester);
+}
 
 /// 08 at ten with long names, Jo ready: nine tags raised, this phone's
 /// among them.
@@ -552,7 +630,7 @@ Future<void> pumpTalkRail(
     ),
   };
   if (held) return pumpTalkHeldNight(tester, me);
-  return pumpTalkAt(tester, me);
+  await pumpTalkAt(tester, me);
 }
 
 // ---------------------------------------------------------------------------
@@ -641,13 +719,15 @@ Future<void> pumpVoteRestartLocked(WidgetTester tester) => _shell(
 );
 
 /// 09 at ten with long names.
-Future<void> pumpVoteTenLong(WidgetTester tester, {double textScale = 1}) =>
-    _shell(
-      tester,
-      sheet.tenLong(sheet.recordedMe('me_voting_unpicked')),
-      learned: Cue.values.toSet(),
-      textScale: textScale,
-    );
+Future<ShellSetup> pumpVoteTenLong(
+  WidgetTester tester, {
+  double textScale = 1,
+}) => _shell(
+  tester,
+  sheet.tenLong(sheet.recordedMe('me_voting_unpicked')),
+  learned: Cue.values.toSet(),
+  textScale: textScale,
+);
 
 /// 09 at ten with long names, Gus's vote given: the hourglass on the other
 /// rows; nine still to vote, this phone's player among them.
@@ -927,21 +1007,6 @@ Future<void> pumpVoteWaitingSocketDown(WidgetTester tester) async {
   await goOffline(tester, setup);
 }
 
-/// 04 when "Ready" got no answer: "Not sent." with "Try again".
-Future<void> pumpYourCardNotSent(WidgetTester tester) async {
-  final setup = await _shell(
-    tester,
-    sheet.recordedMe('me_look_stage'),
-    learned: Cue.values.toSet(),
-  );
-  final hold = await holdDown(tester, find.byType(FaceDownCard));
-  await hold.up();
-  await tester.pump();
-  setup.failPost('/ready/');
-  await pressLikeAFinger(tester, find.byType(PrimaryButton).last);
-  await setup.settle(tester);
-}
-
 /// 09 when a pick got no answer: "Not sent." with "Try again".
 Future<void> pumpVoteNotSent(WidgetTester tester) async {
   final setup = await pumpVoteOpen(tester);
@@ -979,3 +1044,12 @@ Future<void> pumpYourCardWaiting(WidgetTester tester) =>
 /// 04's wait while the game cannot be read: the lantern out, "Try again".
 Future<void> pumpYourCardWaitFailing(WidgetTester tester) =>
     _pumpFrame(tester, const CardWait(failing: true, onRetry: _noRetry));
+
+/// The wait of a game with no frame of its own to wait in.
+Future<void> pumpGameWaiting(WidgetTester tester) =>
+    _pumpFrame(tester, const GameWait(failing: false, onRetry: _noRetry));
+
+/// The same while the game cannot be read (a night whose deal this phone
+/// missed): the lantern out, "Try again".
+Future<void> pumpGameWaitFailing(WidgetTester tester) =>
+    _pumpFrame(tester, const GameWait(failing: true, onRetry: _noRetry));

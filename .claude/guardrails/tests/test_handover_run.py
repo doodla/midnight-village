@@ -287,6 +287,27 @@ class Background(Tip):
         self.finish(path)
         self.assertEqual(ran.read_text(), "x")
 
+    def test_a_start_that_read_the_state_before_the_last_run_ended_runs_nothing_again(
+        self,
+    ):
+        ran = Path(self.tmp.name) / "ran"
+        count = [PY, "-c", f"open({str(ran)!r}, 'a').write('x')"]
+        _state, path = self.state([("count", ".", count)])
+        read_early = job_run.state_at(path)
+        handover_run.start(path)
+        self.finish(path)
+        with unittest.mock.patch.object(
+            handover_run, "state_at", return_value=read_early
+        ):
+            pid = os.fork()
+            if not pid:
+                try:
+                    handover_run.background(path)
+                finally:
+                    os._exit(0)
+            os.waitpid(pid, 0)
+        self.assertEqual(ran.read_text(), "x")
+
     def test_a_run_seen_before_it_wrote_its_name_is_waited_for(self):
         lock = Path(self.tmp.name) / "a.lock"
         fd = heavy.open_lock(lock)

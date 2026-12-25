@@ -24,7 +24,7 @@ from facts, not from a summary.
 2. Plans what `just piece-check` runs for this change, and one step more: the reached
    screen states drawn beside main at 412x915 and 360x640 on contact sheets
    (tool/handover_pictures.py: none when the change touched nothing they are drawn from,
-   main's side kept on this machine, several drawn at once). A step piece-check passed
+   both sides kept on this machine by what they are drawn from, several drawn at once). A step piece-check passed
    while everything it can see was as it is now is kept, not run again
    (tool/piece_kept.py). GitHub runs every test on the pull request.
 3. Runs the fast steps (the ones that only read and lint: tool/piece_check.py's
@@ -142,7 +142,7 @@ def not_ready() -> list[str]:
 
 def guess(what: str, command: list[str], piece) -> int:
     if what == handover_file.PICTURES:
-        return handover_pictures.seconds(command[6:], command[4])
+        return handover_pictures.seconds(command[6:], command[4], command[5])
     return piece.guess(what, command)
 
 

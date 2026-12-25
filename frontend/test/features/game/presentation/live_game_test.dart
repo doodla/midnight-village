@@ -359,7 +359,8 @@ void main() {
       expect(setup.game.me.prompt!.used, isFalse);
     });
 
-    test('stale (409): stays Chosen until the fetch lands', () async {
+    test('not stored (409 wrong_stage): neither done nor lost until the '
+        'fetch lands, and sent once', () async {
       final setup = await phone('me_choose_prompt_seer');
       setup.answerPost('/action/', 'game/choose_wrong_stage', status: 409);
       setup.answerMe(recordedMe('me_discussion_choose_seer'));
@@ -369,11 +370,15 @@ void main() {
       );
       final answer = await setup.notifier.choose(setup.game.me.stage!, picks);
       expect(answer.forBoard, ChooseAnswer.stale);
-      expect(setup.game.me.prompt!.used, isTrue, reason: 'no flicker');
+      expect(setup.game.tapOf(OutboxLane.choose), TapState.notStored);
+      expect(setup.game.outbox.hasTapsOnTheWay, isFalse);
       await setup.settle();
+      expect(setup.game.tapOf(OutboxLane.choose), TapState.notStored);
       fetches.releaseAll();
       await setup.settle();
       expect(setup.game.me.phase, GamePhase.discussion);
+      expect(setup.game.tapOf(OutboxLane.choose), TapState.none);
+      expect(setup.posts('/action/'), 1);
     });
 
     test('an older /me/ landing after the answer does not re-arm', () async {

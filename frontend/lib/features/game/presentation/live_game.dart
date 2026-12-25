@@ -100,6 +100,7 @@ class LiveGameNotifier extends _$LiveGameNotifier
   /// The server's clock: every stage clock counts with it ([untilServer]).
   // A clock still on screen after the provider is gone (a leaving crossfade)
   // reads the phone's clock, not a dead ref.
+  @override
   late final _serverClock = ServerClock(
     () => ref.mounted ? ref.read(clockProvider)() : DateTime.now(),
     () => _stopwatch(),
@@ -258,7 +259,7 @@ class LiveGameNotifier extends _$LiveGameNotifier
 
   /// Read number [seq] as it lands. [answered]: a view of a later stage came
   /// while it was out, so its failing is no failure and nothing is tried
-  /// again for it.
+  /// again for it, but for the clock ([_readForClock]).
   Future<void> _land(
     int seq,
     Future<FetchedMe> read, {
@@ -275,7 +276,7 @@ class LiveGameNotifier extends _$LiveGameNotifier
       if (!ref.mounted) return;
       logger.w('LiveGame: fetch failed', error: e);
       if (e is ForbiddenException) _invalidateTable();
-      if (answered()) return;
+      if (answered()) return _readForClock();
       final current = state.value;
       if (current == null) {
         // Failing once is news; failing again is not (no frame for it).
@@ -308,7 +309,7 @@ class LiveGameNotifier extends _$LiveGameNotifier
       return;
     }
     _heldProgress = null;
-    _viewsApplied++;
+    _viewTaken(me, current);
     final outbox = _afterRead(
       (current?.outbox ?? Outbox.empty).afterFetch(me, seq),
       me,
@@ -340,7 +341,13 @@ class LiveGameNotifier extends _$LiveGameNotifier
     _compareTable(table, me: me);
     // A view of the end is followed by the table's game_results, which
     // carries the results ([_results]); a read of the end loads them.
-    if (me.phase == GamePhase.results && !told) _loadOutcomeSoon();
+    if (me.phase == GamePhase.results && !told) {
+      if (state.value?.outcome == null) {
+        _outcomeTimer?.cancel();
+        _outcomeTimer = null;
+      }
+      _loadOutcomeSoon();
+    }
   }
 
   /// The results are read now, unless they are held or on their way.
@@ -399,11 +406,20 @@ class LiveGameNotifier extends _$LiveGameNotifier
 
   void _clockFrom(FetchedMe fetched) {
     final dated = _serverClock.heard(
-      fetched.serverDate,
+      fetched.serverTime,
       stamp: true,
       by: Countdown.movedBy,
     );
-    if (_clockFromView(fetched.me) || dated) clockMoved.value++;
+    if (_clockFromView(fetched.me) || dated) _tellClocks();
+  }
+
+  /// A view says when its stage opened, not what time it is: a timed stage
+  /// shows no number until a `/me/` answers ([untilServer]), so it is read
+  /// until one does.
+  @override
+  void _readForClock() {
+    if (_serverClock.answered || _loop != null && _again) return;
+    if (state.value?.server.deadline != null) _scheduleRetry();
   }
 
   /// A view's stage had opened before the view was built: a floor for the
@@ -412,19 +428,29 @@ class LiveGameNotifier extends _$LiveGameNotifier
   bool _clockFromView(GameMe me) =>
       _serverClock.heard(me.stageStartedAt, by: Countdown.movedBy);
 
-  /// Tells the clocks on screen that the server's clock moved: they read
-  /// again now, not at their next tick.
-  @override
+  /// Tells the clocks on screen that the server's clock was first read, or
+  /// moved: they read again now, not at their next tick.
   final clockMoved = ValueNotifier<int>(0);
+
+  /// The read after the deadline is timed by the same clock, so it is timed
+  /// again too: the answer that moved the clock may change nothing else.
+  @override
+  void _tellClocks() {
+    clockMoved.value++;
+    if (state.value case final held?) _armHealing(held.server);
+  }
 
   /// How long until [time] on the server's clock ([ServerClock]: the highest
   /// floor any answer or view gave it, never moved back by one that knows
   /// less).
+  @override
   Duration _untilServer(DateTime time) => _serverClock.until(time);
 
   /// How long until [time] on the server's clock, as the stage's countdown
-  /// reads it (the same clock the deadline fetch is timed by).
-  Duration untilServer(DateTime time) => _untilServer(time);
+  /// reads it (the same clock the deadline fetch is timed by); null until a
+  /// `/me/` of this game has answered: not known, so no number is drawn.
+  Duration? untilServer(DateTime time) =>
+      _serverClock.answered ? _untilServer(time) : null;
 
   /// One fetch after the stage's deadline; while a fetch past it still
   /// shows the same stage, one every [HealTiming.poll] until it changes. A

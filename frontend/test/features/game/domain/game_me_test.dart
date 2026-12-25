@@ -5,6 +5,7 @@ import 'package:midnight_village/features/game/domain/stage_progress.dart';
 
 import '../../../helpers/contract/from_sample.dart';
 import '../../../helpers/contract/sample_sets.dart';
+import '../../../helpers/extra_time.dart';
 import '../../../helpers/sheet/sheet_data.dart' show recordedMe;
 
 void main() {
@@ -214,6 +215,36 @@ void main() {
       expect(talk.hasUnseenResults, isTrue);
       expect(talk.withSeen(1).hasUnseenResults, isFalse);
       expect(talk.withSeen(1).withSeen(0).nightResultsSeen, 1);
+    });
+  });
+
+  group("the table's extra time", () {
+    test('is carried in every stage and through every change a tap makes', () {
+      for (final name in meSamples()) {
+        final json = withExtraTime(recordedMe(name), 25);
+        expect(GameMe.fromJson(json).nightExtraSeconds, 25, reason: name);
+      }
+      final seer = GameMe.fromJson(
+        withExtraTime(recordedMe('me_choose_prompt_seer'), 25),
+      );
+      for (final moved in [
+        seer.withChosen(),
+        seer.withReady(true),
+        seer.withSeen(1),
+        seer.withHost(seer.playerId + 1),
+        seer.withVote(const MyVote.local(29, locked: true)),
+      ]) {
+        expect(moved.nightExtraSeconds, 25);
+      }
+    });
+
+    test('tells two views apart, and the same one twice is equal', () {
+      GameMe at(int seconds) => GameMe.fromJson(
+        withExtraTime(recordedMe('me_choose_prompt_seer'), seconds),
+      );
+      expect(at(10), at(10));
+      expect(at(10).hashCode, at(10).hashCode);
+      expect(at(10), isNot(at(0)));
     });
   });
 

@@ -244,7 +244,6 @@ void main() {
     for (final (sample, banner) in [
       ('join_not_found', BannerCopy.lobbyNotFound),
       ('join_full', BannerCopy.lobbyFull),
-      ('join_closed', BannerCopy.lobbyClosed),
     ]) {
       testWidgets('a refused join says so plainly: $banner', (tester) async {
         final setup = await TableSetup.pump(tester, signedInAs: 'Ben');
@@ -1138,11 +1137,12 @@ void main() {
           v2Lobby('created_with_defaults')['lengths'] as Map<String, dynamic>;
       for (final length in Length.values) {
         // The Doppelganger's is also a card's name in the grid.
-        expect(
-          find.text(lengthLabel(length)),
-          length == Length.doppelganger ? findsWidgets : findsOneWidget,
-          reason: length.key,
-        );
+        expect(find.text(lengthLabel(length)), switch (length) {
+          // A length this server does not send has no row.
+          _ when !lengths.containsKey(length.key) => findsNothing,
+          Length.doppelganger => findsWidgets,
+          _ => findsOneWidget,
+        }, reason: length.key);
       }
       expect(lengths['discussion_seconds'], 300);
       expect(find.text('5 min'), findsOneWidget);

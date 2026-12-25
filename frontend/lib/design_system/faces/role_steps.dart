@@ -1,0 +1,223 @@
+import 'package:flutter/foundation.dart';
+
+import '../copy/copy.dart';
+import '../copy/role_text.dart';
+import '../models/role.dart';
+
+/// One piece of the picture beside the portrait on a role's card.
+@immutable
+sealed class StepPiece {
+  const StepPiece();
+
+  /// What makes two pieces the same picture.
+  Object? get _said;
+
+  @override
+  bool operator ==(Object other) =>
+      other is StepPiece &&
+      other.runtimeType == runtimeType &&
+      other._said == _said;
+
+  @override
+  int get hashCode => Object.hash(runtimeType, _said);
+}
+
+/// A look: a gapped arrow at the card looked at.
+final class LookPiece extends StepPiece {
+  const LookPiece();
+
+  @override
+  Object? get _said => null;
+}
+
+/// A swap: an arrow each way.
+final class SwapPiece extends StepPiece {
+  const SwapPiece();
+
+  @override
+  Object? get _said => null;
+}
+
+/// The moon: a role that sleeps.
+final class MoonPiece extends StepPiece {
+  const MoonPiece();
+
+  @override
+  Object? get _said => null;
+}
+
+/// A word in the picture: "or" between two choices.
+final class WordPiece extends StepPiece {
+  const WordPiece(this.word);
+
+  final String word;
+
+  @override
+  Object? get _said => word;
+}
+
+/// A small card: [role] face up, or face down (null), [label] on its strip,
+/// the death ribbon on it when [dead].
+final class CardPiece extends StepPiece {
+  const CardPiece(this.role, {required this.label, this.dead = false});
+
+  final RoleId? role;
+  final String label;
+  final bool dead;
+
+  @override
+  Object? get _said => (role, label, dead);
+}
+
+/// The three cards in the center, side by side, always seen as three: a role
+/// face up, null face down.
+final class CenterPiece extends StepPiece {
+  const CenterPiece([this.left, this.middle, this.right]);
+
+  /// The three with these face up, each by its place.
+  factory CenterPiece.seen(List<(int, RoleId)> cards) {
+    RoleId? at(int place) =>
+        cards.where((card) => card.$1 == place).firstOrNull?.$2;
+    return CenterPiece(at(0), at(1), at(2));
+  }
+
+  final RoleId? left;
+  final RoleId? middle;
+  final RoleId? right;
+
+  List<RoleId?> get cards => [left, middle, right];
+
+  @override
+  Object? get _said => (left, middle, right);
+}
+
+/// A role's card as picture steps (`RoleStepsCard` draws it): the role's
+/// [text], the picture of what it does tonight ([act]), and the small card
+/// beside each of its other rows. Every role's card has the same places.
+@immutable
+class RoleSteps {
+  const RoleSteps(this.text, {required this.act, this.over, this.told});
+
+  /// [role] as it was dealt, in a game with the roles [inGame] ([RoleText.of]);
+  /// [live]: on the night board ([actOf]).
+  factory RoleSteps.of(RoleId role, {Set<RoleId>? inGame, bool live = false}) =>
+      RoleSteps(
+        RoleText.of(role, inGame: inGame),
+        act: actOf(role, live: live),
+      );
+
+  /// The same where no night is being played (03b).
+  factory RoleSteps.sheet(RoleId role, {Set<RoleId>? inGame}) =>
+      RoleSteps(RoleText.sheet(role, inGame: inGame), act: actOf(role));
+
+  final RoleText text;
+
+  /// Beside the portrait, starting at it.
+  final List<StepPiece> act;
+
+  /// Small, over the name: "You are now".
+  final String? over;
+
+  /// What [act] adds that the words do not say, for a screen reader: the
+  /// partners by name.
+  final String? told;
+
+  RoleId get role => text.role;
+
+  /// The same with [line] under the words of tonight.
+  RoleSteps also(String line) => RoleSteps(
+    text.tonight([...text.night.lines, line]),
+    act: act,
+    over: over,
+    told: told,
+  );
+
+  /// What [role] does at night. The cards shown are ordinary roles: an
+  /// example never hints at a Werewolf. [live]: while the night is played,
+  /// where a face on the Insomniac's own card would read as what she saw: it
+  /// lies face down.
+  static List<StepPiece> actOf(RoleId role, {bool live = false}) =>
+      switch (role) {
+        RoleId.werewolf || RoleId.minion => const [LookPiece(), _werewolf],
+        RoleId.mason => const [
+          LookPiece(),
+          CardPiece(RoleId.mason, label: RoleCopy.player),
+        ],
+        RoleId.seer => const [
+          LookPiece(),
+          CardPiece(RoleId.robber, label: RoleCopy.player),
+          WordPiece(NightCopy.seerOr),
+          CenterPiece(RoleId.villager, RoleId.mason),
+        ],
+        RoleId.robber => const [
+          SwapPiece(),
+          CardPiece(RoleId.troublemaker, label: RoleCopy.player),
+        ],
+        RoleId.troublemaker => const [
+          CardPiece(null, label: RoleCopy.player),
+          SwapPiece(),
+          CardPiece(null, label: RoleCopy.player),
+        ],
+        RoleId.drunk => const [SwapPiece(), CenterPiece()],
+        RoleId.insomniac => [
+          const LookPiece(),
+          CardPiece(live ? null : RoleId.villager, label: NightCopy.you),
+        ],
+        RoleId.doppelganger => const [
+          LookPiece(),
+          CardPiece(RoleId.seer, label: RoleCopy.player),
+        ],
+        RoleId.hunter ||
+        RoleId.villager ||
+        RoleId.tanner => const [MoonPiece()],
+      };
+
+  static const _werewolf = CardPiece(RoleId.werewolf, label: RoleCopy.player);
+
+  /// Beside "If the vote kills you": the player voted for, dead too.
+  static const voteCard = CardPiece(null, label: RoleCopy.player, dead: true);
+
+  /// Beside "You win".
+  CardPiece get winCard => switch (role) {
+    RoleId.werewolf => const CardPiece(RoleId.werewolf, label: NightCopy.you),
+    RoleId.minion => _werewolf,
+    RoleId.tanner => const CardPiece(
+      RoleId.tanner,
+      label: NightCopy.you,
+      dead: true,
+    ),
+    RoleId.robber => const CardPiece(RoleId.troublemaker, label: NightCopy.you),
+    RoleId.drunk => const CardPiece(null, label: NightCopy.you),
+    RoleId.doppelganger => const CardPiece(RoleId.seer, label: NightCopy.you),
+    _ => const CardPiece(RoleId.werewolf, label: RoleCopy.player, dead: true),
+  };
+
+  /// Every word on the card, in reading order, for a screen reader.
+  List<String> get spoken => [
+    ?over,
+    role.displayName,
+    text.tag,
+    text.night.label,
+    ?told,
+    ...text.night.lines,
+    for (final part in text.parts.skip(1)) ...[part.label, ...part.lines],
+  ];
+
+  @override
+  bool operator ==(Object other) =>
+      other is RoleSteps &&
+      other.role == role &&
+      other.over == over &&
+      other.told == told &&
+      listEquals(other.act, act) &&
+      listEquals(other.text.lines, text.lines);
+
+  @override
+  int get hashCode => Object.hash(
+    role,
+    over,
+    told,
+    Object.hashAll(act),
+    Object.hashAll(text.lines),
+  );
+}

@@ -18,12 +18,13 @@ touch the thing its rule is about.
 - A control that waits for the next screen is freed when that read fails (`readAnswered`); the lantern goes out.
 - A failure is the control's: never global state that can show up later on another screen.
 - Nothing here waits.
-- **A tap's request leaves the phone in the tap's own task** (owner, 24 November 2026: every tap was delayed; measured,
-  0.4 to 1.6 s from the finger to the request on a slowed phone): the session's tokens are held in memory (`TokenStorage`: storage is read once at start and
+- **A tap's request leaves the phone in the tap's own task** (owner, 24 November 2026: every tap was delayed,
+  0.4 to 1.6 s on a slowed phone): the session's tokens are held in memory (`TokenStorage`: storage is read once at start and
   written through on every change), so signing a request reads no storage, and `AuthenticatedClient` and `ApiClient` send through `inThisTask`
   (`frontend/lib/core/api/in_this_task.dart`: Dio's own steps of no length run as microtasks, not as browser tasks the app's frames can come between).
   `tap_leaves_now_test.dart` presses 08's "Ready to vote" with a storage that never answers after start and fails unless the request has reached the
-  HTTP client before any time passes or any frame is drawn. A second tab shares the saved session as before: its writes are read back (`storage` event).
+  HTTP client before any time passes or any frame is drawn. A tab goes on as the player it shows, whoever another tab saves.
+- **A sign-in in use is renewed before it ends, while nobody waits** (`SignInRenewal`): once after its last request, then silence. A failure is silent.
 
 ## Waits: every place the app waits is `Waiting`
 
@@ -89,15 +90,20 @@ touch the thing its rule is about.
 ## The other rules
 
 - **The server decides: screens show what `/me/` says; `screenFor` is the one server-state to screen table; the only local inputs are `LocalSteps`.**
-- **Every fetch a screen depends on heals: retried with backoff or polled until its reason ends (`frontend/lib/core/healing/`).**
-- **No waits: nothing adds a wait, a minimum time or an assumed timer length; "Ready to vote" is never locked.**
+- **Every fetch a screen depends on heals: retried with backoff or polled until its reason ends (`frontend/lib/core/healing/`; back online: `readOnReturn`).**
+- **No waits but the table's settings (the extra night time is one): no added wait, minimum time or assumed timer
+  length; "Ready to vote" is never locked.**
 - **Names are never cut: they wrap or are set smaller (`FitWords`, `FitLine`), never an ellipsis.**
-- **Taps change what others can see at once, never on the response, through the one `Outbox`;
+- **A tap puts its button down at once; only what the server has says done:**
+  draw `LiveGame.settledMe`, give the button `LiveGame.tapOf`.
+- **Every such tap goes through the one `Outbox`;
   without an answer the same request goes again by itself until the server has it or its stage or turn is over (`TapSending`);
   the table's own (Leave, Play again, Start) do the same (`TableSendings`); Start and Play again for a minute at most;
   one choose a turn, however many copies.**
+  **A Leave or a Play again says which game it was tapped at (`MeantFor`, taken once at the tap, carried by every copy),
+  and one that lands after the next deal is dropped without a word (`game_dealt`).**
   A taken choose's answer carries the results (the board opens one by itself, once), and `/me/` is re-read only
-  when a turn follows. A phone with nothing to choose sends no choose at all; its board has no button.
+  when a turn follows. A phone with nothing to choose sends none; its board has no button.
 - **Words: every player-facing string is in `frontend/lib/design_system/copy`, none in widgets; a spec names a copy class or key, never the words.**
   The library is `copy.dart`, one part file per screen's words (`vote_copy.dart`, `table_copy.dart`, ...);
   read them all on one page with `just copy-page` at the repo root; `just check` fails a key name that does not exist;
@@ -110,9 +116,10 @@ touch the thing its rule is about.
 - **Values from the skin: build screens from `frontend/lib/design_system/primitives`, read `context.skin`, `context.ground`, `Space`, `Motion`; no literals.**
   **A text size, weight or face is a type role, never a number in a widget** (`type_guard_test.dart` fails it);
   **no `SkinId` checks in layout code**. One look, Shadow paper; a new look is a whole design, not a recolour.
-- **Secrets are held, not tapped (`HoldToReveal`, `HeldFace`); nothing vibrates on a card** (owner, 23 November 2026).
+- **Secrets show on a tap or a hold, for a moment, then cover again (`HoldToReveal`, `HeldFace`); nothing vibrates on a card**
+  (owner, 24 December 2026). What a player expects, as what their own night just told them, may open by itself.
   Art for secrets is precached at start so a reveal fetches nothing.
-  "My night" on 08 is held too, and shows on the board, from its top, only while held.
+  "My night" on 08 does so on the board, from its top.
 - **Information a player asks for opens as a sheet from the bottom edge (`showSkinSheet`)**,
   the same place whatever was tapped, closed by its button, the scrim or Back; never a popover
   at the touch point, and opened from a context under the screen's `ScreenFrame` (asserted), so it is dressed and lit as its screen is

@@ -3,11 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../design_system/copy/copy.dart';
 import '../../../../design_system/night/night_board.dart';
+import '../../../../design_system/night/night_card.dart';
+import '../../../../design_system/night/night_frame.dart';
 import '../../../../design_system/night/night_pick.dart';
-import '../../../../design_system/primitives/clock_banner.dart';
-import '../../../../design_system/primitives/screen_frame.dart';
-import '../../../../design_system/skin/ground.dart';
-import '../../../../design_system/skin/skin.dart';
+import '../../../../design_system/skin/dress.dart';
 import '../../domain/game_me.dart';
 import '../live_game.dart';
 import '../stage_seconds.dart';
@@ -20,8 +19,9 @@ import '../stage_seconds.dart';
 /// [LiveGame.tapOf], handed down as one value ([NightBoard.choose]).
 ///
 /// While this game's `/me/` has not loaded (a cold start in the night), or
-/// shows no open window, this is 05: the sleeping village under the clock
-/// banner (first-time play spec, section 7: 05 shows only while `/me/` loads).
+/// shows no open window, this is 05: the board's own frame with no cards on
+/// it ([NightWaitScreen]; first-time play spec, section 7: 05 shows only
+/// while `/me/` loads).
 ///
 /// [kept]: the board stays on a turn the table has moved past, drawn from
 /// that view, its clock run out, while it says [onKeep] (`TableShell`).
@@ -32,6 +32,7 @@ class NightScreen extends ConsumerWidget {
     required this.game,
     this.kept,
     this.onKeep,
+    this.link,
   });
 
   final String gameId;
@@ -43,6 +44,9 @@ class NightScreen extends ConsumerWidget {
   final GameMe? kept;
 
   final ValueChanged<BoardKeep>? onKeep;
+
+  /// Hands the board's open card to the talk.
+  final NightCardLink? link;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -67,9 +71,11 @@ class NightScreen extends ConsumerWidget {
       face: me.report.you(prompt),
       told: me.report.toldOn(prompt),
       became: me.report.became,
+      took: me.report.tookOn(prompt, me.seats),
       // An untimed window (a debug setting): no number. A kept turn's window
       // is over, however it ended: 0.
       countdown: clock == null || kept == null ? clock : Countdown.over,
+      extraSeconds: me.nightExtraSeconds,
       onChoose: (stage, picks) async =>
           (await notifier.choose(stage, picks)).forBoard,
       choose: switch (game?.tapOf(OutboxLane.choose)) {
@@ -77,14 +83,17 @@ class NightScreen extends ConsumerWidget {
         TapState.sending => ChooseState.sending,
         TapState.lost => ChooseState.lost,
         TapState.landed => ChooseState.landed,
+        TapState.notStored => ChooseState.notStored,
       },
       onKeep: onKeep,
+      link: link,
     );
   }
 }
 
-/// 05: the village sleeps, nothing to do. The number shows only when the
-/// server's deadline is known; while `/me/` loads there is none.
+/// 05: the board's frame ([NightFrame]), empty of cards, the same whoever
+/// waits: the cards land on a place already there. The number shows only when
+/// the server's deadline is known; while `/me/` loads there is none.
 class NightWaitScreen extends ConsumerWidget {
   const NightWaitScreen({super.key, required this.gameId, this.deadline});
 
@@ -92,19 +101,13 @@ class NightWaitScreen extends ConsumerWidget {
   final DateTime? deadline;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final skin = context.skin;
-    return ScreenFrame(
-      ground: GroundKind.night,
-      topArt: skin.art.sleepingVillage,
-      topSlot: ClockBanner(
-        title: CommonCopy.nightTitle,
-        countdown: stageCountdown(
-          ref.read(liveGameProvider(gameId).notifier),
-          deadline: deadline,
-        ),
-      ),
-      body: const SizedBox.shrink(),
-    );
-  }
+  Widget build(BuildContext context, WidgetRef ref) => NightFrame(
+    dress: Dress.paper,
+    title: CommonCopy.nightTitle,
+    countdown: stageCountdown(
+      ref.read(liveGameProvider(gameId).notifier),
+      deadline: deadline,
+    ),
+    body: const SizedBox.shrink(),
+  );
 }

@@ -63,6 +63,7 @@
     "night_wave_seconds": 30,
     "night_min_window_seconds": 8,
     "night_doppelganger_window_seconds": 10,
+    "night_extra_seconds": 10,
     "discussion_seconds": 300,
     "voting_seconds": 120,
     "disconnect_grace_seconds": 25,
@@ -81,6 +82,10 @@
     "night_doppelganger_window_seconds": [
       0,
       3600
+    ],
+    "night_extra_seconds": [
+      0,
+      60
     ],
     "discussion_seconds": [
       0,

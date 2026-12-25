@@ -333,6 +333,9 @@ class AsTheLiveHost(unittest.TestCase):
         served = app_server.server(
             app_server.Packed(self.packed), 0, live_headers(), net, str(self.log)
         )
+        # closing waits for the last line of the log, and at most BOUND for an open connection
+        served.daemon_threads = False
+        served.RequestHandlerClass.timeout = BOUND
         threading.Thread(target=served.serve_forever, daemon=True).start()
         self.addCleanup(served.server_close)
         self.addCleanup(served.shutdown)

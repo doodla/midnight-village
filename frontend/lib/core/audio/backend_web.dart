@@ -7,5 +7,7 @@ import 'web_audio_backend.dart';
 AudioBackend platformBackend() =>
     WebAudioBackend(urlOf: ui_web.assetManager.getAssetUrl);
 
+const platformSounds = true;
+
 /// The page's `visibilitychange` tells the engine (`WebAudioBackend.listen`).
 const backendWatchesVisibility = true;

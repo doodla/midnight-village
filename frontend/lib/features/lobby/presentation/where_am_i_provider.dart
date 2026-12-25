@@ -1,10 +1,11 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart'
-    show ProviderSubscription;
+    show Provider, ProviderSubscription;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../../core/healing/healing.dart';
+import '../../../core/healing/read_on_return.dart';
 import '../../../core/websocket/socket_health.dart';
 import '../../../design_system/skin/skin_choice.dart'
     show devicePreferencesProvider;
@@ -24,7 +25,8 @@ part 'where_am_i_provider.g.dart';
 /// moves it from what `/me/` says, `MyTable.inGameAt`). Coming back to
 /// the app reads it again at once, whatever the screen: an event missed
 /// while the phone slept is healed by that one read. A failed fetch is
-/// retried until it succeeds ([retryForever]). At a waiting table or a
+/// retried until it succeeds ([retryForever]), at once as the network
+/// returns ([readOnReturn]). At a waiting table or a
 /// finished game, where only an event would say the table moved on, it is
 /// also polled slowly ([HealTiming.tablePoll]) while the socket that would
 /// hear its news is down ([SocketHealth]): the backstop, never the way
@@ -49,12 +51,22 @@ Future<MyTable?> myTable(Ref ref) async {
   // event, the poll): its answer, if it still comes, arms nothing.
   var current = true;
   Timer? poll;
+  final failed = ref.read(_readFailedProvider);
   ref.onDispose(() {
-    current = false;
+    current = failed.now = false;
     poll?.cancel();
   });
   final seeded = ref.read(seatSeedProvider).take(_userId(ref));
-  final table = seeded ?? await service.fetchMyTable();
+  Future<MyTable?> fetch() async {
+    try {
+      return await service.fetchMyTable();
+    } catch (_) {
+      if (current) failed.now = true;
+      rethrow;
+    }
+  }
+
+  final table = seeded ?? await readOnReturn(ref, fetch);
   landed = true;
   if (!current) return table;
   if (_userId(ref) case final user?) {
@@ -96,6 +108,14 @@ Future<MyTable?> myTable(Ref ref) async {
   }
   return table;
 }
+
+/// Whether the last read of `/me/table/` failed and only waits for its next
+/// try, which Riverpod calls loading, as it does one that is out.
+class _ReadFailed {
+  bool now = false;
+}
+
+final _readFailedProvider = Provider<_ReadFailed>((ref) => _ReadFailed());
 
 /// Where the server just said this player sits (`MyTable.seatedAt`, `MyTable
 /// .backToWaiting`: an answer, a table started or joined, a deal, play
@@ -155,6 +175,8 @@ void seatFromServer(Ref ref, int userId, MyTable seat) {
 ///   With [justMoved] (the host changed this moment) the read out was asked
 ///   before it and cannot know: unless the answer held settles it, a new one
 ///   replaces it, so a slow one never keeps the new host from the deck.
+///   One that failed and only waits for its next try is not out: it is sent
+///   now, whatever the answer held says.
 /// Otherwise (the end board, a game: nothing else covers a missed event)
 /// the read out is replaced by a new one (Riverpod keeps only the newest).
 /// Nothing holds `/me/table/`: nothing is asked.
@@ -165,9 +187,10 @@ void askWhere(
 }) {
   if (!ref.read(myTableProvider.exists)) return;
   final now = ref.read(myTableProvider);
+  final waits = ref.read(_readFailedProvider).now;
   final tooOld =
       justMoved && settledBy != null && now.hasValue && !settledBy(now.value);
-  if (now.isLoading && settledBy != null && !tooOld) {
+  if (now.isLoading && settledBy != null && !tooOld && !waits) {
     late final ProviderSubscription<AsyncValue<MyTable?>> out;
     out = ref.listen(myTableProvider, (_, next) {
       if (next.isLoading) return;
@@ -178,7 +201,9 @@ void askWhere(
     });
     return;
   }
-  if (settledBy != null && now.hasValue && settledBy(now.value)) return;
+  if (!waits && settledBy != null && now.hasValue && settledBy(now.value)) {
+    return;
+  }
   ref.invalidate(myTableProvider);
 }
 

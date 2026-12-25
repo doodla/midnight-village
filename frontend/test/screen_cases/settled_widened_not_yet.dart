@@ -1,10 +1,10 @@
-/// What settled_test.dart found when it was widened (29 November 2026) to
+/// What settled_run.dart found when it was widened (29 November 2026) to
 /// every phone in `sweepSizes` and to landmarks matched across a screen swap,
 /// and the states did not hold yet. A key is exact, `<state id>@<size>` as
 /// `sizeLabel` says it, one per state and phone that moved then, each with
 /// what it finds. A to-do that only shrinks: nothing is added to it
 /// (screen_registry_test.dart) and an entry that holds now fails until it is
-/// taken off (settled_test.dart).
+/// taken off (settled_run.dart).
 const settledWidenedNotYet = {
   '02-table-seats-lowered@360x640':
       '"Scan to join" and the glyph beside it move 55 px up in frame 10',

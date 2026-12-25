@@ -19,7 +19,8 @@ mixin _LiveGameEvents on _$LiveGameNotifier, _LiveGameSending, _LiveGameTaps {
   void _invalidateTable();
   void _clearFetchFailure();
   bool _clockFromView(GameMe me);
-  ValueNotifier<int> get clockMoved;
+  void _readForClock();
+  void _tellClocks();
 
   /// A ready or a vote of this phone's is queued or out, so a count the
   /// table hears may or may not hold it yet.
@@ -42,8 +43,9 @@ mixin _LiveGameEvents on _$LiveGameNotifier, _LiveGameSending, _LiveGameTaps {
   /// after the stage opened). A read of the same stage already out as the view
   /// came may be older: it gives way when another follows it
   /// ([LiveGameNotifier._accept]). With nothing held it is the first load. It
-  /// answers whatever a failed read was being tried again for. False: not this
-  /// phone's (another game, another player), and nothing is taken.
+  /// answers whatever a failed read was being tried again for but the clock's
+  /// ([_readForClock]). False: not this phone's (another game, another
+  /// player), and nothing is taken.
   ///
   /// No results are asked for: as the game ends the table's `game_results`,
   /// just after it, brings them; as a socket opens the beat just after it does
@@ -51,10 +53,10 @@ mixin _LiveGameEvents on _$LiveGameNotifier, _LiveGameSending, _LiveGameTaps {
   bool _acceptView(GameMe me) {
     if (me.gameId != gameId || me.playerId != _viewer) return false;
     final current = state.value;
-    if (_clockFromView(me)) clockMoved.value++;
+    if (_clockFromView(me)) _tellClocks();
     if (current != null && me.place <= current.server.place) return true;
     _heldProgress = null;
-    _viewsApplied++;
+    _viewTaken(me, current, told: true);
     _viewsTold++;
     _clearFetchFailure();
     _set(
@@ -69,6 +71,7 @@ mixin _LiveGameEvents on _$LiveGameNotifier, _LiveGameSending, _LiveGameTaps {
     );
     _loadedByView();
     _afterApply(me, told: true);
+    if (_loop == null) _readForClock();
     for (final lane in OutboxLane.values) {
       _next(lane);
     }

@@ -9,7 +9,9 @@ it with its own clock, only with the highest ``asked`` it judged for the same
 thing (a lane), kept as an entry ``[scope, asked]``:
 
 - a lobby settings key or practice: ``Lobby.asked[key] = [user_id, asked]``;
-- a game lane (``vote``, ``ready``): ``PlayerRole.asked[lane] = [stage, asked]``.
+- a game lane (``vote``, ``ready``): ``PlayerRole.asked[lane] = [stage, asked]``;
+- a night card tapped and not confirmed: ``PlayerRole.asked["pick"] = [[stage, chosen],
+  asked]``, a lane per prompt.
 
 ``PlayerRole.asked["gone"]`` is no lane of taps: the drop the table was told of
 (``apps/onuw/readiness.GONE_TOLD``); nor is ``["read"]``: the stamp of a phone heard
@@ -17,13 +19,13 @@ without a socket (``ONLY_READ`` there), and ``["left"]``: when a phone waited fo
 had left (``LEFT``). ``noted`` keeps them like any other entry.
 
 A request is STALE when the stored entry has the same scope (the same user; the
-same stage) and a GREATER ``asked``: it was tapped before a tap already judged,
+same stage; the same prompt) and a GREATER ``asked``: it was tapped before a tap already judged,
 so it changes nothing and is answered ``409 stale_request``. An equal ``asked``
 is the same tap sent again (not stale). A request that changes nothing (a given vote
 given again) is judged and noted like any other; one refused for another reason
 is not noted. Another scope is never compared: a host
 handover, or a new stage, starts afresh. A request without ``asked`` (an older
-phone) is never stale and leaves the entries as they are.
+phone) is never stale and leaves the entries as they are; a night pick must carry it.
 
 The compare and the store run under the row lock the request already holds.
 """

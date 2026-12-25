@@ -147,7 +147,7 @@ class _DuskTint extends CustomPainter {
   _DuskTint(_DuskScene scene)
     : this._(
         scene,
-        _Watch(
+        Watched(
           scene.clock,
           (t) =>
               (Motion.duskComes.transform(t.clamp(0.0, 1.0)), scene._homeAt(t)),

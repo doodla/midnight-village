@@ -16,6 +16,7 @@ import 'package:midnight_village/features/game/domain/game_me.dart'
     show GamePhase;
 import 'package:midnight_village/features/lobby/data/lobby_service.dart';
 import 'package:midnight_village/features/lobby/domain/lobby_state.dart';
+import 'package:midnight_village/features/lobby/domain/meant_for.dart';
 import 'package:midnight_village/features/lobby/domain/where_am_i.dart';
 import 'package:midnight_village/features/lobby/presentation/lobby_notifier.dart';
 import 'package:midnight_village/features/lobby/presentation/where_am_i_provider.dart';
@@ -155,7 +156,9 @@ class _Phone {
 
   /// Its own Leave tap, answered; the screen then asks where it sits.
   Future<void> leaves() async {
-    when(() => service.leaveLobby(any(), _code)).thenAnswer((_) async {});
+    when(
+      () => service.leaveLobby(any(), _code, meant: any(named: 'meant')),
+    ).thenAnswer((_) async {});
     await container.read(lobbyProvider(_code).notifier).leave();
     container.invalidate(myTableProvider);
     await tick();
@@ -202,7 +205,10 @@ class _Phone {
 }
 
 void main() {
-  setUpAll(() => registerFallbackValue(Door.forTest()));
+  setUpAll(() {
+    registerFallbackValue(Door.forTest());
+    registerFallbackValue(const MeantFor.unknownGame());
+  });
   final started = GameEvents.gameStarted(gameId: _game);
 
   test('a lobby read hangs: the phone is in the game on the event, with no '
@@ -518,7 +524,7 @@ void main() {
     p.tableIsNotTold(hangs: true);
     final answer = Completer<void>();
     when(
-      () => p.service.leaveLobby(any(), _code),
+      () => p.service.leaveLobby(any(), _code, meant: any(named: 'meant')),
     ).thenAnswer((_) => answer.future);
     final leave = p.container.read(lobbyProvider(_code).notifier).leave();
 

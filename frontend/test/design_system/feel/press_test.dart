@@ -29,6 +29,7 @@ Widget _part(
   bool reduce = false,
   bool enabled = true,
   bool holds = false,
+  bool held = false,
 }) {
   final child = Builder(
     builder: (context) {
@@ -45,6 +46,7 @@ Widget _part(
           child: Pressable(
             enabled: enabled,
             holds: holds,
+            held: held,
             builder: (context, press, child) {
               probe
                 ..press = press
@@ -81,6 +83,45 @@ bool _paintsMoved(WidgetTester tester) {
 }
 
 void main() {
+  testWidgets('held: the finger lifts and the part stays down, with no frame '
+      'asked for, until it is let go', (tester) async {
+    final probe = _Probe();
+    await tester.pumpWidget(_part(probe));
+    final finger = await tester.startGesture(
+      tester.getCenter(find.byType(Pressable)),
+    );
+    await tester.pump();
+    await finger.up();
+    await tester.pumpWidget(_part(probe, held: true));
+    await _frames(tester, Motion.settle);
+    expect(probe.value, 1);
+    expect(tester.binding.transientCallbackCount, 0, reason: 'nothing runs');
+    expect(tester.binding.hasScheduledFrame, isFalse);
+
+    final other = await tester.startGesture(
+      tester.getCenter(find.byType(Pressable)),
+    );
+    await tester.pump(_frame);
+    expect(probe.value, 1);
+    await other.up();
+    await _frames(tester, Motion.settle);
+    expect(probe.value, 1);
+
+    await tester.pumpWidget(_part(probe));
+    await _frames(tester, Motion.settle);
+    expect(probe.value, 0);
+  });
+
+  testWidgets('held as it is built: down in its first frame; with reduced '
+      'motion it is up in the frame it is let go', (tester) async {
+    final probe = _Probe();
+    await tester.pumpWidget(_part(probe, held: true, reduce: true));
+    expect(probe.value, 1);
+    await tester.pumpWidget(_part(probe, reduce: true));
+    await tester.pump();
+    expect(probe.value, 0);
+  });
+
   testWidgets('down shows in the pointer-down handler and the first frame', (
     tester,
   ) async {

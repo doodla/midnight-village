@@ -18,20 +18,25 @@ import 'fake_audio_backend.dart';
 const seeds = 300;
 const steps = 250;
 
+bool _isTheme(String path) => path.contains('theme_');
+
 void main() {
   test('random taps, stages, pages, mutes and browser moods keep every '
       'bound', () {
     var fired = 0;
+    var struck = 0;
     var switches = 0;
     var reopened = 0;
     for (var seed = 0; seed < seeds; seed++) {
       final backend = _run(seed);
       fired += backend.fired.length;
+      struck += backend.shots.length;
       switches += backend.loops.length;
       if (backend.opens > 1) reopened++;
     }
     // The runs reach the cases that matter, not only a locked page.
     expect(fired, greaterThan(seeds));
+    expect(struck, greaterThan(seeds));
     expect(switches, greaterThan(seeds));
     expect(reopened, greaterThan(seeds ~/ 10));
   });
@@ -44,7 +49,11 @@ FakeAudioBackend _run(int seed) {
     final backend = FakeAudioBackend(decodeAtOnce: rng.nextBool())
       ..resumeNeedsGesture = rng.nextBool()
       ..baseLatency = rng.nextDouble() * 0.05;
-    final (engine, _) = started(backend, muted: rng.nextInt(4) == 0);
+    final (engine, _) = started(
+      backend,
+      sounds: boardSet,
+      muted: rng.nextInt(4) == 0,
+    );
     result = backend;
     final done = <String>[];
     final variants = [...ThemeVariant.values, null];
@@ -52,7 +61,7 @@ FakeAudioBackend _run(int seed) {
     T pick<T>(List<T> from) => from[rng.nextInt(from.length)];
 
     void step() {
-      switch (rng.nextInt(16)) {
+      switch (rng.nextInt(20)) {
         case 0 || 1:
           done.add('touch');
           backend.touch();
@@ -106,6 +115,18 @@ FakeAudioBackend _run(int seed) {
         case 14:
           done.add('interrupt');
           backend.interrupt();
+        case 15:
+          final open = rng.nextInt(3) != 0;
+          done.add('board $open');
+          engine.board(open: open);
+        case 16 || 17:
+          final sound = pick([cat, howl]);
+          done.add('strike ${sound.name}');
+          engine.strike(sound);
+        case 18:
+          if (backend.on.isEmpty) return;
+          done.add('the sound ends');
+          backend.shots.last.ended();
         case _:
           if (rng.nextInt(10) != 0) return;
           done.add('close');
@@ -118,10 +139,11 @@ FakeAudioBackend _run(int seed) {
       expect(step, returnsNormally, reason: why());
       // Each step is its own task: what is due now runs before the next.
       async.elapse(Duration.zero);
-      final themes = backend.held.where((p) => p != knockFile);
+      expect(backend.on.length, lessThanOrEqualTo(1), reason: why());
+      final themes = backend.held.where(_isTheme);
       expect(themes.length, lessThanOrEqualTo(2), reason: why());
       expect(
-        backend.decoding.where((p) => p != knockFile).length,
+        backend.decoding.where(_isTheme).length,
         lessThanOrEqualTo(1),
         reason: why(),
       );

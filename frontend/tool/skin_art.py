@@ -176,6 +176,7 @@ END = [
     ("cobbles", "cobbles", 1170),
     ("marks-1", "seal", (90, 90)),
     ("marks-4", "ribbon", (153, 193)),
+    ("horn", "horn", (164, 216)),
 ]
 
 

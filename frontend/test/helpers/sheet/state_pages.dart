@@ -105,7 +105,7 @@ class ButtonsPage extends StatelessWidget {
         ],
       ),
       const Note('Paper, tags, chips, counts'),
-      const PaperCard(child: Text(RoleCopy.shared)),
+      const PaperCard(child: Text(RoleCopy.maySwap)),
       Wrap(
         spacing: Space.sm,
         runSpacing: Space.sm,

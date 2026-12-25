@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/logging/app_logger.dart';
 import '../../../../core/wakelock/wakelock_service.dart';
+import '../../../../core/healing/healing.dart';
 import '../../../../design_system/copy/copy.dart';
 import '../../../../design_system/feel/card_flight.dart';
 import '../../../../design_system/layout/space.dart';
@@ -24,16 +25,18 @@ import '../../../lobby/presentation/deal_heard.dart';
 import '../../../lobby/presentation/deck_screen.dart';
 import '../../../lobby/presentation/join_screen.dart';
 import '../../../lobby/presentation/where_am_i_provider.dart';
-import '../../domain/game_me.dart' show GameMe, GamePhase;
+import '../../domain/game_me.dart' show GamePhase;
 import '../../domain/screen_table.dart';
 import '../card_back_provider.dart';
 import '../live_game.dart';
 import '../table_screen.dart';
+import 'board_turn.dart';
 import 'art_ahead.dart';
 import 'end_screen.dart';
 import 'night_screen.dart';
 import 'table_changes.dart';
 import 'table_homes.dart';
+import 'table_sound.dart';
 import 'talk_screen.dart';
 import 'vote_screen.dart';
 import 'waits.dart';
@@ -52,16 +55,16 @@ import 'your_card_screen.dart';
 ///   game screen's `/me/` loads it shows that screen's own frame with the
 ///   one waiting body in it (`waits.dart`, [Waiting]): never a bare ground.
 /// - A change of screen is played as [TableChanges] declares it: a quick
-///   fade ([Motion.settle]) unless declared otherwise; four changes the
+///   fade ([Motion.settle]) unless declared otherwise; five changes the
 ///   whole table shares, each over the sky's stage (`SkyStage`): the deal to
 ///   the card (nightfall, [Motion.nightfall]), the night to the talk (dawn,
 ///   [Motion.dawn]), the talk to the vote (the sun steps on,
-///   [Motion.voteOpens]) and the vote to the end board (dusk,
-///   [Motion.voteEnds]): the leaving screen folds away over the stage and
+///   [Motion.voteOpens]), the vote to the end board (dusk,
+///   [Motion.voteEnds]) and that to the table again ([Motion.playAgain]): the leaving screen folds away over the stage and
 ///   the arriving one stands up (at the nightfall and the dawn, its button
 ///   first). 04 to the board carries the card. With reduce motion it is
 ///   instant. Every control of the arriving screen takes a touch from the
-///   first frame: the touch settles the change
+///   first frame (its foot: `FootGuard`): the touch settles the change
 ///   and is the press of what it lands on; nothing waits for any of it. A
 ///   screen whose `/me/` is loading is the change's destination, held: its
 ///   data stands up on its frame from when it comes (04, 09 and the end
@@ -77,12 +80,14 @@ import 'your_card_screen.dart';
 ///   it succeeds). Over a screen that is shown, the screen's own lantern,
 ///   out, whenever the fetches that keep it true fail (the socket down or
 ///   not); the seat and the screen stay.
-/// - The night board stays on its turn past the turn's window (into the next
-///   one, or the talk) exactly while a card is open on it, or the results its
-///   Choose waits for have come and will open one ([NightBoard.onKeep]). It is
-///   drawn from the turn's own view with the night's latest results; the
-///   touch lets the screen the table names come, the dawn with it. Results
-///   with nothing new for that turn (a pass) let it go at once.
+/// - The night board stays on its turn past the turn's window, into the next
+///   one, exactly while a card is open on it, or the results its Choose waits
+///   for have come and will open one ([NightBoard.onKeep]). It is drawn from
+///   the turn's own view with the night's latest results; the touch lets the
+///   screen the table names come. Results with nothing new for that turn (a
+///   pass) let it go at once.
+/// - Morning comes to every phone at once: the talk takes over the card the
+///   board has open, or what the night's end tells ([BoardTurn.card]).
 /// - The screen is kept awake while the shell is shown.
 class TableShell extends ConsumerStatefulWidget {
   const TableShell({super.key});
@@ -104,65 +109,20 @@ class _TableShellState extends ConsumerState<TableShell>
   /// start).
   String? _backWarmFor;
 
-  /// The live night board's view, key and screen, while one is up.
-  GameMe? _board;
-  String? _boardKey;
-  AppScreen? _boardScreen;
+  /// The night board that is up, and what it hands on.
+  final _turn = BoardTurn();
 
-  /// What the board last said through [NightBoard.onKeep].
-  var _boardKeeps = BoardKeep.nothing;
+  /// The board was up past its turn with a card open: inside the night only
+  /// the player's touch puts that away, and it brings the next screen. The
+  /// talk comes by itself, the card over it.
+  var _keptOpen = false;
 
   void _keep(BoardKeep keeps) {
-    if (mounted && keeps != _boardKeeps) setState(() => _boardKeeps = keeps);
-  }
-
-  /// The board's turn, kept up past it with [game]'s latest results, or
-  /// null when the screen [shown] names is the one to show.
-  GameMe? _kept(TableScreen shown, LiveGame? game) {
-    final board = _board;
-    final turn = board?.prompt;
-    final me = game?.me;
-    if (_boardKeeps == BoardKeep.nothing ||
-        board == null ||
-        turn == null ||
-        me == null) {
-      return null;
-    }
-    if (me.gameId != board.gameId || me.playerId != board.playerId) {
-      return null;
-    }
-    // Her follow-up is a new turn of the same window: the live board's own.
-    final sameWindow = me.inWindow && me.prompt?.stage == turn.stage;
-    final kept = board.withNightOf(me);
-    final stays =
-        _boardKeeps == BoardKeep.open ||
-        kept.report.opensAfter(board.report, turn);
-    return switch (shown.screen) {
-      AppScreen.yourCard || AppScreen.nightBoard when sameWindow => null,
-      AppScreen.talk when sameWindow => kept,
-      AppScreen.yourCard ||
-      AppScreen.nightBoard ||
-      AppScreen.talk when stays => kept,
-      _ => null,
-    };
-  }
-
-  void _boardShown(TableScreen shown, LiveGame? game, String key) {
-    final live =
-        shown.gameId != null &&
-        (shown.screen == AppScreen.yourCard ||
-            shown.screen == AppScreen.nightBoard) &&
-        _boardOpen(game);
-    if (!live) {
-      _board = null;
-      _boardKey = null;
-      _boardKeeps = BoardKeep.nothing;
+    // A board on its way out says nothing more.
+    if (!mounted || keeps == _turn.keeps || _last?.screen == AppScreen.talk) {
       return;
     }
-    if (_boardKey != key) _boardKeeps = BoardKeep.nothing;
-    _board = game!.me;
-    _boardKey = key;
-    _boardScreen = shown.screen;
+    setState(() => _turn.keep(keeps, ref.read(clockProvider)()));
   }
 
   @override
@@ -176,9 +136,11 @@ class _TableShellState extends ConsumerState<TableShell>
 
   /// What the nightfall draws, decoded before it, at the size it draws it,
   /// so it never plays over an empty sky and the same decoded pictures are
-  /// found: its stage ([SkyStage.art]) and 04's village. Not awaited: the
-  /// app does not start slower for it. When the shell first shows, since the
-  /// deal comes to every phone (the table has no game to decode ahead for).
+  /// found: its stage ([SkyStage.art]) and 04's village, which decodes to the
+  /// same pictures as the one behind 05 and 06 (an app opened mid-night shows
+  /// it first). Not awaited: the app does not start slower for it. When the
+  /// shell first shows, since the deal comes to every phone (the table has no
+  /// game to decode ahead for).
   void _warmVillage() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -254,6 +216,11 @@ class _TableShellState extends ConsumerState<TableShell>
     // The platform drops the lock in the background. (The game fetches
     // again on resume by itself: `appResumesProvider`.)
     if (state == AppLifecycleState.resumed) _keepAwake(_wakelock.enable(this));
+    if (_turn.gameId case final game?) {
+      final live = ref.read(liveGameProvider(game).notifier);
+      if (state == AppLifecycleState.resumed) live.cameBack();
+      if (state == AppLifecycleState.hidden) live.wentAway();
+    }
   }
 
   void _keepAwake(Future<void> call) => unawaited(
@@ -302,11 +269,27 @@ class _TableShellState extends ConsumerState<TableShell>
       }
     }
 
-    final kept = shown == null ? null : _kept(shown, game);
+    _turn.named(
+      shown?.screen,
+      game?.me,
+      missed:
+          gameId != null &&
+          ref.read(liveGameProvider(gameId).notifier).missedOpening,
+    );
+    final kept = shown == null ? null : _turn.kept(shown.screen, game?.me);
+    final putAway =
+        _keptOpen && kept == null && _turn.keeps == BoardKeep.nothing;
+    _keptOpen = kept != null && _turn.keeps == BoardKeep.open;
     final (key, screen, held) = switch (shown) {
       _? when kept != null => (
-        _boardKey!,
-        NightScreen(gameId: gameId!, game: game, kept: kept, onKeep: _keep),
+        _turn.key!,
+        NightScreen(
+          gameId: gameId!,
+          game: game,
+          kept: kept,
+          onKeep: _keep,
+          link: _turn.link,
+        ),
         false,
       ),
       // Nothing known yet (the first `/me/table/`): the opening, as it was
@@ -324,10 +307,10 @@ class _TableShellState extends ConsumerState<TableShell>
       ),
       _ => _screen(shown, game, failing: failing, onRetry: readNow),
     };
-    if (shown != null && kept == null) _boardShown(shown, game, key);
+    if (shown != null && kept == null) _turn.shown(shown, game?.me, key);
     final stage = (
       key: key,
-      screen: kept != null ? _boardScreen : shown?.screen,
+      screen: kept != null ? _turn.screen : shown?.screen,
     );
     // Offline: a screen is shown and the fetches that keep it true fail (a
     // socket refused while fetches work changes nothing on the screen, and
@@ -344,6 +327,7 @@ class _TableShellState extends ConsumerState<TableShell>
         : TableChanges.between(from.screen, to.screen, held: held);
     return Stack(
       children: [
+        const Positioned.fill(child: TableSound()),
         Positioned.fill(
           child: CardFlight<_Stage>(
             stage: stage,
@@ -360,6 +344,9 @@ class _TableShellState extends ConsumerState<TableShell>
                     landed: (played, to) =>
                         TableChanges.landed(played, to.screen),
                     changeBetween: changeBetween,
+                    byHand: (from, to) => putAway && to.screen != AppScreen.talk
+                        ? true
+                        : TableChanges.byHand(from.screen, to.screen),
                     // Every card of the game, on every screen of it, has the
                     // game's one back; the screens that are not a game's (01 to
                     // 03) the fallback.
@@ -490,13 +477,18 @@ class _TableShellState extends ConsumerState<TableShell>
         (waitKey, GameWait(failing: failing, onRetry: onRetry), false),
       AppScreen.yourCard || AppScreen.nightBoard when gameId != null => (
         // 05 and the board fade into each other too.
-        '$key|${_boardOpen(night) ? 'board' : 'wait'}',
-        NightScreen(gameId: gameId, game: night, onKeep: _keep),
+        '$key|${BoardTurn.open(night?.me) ? 'board' : 'wait'}',
+        NightScreen(
+          gameId: gameId,
+          game: night,
+          onKeep: _keep,
+          link: _turn.link,
+        ),
         night == null,
       ),
       AppScreen.talk when talk != null => (
         key,
-        TalkScreen(game: talk, gameId: gameId!),
+        TalkScreen(game: talk, gameId: gameId!, card: _turn.card(gameId)),
         false,
       ),
       AppScreen.vote when vote != null => (
@@ -531,11 +523,6 @@ class _TableShellState extends ConsumerState<TableShell>
       // A game screen with no game, which the screen table never names.
       _ => (key, GameWait(failing: failing, onRetry: onRetry), false),
     };
-  }
-
-  static bool _boardOpen(LiveGame? game) {
-    final me = game?.me;
-    return me != null && me.inWindow && me.prompt != null;
   }
 }
 

@@ -36,6 +36,7 @@ final socketOpenerProvider = Provider<SocketOpener>((ref) {
       tokenStorage: tokenStorage,
       channelFactory: channels,
       at: at,
+      expectsBeat: true,
     );
     pauseWhileHidden(ws);
     reopenOnNetworkReturn(ws, returns);

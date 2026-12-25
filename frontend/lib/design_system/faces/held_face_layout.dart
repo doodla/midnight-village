@@ -5,14 +5,12 @@ part of 'held_face.dart';
 /// ([fill]) or [natural], whichever is less (otherwise), and never less than
 /// [least]: when the words leave it less, [onCramped] is told (the words step
 /// down), and the whole is taller than [height] (the caller sets it smaller).
-/// A portrait that comes in [steps] is as tall as the largest that fits.
 class _PortraitOverWords extends MultiChildRenderObjectWidget {
   const _PortraitOverWords({
     required this.height,
     required this.fill,
     required this.least,
     required this.natural,
-    required this.steps,
     required this.gap,
     required this.onCramped,
     required super.children,
@@ -25,9 +23,6 @@ class _PortraitOverWords extends MultiChildRenderObjectWidget {
   final double least;
   final double natural;
 
-  /// The portrait's heights, the tallest first; null: any height.
-  final List<double>? steps;
-
   /// Between the portrait and the words.
   final double gap;
   final VoidCallback? onCramped;
@@ -39,7 +34,6 @@ class _PortraitOverWords extends MultiChildRenderObjectWidget {
         fill: fill,
         least: least,
         natural: natural,
-        steps: steps,
         gap: gap,
         onCramped: onCramped,
       );
@@ -53,7 +47,6 @@ class _PortraitOverWords extends MultiChildRenderObjectWidget {
     ..fill = fill
     ..least = least
     ..natural = natural
-    ..steps = steps
     ..gap = gap
     ..onCramped = onCramped;
 }
@@ -69,27 +62,18 @@ class _RenderPortraitOverWords extends RenderBox
     required bool fill,
     required double least,
     required double natural,
-    required List<double>? steps,
     required double gap,
     this.onCramped,
   }) : _height = height,
        _fill = fill,
        _least = least,
        _natural = natural,
-       _steps = steps,
        _gap = gap;
 
   double _gap;
   set gap(double value) {
     if (value == _gap) return;
     _gap = value;
-    markNeedsLayout();
-  }
-
-  List<double>? _steps;
-  set steps(List<double>? value) {
-    if (listEquals(value, _steps)) return;
-    _steps = value;
     markNeedsLayout();
   }
 
@@ -136,12 +120,7 @@ class _RenderPortraitOverWords extends RenderBox
   (double, bool) _portraitFor(double words) {
     final room = _height - words - _gapOver(words);
     final wanted = _fill && _height.isFinite ? room : math.min(_natural, room);
-    if (wanted < _least) return (_least, true);
-    final step = _steps?.firstWhere(
-      (step) => step <= wanted,
-      orElse: () => _least,
-    );
-    return (step ?? wanted, false);
+    return wanted < _least ? (_least, true) : (wanted, false);
   }
 
   double _gapOver(double words) => words > 0 ? _gap : 0;
