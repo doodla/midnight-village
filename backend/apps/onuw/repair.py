@@ -7,7 +7,7 @@ message). Each would leave a stage waiting for good at an untimed table.
 
 The repair runs in two places, so it never depends on a phone reading:
 
-- ``GET /me/`` and its twin on a socket that opens (``me.read_me``);
+- ``GET /me/`` and its twin on a socket that opens (``me.read``);
 - the game socket's heartbeat (``GameConsumer._beat_work``), every
   ``heartbeat_seconds`` while anyone sits at the table and the game is not at its
   results. Each beat only the game's oldest fresh socket runs it (asked in the

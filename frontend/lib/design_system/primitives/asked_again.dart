@@ -30,7 +30,12 @@ class AskedAgain extends StatefulWidget {
 }
 
 class _AskedAgainState extends State<AskedAgain> {
-  var _asked = 0;
+  /// How often this picture was lost: how long the next wait is.
+  var _losses = 0;
+
+  /// Which [Image] this is: a new one asks, one that stays keeps the last
+  /// picture up until the next is there.
+  var _image = 0;
   Timer? _again;
 
   Widget _lost(BuildContext context, Object error, StackTrace? stack) {
@@ -40,12 +45,28 @@ class _AskedAgainState extends State<AskedAgain> {
       // A page where a picture should be: the build may be out of date.
       StaleSmell.report();
       AskedAgain.debugOnError?.call(widget.path, error);
-      _again = Timer(const HealTiming().retryAfter(_asked), () {
+      _again = Timer(const HealTiming().retryAfter(_losses), () {
         _again = null;
-        setState(() => _asked++);
+        setState(() {
+          _losses++;
+          _image++;
+        });
       });
     }
     return const SizedBox.expand();
+  }
+
+  @override
+  void didUpdateWidget(AskedAgain old) {
+    super.didUpdateWidget(old);
+    if (widget.path == old.path) return;
+    _losses = 0;
+    if (_again == null) return;
+    // Nothing is up: another picture does not wait for the lost one's turn,
+    // and a new [Image] does not take the old one's loss for its own.
+    _again?.cancel();
+    _again = null;
+    _image++;
   }
 
   @override
@@ -55,5 +76,5 @@ class _AskedAgainState extends State<AskedAgain> {
   }
 
   @override
-  Widget build(BuildContext context) => widget.builder(ValueKey(_asked), _lost);
+  Widget build(BuildContext context) => widget.builder(ValueKey(_image), _lost);
 }

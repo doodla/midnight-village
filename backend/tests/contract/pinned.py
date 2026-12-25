@@ -48,6 +48,9 @@ LOBBY_CODES = (
     # table (rename_scenarios, last) is given N2RA5C by the generator, and the
     # second one of that story P3SB6D.
     "P3SB6D",
+    # The knock table's run.table() slot (never a lobby's code). The knock table
+    # (knock_scenarios) takes its code from the create's answer.
+    "Q4TC7E",
     # The take-off table (takeoff_scenarios, last): its run.table() slot, and the code
     # the generator gives it.
     "Q6TB4R",
