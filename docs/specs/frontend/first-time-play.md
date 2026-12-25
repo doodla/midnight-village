@@ -294,10 +294,12 @@ The faces: `frontend/lib/design_system/faces/face_content.dart`.
   order: where it is taller than the board the cards become chips, then chips of one line, the first
   sentence its short form, the gaps and the held envelope smaller (`StorySqueeze`). At normal text the slip is whole from
   360x640; on a shorter phone only its last lines slide, in the slip, fading into its paper.
-  Its slip says how you win now, by the card you know you have, and `RoleCopy.askAround` when another card in the set may
-  have moved it since (`NightReport.wins`): by the whole deck, never by who holds what.
+  Its slip says how you win now, by the card you know you have, and under a line whether another card in the set may have
+  moved it since (`RoleText.since`): `RoleCopy.askAround`, always; or why it cannot have (`nobodySwaps`, `nobodyAfter`,
+  `lookedLast`), left out only where it alone would make the slip slide. By the whole deck, never by who holds what.
   A Doppelganger's own card shows the role she copied over her strip, as the end board draws it. Her sentence names
-  that role, with "a", never "the": two may hold it.
+  that role, with "a", never "the": two may hold it. Where the cards are chips her own is not drawn, so the sentence
+  says whom she copied, too (`NightStory.inChips`; its short form `brief`).
 - **Night order** (#340): a rail of the roles that wake, in order; no words. Only with My night held is your own
   role marked. The order is the app's (`nightOrder`): the server sends none before the end board. Portraits and
   names outrank the rail: with no room over the names' tags it is not drawn at rest. Held, it stands where it stood

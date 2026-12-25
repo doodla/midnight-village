@@ -14,6 +14,7 @@ import 'package:midnight_village/design_system/night/story_slip.dart';
 import 'package:midnight_village/design_system/primitives/paper_piece.dart';
 import 'package:midnight_village/design_system/primitives/screen_frame.dart';
 import 'package:midnight_village/design_system/primitives/sealed_note.dart';
+import 'package:midnight_village/design_system/primitives/story_card.dart';
 import 'package:midnight_village/design_system/skin/dress_style.dart';
 import 'package:midnight_village/design_system/teach/learned_store.dart';
 import 'package:midnight_village/features/game/domain/game_me.dart';
@@ -21,6 +22,7 @@ import 'package:midnight_village/features/game/presentation/shell/talk_screen.da
 
 import '../../../helpers/component_sheet.dart' show holdDown, learnedOverrides;
 import '../../../helpers/pump_skinned.dart';
+import '../../../helpers/sheet/night_record.dart';
 import '../../../helpers/sheet/story_samples.dart';
 
 final _nights = {...allNights, ...worstNights};
@@ -46,6 +48,16 @@ Future<NightStory> _hold(
   await tester.pump(const Duration(seconds: 2));
   return tester.widget<StorySlip>(find.byType(StorySlip)).story;
 }
+
+List<String> _said(WidgetTester tester) => [
+  for (final text in tester.widgetList<RichText>(
+    find.descendant(
+      of: find.byType(StorySlip),
+      matching: find.byType(RichText),
+    ),
+  ))
+    text.text.toPlainText(),
+];
 
 /// The words of the slip that are not whole in its window.
 List<String> _hidden(WidgetTester tester) {
@@ -105,8 +117,9 @@ void main() {
     testWidgets('$night: at 360x640 nothing of the slip slides', (
       tester,
     ) async {
-      await _hold(tester, me(), const Size(360, 640));
+      final story = await _hold(tester, me(), const Size(360, 640));
       expect(_hidden(tester), isEmpty);
+      expect(_said(tester), contains(story.wins.since));
       expect(tester.takeException(), isNull);
     });
 
@@ -116,10 +129,13 @@ void main() {
       final story = await _hold(tester, me(), const Size(360, 560));
       final hidden = _hidden(tester);
       final may = {
-        ?story.wins.askAround,
+        if (story.wins.mayHaveMoved) story.wins.since,
         if (story.wins.cases.length > 1) story.wins.cases.last.then,
       };
       expect(may, containsAll(hidden));
+      if (story.wins.mayHaveMoved) {
+        expect(_said(tester), contains(story.wins.since));
+      }
       final fades = tester.widgetList<FadingScroll>(find.byType(FadingScroll));
       if (hidden.isNotEmpty) {
         final context = tester.element(find.byType(StorySlip));
@@ -131,6 +147,25 @@ void main() {
       }
       expect(tester.takeException(), isNull);
     });
+  }
+
+  for (final MapEntry(key: night, value: me) in _nights.entries) {
+    final record = NightRecord(me());
+    if (!record.isDoppelganger) continue;
+    for (final size in const [Size(360, 560), Size(360, 640), Size(411, 844)]) {
+      testWidgets('$night: at ${size.width.toInt()}x${size.height.toInt()} the '
+          'picture or the sentence says whom she copied', (tester) async {
+        final story = await _hold(tester, me(), size);
+        if (find.byType(StoryChip).evaluate().isEmpty) {
+          expect(story.rows.first.last.label, record.copiedName);
+        } else {
+          expect(
+            _said(tester).first,
+            startsWith('You copied ${record.copiedName}'),
+          );
+        }
+      });
+    }
   }
 
   for (final night in [

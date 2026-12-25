@@ -255,14 +255,23 @@ final _wins = <String, List<Object>>{
   for (final MapEntry(key: name, value: inGame) in _sets.entries)
     for (final (key, wins) in [
       for (final role in RoleId.values)
-        (role.name, WinText.holding(role, inGame: inGame, mayHaveMoved: true)),
-      ('unseen', WinText.unseen(inGame: inGame, mayHaveMoved: true)),
+        (
+          role.name,
+          WinText.holding(role, inGame: inGame, since: RoleCopy.askAround),
+        ),
+      ('unseen', WinText.unseen(inGame: inGame, since: RoleCopy.askAround)),
     ])
       'wins, $key, $name': [
         // As written: the heading's gap is the role's name.
         key == RoleId.minion.name ? RoleCopy.minionHeading : wins.heading,
         ...wins.lines.skip(1),
       ],
+  for (final since in [
+    RoleCopy.nobodySwaps,
+    RoleCopy.nobodyAfter,
+    RoleCopy.lookedLast,
+  ])
+    'wins, since, $since': [since],
 };
 
 /// My night held (08): the picture story's one sentence, each kind (a
@@ -285,6 +294,9 @@ final _myNight = <String, List<Object>>{
     NightStoryCopy.minionOne,
     NightStoryCopy.onlyMason,
     NightStoryCopy.copiedNow,
+    NightStoryCopy.startBecame,
+    NightStoryCopy.startCopied,
+    NightStoryCopy.startBrief,
     NightStoryCopy.copiedSaw,
     NightStoryCopy.copiedCenter,
     NightStoryCopy.copiedTook,

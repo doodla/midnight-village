@@ -8,12 +8,12 @@ import 'copy.dart';
 typedef WinCase = ({String? when, String then, bool? werewolves});
 
 /// How a player wins at the talk, by the last card they know they have: a
-/// [heading], its [cases], and [askAround] where the card may have moved since
-/// (null: it cannot have, or they looked last). From the role text's own lines
+/// [heading], its [cases], and [since]: whether the card may have moved after
+/// that (`RoleText.since`). From the role text's own lines
 /// (`RoleCopy`), so the card and this never say two things.
 @immutable
 class WinText {
-  const WinText._(this.heading, this.cases, this.askAround);
+  const WinText._(this.heading, this.cases, this.since);
 
   /// A player who holds [role]'s card, in a game with the roles [inGame] (the
   /// whole deck, never who holds what). A night role taken or seen at the end
@@ -21,11 +21,10 @@ class WinText {
   factory WinText.holding(
     RoleId role, {
     required Set<RoleId> inGame,
-    required bool mayHaveMoved,
+    required String since,
   }) {
-    final ask = mayHaveMoved ? RoleCopy.askAround : null;
     WinText one(String heading, String then) =>
-        WinText._(heading, [(when: null, then: then, werewolves: null)], ask);
+        WinText._(heading, [(when: null, then: then, werewolves: null)], since);
     return switch (role) {
       RoleId.minion =>
         WinText._(RoleCopy.minionHeading.fill({'role': role.displayName}), [
@@ -43,7 +42,7 @@ class WinText {
                     .among(inGame),
             werewolves: false,
           ),
-        ], ask),
+        ], since),
       RoleId.werewolf => one(
         RoleCopy.winsIf,
         RoleCopy.werewolfWins.among(inGame),
@@ -57,20 +56,23 @@ class WinText {
   /// A player who took a card from the center unseen (the Drunk).
   factory WinText.unseen({
     required Set<RoleId> inGame,
-    required bool mayHaveMoved,
+    required String since,
   }) => WinText._(RoleCopy.wins, [
     (when: null, then: RoleCopy.drunkWins.among(inGame), werewolves: null),
-  ], mayHaveMoved ? RoleCopy.askAround : null);
+  ], since);
 
   final String heading;
   final List<WinCase> cases;
-  final String? askAround;
+  final String since;
+
+  /// Another player may have swapped the card.
+  bool get mayHaveMoved => since == RoleCopy.askAround;
 
   /// Every word, in reading order.
   List<String> get lines => [
     heading,
     for (final c in cases) ...[?c.when, c.then],
-    ?askAround,
+    since,
   ];
 
   @override

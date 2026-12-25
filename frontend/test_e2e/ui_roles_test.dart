@@ -292,7 +292,9 @@ List<String> _learned(ReferenceGame g, int seat) {
   if (dealt == 'Doppelganger') {
     final copied = g.players[g.choices['doppel_target'] as int];
     final c = {
-      'role': NightStoryCopy.one.fill({'role': '${g.copied}'}),
+      'start': NightStoryCopy.startBecame.fill({
+        'role': NightStoryCopy.one.fill({'role': '${g.copied}'}),
+      }),
     };
     final picks = _followUp(g) ?? const <_Pick>[];
     final sentence = switch (g.copied) {

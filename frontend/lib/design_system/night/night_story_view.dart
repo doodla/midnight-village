@@ -98,7 +98,8 @@ class _NightStoryViewState extends State<NightStoryView> {
               ).copyWith(textScaler: plan.slipScaler),
               child: StorySlip(
                 story: widget.story,
-                brief: plan.brief,
+                said: plan.said,
+                since: plan.since,
                 tight: plan.tight,
                 whole: plan.fits,
               ),

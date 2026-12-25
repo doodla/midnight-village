@@ -17,7 +17,6 @@ import '../../helpers/sheet/story_samples.dart';
 const _village = 'A Werewolf dies. Or nobody dies, if no player is a Werewolf.';
 const _pack = 'No Werewolf dies, and no Tanner dies.';
 
-/// Every night there is, recorded or joined.
 final _nights = {...allNights, ...joinedNights};
 
 /// Whether another player can still move the card of the night [r] in [set],
@@ -37,6 +36,14 @@ bool _mayStillMove(NightRecord r, Set<RoleId> set) {
     _ => robber || troublemaker,
   };
 }
+
+/// Why nobody can move the card of the night [r] any more, by what its player
+/// did last.
+String _settled(NightRecord r) => switch (r.copiedRole ?? r.dealt) {
+  'Insomniac' => "It won't change again.",
+  'Drunk' => 'Nobody swaps it after you.',
+  _ => 'No other player can swap your card.',
+};
 
 /// The card the night [r] leaves its player with, as far as they know: null
 /// for one taken unseen.
@@ -62,7 +69,7 @@ void main() {
       WinText.holding(
         role,
         inGame: all.difference(without),
-        mayHaveMoved: false,
+        since: RoleCopy.nobodySwaps,
       );
 
   test('a night whose player has a card of a known role wins as that card', () {
@@ -152,8 +159,8 @@ void main() {
   });
 
   test('in every set, the slip says the card may have been swapped, and the '
-      'report card that someone may swap it, where another player still can, '
-      'and only there', () {
+      'report card that someone may swap it, where another player still can; '
+      'elsewhere the slip says why it cannot have been', () {
     for (final MapEntry(key: night, value: me) in _nights.entries) {
       final record = NightRecord(me());
       for (final set in everySetWith(rolesOf(me()))) {
@@ -162,8 +169,8 @@ void main() {
         final report = NightReport.fromMe(body);
         final reason = '$night in ${set.map((r) => r.name)}';
         expect(
-          report.wins.askAround,
-          still ? isNotNull : isNull,
+          report.wins.since,
+          still ? RoleCopy.askAround : _settled(record),
           reason: reason,
         );
         final page = report.you(ChoosePrompt.fromMe(body)).pages.single;
@@ -199,7 +206,7 @@ void main() {
         final expected = WinText.holding(
           role,
           inGame: set,
-          mayHaveMoved: false,
+          since: RoleCopy.nobodySwaps,
         );
         expect(wins.heading, expected.heading, reason: reason);
         expect(wins.cases, expected.cases, reason: reason);
@@ -213,7 +220,7 @@ void main() {
       final slip = WinText.holding(
         RoleId.minion,
         inGame: set,
-        mayHaveMoved: false,
+        since: RoleCopy.nobodySwaps,
       ).cases.last.then;
       final card = RoleText.of(RoleId.minion, inGame: set).wins.lines.last;
       final both = set.containsAll({RoleId.doppelganger, RoleId.tanner});
@@ -237,7 +244,7 @@ void main() {
       final said = WinText.holding(
         RoleId.doppelganger,
         inGame: set,
-        mayHaveMoved: true,
+        since: RoleCopy.askAround,
       );
       expect(said.cases.single.then, words);
       expect(
@@ -261,7 +268,7 @@ void main() {
         WinText.holding(
           role,
           inGame: report.inGame,
-          mayHaveMoved: true,
+          since: RoleCopy.askAround,
         ).cases.single.then,
         reason: role.name,
       );

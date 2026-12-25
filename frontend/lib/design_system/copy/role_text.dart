@@ -193,6 +193,21 @@ class RoleText {
     _ => maySwap(by, inGame),
   };
 
+  /// What My night says of the card since that turn, by [maySwapAfter]: to
+  /// ask around, or why there is no need to.
+  static String since({
+    required RoleId by,
+    bool copy = false,
+    bool took = false,
+    Set<RoleId>? inGame,
+  }) => maySwapAfter(by: by, copy: copy, took: took, inGame: inGame)
+      ? RoleCopy.askAround
+      : switch (by) {
+          RoleId.insomniac => RoleCopy.lookedLast,
+          RoleId.drunk => RoleCopy.nobodyAfter,
+          _ => RoleCopy.nobodySwaps,
+        };
+
   /// Whether a card in the set is on the Werewolf team.
   static bool _mayBeWerewolf(Set<RoleId>? inGame) =>
       inGame == null ||

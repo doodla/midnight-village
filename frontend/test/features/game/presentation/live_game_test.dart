@@ -429,9 +429,9 @@ void main() {
       expect(saw, isA<SeerPlayerResult>());
       expect((saw! as SeerPlayerResult).role, RoleId.werewolf);
       expect(setup.game.me.nightResultCount, 1);
-      // On "You"'s held face, first, as My night shows it.
+      // On "You"'s held face.
       final you = setup.game.me.report.you(setup.game.me.prompt!);
-      expect(you.pages.first.lines, saw.page.lines);
+      expect(you.pages.single.lines, containsAll(saw.page.lines));
     });
 
     test('the Robber learns her new card at once', () async {

@@ -19,21 +19,25 @@ import 'night_story.dart';
 
 /// The paper under a night's picture (08's My night, held): what happened,
 /// where the cards do not say it; how you win now, by the last card you know
-/// you have; and, under a rule, that your card may have moved since. As wide
+/// you have; and, under a rule, whether your card may have moved since. As wide
 /// as its room, its words from the left.
 class StorySlip extends StatelessWidget {
   const StorySlip({
     super.key,
     required this.story,
-    this.brief = false,
+    required this.said,
+    this.since = true,
     this.tight = false,
     this.whole = true,
   });
 
   final NightStory story;
 
-  /// Says [NightStory.brief] where the story has it.
-  final bool brief;
+  /// The story's sentence, in the form there is room for.
+  final StoryLine said;
+
+  /// Says whether the card may have moved ([WinText.since]).
+  final bool since;
 
   /// Its gaps at their least.
   final bool tight;
@@ -82,10 +86,11 @@ class StorySlip extends StatelessWidget {
     NightStory story,
     double width,
     TextScaler scaler, {
-    bool brief = false,
+    required StoryLine said,
+    bool since = true,
     bool tight = false,
   }) {
-    final words = _SlipWords(context, story, context.ground.text, brief);
+    final words = _SlipWords(context, story, said, context.ground.text);
     final gaps = _gaps(tight);
     final padding = tight ? _tightPadding : StorySlip.padding;
     final room = width - padding.horizontal;
@@ -105,11 +110,16 @@ class StorySlip extends StatelessWidget {
               tall(words.of(c), room - _mark - _markGap),
             );
     }
-    if (words.askAround case final ask?) {
+    if (since) {
       height +=
           2 * gaps.rule +
           _rule +
-          math.max(_arrows.height, tall(ask, room - _mark - _markGap));
+          (story.wins.mayHaveMoved
+              ? math.max(
+                  _arrows.height,
+                  tall(words.since, room - _mark - _markGap),
+                )
+              : tall(words.since, room));
     }
     return height;
   }
@@ -120,7 +130,7 @@ class StorySlip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ink = PaperPiece.inkOf(context, PaperPart.scrap);
-    final words = _SlipWords(context, story, ink, brief);
+    final words = _SlipWords(context, story, said, ink);
     final gaps = _gaps(tight);
     final scaler = MediaQuery.textScalerOf(context);
     // Laid out exactly as [heightOf] measures it: no inherited style.
@@ -154,7 +164,7 @@ class StorySlip extends StatelessWidget {
           else
             text(words.of(c)),
         ],
-        if (words.askAround case final ask?) ...[
+        if (since) ...[
           SizedBox(height: gaps.rule),
           SizedBox(
             width: double.infinity,
@@ -162,7 +172,13 @@ class StorySlip extends StatelessWidget {
             child: ColoredBox(color: context.skin.paper.hairline),
           ),
           SizedBox(height: gaps.rule),
-          row(CustomPaint(painter: SwapArrows(ink), size: _arrows), ask),
+          if (story.wins.mayHaveMoved)
+            row(
+              CustomPaint(painter: SwapArrows(ink), size: _arrows),
+              words.since,
+            )
+          else
+            text(words.since),
         ],
       ],
     );
@@ -186,12 +202,12 @@ class StorySlip extends StatelessWidget {
 
 /// The slip's words in their type, one place for the measure and the paper.
 class _SlipWords {
-  _SlipWords(BuildContext context, this.story, this.ink, this.brief)
+  _SlipWords(BuildContext context, this.story, this._said, this.ink)
     : type = context.skin.typography;
 
   final NightStory story;
+  final StoryLine _said;
   final Color ink;
-  final bool brief;
   final SkinType type;
 
   TextStyle get _plain => type.bodyLarge.copyWith(color: ink);
@@ -200,7 +216,7 @@ class _SlipWords {
   InlineSpan get said => TextSpan(
     style: _strong,
     children: [
-      for (final part in ((brief ? story.brief : null) ?? story.line).parts)
+      for (final part in _said.parts)
         TextSpan(
           text: part.text,
           style: part.name ? type.name.copyWith(color: ink) : null,
@@ -221,10 +237,7 @@ class _SlipWords {
     ],
   );
 
-  InlineSpan? get askAround => switch (story.wins.askAround) {
-    final words? => TextSpan(text: words, style: _plain),
-    null => null,
-  };
+  InlineSpan get since => TextSpan(text: story.wins.since, style: _plain);
 }
 
 /// A player is a Werewolf: his face; none is: the same, grey, struck through.

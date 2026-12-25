@@ -54,7 +54,7 @@ void main() {
         'Cleo',
       );
       expect(_held, findsOneWidget);
-      expect(_says('Cleo'), findsOneWidget);
+      expect(_says("Cleo's card was: Werewolf."), findsOneWidget);
       expect(s.meFetches, 1, reason: 'one request per choose');
 
       await pressAtLikeAFinger(tester, const Offset(10, 300));
@@ -82,7 +82,7 @@ void main() {
       await pressAtLikeAFinger(tester, const Offset(10, 300));
       await s.settle(tester);
       final gesture = await holdDown(tester, _you);
-      expect(_says('Cleo'), findsOneWidget);
+      expect(_says("Cleo's card was: Werewolf."), findsOneWidget);
       await gesture.up();
       await tester.pump();
       expect(_held, findsNothing);

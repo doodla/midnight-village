@@ -108,6 +108,8 @@ class StoryPlan {
     required this.size,
     required this.fits,
     required this.squeeze,
+    required this.said,
+    required this.since,
   });
 
   final List<(StoryRef, Rect)> cards;
@@ -134,8 +136,12 @@ class StoryPlan {
   /// The chips are one line each.
   bool get line => chips && squeeze != StorySqueeze.none;
 
-  /// The slip says [NightStory.brief].
-  bool get brief => squeeze.index >= StorySqueeze.brief.index;
+  /// The slip's sentence: [NightStory.line] beside your own card, else
+  /// [NightStory.inChips] or [NightStory.brief].
+  final StoryLine said;
+
+  /// The slip says whether the card may have moved.
+  final bool since;
 
   /// The gaps are at their least.
   bool get tight => squeeze == StorySqueeze.tight;
@@ -148,8 +154,9 @@ class StoryPlan {
   /// The plan of [story] in [room]: at the phone's text size as cards or
   /// chips, giving way by the steps of [StorySqueeze]; where even the last
   /// does not fit, the same with the words set smaller until it does, to size
-  /// 1 and the slip's to the reading floor; and only then do the slip's last
-  /// lines slide.
+  /// 1 and the slip's to the reading floor; then without the line that the
+  /// card cannot have moved (that it may have is never left out); and only
+  /// then do the slip's last lines slide.
   static StoryPlan of(BuildContext context, NightStory story, Size room) {
     layouts++;
     final phone = MediaQuery.textScalerOf(context);
@@ -166,36 +173,64 @@ class StoryPlan {
       if (most > 1) (one, one),
       if (most >= 1) (one, const TextScaler.linear(StoryMetrics.slipLeast)),
     ];
-    for (final (scaler, words) in sizes) {
-      final pieces = _Pieces(context, story, scaler);
-      for (final squeeze in StorySqueeze.values) {
-        if (squeeze == StorySqueeze.brief && story.brief == null) continue;
-        final slip = StorySlip.heightOf(
-          context,
-          story,
-          room.width,
-          words,
-          brief: squeeze.index >= StorySqueeze.brief.index,
-          tight: squeeze == StorySqueeze.tight,
-        );
-        final over = room.height - slip - squeeze.over - squeeze.overSlip;
-        final picture = squeeze == StorySqueeze.none
-            ? pieces.largest(Size(room.width, over)) ??
-                  StoryMetrics.chipFaces
-                      .map((face) => pieces.chips(room.width, face))
-                      .where((p) => p.height <= over)
-                      .firstOrNull
-            : pieces.lines(room.width, tight: squeeze == StorySqueeze.tight);
-        if (picture != null && picture.height <= over) {
-          return _placed(
-            picture,
-            room,
-            slip,
-            scaler,
-            words,
-            squeeze: squeeze,
-            fits: true,
-          );
+    final moved = story.wins.mayHaveMoved;
+    for (final since in [true, if (!moved) false]) {
+      for (final (scaler, words) in sizes) {
+        final pieces = _Pieces(context, story, scaler);
+        for (final squeeze in StorySqueeze.values) {
+          if (squeeze == StorySqueeze.brief && story.brief == story.inChips) {
+            continue;
+          }
+          final tight = squeeze == StorySqueeze.tight;
+          StoryPlan? placed(StoryLine said, _Picture? Function(double) draw) {
+            final slip = StorySlip.heightOf(
+              context,
+              story,
+              room.width,
+              words,
+              said: said,
+              since: since,
+              tight: tight,
+            );
+            final over = room.height - slip - squeeze.over - squeeze.overSlip;
+            final picture = draw(over);
+            if (picture == null || picture.height > over) return null;
+            return _placed(
+              picture,
+              room,
+              slip,
+              scaler,
+              words,
+              squeeze: squeeze,
+              said: said,
+              since: since,
+              fits: true,
+            );
+          }
+
+          final plan = switch (squeeze) {
+            StorySqueeze.none =>
+              placed(
+                    story.line,
+                    (over) => pieces.largest(Size(room.width, over)),
+                  ) ??
+                  placed(
+                    story.inChips,
+                    (over) => StoryMetrics.chipFaces
+                        .map((face) => pieces.chips(room.width, face))
+                        .where((p) => p.height <= over)
+                        .firstOrNull,
+                  ),
+            StorySqueeze.line => placed(
+              story.inChips,
+              (_) => pieces.lines(room.width),
+            ),
+            StorySqueeze.brief || StorySqueeze.tight => placed(
+              story.brief,
+              (_) => pieces.lines(room.width, tight: tight),
+            ),
+          };
+          if (plan != null) return plan;
         }
       }
     }
@@ -216,6 +251,8 @@ class StoryPlan {
       scaler,
       words,
       squeeze: squeeze,
+      said: story.brief,
+      since: moved,
       fits: false,
     );
   }
@@ -228,6 +265,8 @@ class StoryPlan {
     TextScaler scaler,
     TextScaler slipScaler, {
     required StorySqueeze squeeze,
+    required StoryLine said,
+    required bool since,
     required bool fits,
   }) {
     final height = math.max(
@@ -255,6 +294,8 @@ class StoryPlan {
       size: Size(room.width, height),
       fits: fits,
       squeeze: squeeze,
+      said: said,
+      since: since,
     );
   }
 }

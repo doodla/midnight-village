@@ -153,6 +153,10 @@ abstract final class RoleCopy {
     'The new one counts.',
   );
 
+  // Where it cannot have, in its place: the mornings' own sentences.
+  static const lookedLast = Words._("It won't change again.");
+  static const nobodyAfter = Words._('Nobody swaps it after you.');
+
   static const maySwap = Words._(
     'Someone may swap your card. '
     'Then you are your new card, and win as it does. Nobody tells you.',

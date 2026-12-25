@@ -40,33 +40,24 @@ abstract final class NightStoryCopy {
     'You copied {copied}; your card now: {role}.',
   );
 
-  /// Hers when the copy went on to its own turn at once: what she became,
-  /// then what it did.
-  static const copiedSaw = Template(
-    "You became {role}, then saw {name}'s card.",
-  );
-  static const copiedCenter = Template(
-    'You became {role}, then saw 2 center cards.',
-  );
+  /// Hers when the copy went on to its own turn at once: a start, then what
+  /// it did. The start is what she became, beside her own card and the one she
+  /// copied; with whom she copied where her own card is not drawn; and with
+  /// little room whom alone.
+  static const startBecame = Template('You became {role}');
+  static const startCopied = Template('You copied {copied} and became {role}');
+  static const startBrief = Template('You copied {copied}');
+  static const copiedSaw = Template("{start}, then saw {name}'s card.");
+  static const copiedCenter = Template('{start}, then saw 2 center cards.');
   static const copiedTook = Template(
-    "You became {role}, then took {name}'s card, the {taken}.",
+    "{start}, then took {name}'s card, the {taken}.",
   );
-  static const copiedSwapped = Template(
-    'You became {role}, then swapped {a} and {b}.',
-  );
-  static const copiedDrunk = Template(
-    'You became {role}, then took the {pos} card.',
-  );
-  static const copiedMinion = Template(
-    'You became {role}, then saw the Werewolves.',
-  );
-  static const copiedMinionOne = Template(
-    'You became {role}, then saw the Werewolf.',
-  );
-  static const copiedNone = Template(
-    'You became {role}; no player is a Werewolf.',
-  );
-  static const copiedNothing = Template('You became {role}, then did nothing.');
+  static const copiedSwapped = Template('{start}, then swapped {a} and {b}.');
+  static const copiedDrunk = Template('{start}, then took the {pos} card.');
+  static const copiedMinion = Template('{start}, then saw the Werewolves.');
+  static const copiedMinionOne = Template('{start}, then saw the Werewolf.');
+  static const copiedNone = Template('{start}; no player is a Werewolf.');
+  static const copiedNothing = Template('{start}, then did nothing.');
 
   /// One of a role that more than one may hold: "a Seer", "an Insomniac".
   static const one = Template('a {role}');

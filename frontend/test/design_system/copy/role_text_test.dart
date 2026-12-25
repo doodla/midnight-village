@@ -214,6 +214,28 @@ void main() {
       }
     });
 
+    test("My night's lines on a card that cannot move are the mornings' own "
+        'sentences', () {
+      for (final (line, mornings) in [
+        (
+          RoleCopy.lookedLast,
+          [RoleCopy.insomniacMorning, RoleCopy.copiedInsomniacMorning],
+        ),
+        (RoleCopy.nobodyAfter, [RoleCopy.drunkMorning]),
+        (
+          RoleCopy.nobodySwaps,
+          [
+            RoleCopy.robberMorningUnswapped,
+            RoleCopy.copiedDrunkMorningUnswapped,
+          ],
+        ),
+      ]) {
+        for (final morning in mornings) {
+          expect(morning, contains(line));
+        }
+      }
+    });
+
     test('the Robber and the Drunk may end a Werewolf only with a Werewolf or '
         'a Minion in the set', () {
       const starts = {

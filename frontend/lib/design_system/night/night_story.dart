@@ -115,7 +115,8 @@ class StoryLink {
 }
 
 /// The one sentence: its words in order, each marked when it is a name (set
-/// in the names' face). [text] is the whole sentence.
+/// in the names' face). A gap may hold a line of its own. [text] is the
+/// whole sentence.
 @immutable
 class StoryLine {
   StoryLine._(Object line, [Map<String, Object> values = const {}])
@@ -156,7 +157,9 @@ class StoryLine {
       plain(raw.substring(at, m.start));
       final key = m[1]!;
       final value = values[key]!;
-      if (!_names.contains(key)) {
+      if (value is StoryLine) {
+        out.addAll(value.parts);
+      } else if (!_names.contains(key)) {
         plain('$value');
       } else if (value is List<String>) {
         // "Ana", "Ana and Ben", "Ana, Ben and Cleo".
@@ -186,18 +189,23 @@ class NightStory {
     required this.links,
     required this.line,
     required this.wins,
-    this.brief,
+    StoryLine? inChips,
+    StoryLine? brief,
     this.shown = false,
-  });
+  }) : inChips = inChips ?? line,
+       brief = brief ?? inChips ?? line;
 
   final List<List<StoryCard>> rows;
   final List<StoryLink> links;
   final StoryLine line;
   final WinText wins;
 
-  /// [line] where there is little room: less what the cards and the win's
-  /// heading say. Null: it has no shorter form.
-  final StoryLine? brief;
+  /// [line] where your own card is not drawn: whom you copied, too.
+  final StoryLine inChips;
+
+  /// [inChips] where there is little room: less what the cards and the win's
+  /// heading say. The same where it has no shorter form.
+  final StoryLine brief;
 
   /// The cards say all that [line] does: it is only heard, not written.
   final bool shown;
@@ -214,6 +222,7 @@ class NightStory {
       other is NightStory &&
       other.shown == shown &&
       other.line == line &&
+      other.inChips == inChips &&
       other.brief == brief &&
       other.wins == wins &&
       listEquals(other.links, links) &&
@@ -225,6 +234,7 @@ class NightStory {
   int get hashCode => Object.hash(
     shown,
     line,
+    inChips,
     brief,
     wins,
     Object.hashAll(links),
@@ -295,30 +305,37 @@ class NightStory {
         : null;
     final role = {'role': _one(copy.role)};
     final whom = {'copied': copy.name};
-    final line = switch (then) {
+    StoryLine starting(StoryLine start) => switch (then) {
       SeerPlayerResult(:final name) => StoryLine._(NightStoryCopy.copiedSaw, {
-        ...role,
+        'start': start,
         'name': name,
       }),
-      SeerCenterResult() => StoryLine._(NightStoryCopy.copiedCenter, role),
+      SeerCenterResult() => StoryLine._(NightStoryCopy.copiedCenter, {
+        'start': start,
+      }),
       RobbedResult(:final name, role: final taken) => StoryLine._(
         NightStoryCopy.copiedTook,
-        {...role, 'name': name, 'taken': taken.displayName},
+        {'start': start, 'name': name, 'taken': taken.displayName},
       ),
       SwappedResult(:final a, :final b) => StoryLine._(
         NightStoryCopy.copiedSwapped,
-        {...role, 'a': a, 'b': b},
+        {'start': start, 'a': a, 'b': b},
       ),
       DrunkResult(:final center) => StoryLine._(NightStoryCopy.copiedDrunk, {
-        ...role,
+        'start': start,
         'pos': centerName(center).toLowerCase(),
       }),
-      MinionResult(:final names) => StoryLine._(switch (names.length) {
-        0 => NightStoryCopy.copiedNone,
-        1 => NightStoryCopy.copiedMinionOne,
-        _ => NightStoryCopy.copiedMinion,
-      }, role),
-      DidNothingResult() => StoryLine._(NightStoryCopy.copiedNothing, role),
+      MinionResult(:final names) => StoryLine._(
+        switch (names.length) {
+          0 => NightStoryCopy.copiedNone,
+          1 => NightStoryCopy.copiedMinionOne,
+          _ => NightStoryCopy.copiedMinion,
+        },
+        {'start': start},
+      ),
+      DidNothingResult() => StoryLine._(NightStoryCopy.copiedNothing, {
+        'start': start,
+      }),
       _ => switch (saw) {
         NewCardResult(role: final now) when now != you.role => StoryLine._(
           NightStoryCopy.copiedNow,
@@ -337,13 +354,17 @@ class NightStory {
         ...?picture?.rows,
       ],
       links: [look, ...?picture?.links],
-      line: line,
+      line: starting(StoryLine._(NightStoryCopy.startBecame, role)),
+      inChips: starting(
+        StoryLine._(NightStoryCopy.startCopied, {...whom, ...role}),
+      ),
       brief: switch (then) {
+        // The chips are the Werewolves she saw.
         MinionResult(:final names) when names.isNotEmpty => StoryLine._(
           NightCopy.copied,
           {'name': copy.name},
         ),
-        _ => null,
+        _ => starting(StoryLine._(NightStoryCopy.startBrief, whom)),
       },
       wins: wins,
     );

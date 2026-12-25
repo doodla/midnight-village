@@ -127,6 +127,7 @@ const bannedKept = <String>{
   'Change to {name}',
   RoleCopy.insomniacMorning,
   RoleCopy.copiedInsomniacMorning,
+  RoleCopy.lookedLast,
 };
 
 /// Rule 9: the one question.

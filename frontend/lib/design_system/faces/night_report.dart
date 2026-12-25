@@ -163,19 +163,16 @@ class NightReport {
           (r) => r is RobbedResult || r is DrunkResult || r is NewCardResult,
         )
         .firstOrNull;
-    final mayHaveMoved = RoleText.maySwapAfter(
+    final since = RoleText.since(
       by: played,
       copy: copy != null,
       took: act is RobbedResult,
       inGame: inGame,
     );
     WinText holding(RoleId role) =>
-        WinText.holding(role, inGame: inGame, mayHaveMoved: mayHaveMoved);
+        WinText.holding(role, inGame: inGame, since: since);
     return switch (act) {
-      DrunkResult() => WinText.unseen(
-        inGame: inGame,
-        mayHaveMoved: mayHaveMoved,
-      ),
+      DrunkResult() => WinText.unseen(inGame: inGame, since: since),
       RobbedResult(:final role) => holding(role),
       // Her own card, back or never moved: it still plays as her copy.
       NewCardResult(:final role) when copy == null || role != dealt => holding(
