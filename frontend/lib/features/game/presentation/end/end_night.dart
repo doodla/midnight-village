@@ -8,6 +8,7 @@ import '../../../../design_system/feel/phase_change.dart';
 import '../../../../design_system/feel/press.dart';
 import '../../../../design_system/layout/space.dart';
 import '../../../../design_system/primitives/art_picture.dart';
+import '../../../../design_system/primitives/button_keys.dart';
 import '../../../../design_system/primitives/paper_piece.dart';
 import '../../../../design_system/skin/dress_style.dart';
 import '../../../../design_system/copy/copy.dart';
@@ -410,13 +411,10 @@ class _NightGoOnState extends State<NightGoOn> {
       label: StoryCopy.goOn,
       excludeSemantics: true,
       onTap: night.next,
-      child: FocusableActionDetector(
-        onShowFocusHighlight: (on) => setState(() => _focused = on),
-        actions: {
-          ActivateIntent: CallbackAction<ActivateIntent>(
-            onInvoke: (_) => night.next(),
-          ),
-        },
+      child: ButtonKeys(
+        onTap: night.next,
+        held: false,
+        onFocus: (on) => setState(() => _focused = on),
         child: Pressable(
           builder: (context, press, _) => GestureDetector(
             behavior: HitTestBehavior.opaque,

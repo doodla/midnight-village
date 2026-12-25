@@ -486,7 +486,10 @@ void main() {
           await tester.pump();
         }
         expect(focused(), isTrue, reason: 'the keyboard reaches it');
-        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        // A key held down is one press.
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.enter);
+        await tester.sendKeyRepeatEvent(LogicalKeyboardKey.enter);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.enter);
       },
     ];
     for (final press in presses) {
