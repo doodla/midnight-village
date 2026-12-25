@@ -22,14 +22,14 @@ final _pages08 = <ScreenEntry>[
       _onItsWay,
       (tester) => pumpTalkTapped(tester, Sent.onItsWay),
     ),
-    '-not-sent': (tester) => pumpTalkTapped(tester, Sent.lost),
-    '-10-long-not-sent': (tester) =>
+    '-not-sent': (WidgetTester tester) => pumpTalkTapped(tester, Sent.lost),
+    '-10-long-not-sent': (WidgetTester tester) =>
         pumpTalkTapped(tester, Sent.lost, ten: true),
     '-taking-back': _NoMain(
       _onItsWay,
       (tester) => pumpTalkTapped(tester, Sent.onItsWay, back: true),
     ),
-    '-taking-back-not-sent': (tester) =>
+    '-taking-back-not-sent': (WidgetTester tester) =>
         pumpTalkTapped(tester, Sent.lost, back: true),
     '-3': pumpTalkThree,
     '-6-roles': pumpTalkSixRoles,
@@ -52,16 +52,17 @@ final _pages08 = <ScreenEntry>[
   // The night order's rail for decks of 0, 1, 5 and 9 roles that wake, at
   // rest and with My night held.
   ..._rebuilt('08-talk', '08-talk.png', {
-    '-rail-0': (tester) => pumpTalkRail(tester, 0),
+    '-rail-0': (WidgetTester tester) => pumpTalkRail(tester, 0),
     for (final wakes in const [1, 5, 9]) ...{
-      '-rail-$wakes': (tester) => pumpTalkRail(tester, wakes),
-      '-rail-$wakes-held': (tester) => pumpTalkRail(tester, wakes, held: true),
+      '-rail-$wakes': (WidgetTester tester) => pumpTalkRail(tester, wakes),
+      '-rail-$wakes-held': (WidgetTester tester) =>
+          pumpTalkRail(tester, wakes, held: true),
     },
   }),
   // My night held, every night's picture story (each a recorded talk:
   // story_samples.dart).
   ..._rebuilt('08-talk', '08-talk.png', {
     for (final night in [...allNights.keys, ...joinedNights.keys])
-      '-held-$night': (tester) => pumpTalkStory(tester, night),
+      '-held-$night': (WidgetTester tester) => pumpTalkStory(tester, night),
   }),
 ];

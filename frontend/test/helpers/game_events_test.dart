@@ -31,7 +31,7 @@ void main() {
       expect(data['reason'], 'A Werewolf was eliminated.');
       expect(data['eliminated_players'], [2]);
       // The whole results ride with it (public at the end, sent once).
-      expect(data['results'], containsPair('players', isA<List>()));
+      expect(data['results'], containsPair('players', isA<List<dynamic>>()));
     });
 
     test('lobby joins and leaves carry nothing but their type', () {

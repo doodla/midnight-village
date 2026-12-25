@@ -28,7 +28,7 @@ final _pages01 = <ScreenEntry>[
     '-join-not-sent': pumpJoinNotSent,
     '-start-not-sent': pumpStartNotSent,
     '-no-table': pumpJoinRefused,
-    '-full': (tester) =>
+    '-full': (WidgetTester tester) =>
         pumpJoinRefused(tester, sample: 'join_full', status: 400),
   }),
   // Came while the table plays: waiting for its next game.

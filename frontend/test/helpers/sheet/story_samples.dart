@@ -96,7 +96,7 @@ const _longNames = [
     for (final key in ['target_name', 'player1_name', 'player2_name']) {
       if (info[key] case final String n) info[key] = long[n] ?? n;
     }
-    if (info['teammate_names'] case final List names) {
+    if (info['teammate_names'] case final List<dynamic> names) {
       info['teammate_names'] = [for (final n in names) long[n] ?? n];
     }
   }

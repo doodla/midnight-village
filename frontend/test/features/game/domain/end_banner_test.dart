@@ -132,9 +132,9 @@ void main() {
             }
           },
         );
-        final dev = (results['players'] as List).cast<Map>().firstWhere(
-          (p) => p['display_name'] == 'Dev',
-        );
+        final dev = (results['players'] as List)
+            .cast<Map<dynamic, dynamic>>()
+            .firstWhere((p) => p['display_name'] == 'Dev');
         final banner = endBannerOf(outcomeOf(results), dev['player_id'] as int);
         expect(banner.spoken, 'Dev hanged. You win.', reason: other);
         expect(banner.forms, ['Dev hanged. You win.', '1 hanged. You win.']);

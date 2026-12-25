@@ -260,7 +260,8 @@ void main() {
       // server's. She never sent anything.
       final end = await t.oracleJson();
       final swaps = [
-        for (final e in (end['night_actions_log'] as List).cast<Map>())
+        for (final e
+            in (end['night_actions_log'] as List).cast<Map<dynamic, dynamic>>())
           if (e['player_id'] == carol.userId) e,
       ];
       expect(swaps, hasLength(1));
@@ -274,7 +275,8 @@ void main() {
         _center[index],
         reason: 'she took the card that was in that center slot',
       );
-      for (final e in (end['night_actions_log'] as List).cast<Map>()) {
+      for (final e
+          in (end['night_actions_log'] as List).cast<Map<dynamic, dynamic>>()) {
         if (e['player_id'] != carol.userId) {
           expect(e['made_by_server'], isFalse, reason: 'only hers was');
         }
@@ -283,7 +285,8 @@ void main() {
       // She was offline when the window closed: /me/ has her result.
       final view = await t.me(carol);
       expect(view['phase'], 'discussion');
-      final mine = (view['night_results'] as List).cast<Map>();
+      final mine = (view['night_results'] as List)
+          .cast<Map<dynamic, dynamic>>();
       expect(mine, hasLength(1));
       expect(mine.single['action_type'], 'swap_with_center');
       expect(mine.single['revealed_info'], {
@@ -292,7 +295,8 @@ void main() {
       });
       // Nobody else's /me/ carries her card index.
       for (final p in [alice, bob, dave]) {
-        final others = ((await t.me(p))['night_results'] as List).cast<Map>();
+        final others = ((await t.me(p))['night_results'] as List)
+            .cast<Map<dynamic, dynamic>>();
         expect(
           [
             for (final r in others)
@@ -840,7 +844,8 @@ void main() {
       // there, in order, and nothing else; Bob (a window 2 actor) has none yet.
       final view = await t.me(alice);
       expect(view['current_wave'], 2);
-      final results = (view['night_results'] as List).cast<Map>();
+      final results = (view['night_results'] as List)
+          .cast<Map<dynamic, dynamic>>();
       expect(results, hasLength(2));
       expect(results[0]['action_type'], 'peek_player');
       expect((results[0]['revealed_info'] as Map)['copied_role'], 'Seer');

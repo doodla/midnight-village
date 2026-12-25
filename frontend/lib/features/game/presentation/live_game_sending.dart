@@ -274,7 +274,9 @@ mixin _LiveGameSending on _$LiveGameNotifier {
   /// it shows, or could still undo it.
   Outbox _afterRead(Outbox box, GameMe me) {
     var left = box;
-    for (final MapEntry(key: lane, value: sending) in [..._sendings.entries]) {
+    for (final MapEntry<OutboxLane, TapSending>(key: lane, value: sending) in [
+      ..._sendings.entries,
+    ]) {
       if (left.current(lane)?.id != sending.id) {
         _sendings.remove(lane);
         // The Doppelganger's copy, stored, opens a new turn of its stage. No
@@ -313,7 +315,9 @@ mixin _LiveGameSending on _$LiveGameNotifier {
   /// The server was heard ([TapSending.heard]): an event, or the answer to
   /// `/me/` number [read].
   void _lineHeard({int? read}) {
-    for (final MapEntry(key: lane, value: sending) in [..._sendings.entries]) {
+    for (final MapEntry<OutboxLane, TapSending>(key: lane, value: sending) in [
+      ..._sendings.entries,
+    ]) {
       if (read != null && read <= (_readsBefore[lane] ?? 0)) continue;
       sending.heard();
     }

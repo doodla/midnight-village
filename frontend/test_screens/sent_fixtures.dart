@@ -116,9 +116,11 @@ Future<void> pumpVoteTapped(
       'POST',
       '/onuw/games/${setup.gameId}/vote/',
       withValues(ContractSamples.map('http/game/vote_repicked'), {
-        'target_player_id': (players as List).cast<Map>().firstWhere(
-          (player) => player['display_name'] == longest,
-        )['player_id'],
+        'target_player_id': (players as List)
+            .cast<Map<dynamic, dynamic>>()
+            .firstWhere(
+              (player) => player['display_name'] == longest,
+            )['player_id'],
       }),
     );
     await pressLikeAFinger(tester, voteRow(longest));

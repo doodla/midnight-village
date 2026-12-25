@@ -66,7 +66,9 @@ void main() {
         control,
       ) {
         var ticks = 0;
-        Stream.periodic(const Duration(seconds: 1)).listen((_) => ticks++);
+        Stream<void>.periodic(
+          const Duration(seconds: 1),
+        ).listen((_) => ticks++);
 
         control.advanceBySeconds(3);
         expect(ticks, equals(3));

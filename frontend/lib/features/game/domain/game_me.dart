@@ -170,7 +170,8 @@ class GameMe {
       practiceIds: _practiceIds(me['players'] as List),
       prompt: me['action_prompt'] == null ? null : ChoosePrompt.fromMe(me),
       deck: {
-        for (final entry in (me['roles_in_game'] as List).cast<Map>())
+        for (final entry
+            in (me['roles_in_game'] as List).cast<Map<dynamic, dynamic>>())
           serverRole(entry['role']): entry['count'] as int,
       },
       report: NightReport.fromMe(me),
@@ -187,7 +188,7 @@ class GameMe {
     );
   }
 
-  static Set<int> _practiceIds(List players) => {
+  static Set<int> _practiceIds(List<dynamic> players) => {
     for (final player in players.cast<Map<String, dynamic>>())
       if (player['practice'] == true) player['player_id'] as int,
   };

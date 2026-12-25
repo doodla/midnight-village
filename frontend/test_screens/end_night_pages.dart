@@ -67,7 +67,8 @@ Future<void> pumpEndNight(
 Map<String, dynamic> nobodyActs() => offContractResults(
   'results_hunter_chain',
   offContract: true,
-  edit: (r) => (r['night_timeline'] as Map<String, dynamic>)['steps'] = [],
+  edit: (r) =>
+      (r['night_timeline'] as Map<String, dynamic>)['steps'] = <dynamic>[],
 );
 
 /// The pages: (name, results, step, at, text scale, back). Step 0 is the

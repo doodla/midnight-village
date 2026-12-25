@@ -386,7 +386,8 @@ void main() {
     await s.settle(tester);
     expect(said(BannerCopy.notSent), findsOneWidget);
     final results = recordedResults('results');
-    for (final p in (results['players'] as List).cast<Map>()) {
+    for (final p
+        in (results['players'] as List).cast<Map<dynamic, dynamic>>()) {
       if (p['player_id'] == s.me['player_id']) p['again'] = true;
     }
     s.answerResults(results);

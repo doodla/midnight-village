@@ -109,9 +109,10 @@ Map<String, dynamic> teamTold(
   Map<String, dynamic> me,
   List<String> Function(List<String> told) names,
 ) {
-  for (final result in (me['night_results'] as List).cast<Map>()) {
+  for (final result
+      in (me['night_results'] as List).cast<Map<dynamic, dynamic>>()) {
     final info = result['revealed_info'] as Map;
-    if (info['teammate_names'] case final List told) {
+    if (info['teammate_names'] case final List<dynamic> told) {
       info['teammate_names'] = names(told.cast<String>());
     }
   }
@@ -205,7 +206,8 @@ final deckCounts = deckOf(recordedMe('me_choose_prompt_seer'));
 
 /// A `/me/`'s `roles_in_game`.
 Map<RoleId, int> deckOf(Map<String, dynamic> me) => {
-  for (final entry in (me['roles_in_game'] as List).cast<Map>())
+  for (final entry
+      in (me['roles_in_game'] as List).cast<Map<dynamic, dynamic>>())
     serverRole(entry['role']): entry['count'] as int,
 };
 
@@ -285,7 +287,8 @@ enum Viewer {
   /// night told it (the player it looked at or robbed, the center card it
   /// looked at or took); "You" when it was told nothing.
   List<String> get taps {
-    final results = (talkMe['night_results'] as List).cast<Map>();
+    final results = (talkMe['night_results'] as List)
+        .cast<Map<dynamic, dynamic>>();
     if (results.isEmpty) return const [NightCopy.you];
     final info = results.last['revealed_info'] as Map;
     if (info.containsKey('roles')) {

@@ -118,7 +118,7 @@ void main() {
 
     test('the web host serves it as JSON, past the app rewrite', () {
       final vercel = jsonDecode(_read('vercel.json')) as Map;
-      final headers = (vercel['headers'] as List).cast<Map>();
+      final headers = (vercel['headers'] as List).cast<Map<dynamic, dynamic>>();
       expect(
         headers.any(
           (h) =>
@@ -136,7 +136,8 @@ void main() {
       // Vercel compiles from this file (tool/web_smoke/routes.test.cjs, run
       // by `just web-smoke`). Here only this: whatever rewrites there are,
       // none takes the App Links file, so it is served as itself.
-      final rewrites = (vercel['rewrites'] as List).cast<Map>();
+      final rewrites = (vercel['rewrites'] as List)
+          .cast<Map<dynamic, dynamic>>();
       expect(rewrites.last['destination'], '/index.html');
       const wellKnown = '/.well-known/assetlinks.json';
       for (final r in rewrites) {

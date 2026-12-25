@@ -44,7 +44,7 @@ final _pages06 = <ScreenEntry>[
   // for every other picture, so a missing or wrong one would hide behind it).
   for (final wolf in WerewolfPortrait.values)
     ..._rebuilt('06-night-board', '06-night-action.png', {
-      '-lone-werewolf-${wolf.name}': (tester) => _withWerewolf(
+      '-lone-werewolf-${wolf.name}': (WidgetTester tester) => _withWerewolf(
         wolf,
         () => pumpNightAs(tester, 'me_choose_prompt_werewolf_lone'),
       ),
@@ -61,27 +61,28 @@ final _pages06 = <ScreenEntry>[
       _onItsWay,
       (tester) => pumpNightTapped(tester, Sent.onItsWay),
     ),
-    '-not-sent': (tester) => pumpNightTapped(tester, Sent.lost),
-    '-center-not-sent': (tester) =>
+    '-not-sent': (WidgetTester tester) => pumpNightTapped(tester, Sent.lost),
+    '-center-not-sent': (WidgetTester tester) =>
         pumpNightTapped(tester, Sent.lost, center: true),
     '-seer-center': pumpNightSeerCenter,
-    '-robber': (tester) => pumpNightAs(tester, 'me_choose_prompt_robber'),
-    '-troublemaker': (tester) =>
+    '-robber': (WidgetTester tester) =>
+        pumpNightAs(tester, 'me_choose_prompt_robber'),
+    '-troublemaker': (WidgetTester tester) =>
         pumpNightAs(tester, 'me_choose_prompt_troublemaker'),
     '-troublemaker-long': pumpNightTroublemakerLong,
-    '-lone-werewolf': (tester) =>
+    '-lone-werewolf': (WidgetTester tester) =>
         pumpNightAs(tester, 'me_choose_prompt_werewolf_lone'),
-    '-doppelganger': (tester) =>
+    '-doppelganger': (WidgetTester tester) =>
         pumpNightAs(tester, 'me_choose_prompt_doppelganger_look'),
     '-chosen': const _NoMain(_done, pumpNightChosen),
     '-robber-chosen': const _NoMain(_done, pumpNightRobberChosen),
-    '-follow-up': (tester) => pumpBecame(tester, RoleId.seer),
+    '-follow-up': (WidgetTester tester) => pumpBecame(tester, RoleId.seer),
     for (final role in _becameAsleep)
       '-became-${role.name}': _NoMain(
         _asleep,
         (tester) => pumpBecame(tester, role),
       ),
-    '-became-drunk': (tester) => pumpBecame(tester, RoleId.drunk),
+    '-became-drunk': (WidgetTester tester) => pumpBecame(tester, RoleId.drunk),
     for (final some in ['one', 'none'])
       '-became-minion-$some': _NoMain(
         _asleep,
@@ -115,7 +116,7 @@ final _pages06 = <ScreenEntry>[
       pumpNightRobberKeptAtDawnStill,
     ),
     '-drunk-kept-at-dawn': const _KeptAtDawn(pumpNightDrunkKeptAtDawn),
-    '-lone-werewolf-held': (tester) =>
+    '-lone-werewolf-held': (WidgetTester tester) =>
         pumpNightTeamHeld(tester, 'me_choose_prompt_werewolf_lone'),
     '-lone-werewolf-held-x1.6': _AtText(
       1.6,
