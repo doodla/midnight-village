@@ -226,6 +226,7 @@ class _SceneSwitcherState<T> extends State<SceneSwitcher<T>>
     // A waiting frame has nothing a hand was on its way to: what lands on it
     // is still the change that brought the frame.
     if (old.stage != widget.stage && !old.held) {
+      _foot.turn.arrives();
       _foot.arrive(
         byHand: widget.byHand?.call(old.stage, widget.stage),
         footStands: _footStands,

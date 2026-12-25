@@ -398,6 +398,21 @@ void main() {
     expect(guard.turn.early, isFalse);
   });
 
+  testWidgets('a sheet that closes over the board opens no turn', (
+    tester,
+  ) async {
+    final guard = FootGuard();
+    addTearDown(guard.dispose);
+    await tester.pumpWidget(const SizedBox());
+    guard.turn.opens();
+    tester.binding.scheduleFrame();
+    await tester.pump();
+    expect(guard.turn.early, isTrue);
+    await tester.pump(_ms * 400);
+    guard.arrive(byHand: true, footStands: () => true);
+    expect(guard.turn.early, isFalse);
+  });
+
   for (final (what, moves) in [
     ("the other's hold", false),
     ("the other's scroll", true),

@@ -1,4 +1,6 @@
 // Guard file: a change here needs its line in the pull request (tool/guard_edits.py).
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -24,6 +26,7 @@ import 'package:midnight_village/design_system/skin/ground.dart';
 import 'package:midnight_village/design_system/skin/ground_scope.dart';
 import 'package:midnight_village/design_system/skin/skin.dart';
 import 'package:midnight_village/design_system/skin/skin_theme.dart';
+import 'package:midnight_village/features/lobby/presentation/rename_sheet.dart';
 
 import '../../../test_screens/shell_fixtures.dart';
 import '../../../test_screens/table_fixtures.dart'
@@ -206,6 +209,18 @@ paperSheets = {
       );
       await _settle(t);
       await t.binding.handlePopRoute();
+      await t.pump(const Duration(milliseconds: 600));
+    },
+  ),
+  'table: your own name': (
+    file: 'features/lobby/presentation/rename_sheet.dart',
+    light: MoodKind.lantern,
+    open: (t) async {
+      await _screen(t, const TablePage());
+      await _settle(t);
+      unawaited(
+        showRenameSheet(t.element(find.byType(RoleCard).first), code: 'K7QX'),
+      );
       await t.pump(const Duration(milliseconds: 600));
     },
   ),

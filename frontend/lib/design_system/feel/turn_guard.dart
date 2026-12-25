@@ -8,8 +8,9 @@ part of 'foot_guard.dart';
 /// it lifts. A hold and a scroll answer at once, and so do a screen reader and
 /// the board's button. Nothing waits for it, and nothing looks shut.
 ///
-/// Its clock is the fingers' own ([FootGuard]), which tells it of each screen
-/// on its way in and of each picture the phone has drawn.
+/// Its clock is the fingers' own ([FootGuard]), which tells it of each picture
+/// the phone has drawn; `SceneSwitcher` tells it of each screen on its way in.
+/// A sheet that closes over the board opens no turn.
 class TurnGuard {
   /// The turns opened here.
   var _turns = 0;
@@ -39,7 +40,7 @@ class TurnGuard {
   }
 
   /// A new screen is being built, the last one still on the screen.
-  void _arrives() {
+  void arrives() {
     final screen = ++_screens;
     _coming = true;
     _forget();

@@ -150,7 +150,6 @@ class FootGuard with WidgetsBindingObserver {
   /// [footStands]: whether its foot is up yet, asked after each frame. A slow
   /// phone may show the old one half a second into a change that swaps them.
   void arrive({required bool? byHand, required ValueGetter<bool> footStands}) {
-    turn._arrives();
     // No button here to press by mistake; a half second still running is not
     // cut short by the screen between two that have one.
     if (feet.isEmpty) {

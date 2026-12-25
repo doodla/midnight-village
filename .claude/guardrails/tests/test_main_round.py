@@ -124,7 +124,7 @@ class ExactlyTheseFiles(ARound):
                 merge = self.commit("feat: change 1 (#1)")
                 self.sh("push", "-q", "origin", "HEAD:main")
                 pull.update(state="closed", merged_at="now", merge_commit_sha=merge)
-                with mock.patch.object(live_proof, "PROTECTED", live_proof.MIGRATION):
+                with mock.patch.object(live_proof, "protects", lambda name: False):
                     self.closed(merge, "not the merged tree")
 
     def test_a_head_like_main_whose_checked_merge_was_not(self):
@@ -179,8 +179,8 @@ class TheShortWayIsClosed(ARound):
     """One question, one answer: what the release would wait for is really checked."""
 
     def test_what_checks_or_builds_the_game_changed(self):
-        self.closed(self.one(1, {"tool/x.py": "1\n"}), "tool/x.py")
-        self.closed(self.one(2), "tool/x.py")  # still, until a full round
+        self.closed(self.one(1, {"tool/x.toml": "1\n"}), "tool/x.toml")
+        self.closed(self.one(2), "tool/x.toml")  # still, until a full round
 
     def test_a_migration(self):
         merge = self.one(1, {"backend/apps/onuw/migrations/0002_x.py": "1\n"})
@@ -269,11 +269,11 @@ class ASkippedRoundIsNoPass(ARound):
 
     def test_what_checks_the_game_is_compared_since_the_oldest_full_round(self):
         """Not since what is live, a round of one workflow, or a run by hand."""
-        changed = self.one(1, {"tool/x.py": "1\n"})
+        changed = self.one(1, {"tool/x.toml": "1\n"})
         self.github.skipped_round(changed)
         self.go_live(changed)
         merge = self.one(2)
-        self.closed(merge, "tool/x.py")
+        self.closed(merge, "tool/x.toml")
         kept = list(self.github.runs)
         for name, change in (
             ("backend-tests.yml", {}),
@@ -286,7 +286,7 @@ class ASkippedRoundIsNoPass(ARound):
                 for run in real:
                     run.update(change)
                 self.github.runs[:] = kept + [r for r in real if name in r["name"]]
-                self.closed(merge, "tool/x.py")
+                self.closed(merge, "tool/x.toml")
                 self.github.runs[:] = kept
         self.github.check(changed, "push", "main")
         self.skipped(merge)
