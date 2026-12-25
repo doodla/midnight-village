@@ -264,4 +264,5 @@ make a second one: `backend/apps/core/too_late.py`.
 - Human tells (thinking time) stay; phones keep sound and haptics identical.
 - With practice players, the request that opens a stage waits while the server plays them, one request each
   whatever their cards: its time says how many there are, never what they hold.
+- The online count misses people on the home screen.
 - Every card move must be logged, a future role's too, or `night_timeline` is null.
