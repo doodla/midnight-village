@@ -133,19 +133,21 @@ def take_off(code: str, caller_id: int, user_id: int, stay: datetime) -> dict[st
             )
         body = None
         if member is not None and _is_stay(member, stay):
-            body = _goes(lobby, member)
+            body = _goes(lobby, member, heir_id=caller_id)
             _close_lines(lobby, user_id)
         return LobbySerializer(lobby).data if body is None else body
 
 
-def _goes(lobby: Lobby, member: LobbyMember) -> dict[str, Any] | None:
+def _goes(
+    lobby: Lobby, member: LobbyMember, heir_id: int | None = None
+) -> dict[str, Any] | None:
     """``member`` is off the table and everyone is told; returns the told lobby body.
 
-    The owner's going moves the ownership for good; with nobody else there but practice
-    players the table closes instead, and None is returned."""
+    The owner's going moves the ownership for good, to ``heir_id`` if given; with nobody
+    else there but practice players the table closes instead, and None is returned."""
     user_id = member.user_id
     if lobby.host_id == user_id:
-        if host.transfer_ownership(lobby, user_id) is None:
+        if host.transfer_ownership(lobby, user_id, heir_id) is None:
             practice.close_table(lobby)
             return None
     else:
@@ -160,13 +162,15 @@ def _goes(lobby: Lobby, member: LobbyMember) -> dict[str, Any] | None:
 
 
 def _close_lines(lobby: Lobby, user_id: int) -> None:
-    """The last thing told: their own lines close (``consumers.player_taken_off``).
-    Their game sockets' rows go first, so no line that closes reads as a drop."""
+    """The last thing told: their own lines close (``consumers.player_taken_off``), on
+    the lobby, its newest game and every older one they still have a line on. Their game
+    sockets' rows go first, so no line that closes reads as a drop."""
     hooks = games.hooks_for(lobby)
-    hooks.forget_sockets(lobby, user_id)
+    older = hooks.forget_sockets(lobby, user_id)
     off = {"type": "player.taken_off", "player_id": user_id, "lobby_code": lobby.code}
-    groups = [f"lobby_{lobby.code}", hooks.newest_game_group(lobby)]
-    send_after_commit([(group, dict(off)) for group in groups if group is not None])
+    groups = [f"lobby_{lobby.code}", hooks.newest_game_group(lobby), *older]
+    each = dict.fromkeys(group for group in groups if group is not None)
+    send_after_commit([(group, dict(off)) for group in each])
 
 
 class LobbyTakeOffView(APIView):

@@ -11,6 +11,7 @@ Real commits, real sockets and, against another request, real threads.
 
 from __future__ import annotations
 
+import asyncio
 import json
 import threading
 from collections.abc import Callable, Generator
@@ -18,7 +19,8 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 from unittest.mock import patch
 
-from django.db import connections
+from django.db import connection, connections, transaction
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone as clock
 
@@ -29,9 +31,10 @@ from channels.testing import WebsocketCommunicator
 from rest_framework.test import APIClient
 
 from apps.core import host, practice, presence
-from apps.core.consumers import LobbyConsumer
+from apps.core.consumers import LobbyConsumer, TolerantJsonWebsocketConsumer
 from apps.core.models import Lobby, LobbyMember, LobbySocket, ScheduledTimer, User
 from apps.onuw import game_presence
+from apps.onuw.consumers import GameConsumer
 from apps.onuw.models import Game, PlayerRole, SocketPresence
 from tests.lock_order import circles, recorded
 from tests.onuw.test_leave_at_once import (
@@ -56,7 +59,7 @@ from tests.onuw.test_leave_at_once import (
     seated,
 )
 from tests.onuw.test_play_again import Table
-from tests.sockets import dialled, signed, up_to_the_beat
+from tests.sockets import dialled, heard, signed, up_to_the_beat
 
 pytestmark = [pytest.mark.integration, pytest.mark.django_db(transaction=True)]
 
@@ -368,7 +371,7 @@ class TestTheTableAfterwards:
     @pytest.mark.parametrize("name", [TAKE_OFF, LEAVE])
     @pytest.mark.parametrize("seat", [OWNER, NEXT])
     def test_nothing_of_the_friends_lines_is_left(
-        self, table: Table, seat: int, name: str
+        self, table: Table, told: Told, seat: int, name: str
     ) -> None:
         act_as_host(table, OTHER)
         for line in ("phone", "tablet"):
@@ -384,7 +387,48 @@ class TestTheTableAfterwards:
             assert tap(table, seat, name) == DONE
 
         assert not LobbySocket.objects.filter(user_id=table.ids[seat]).exists()
-        assert not ScheduledTimer.objects.filter(key=key).exists()
+        if seat == OWNER:
+            assert not ScheduledTimer.objects.filter(key=key).exists()
+            return
+        told.sent.clear()
+        assert host.check_lobby_presence(lobby.pk, table.ids[seat]) is False
+        assert told.sent == [], "the guest's check finds nobody and says nothing"
+
+    @pytest.mark.uses_timers
+    def test_a_guests_leave_touches_no_presence_check(self, table: Table) -> None:
+        host.register_lobby_connection(table.code, table.ids[NEXT], "phone")
+        key = presence.check_key("lobby", table.lobby().pk, table.ids[NEXT])
+        check = ScheduledTimer.objects.filter(key=key).values("token", "due_at")
+        before = list(check)
+
+        assert tap(table, NEXT, LEAVE) == DONE
+
+        assert before
+        assert list(check.all()) == before
+
+    def test_the_owner_goes_and_the_one_who_tapped_has_the_table(
+        self, table: Table
+    ) -> None:
+        for seat in (NEXT, OTHER):
+            host.register_lobby_connection(table.code, table.ids[seat], f"l{seat}")
+        act_as_host(table, OTHER)
+
+        assert tap(table, OTHER, TAKE_OFF, off(table, OWNER)) == DONE
+
+        lobby = table.lobby()
+        assert (lobby.host_id, lobby.acting_host_id) == (table.ids[OTHER], None)
+
+    def test_the_owners_own_leave_passes_it_to_the_first_who_is_there(
+        self, table: Table
+    ) -> None:
+        for seat in (NEXT, OTHER):
+            host.register_lobby_connection(table.code, table.ids[seat], f"l{seat}")
+        act_as_host(table, OTHER)
+
+        assert tap(table, OWNER, LEAVE) == DONE
+
+        lobby = table.lobby()
+        assert (lobby.host_id, lobby.acting_host_id) == (table.ids[NEXT], None)
 
     def test_the_absent_owner_is_taken_off_by_the_acting_host(
         self, table: Table, told: Told
@@ -475,6 +519,15 @@ def _frame(said: dict[str, Any]) -> dict[str, Any]:
     return frame
 
 
+async def _told_so_far(socket: WebsocketCommunicator) -> list[dict[str, Any]]:
+    """What the line said up to now: up to the one refusal any frame gets."""
+    await socket.send_json_to({})
+    frames: list[dict[str, Any]] = []
+    while not frames or frames[-1]["type"] != "error":
+        frames.append(await heard(socket, timeout=10))
+    return frames
+
+
 async def _still_open(socket: WebsocketCommunicator) -> bool:
     """Whether it still answers its phone (any frame gets the one refusal)."""
     await socket.send_json_to({})
@@ -539,14 +592,111 @@ async def test_every_line_of_the_friend_is_closed_and_none_says_it_dropped() -> 
         )
 
     assert await in_thread(what_is_left)() == (None, 0, 0)
-    await watcher.send_json_to({})
-    heard = []
-    while not heard or heard[-1]["type"] != "error":
-        heard.append(await watcher.receive_json_from(timeout=10))
-    assert [f for f in heard if f.get("player_id") == friend.pk] == [
-        {"type": "player_left", "player_id": friend.pk}
-    ]
+    about = [f for f in await _told_so_far(watcher) if f.get("player_id") == friend.pk]
+    assert about == [{"type": "player_left", "player_id": friend.pk}]
     await watcher.disconnect()
+
+
+async def test_a_beat_just_before_the_close_makes_it_no_drop() -> None:
+    """The beat finds the line's row gone and writes it again; then the line closes."""
+    table, game_id, users = await _a_finished_table()
+    friend = users[NEXT]
+    line = await _line("game", game_id, friend)
+    watcher = await _line("game", game_id, users[OTHER])
+    body = await in_thread(off)(table, NEXT)
+    look = vars(TolerantJsonWebsocketConsumer)["_is_seated"]
+    written = []
+
+    async def after_a_beat(self: Any, *args: Any) -> bool:
+        await self._beat_db()
+        rows = SocketPresence.objects.filter(user=friend)
+        written.append(await in_thread(rows.count)())
+        seated_now: bool = await look(self, *args)
+        return seated_now
+
+    with patch.object(GameConsumer, "_is_seated", after_a_beat):
+        assert await in_thread(tap)(table, OWNER, TAKE_OFF, body) == DONE
+        assert (await _to_the_close(line))[1] == TAKEN_OFF
+
+    def what_is_left() -> tuple:
+        player = PlayerRole.objects.get(game_id=game_id, user=friend)
+        rows = SocketPresence.objects.filter(user=friend)
+        return player.disconnected_at, rows.count()
+
+    assert written == [1]
+    assert await in_thread(what_is_left)() == (None, 0)
+    about = [f for f in await _told_so_far(watcher) if f.get("player_id") == friend.pk]
+    assert {
+        "type": "player_presence",
+        "player_id": friend.pk,
+        "connected": False,
+    } not in about
+    await watcher.disconnect()
+
+
+@pytest.mark.parametrize("kind", ["lobby", "game"])
+async def test_no_beat_comes_after_the_close(settings: Any, kind: str) -> None:
+    """Also while the line is slow to leave its groups."""
+    settings.ONUW_PRESENCE_FRAME_SECONDS = 0.02
+    table, game_id, users = await _a_finished_table()
+    body = await in_thread(off)(table, NEXT)
+    consumer = LobbyConsumer if kind == "lobby" else GameConsumer
+    leaves = consumer._leave_group
+
+    async def slowly(self: Any, group: str) -> None:
+        await asyncio.sleep(0.2)
+        await leaves(self, group)
+
+    line = await _line(kind, table.code if kind == "lobby" else game_id, users[NEXT])
+    with patch.object(consumer, "_leave_group", slowly):
+        assert await in_thread(tap)(table, OWNER, TAKE_OFF, body) == DONE
+        while (said := await line.receive_output(timeout=10))[
+            "type"
+        ] == "websocket.send":
+            pass
+        assert said["code"] == TAKEN_OFF
+        await line.wait(timeout=10)
+    assert line.output_queue.empty(), line.output_queue.get_nowait()
+
+
+async def test_a_line_on_an_older_game_of_the_table_is_closed_too() -> None:
+    table, first, users = await _a_finished_table()
+    old = await _line("game", first, users[NEXT])
+
+    def another_game() -> tuple[Body, str]:
+        assert tap(table, OWNER, AGAIN) == DONE
+        return off(table, NEXT), table.play_to_results()
+
+    body, second = await in_thread(another_game)()
+    assert second != first
+    new = await _line("game", second, users[NEXT])
+    others = await _line("game", first, users[OTHER])
+
+    assert await in_thread(tap)(table, OWNER, TAKE_OFF, body) == DONE
+
+    for line in (old, new):
+        assert (await _to_the_close(line))[1] == TAKEN_OFF
+    assert await _still_open(others)
+    await others.disconnect()
+
+
+async def test_a_game_line_that_opens_afterwards_is_let_in_as_after_a_leave() -> None:
+    table, game_id, users = await _a_finished_table()
+    body = await in_thread(off)(table, NEXT)
+    assert await in_thread(tap)(table, OWNER, TAKE_OFF, body) == DONE
+    assert await in_thread(tap)(table, OTHER, LEAVE) == DONE
+
+    for seat in (NEXT, OTHER):
+        line = await _line("game", game_id, users[seat])
+        assert await _still_open(line)
+        await line.disconnect()
+
+    def back() -> None:
+        assert tap(table, NEXT, JOIN) == (400, "lobby_closed")
+        assert tap(table, OWNER, AGAIN) == DONE
+        assert tap(table, NEXT, JOIN) == DONE
+
+    await in_thread(back)()
 
 
 async def test_the_same_account_at_another_table_is_left_alone() -> None:
@@ -824,6 +974,140 @@ class TestAtTheSameMoment:
 
         found = circles(seen.transactions)
         assert not found, "\n\n".join(map(str, found))
+
+
+def _until_somebody_waits_for_us() -> None:
+    """Returns once another connection waits for a row this one has locked."""
+    with connection.cursor() as cursor:
+        for _ in range(PATIENCE * 100):
+            cursor.execute(
+                "SELECT count(*) FROM pg_locks WHERE NOT granted"
+                " AND pg_backend_pid() = ANY(pg_blocking_pids(pid))"
+            )
+            waiting = cursor.fetchone()
+            if waiting and waiting[0]:
+                return
+            threading.Event().wait(0.01)
+    raise AssertionError("nobody waited")
+
+
+class TestSeveralLinesOfOneFriend:
+    """Who takes more than one of a friend's socket rows takes them in one order
+    (``presence.locked``): in two, Postgres would stop one of the two."""
+
+    @pytest.mark.parametrize("live_first", [True, False])
+    def test_one_of_them_closes_during_the_take_off(
+        self, table: Table, live_first: bool
+    ) -> None:
+        game_id, friend = table.play_to_results(), table.ids[NEXT]
+        for name in ("live", "dead") if live_first else ("dead", "live"):
+            game_presence.register_connection(game_id, friend, name)
+        long_ago = clock.now() - timedelta(hours=1)
+        SocketPresence.objects.filter(channel_name="dead").update(last_seen=long_ago)
+        body, held = off(table, NEXT), threading.Event()
+        done: dict[str, Any] = {}
+
+        def keep() -> None:
+            held.set()
+            _until_somebody_waits_for_us()
+
+        def run(name: str, work: Work, after: Work) -> None:
+            try:
+                with around(('FROM "onuw_socketpresence"',), nothing, after):
+                    done[name] = work()
+            except Exception as error:
+                done[name] = error
+            finally:
+                held.set()
+                connections.close_all()
+
+        works: list[tuple[str, Work, Work]] = [
+            (
+                "close",
+                lambda: game_presence.unregister_connection(game_id, friend, "live"),
+                keep,
+            ),
+            ("take off", lambda: tap(table, OWNER, TAKE_OFF, body), nothing),
+        ]
+        threads = [
+            threading.Thread(target=run, args=work, daemon=True) for work in works
+        ]
+        threads[0].start()
+        assert held.wait(PATIENCE)
+        threads[1].start()
+        for thread in threads:
+            thread.join(PATIENCE)
+            assert not thread.is_alive(), "they wait for each other"
+
+        assert done == {"close": True, "take off": DONE}
+        assert not SocketPresence.objects.filter(user_id=friend).exists()
+
+    @pytest.mark.parametrize(
+        "ending",
+        ["opens", "closes", "checked", "taken off"],
+    )
+    @pytest.mark.parametrize("kind", ["lobby", "game"])
+    def test_their_rows_are_locked_by_id_first(
+        self, table: Table, kind: str, ending: str
+    ) -> None:
+        game_id, friend = table.play_to_results(), table.ids[NEXT]
+        lobby, body = table.lobby(), off(table, NEXT)
+        rows: Any = LobbySocket if kind == "lobby" else SocketPresence
+        opens: Any = host.register_lobby_connection
+        closes: Any = host.unregister_lobby_connection
+        checked: Any = host.check_lobby_presence
+        place: Any = table.code
+        if kind == "game":
+            opens = game_presence.register_connection
+            closes = game_presence.unregister_connection
+            checked, place = game_presence.check_game_presence, game_id
+        for name in ("one", "two"):
+            opens(place, friend, name)
+        rows.objects.update(last_seen=clock.now() - timedelta(hours=1))
+        works: dict[str, Work] = {
+            "opens": lambda: opens(place, friend, "three"),
+            "closes": lambda: closes(place, friend, "two"),
+            "checked": lambda: checked(
+                lobby.pk if kind == "lobby" else game_id, friend
+            ),
+            "taken off": lambda: tap(table, OWNER, TAKE_OFF, body),
+        }
+
+        with CaptureQueriesContext(connection) as asked:
+            works[ending]()
+
+        name = rows._meta.db_table
+        taking = [
+            sql
+            for sql in (query["sql"] for query in asked.captured_queries)
+            if name in sql and (sql.startswith("DELETE") or "FOR UPDATE" in sql)
+        ]
+        assert "ORDER BY" in taking[0] and '."id" ASC FOR UPDATE' in taking[0], taking
+        assert not rows.objects.filter(channel_name__in=["one", "two"]).exists()
+
+    def test_a_take_off_waits_for_a_beat_and_still_takes_the_row(
+        self, table: Table
+    ) -> None:
+        game_id, friend = table.play_to_results(), table.ids[NEXT]
+        game_presence.register_connection(game_id, friend, "phone")
+        body = off(table, NEXT)
+        done = []
+
+        def take_off() -> None:
+            try:
+                done.append(tap(table, OWNER, TAKE_OFF, body))
+            finally:
+                connections.close_all()
+
+        taking = threading.Thread(target=take_off, daemon=True)
+        with transaction.atomic():
+            SocketPresence.objects.update(last_seen=clock.now())
+            taking.start()
+            _until_somebody_waits_for_us()
+        taking.join(PATIENCE)
+
+        assert done == [DONE]
+        assert not SocketPresence.objects.filter(user_id=friend).exists()
 
 
 def test_a_phone_that_died_unseen_is_not_said_to_drop_later(table: Table) -> None:

@@ -338,6 +338,7 @@ class LobbyConsumer(TolerantJsonWebsocketConsumer):
         import logging
 
         from apps.core import host, presence, timers
+        from apps.core.models import Lobby
 
         try:
             beat = presence.lobby_beat(self.channel_name)
@@ -348,7 +349,8 @@ class LobbyConsumer(TolerantJsonWebsocketConsumer):
                 host.register_lobby_connection(
                     self.lobby_code, self.scope["user"].id, self.channel_name
                 )
-                self._rev, _status, _seated = self._read_table()
+                table = Lobby.objects.filter(code=self.lobby_code)
+                self._rev = table.values_list("rev", flat=True).first()
         except Exception:
             logging.getLogger(__name__).exception(
                 "Lobby presence heartbeat failed for %s", self.lobby_code

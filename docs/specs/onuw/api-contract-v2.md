@@ -58,10 +58,14 @@ commit.
 - **The host takes a friend off.** `POST /lobbies/<code>/take-off/`, `{"user_id", "joined_at"}`, in the lobby or on
   the end board. `joined_at` names that one stay as the lobby body gives it (compared to the millisecond, `Z` or
   `+00:00`): a stay that is over already is a plain `200`, and a friend who sat down anew keeps the seat. It answers the
-  lobby body and is a leave in all it does (section 9), the absent owner's included: the table then passes on for good.
-  Everyone hears `lobby_update`, then `player_left`, the friend too; then the friend's own lobby and game sockets of
-  this table close with **4010**. No ban: the code lets them in again. `400 bad_request` (the host, a practice player,
-  a wrong body), `403 not_in_lobby`, `403 not_host`, `404 lobby_not_found`, `409 lobby_in_game`.
+  lobby body and is a leave in all it does (section 9), with one difference: an absent owner taken off passes the
+  table for good to the host who tapped, not to the next in join order. Everyone hears `lobby_update`, then
+  `player_left`, the friend too; then every socket the friend has open at this table, on the lobby and on any of its
+  games, closes with **4010**; a lobby socket caught just opening closes with `4004`. A phone that was asleep hears no
+  `4010`: it learns it from the lobby's `players`, `GET /me/table/` or its lobby socket's `4004`. A game socket opened
+  afterwards is let in, as after a leave. No ban: the code lets them in again once the table waits (on the end board
+  `400 lobby_closed` until Play again). `400 bad_request` (the host, a practice player, a wrong body), `403
+  not_in_lobby`, `403 not_host`, `404 lobby_not_found`, `409 lobby_in_game`.
 - **Practice players** (seats the server plays): host-only, waiting tables only; named for village things; never
   host and never drop; a person has them at one table at a time. In a game the server plays them through the same
   requests a phone sends.
