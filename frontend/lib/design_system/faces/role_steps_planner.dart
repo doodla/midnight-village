@@ -143,7 +143,7 @@ class _Planner {
         _Planner(
           RoleSteps(
             RoleText.of(role),
-            act: RoleSteps.actOf(role),
+            act: RoleSteps.actOf(RoleText.of(role)),
             over: steps.over,
           ),
           room,
