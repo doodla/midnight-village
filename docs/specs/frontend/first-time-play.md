@@ -180,10 +180,10 @@ at the table and from the deck page goes by the deck as it is chosen at that mom
 it. The Werewolf team's name always stays, but in the Robber's and the Drunk's "It may be ...", which
 names only what the deck holds.
 **Only roles in the game are drawn** too: an example card (the Seer's three, the Robber's, the Insomniac's, the Doppelganger's)
-is another role in the deck, the same on every phone, but never a Werewolf, a Minion or a Tanner: on a "Player" card that reads
+is another role in the deck, the same on every phone, but never a Werewolf, a Minion or a Tanner: on a `RoleCopy.player` card that reads
 as a hint. A card back where none is left; the Seer's player is filled before the center. A copied
 card never shows the Doppelganger: its holder is the only one. A picture that is the rule itself
-("You win if", the Werewolves' and the Minion's partners) keeps its Werewolf.
+(`RoleCopy.winsIf`, the Werewolves' and the Minion's partners) keeps its Werewolf.
 The win row shows the act's own example (`examplesFor`).
 **Tag** (owner, 24 November 2026: a double label was seen): a team's tag never repeats the role's name.
 
