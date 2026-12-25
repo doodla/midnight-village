@@ -123,8 +123,7 @@ def drafts(run: dict, jobs: list[dict]) -> bool:
         and run.get("conclusion") in ("failure", "cancelled")
         and run.get("run_attempt") == 1
         and left_out == {"skipped"}
-        and len(red) == 1
-        and red_on_purpose(red[0])
+        and [red_on_purpose(j) for j in red] == [True]
     )
 
 
