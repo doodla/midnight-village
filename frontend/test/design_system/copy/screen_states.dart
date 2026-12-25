@@ -188,6 +188,17 @@ final _you = <String, (NightPrompt, List<Object>)>{
       NightCopy.youAreNow,
       [NightCopy.copied, NightStoryCopy.still],
     ),
+    (
+      'a new card',
+      RoleText.taken(RoleId.troublemaker, by: RoleId.robber, copy: true),
+      SawCopy.cardNow,
+      [
+        NightCopy.copiedCard,
+        NightStoryCopy.became,
+        NightStoryCopy.only,
+        NightStoryCopy.unplayed,
+      ],
+    ),
   ])
     'turn over, $key': (
       _promptOf('villager'),
@@ -230,7 +241,21 @@ final _you = <String, (NightPrompt, List<Object>)>{
     ('the Insomniac', [NightStoryCopy.stayed]),
     (
       'the Insomniac, changed',
-      [NightCopy.copiedCard, NightStoryCopy.changed, NightStoryCopy.only],
+      [
+        NightCopy.copiedCard,
+        NightStoryCopy.changed,
+        NightStoryCopy.only,
+        NightStoryCopy.wasUnplayed,
+      ],
+    ),
+    (
+      'the Robber, took',
+      [
+        NightCopy.copiedCard,
+        NightStoryCopy.robbed,
+        NightStoryCopy.only,
+        NightStoryCopy.wasUnplayed,
+      ],
     ),
     (
       'the Insomniac, copied',
@@ -324,6 +349,13 @@ final _wins = <String, List<Object>>{
     'wins, since, $since': [since],
 };
 
+/// The sentences of a new card this phone showed.
+final _newCard = <Object>{
+  NightStoryCopy.changed,
+  NightStoryCopy.robbed,
+  NightStoryCopy.copiedTook,
+};
+
 /// My night held (08): the picture story's one sentence, each kind (a
 /// name list joined with "and"), what a screen reader hears of a card, and
 /// the slip.
@@ -336,7 +368,6 @@ final _myNight = <String, List<Object>>{
   for (final line in <Object>[
     NightCopy.slept, SawCopy.didNothing, SawCopy.swapped, //
     SawCopy.noWerewolves,
-    NightStoryCopy.seerPlayer,
     NightStoryCopy.seerCenter,
     NightStoryCopy.drunk,
     NightStoryCopy.stayed,
@@ -366,10 +397,15 @@ final _myNight = <String, List<Object>>{
     (NightStoryCopy.copied, NightStoryCopy.one),
     (NightStoryCopy.copiedStill, NightStoryCopy.oneVowel),
     (NightStoryCopy.changed, NightStoryCopy.only),
+    (NightStoryCopy.seerPlayer, NightStoryCopy.only),
     (NightStoryCopy.robbed, NightStoryCopy.only),
     (NightStoryCopy.copiedTook, NightStoryCopy.only),
   ])
-    '$line': [line, one],
+    '$line': [
+      line,
+      one,
+      if (_newCard.contains(line)) NightStoryCopy.wasUnplayed,
+    ],
   // Two sentences as one line.
   for (final (key, first, then) in <(String, Object, Object)>[
     ('lone Mason', NightStoryCopy.wasOnlyMason, RoleCopy.otherMasonCenter),
@@ -379,7 +415,10 @@ final _myNight = <String, List<Object>>{
       NightStoryCopy.both,
       first,
       then,
-      if (then == NightStoryCopy.changed) NightStoryCopy.only,
+      if (then == NightStoryCopy.changed) ...[
+        NightStoryCopy.only,
+        NightStoryCopy.wasUnplayed,
+      ],
     ],
 };
 

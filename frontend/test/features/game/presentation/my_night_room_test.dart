@@ -7,6 +7,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:midnight_village/design_system/faces/night_report.dart';
 import 'package:midnight_village/design_system/night/night_story.dart';
 import 'package:midnight_village/design_system/night/night_story_view.dart';
 import 'package:midnight_village/design_system/night/story_plan.dart';
@@ -30,11 +31,14 @@ final _nights = {...allNights, ...worstNights};
 Future<NightStory> _hold(
   WidgetTester tester,
   Map<String, dynamic> me,
-  Size size,
-) async {
+  Size size, {
+  double scale = 1,
+}) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
+  tester.platformDispatcher.textScaleFactorTestValue = scale;
   addTearDown(tester.view.reset);
+  addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
   await pumpSkinned(
     tester,
     ProviderScope(
@@ -146,6 +150,35 @@ void main() {
         expect(_fadesOutside(tester), isEmpty);
       }
       expect(tester.takeException(), isNull);
+    });
+  }
+
+  for (final (size, scale) in const [
+    (Size(411, 844), 1.0),
+    (Size(411, 844), 1.6),
+    (Size(360, 640), 1.0),
+    (Size(360, 640), 1.6),
+    (Size(360, 560), 1.0),
+    (Size(360, 560), 2.0),
+  ]) {
+    testWidgets('at ${size.width.toInt()}x${size.height.toInt()}, text $scale: '
+        'a new card\'s night action is the first line left out, and never '
+        'makes the slip slide', (tester) async {
+      var told = 0;
+      for (final MapEntry(key: night, value: me) in _nights.entries) {
+        if (NightStory.of(NightReport.fromMe(me())).unplayed == null) continue;
+        told++;
+        await tester.pumpWidget(const SizedBox());
+        final story = await _hold(tester, me(), size, scale: scale);
+        final whole = _said(tester).first.endsWith(story.unplayed!);
+        if (whole) {
+          expect(_hidden(tester), isEmpty, reason: night);
+        } else {
+          expect(_said(tester).join(), isNot(contains(story.unplayed!)));
+        }
+        if (size.height == 844) expect(whole, isTrue, reason: night);
+      }
+      expect(told, greaterThan(3));
     });
   }
 

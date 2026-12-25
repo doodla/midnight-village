@@ -50,19 +50,33 @@ abstract final class FaceReport {
       String? over,
       String? unseen,
     }) => RoleSteps(text.tonight(lines), act: act, over: over, unseen: unseen);
-    // Another card is hers since: whose copy moved it is said in full.
+    // Another card is hers since: whose copy moved it is said in full; then
+    // what the new card means, where its text tells of a turn. [past]: how the
+    // slip says it once the night is over.
     RoleSteps moved(
       RoleId role,
       String over,
       List<StepPiece> act, {
-      String? then,
-    }) => RoleSteps(
-      now(
-        RoleText.taken(role, by: played, copy: copy != null, inGame: inGame),
-      ).tonight([...copiedCard, ?then]),
-      act: [...copiedPieces, ...act],
-      over: over,
-    );
+      required String past,
+      bool always = false,
+    }) {
+      final unplayed = RoleText.unplayed(role, by: played, past: talk);
+      return RoleSteps(
+        now(
+          RoleText.taken(role, by: played, copy: copy != null, inGame: inGame),
+        ).tonight([
+          ...copiedCard,
+          if (talk && (always || unplayed != null))
+            past
+          else if (unplayed != null)
+            NightStoryCopy.became.fill({'role': RoleText.theOne(role)}),
+          ?unplayed,
+        ]),
+        act: [...copiedPieces, ...act],
+        over: over,
+      );
+    }
+
     return switch (result) {
       LoneWerewolfResult(:final look) => const FaceTeam.werewolves([]).steps(
         text,
@@ -97,6 +111,10 @@ abstract final class FaceReport {
         role,
         SawCopy.youTook.fill({'name': name}),
         [const SwapPiece(), CardPiece(own, label: name)],
+        past: NightStoryCopy.robbed.fill({
+          'name': name,
+          'role': RoleText.theOne(role),
+        }),
       ),
       // So has the place in the center.
       DrunkResult(:final center) => still(
@@ -135,9 +153,8 @@ abstract final class FaceReport {
         role,
         SawCopy.cardNow,
         const [],
-        then: talk
-            ? NightStoryCopy.changed.fill({'role': RoleText.theOne(role)})
-            : null,
+        past: NightStoryCopy.changed.fill({'role': RoleText.theOne(role)}),
+        always: true,
       ),
       // A Robber who took no card is a Robber, on the Village's side.
       DidNothingResult() when played == RoleId.robber => RoleSteps(

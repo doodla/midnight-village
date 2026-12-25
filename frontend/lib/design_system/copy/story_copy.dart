@@ -9,7 +9,7 @@ part of 'copy.dart';
 /// night faces' own lines.
 abstract final class NightStoryCopy {
   static const and = Words._('and');
-  static const seerPlayer = Template("{name}'s card was the {role}.");
+  static const seerPlayer = Template("{name}'s card was {role}.");
   static const seerCenter = Words._('You saw 2 center cards.');
   static const robbed = Template("You took {name}'s card and became {role}.");
   static const drunk = Template('You took the {pos} card, unseen.');
@@ -18,19 +18,28 @@ abstract final class NightStoryCopy {
   static const stayed = Template('You are still the {role}.');
   static const changed = Template('Swapped! You are now {role}.');
 
+  /// On the card while it is still night, for a new card this phone showed.
+  static const became = Template('You are now {role}.');
+
+  /// After [became], [robbed], [copiedTook] or [changed]: the new card's text
+  /// tells of a turn that is not this player's ([RoleText.unplayed]); the
+  /// second once the night is over.
+  static const unplayed = Words._("You don't do its night action.");
+  static const wasUnplayed = Words._("You didn't do its night action.");
+
   /// The caption over the card a step gave you: it is yours now.
   static const nowCard = Words._('Now');
 
   /// [stayed] on her card while it is still night.
   static const still = Template('Your card is still the {role}.');
-  static const werewolves = Template('You and {names} are the Werewolves.');
+  static const werewolves = Template('You and {names} were the Werewolves.');
 
   /// A team of one: on the card at night, and once the night is over.
   static const onlyWerewolf = Words._('You are the only Werewolf.');
   static const wasOnlyWerewolf = Words._('You were the only Werewolf.');
-  static const minion = Template('{names} are the Werewolves.');
-  static const minionOne = Template('{names} is the Werewolf.');
-  static const masons = Template('You and {names} are the Masons.');
+  static const minion = Template('{names} were the Werewolves.');
+  static const minionOne = Template('{names} was the Werewolf.');
+  static const masons = Template('You and {names} were the Masons.');
   static const onlyMason = Words._('You are the only Mason.');
   static const wasOnlyMason = Words._('You were the only Mason.');
 

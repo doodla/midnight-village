@@ -381,7 +381,7 @@ void main() {
         final finger = await holdDown(tester, find.byType(SealedNote));
         expect(find.byType(NightStoryView), findsOneWidget, reason: time);
         expect(
-          find.bySemanticsLabel(RegExp("Cleo's card was the Werewolf.")),
+          find.bySemanticsLabel(RegExp("Cleo's card was a Werewolf.")),
           findsOneWidget,
         );
         expect(find.byType(DeckPile), findsNothing, reason: "the deck's place");

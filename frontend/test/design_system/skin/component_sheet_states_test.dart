@@ -26,7 +26,9 @@ void main() {
     ComponentPage.actionChosen: [NightCopy.chosen],
     ComponentPage.actionNotSent: [BannerCopy.tryAgain],
     ComponentPage.talkHeld: [RoleCopy.askAround],
-    ComponentPage.talkRobber: ["You took Ana's card and became the Seer."],
+    ComponentPage.talkRobber: [
+      "You took Ana's card and became the Seer. You didn't do its night action.",
+    ],
     ComponentPage.talkLoneWerewolf: ['You were the only Werewolf.'],
     ComponentPage.talkDrunk: ['You took the middle card, unseen.'],
     ComponentPage.talkDoppelganger: [

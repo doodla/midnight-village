@@ -192,6 +192,7 @@ class NightStory {
     required this.wins,
     StoryLine? inChips,
     StoryLine? brief,
+    this.unplayed,
     this.shown = false,
   }) : inChips = inChips ?? line,
        brief = brief ?? inChips ?? line;
@@ -207,6 +208,11 @@ class NightStory {
   /// [inChips] where there is little room: less what the cards and the win's
   /// heading say. The same where it has no shorter form.
   final StoryLine brief;
+
+  /// Behind the sentence, on a new card: its turn is not yours
+  /// ([RoleText.unplayed]). The first to be left out where the slip would
+  /// slide.
+  final String? unplayed;
 
   /// The cards say all that [line] does: it is only heard, not written.
   final bool shown;
@@ -225,6 +231,7 @@ class NightStory {
       other.line == line &&
       other.inChips == inChips &&
       other.brief == brief &&
+      other.unplayed == unplayed &&
       other.wins == wins &&
       listEquals(other.links, links) &&
       other.rows.length == rows.length &&
@@ -237,6 +244,7 @@ class NightStory {
     line,
     inChips,
     brief,
+    unplayed,
     wins,
     Object.hashAll(links),
     Object.hashAll(rows.map(Object.hashAll)),
@@ -245,6 +253,7 @@ class NightStory {
   /// What a screen reader hears: the sentence, every card, then the win.
   String get spoken => [
     line.text,
+    ?unplayed,
     for (final row in rows)
       for (final card in row) card.spoken,
     ...wins.lines,
@@ -279,6 +288,7 @@ class NightStory {
         links: p.links,
         line: p.line,
         brief: p.brief,
+        unplayed: p.unplayed,
         wins: wins,
         shown: p.shown,
       );
@@ -374,6 +384,7 @@ class NightStory {
         ),
         _ => starting(StoryLine._(NightStoryCopy.startBrief, whom)),
       },
+      unplayed: picture?.unplayed,
       wins: wins,
     );
   }
@@ -387,6 +398,7 @@ class _Piece {
     this.links,
     this.line, {
     this.brief,
+    this.unplayed,
     this.shown = false,
   });
 
@@ -396,6 +408,9 @@ class _Piece {
 
   /// [NightStory.brief], where the line has a shorter form.
   final StoryLine? brief;
+
+  /// [NightStory.unplayed].
+  final String? unplayed;
 
   /// [NightStory.shown].
   final bool shown;
@@ -454,7 +469,7 @@ class _Piece {
         each(StoryLinkKind.look, 1),
         StoryLine._(NightStoryCopy.seerPlayer, {
           'name': name,
-          'role': role.displayName,
+          'role': RoleText.theOne(role),
         }),
         shown: true,
       ),
@@ -475,6 +490,7 @@ class _Piece {
           'name': name,
           'role': RoleText.theOne(role),
         }),
+        unplayed: RoleText.unplayed(role, by: plays ?? dealt, past: true),
       ),
       NewCardResult(:final role) => _Piece(
         [
@@ -492,6 +508,9 @@ class _Piece {
           role == dealt ? NightStoryCopy.stayed : NightStoryCopy.changed,
           {'role': role == dealt ? role.displayName : RoleText.theOne(role)},
         ),
+        unplayed: role == dealt
+            ? null
+            : RoleText.unplayed(role, by: plays ?? dealt, past: true),
       ),
       SwappedResult(:final a, :final b) => _Piece(
         [

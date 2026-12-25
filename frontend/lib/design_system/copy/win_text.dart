@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import '../models/role.dart';
 import 'copy.dart';
+import 'role_text.dart';
 
 /// One case of a win: [then], after [when] where the win hangs on whether a
 /// player is a Werewolf ([werewolves]; null: one case, always true).
@@ -53,13 +54,14 @@ class WinText {
     };
   }
 
-  /// A player who took a card from the center unseen (the Drunk).
-  factory WinText.unseen({
-    required Set<RoleId> inGame,
-    required String since,
-  }) => WinText._(RoleCopy.wins, [
-    (when: null, then: RoleCopy.drunkWins.among(inGame), werewolves: null),
-  ], since);
+  /// A player who took a card from the center unseen: in the words of the
+  /// Drunk's own card, for the same set.
+  factory WinText.unseen({required Set<RoleId> inGame, required String since}) {
+    final card = RoleText.of(RoleId.drunk, inGame: inGame).wins;
+    return WinText._(card.label!, [
+      (when: null, then: card.lines.single, werewolves: null),
+    ], since);
+  }
 
   final String heading;
   final List<WinCase> cases;

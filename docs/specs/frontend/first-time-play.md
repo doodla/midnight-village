@@ -306,6 +306,9 @@ The faces: `frontend/lib/design_system/faces/face_content.dart`.
   Its slip says how you win now, by the card you know you have, and under a line whether another card in the set may have
   moved it since (`RoleText.since`): `RoleCopy.askAround`, always; or why it cannot have (`nobodySwapped`, `nobodyAfter`,
   `lookedLast`; a Robber reads `nobodyAfter`: he could have swapped a card he kept, and a copied Robber may have moved one he took before his turn), left out only where it alone would make the slip slide. By the whole deck, never by who holds what.
+  Whoever's own phone showed them a new card reads that its night action is not theirs (`RoleText.unplayed`), on the card at
+  once and here behind the first sentence: never for a role with no night action, nor the role they played or copied. It is
+  the first line left out where the slip would slide; the card always has it.
   A Doppelganger's own card shows the role she copied over her strip, as the end board draws it. Her sentence names
   that role, with "a", never "the": two may hold it. Where the cards are chips her own is not drawn, so the sentence
   says whom she copied, too (`NightStory.inChips`; its short form `brief`).

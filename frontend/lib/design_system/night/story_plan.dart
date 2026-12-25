@@ -109,6 +109,7 @@ class StoryPlan {
     required this.fits,
     required this.squeeze,
     required this.said,
+    required this.unplayed,
     required this.since,
   });
 
@@ -140,6 +141,9 @@ class StoryPlan {
   /// [NightStory.inChips] or [NightStory.brief].
   final StoryLine said;
 
+  /// The slip says [NightStory.unplayed].
+  final bool unplayed;
+
   /// The slip says whether the card may have moved.
   final bool since;
 
@@ -154,7 +158,8 @@ class StoryPlan {
   /// The plan of [story] in [room]: at the phone's text size as cards or
   /// chips, giving way by the steps of [StorySqueeze]; where even the last
   /// does not fit, the same with the words set smaller until it does, to size
-  /// 1 and the slip's to the reading floor; then without the line that the
+  /// 1 and the slip's to the reading floor; then without
+  /// [NightStory.unplayed]; then without the line that the
   /// card cannot have moved (that it may have is never left out); and only
   /// then do the slip's last lines slide.
   static StoryPlan of(BuildContext context, NightStory story, Size room) {
@@ -174,7 +179,11 @@ class StoryPlan {
       if (most >= 1) (one, const TextScaler.linear(StoryMetrics.slipLeast)),
     ];
     final moved = story.wins.mayHaveMoved;
-    for (final since in [true, if (!moved) false]) {
+    for (final (unplayed, since) in [
+      if (story.unplayed != null) (true, true),
+      (false, true),
+      if (!moved) (false, false),
+    ]) {
       for (final (scaler, words) in sizes) {
         final pieces = _Pieces(context, story, scaler);
         for (final squeeze in StorySqueeze.values) {
@@ -189,6 +198,7 @@ class StoryPlan {
               room.width,
               words,
               said: said,
+              unplayed: unplayed,
               since: since,
               tight: tight,
             );
@@ -203,6 +213,7 @@ class StoryPlan {
               words,
               squeeze: squeeze,
               said: said,
+              unplayed: unplayed,
               since: since,
               fits: true,
             );
@@ -252,6 +263,7 @@ class StoryPlan {
       words,
       squeeze: squeeze,
       said: story.brief,
+      unplayed: false,
       since: moved,
       fits: false,
     );
@@ -266,6 +278,7 @@ class StoryPlan {
     TextScaler slipScaler, {
     required StorySqueeze squeeze,
     required StoryLine said,
+    required bool unplayed,
     required bool since,
     required bool fits,
   }) {
@@ -295,6 +308,7 @@ class StoryPlan {
       fits: fits,
       squeeze: squeeze,
       said: said,
+      unplayed: unplayed,
       since: since,
     );
   }

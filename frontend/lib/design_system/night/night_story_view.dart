@@ -99,6 +99,7 @@ class _NightStoryViewState extends State<NightStoryView> {
               child: StorySlip(
                 story: widget.story,
                 said: plan.said,
+                unplayed: plan.unplayed,
                 since: plan.since,
                 tight: plan.tight,
                 whole: plan.fits,

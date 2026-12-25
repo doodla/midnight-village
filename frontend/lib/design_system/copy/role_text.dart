@@ -293,8 +293,22 @@ class RoleText {
       (role == RoleId.insomniac ? NightStoryCopy.oneVowel : NightStoryCopy.one)
           .fill({'role': role.displayName});
 
-  /// The role a player's new card is: "the Seer", but "a Werewolf", since a set may
-  /// hold more than one Werewolf, Mason or Villager.
+  /// What a player whose phone showed them the new card [role] is told of its
+  /// turn: that it is not theirs. Null where the role has none, and where
+  /// theirs was that role's turn ([by]: dealt, or copied). [past]: the night is
+  /// over.
+  static String? unplayed(
+    RoleId role, {
+    required RoleId by,
+    required bool past,
+  }) => role == by || RoleText.of(role).sleeps
+      ? null
+      : past
+      ? NightStoryCopy.wasUnplayed
+      : NightStoryCopy.unplayed;
+
+  /// The role a player's new card is: "the Seer", but "a Werewolf", since a
+  /// set may hold more than one Werewolf, Mason or Villager.
   static String theOne(RoleId role) => switch (role) {
     RoleId.werewolf || RoleId.mason || RoleId.villager => one(role),
     _ => NightStoryCopy.only.fill({'role': role.displayName}),

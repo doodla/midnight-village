@@ -4,6 +4,8 @@ library;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/core/debug/debug_models.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
+import 'package:midnight_village/design_system/copy/role_text.dart';
+import 'package:midnight_village/design_system/models/role.dart';
 import 'package:midnight_village/design_system/night/night_board.dart';
 import 'package:midnight_village/design_system/primitives/face_down_card.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
@@ -114,7 +116,7 @@ void main() {
 
       final said = NightStoryCopy.seerPlayer.fill({
         'name': 'Cara',
-        'role': 'Werewolf',
+        'role': RoleText.theOne(RoleId.werewolf),
       });
       expect(r.myNightUp, isFalse);
       await r.shoot('talk-open');

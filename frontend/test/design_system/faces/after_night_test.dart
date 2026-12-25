@@ -33,6 +33,7 @@ List<String> _slip(Map<String, dynamic> talk) {
     story.line.text,
     story.inChips.text,
     story.brief.text,
+    ?story.unplayed,
     ...story.wins.lines,
   ];
 }
@@ -44,6 +45,18 @@ Map<String, dynamic> _found(String name, RoleId role) {
   (look['revealed_info'] as Map)['current_role'] = role.displayName;
   return me;
 }
+
+/// The night [name], the card its Robber took being [role]'s.
+Map<String, dynamic> _took(String name, RoleId role) {
+  final me = _nights[name]!();
+  final act = (me['night_results'] as List).cast<Map>().singleWhere(
+    (e) => e['action_type'] == 'swap_with_player',
+  );
+  (act['revealed_info'] as Map)['new_role'] = role.displayName;
+  return me;
+}
+
+const _unplayed = "You didn't do its night action.";
 
 /// Every role with a turn that told nothing, dealt and copied.
 Map<String, Map<String, dynamic>> _toldNothing() => {
@@ -64,7 +77,7 @@ Map<String, Map<String, dynamic>> _toldNothing() => {
 /// The words of a night still being played.
 final _nightOnly = RegExp(
   r"\bTonight\b|By morning|may swap|\bYou sleep\b|You see nothing|"
-  r"They don't see|don't look|You may look|won't change|swaps it|can swap|"
+  r"They don't see|don't look|don't do|(are|is) the (Werewol|Masons)|You may look|won't change|swaps it|can swap|"
   r'You are the only|^No player (is|was)|; no player (is|was)|Your card is (still|now)|You are now$',
 );
 
@@ -112,7 +125,7 @@ void main() {
   test('what each night says of itself', () {
     for (final MapEntry(key: night, value: lines) in {
       'villager': ['You slept.', 'You saw nothing.'],
-      'robber': <String>[],
+      'robber': ["You took Ana's card and became the Seer.", _unplayed],
       'robber-kept': ['You did nothing.'],
       'minion': ["They didn't see you."],
       'minion-none': ['No player started as a Werewolf.'],
@@ -123,10 +136,11 @@ void main() {
       ],
       'werewolf-lone': ['You were the only Werewolf.'],
       'insomniac-same': ['You are still the Insomniac.'],
-      'insomniac-changed': ['Swapped! You are now a Werewolf.'],
+      'insomniac-changed': ['Swapped! You are now a Werewolf.', _unplayed],
       'doppelganger-insomniac-changed': [
         "You copied Ben's Insomniac card.",
         'Swapped! You are now a Werewolf.',
+        _unplayed,
       ],
       copiedNights[RoleId.insomniac]!: [
         'You copied Ben and are still an Insomniac.',
@@ -147,13 +161,78 @@ void main() {
     final found = _found('insomniac-changed', RoleId.doppelganger);
     expect(_steps(found).text.night.lines, [
       'Swapped! You are now the Doppelganger.',
+      _unplayed,
     ]);
     expect(_steps(found).text.wins.lines, [RoleCopy.doppelgangerCardWins]);
+  });
+
+  test('whoever\'s phone showed them a new card is told that its night action '
+      'is not theirs, but for a role without one and the role they played', () {
+    const asleep = {RoleId.villager, RoleId.tanner, RoleId.hunter};
+    for (final (night, played, body) in [
+      ('robber', RoleId.robber, _took),
+      (copiedNights[RoleId.robber]!, RoleId.robber, _took),
+      ('insomniac-changed', RoleId.insomniac, _found),
+      ('doppelganger-insomniac-changed', RoleId.insomniac, _found),
+    ]) {
+      final copy = night != 'robber' && night != 'insomniac-changed';
+      for (final role in RoleId.values) {
+        // Her own card, still there.
+        if (played == RoleId.insomniac &&
+            role == (copy ? RoleId.doppelganger : played)) {
+          continue;
+        }
+        final reason = '$night, now ${role.name}';
+        final told = role != played && !asleep.contains(role);
+        final me = body(night, role);
+        final now = _steps(me, past: false).text;
+        final after = _steps(me).text;
+        final became = 'You are now ${RoleText.theOne(role)}.';
+        expect(
+          now.night.lines.skip(copy ? 1 : 0),
+          told ? [became, "You don't do its night action."] : isEmpty,
+          reason: reason,
+        );
+        expect(after.night.lines.contains(_unplayed), told, reason: reason);
+        expect(after.vote != null, role == RoleId.hunter, reason: reason);
+        final story = NightStory.of(NightReport.fromMe(me));
+        expect(story.unplayed, told ? _unplayed : null, reason: reason);
+        expect(story.spoken.contains(_unplayed), told, reason: reason);
+        // The Doppelganger's card in hand: not a word of what she copied.
+        if (role == RoleId.doppelganger) {
+          expect(after.wins.lines, [RoleCopy.doppelgangerCardWins]);
+        }
+      }
+    }
+  });
+
+  test('nobody else is told of a night action that is not theirs', () {
+    for (final MapEntry(key: night, value: me) in {
+      ..._nights,
+      ..._toldNothing().map((k, v) => MapEntry(k, () => v)),
+    }.entries) {
+      final types = {
+        for (final e in me()['night_results'] as List)
+          (e as Map)['action_type'],
+      };
+      if (types.contains('swap_with_player') || types.contains('insomniac')) {
+        continue;
+      }
+      final words = [
+        ..._steps(me()).text.lines,
+        ..._steps(me(), past: false).text.lines,
+        NightStory.of(NightReport.fromMe(me())).spoken,
+      ];
+      for (final line in words) {
+        expect(line, isNot(contains('its night action')), reason: night);
+      }
+    }
   });
 
   test('the slip says it in the same strings', () {
     for (final night in [
       'villager',
+      'robber',
       'robber-kept',
       'werewolf-lone',
       'minion-none',

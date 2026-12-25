@@ -26,6 +26,7 @@ class StorySlip extends StatelessWidget {
     super.key,
     required this.story,
     required this.said,
+    this.unplayed = true,
     this.since = true,
     this.tight = false,
     this.whole = true,
@@ -35,6 +36,9 @@ class StorySlip extends StatelessWidget {
 
   /// The story's sentence, in the form there is room for.
   final StoryLine said;
+
+  /// Says [NightStory.unplayed], where the story has it.
+  final bool unplayed;
 
   /// Says whether the card may have moved ([WinText.since]).
   final bool since;
@@ -86,10 +90,17 @@ class StorySlip extends StatelessWidget {
     double width,
     TextScaler scaler, {
     required StoryLine said,
+    bool unplayed = true,
     bool since = true,
     bool tight = false,
   }) {
-    final words = _SlipWords(context, story, said, context.ground.text);
+    final words = _SlipWords(
+      context,
+      story,
+      said,
+      unplayed ? story.unplayed : null,
+      context.ground.text,
+    );
     final gaps = _gaps(tight);
     final padding = tight ? _tightPadding : StorySlip.padding;
     final room = width - padding.horizontal;
@@ -129,7 +140,13 @@ class StorySlip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ink = PaperPiece.inkOf(context, PaperPart.scrap);
-    final words = _SlipWords(context, story, said, ink);
+    final words = _SlipWords(
+      context,
+      story,
+      said,
+      unplayed ? story.unplayed : null,
+      ink,
+    );
     final gaps = _gaps(tight);
     final scaler = MediaQuery.textScalerOf(context);
     // Laid out exactly as [heightOf] measures it: no inherited style.
@@ -204,11 +221,17 @@ class StorySlip extends StatelessWidget {
 
 /// The slip's words in their type, one place for the measure and the paper.
 class _SlipWords {
-  _SlipWords(BuildContext context, this.story, this._said, this.ink)
-    : type = context.skin.typography;
+  _SlipWords(
+    BuildContext context,
+    this.story,
+    this._said,
+    this._unplayed,
+    this.ink,
+  ) : type = context.skin.typography;
 
   final NightStory story;
   final StoryLine _said;
+  final String? _unplayed;
   final Color ink;
   final SkinType type;
 
@@ -223,6 +246,7 @@ class _SlipWords {
           text: part.text,
           style: part.name ? type.name.copyWith(color: ink) : null,
         ),
+      if (_unplayed case final line?) TextSpan(text: ' $line'),
     ],
   );
 

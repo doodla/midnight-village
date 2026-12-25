@@ -30,7 +30,10 @@ void main() {
       SwapPiece(),
       CardPiece(RoleId.robber, label: 'Ana'),
     ]);
-    expect(card.text.night.lines, isEmpty, reason: 'the heading said it');
+    expect(card.text.night.lines, [
+      'You are now the Seer.',
+      "You don't do its night action.",
+    ]);
     expect(card.text.wins.lines, [RoleCopy.villageWins]);
     expect(card.text.morning.lines, [RoleCopy.maySwap]);
   });
@@ -77,7 +80,10 @@ void main() {
     final changed = _card('insomniac-changed');
     expect(changed.role, RoleId.werewolf);
     expect(changed.over, SawCopy.cardNow);
-    expect(changed.text.night.lines, isEmpty);
+    expect(changed.text.night.lines, [
+      'You are now a Werewolf.',
+      "You don't do its night action.",
+    ]);
     expect(changed.text.morning.lines, [RoleCopy.insomniacMorning]);
   });
 

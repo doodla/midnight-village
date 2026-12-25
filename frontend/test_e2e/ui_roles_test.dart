@@ -287,7 +287,7 @@ Map<String, Object> _wire(LiveTable t, ReferenceGame g, _Pick pick) =>
 String? _ownCard(List<ExpectedView> views) =>
     views.where((v) => v.kind == 'own_card').firstOrNull?.value as String?;
 
-/// The role of a card that became this player's, by the game's name for it.
+/// The role of a card this player saw or took, by the game's name for it.
 String _taken(String role) =>
     RoleText.theOne(RoleId.values.byName(role.toLowerCase()));
 
@@ -349,7 +349,10 @@ List<String> _learned(ReferenceGame g, int seat) {
     for (final view in views)
       ...switch ((view.kind, view.value)) {
         ('saw_player', [final int i, final String role]) => [
-          NightStoryCopy.seerPlayer.fill({'name': g.players[i], 'role': role}),
+          NightStoryCopy.seerPlayer.fill({
+            'name': g.players[i],
+            'role': _taken(role),
+          }),
           card(g.players[i], role),
         ],
         ('took', final String role) => [

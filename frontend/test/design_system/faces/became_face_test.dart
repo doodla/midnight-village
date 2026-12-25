@@ -95,6 +95,8 @@ void main() {
     ]);
     expect(steps.text.night.lines, [
       "You copied ${copiedName(RoleId.robber)}'s Robber card.",
+      'You are now ${RoleText.theOne(took.role)}.',
+      "You don't do its night action.",
     ]);
     expect(steps.text.morning.lines, [RoleCopy.maySwap]);
   });
@@ -149,7 +151,11 @@ void main() {
     final other = atDawn('doppelganger-insomniac-changed');
     expect(other.role, RoleId.werewolf);
     expect(other.over, SawCopy.cardNow);
-    expect(other.text.night.lines, ["You copied Ben's Insomniac card."]);
+    expect(other.text.night.lines, [
+      "You copied Ben's Insomniac card.",
+      'You are now a Werewolf.',
+      "You don't do its night action.",
+    ]);
     expect(other.text.morning.lines, [RoleCopy.insomniacMorning]);
   });
 

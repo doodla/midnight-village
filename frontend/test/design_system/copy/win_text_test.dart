@@ -214,6 +214,46 @@ void main() {
     }
   });
 
+  test('in every set, the slip and the card after the night say how you win in '
+      'the same words, for every role', () {
+    final held = <RoleId?>{};
+    for (final MapEntry(key: night, value: me) in _nights.entries) {
+      for (final set in everySetWith(rolesOf(me()))) {
+        final body = withSet(turnOver(me()), set);
+        final report = NightReport.fromMe(body);
+        final card = report
+            .you(ChoosePrompt.fromMe(body), talk: true)
+            .pages
+            .single
+            .steps!
+            .text;
+        final reason = '$night in ${set.map((r) => r.name)}';
+        if (report.wins.cases.length == 2) {
+          // The Minion's two cases: a heading and a row each on the slip.
+          expect(card.role, RoleId.minion, reason: reason);
+          continue;
+        }
+        held.add(card.role);
+        expect(
+          [card.wins.label, ...card.wins.lines],
+          [report.wins.heading, report.wins.cases.single.then],
+          reason: reason,
+        );
+      }
+    }
+    expect(held, containsAll([RoleId.drunk, RoleId.robber, RoleId.werewolf]));
+    for (final set in everySetWith({RoleId.drunk})) {
+      expect(
+        WinText.unseen(
+          inGame: set,
+          since: RoleCopy.nobodyAfter,
+        ).cases.single.then.contains('Werewolf'),
+        set.contains(RoleId.werewolf) || set.contains(RoleId.minion),
+        reason: '$set',
+      );
+    }
+  });
+
   test('in every set with a Doppelganger and a Tanner, the Minion is told "a '
       'Tanner", on the card and in My night; "the" would be one of two', () {
     for (final set in everySetWith({RoleId.minion})) {
