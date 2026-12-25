@@ -53,7 +53,8 @@ typedef PressBuilder =
 ///
 /// [held] keeps it down after the lift, for a tap still on its way: it stays
 /// as the finger left it, at rest there (nothing runs), takes no other press,
-/// and comes up as from a lift when [held] ends.
+/// and comes up as from a lift when [held] ends. Where a tap on it while it is
+/// down means something (08's Ready, taken back), [onAgain] hears that finger.
 ///
 /// While it is pressed or settling it is its own repaint boundary
 /// ([PressLayer]): a press repaints the pressed part only. At rest it is
@@ -66,6 +67,7 @@ class Pressable extends StatefulWidget {
     this.enabled = true,
     this.holds = false,
     this.held = false,
+    this.onAgain,
     this.always = false,
   });
 
@@ -87,6 +89,10 @@ class Pressable extends StatefulWidget {
 
   /// Down without a finger, until this ends.
   final bool held;
+
+  /// Told true the moment a finger lands on it while it is [held], false once
+  /// that finger lifts, slides off or is cancelled; null, nothing hears it.
+  final ValueChanged<bool>? onAgain;
 
   /// No press of it is a mistake as the screen changes ([FootGuard]): it is
   /// in the same place on every screen, or shows a secret while it is held.
@@ -155,10 +161,14 @@ class _PressableState extends State<Pressable>
     if (identical(down, _taken)) return;
     // Taken before a second finger is ignored: the part round stays up.
     _taken = down;
-    if (_pointer != null || widget.held) return;
+    if (_pointer != null || (widget.held && widget.onAgain == null)) return;
     _pointer = event.pointer;
     _from = event.position;
     if (!widget.holds && !widget.always) _guard?.pressing.add(event.pointer);
+    if (widget.held) {
+      widget.onAgain!(true);
+      return;
+    }
     if (_reduced) {
       _press.value = 1;
       _drawn = false;
@@ -200,6 +210,10 @@ class _PressableState extends State<Pressable>
   void _release() {
     _letGo();
     if (!mounted) return;
+    if (widget.held) {
+      widget.onAgain?.call(false);
+      return;
+    }
     if (_reduced) {
       // Down and up before a frame: the frame still draws it down.
       if (_drawn) {

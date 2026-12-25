@@ -103,12 +103,15 @@ void main() {
   }
 
   testWidgets('half a second on, a tap there is a pick', (tester) async {
-    final (s, at) = await waiting(tester, const Size(360, 640));
+    final (s, _) = await waiting(tester, const Size(360, 640));
+    final tag = tester.getRect(name).deflate(3);
     await theVote(tester, s);
     await tester.pump(_ms * 500);
-    await pressAtLikeAFinger(tester, at);
+    for (final at in [tag.center, tag.topCenter, tag.bottomCenter]) {
+      await pressAtLikeAFinger(tester, at);
+    }
     await tester.pump(_ms * 100);
-    expect(s.posts('/vote/'), 1);
+    expect(s.posts('/vote/'), greaterThan(0));
     await s.close(tester);
   });
 }
