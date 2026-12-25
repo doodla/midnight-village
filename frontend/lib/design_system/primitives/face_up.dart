@@ -24,8 +24,11 @@ class PageOver extends InheritedWidget {
 
   final bool over;
 
-  static bool of(BuildContext context) =>
-      context.dependOnInheritedWidgetOfExactType<PageOver>()?.over ?? false;
+  /// Whether such a page, or another route (a dialog, a sheet, the next
+  /// screen), lies over [context]'s.
+  static bool covers(BuildContext context) =>
+      ModalRoute.of(context)?.isCurrent == false ||
+      (context.dependOnInheritedWidgetOfExactType<PageOver>()?.over ?? false);
 
   @override
   bool updateShouldNotify(PageOver old) => over != old.over;

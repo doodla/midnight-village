@@ -9,7 +9,7 @@ table its first row opens the table's code, for a friend who comes late.
 | What is set, and kept on this phone | `frontend/lib/features/settings/phone_settings.dart` (`PhoneSettings`, read once at start) |
 | Movement: what the app draws | `frontend/lib/features/settings/presentation/less_movement.dart`: `MediaQuery.disableAnimations` for the whole app; the phone's own setting until the player chooses |
 | Movement: Flutter's own animations | `ChosenMovement` in `frontend/lib/core/host/app_binding.dart`, the app's binding: they ask it and never the page; the same choice |
-| Sound | `Sounds` in `frontend/lib/design_system/feel/sounds.dart`, never here: the row listens to `Sounds.on` and taps `Sounds.turn`, as 02's switch does, so they are one switch |
+| Sound | `Sounds` in `frontend/lib/design_system/feel/sounds.dart`, never here: the row listens to `Sounds.heard` and taps `Sounds.turnHeard`. That is 02's switch (`Sounds.on`, the tune), but on 08 the horn: see below |
 | The one place vibration is decided | `Haptics` in `frontend/lib/design_system/feel/haptics.dart`; which phones can, `frontend/lib/core/host/vibration.dart` |
 | The cog and the sheet over every screen | `frontend/lib/features/settings/presentation/settings_layer.dart`, put round the screens once, in `HomeGate` |
 | The cog itself | `frontend/lib/features/settings/presentation/settings_opener.dart`: one piece, so it can move |
@@ -30,6 +30,8 @@ table its first row opens the table's code, for a friend who comes late.
   that comes meanwhile, or lay under the sheet when the page opened, waits behind "You", as after the background. Under the sheet
   alone a result stays up.
 - **It asks for nothing and times nothing**: left open for hours it is as quiet as the screen under it.
+- **What lies under the open sheet is out of reach** for a finger and a screen reader. The sweep's rules leave it out by `FootTaken`
+  (`inFront`, `frontend/test/helpers/in_front.dart`), and `underSettingsProblems` there holds that it really is.
 - **A double tap that closes it does nothing more**: for a double tap's length (300 ms) a tap where the closing one fell does
   nothing. A tap elsewhere and any hold on the board count at once.
 - **What a screen draws over itself is under the sheet too** (a held face, a night result, the card flying to 06): the screens have an
@@ -41,3 +43,7 @@ table its first row opens the table's code, for a friend who comes late.
   (`OverHeads`), is dimmed from the top.
 - **The cog and "Close" are outside every screen's foot**, so what holds a foot for a moment after a change never holds them.
 - The corner is kept free by `FootRow` (`frontend/lib/design_system/primitives/foot_row.dart`), which every screen's foot is laid out by.
+- **On 08 the soundboard's horn stands at the right as the cog does at the left** (`SquareFoot.beside`). Its strip closes as the sheet opens,
+  also when a screen reader opens it. It hangs still with "Less movement" on.
+- **On 08 "Sound" is the horn's**: on for every phone not turned off, also one that does not play the tune. One tap takes the horn
+  away, one brings it back, and neither makes this phone play the tune.

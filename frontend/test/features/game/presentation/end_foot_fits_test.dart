@@ -5,10 +5,12 @@ import 'package:midnight_village/design_system/layout/space.dart';
 import 'package:midnight_village/design_system/primitives/pending.dart';
 import 'package:midnight_village/features/game/domain/game_outcome.dart';
 import 'package:midnight_village/features/game/presentation/end/end_foot.dart';
+import 'package:midnight_village/features/game/presentation/end/end_night_foot.dart';
 import 'package:midnight_village/features/settings/presentation/settings_opener.dart';
 
 import '../../../helpers/end_board_pump.dart';
 import '../../../helpers/outcome_samples.dart';
+import '../../../helpers/reach.dart';
 import '../../../helpers/test_fonts.dart';
 import '../../../helpers/truncated_text.dart';
 
@@ -110,6 +112,15 @@ void main() {
   }
 }
 
+/// What of the scrap in [e] takes a finger.
+Size _hit(Element e) {
+  final press = find.descendant(
+    of: find.byElementPredicate((other) => identical(other, e)),
+    matching: find.byType(GestureDetector),
+  );
+  return hitArea(press.evaluate().first.renderObject! as RenderBox);
+}
+
 List<String> _wrongInFoot(WidgetTester tester, Size phone) {
   final band = find.byType(EndFootBand);
   final glass = Offset.zero & phone;
@@ -129,6 +140,9 @@ List<String> _wrongInFoot(WidgetTester tester, Size phone) {
   return [
     for (final cut in truncatedText(tester)) 'cut: $cut',
     if (cog.shortestSide < _finger) 'the cog is $cog',
+    for (final e in find.byType(NightScrap).evaluate())
+      if (_hit(e) case final hit when hit.shortestSide < _finger)
+        '${EndCopy.whatHappened} takes a finger at $hit',
     for (final MapEntry(key: words, value: found) in buttons.entries)
       if (found.evaluate().isNotEmpty)
         ...() {

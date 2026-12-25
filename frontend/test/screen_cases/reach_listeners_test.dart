@@ -24,6 +24,9 @@ void main() {
           'lib/design_system/night/night_board.dart':
               'the finger that put a result away lifts before the dawn; the '
               'page, no part',
+          'lib/features/settings/presentation/settings_layer.dart':
+              'where the touch that closed the settings fell; the layer, no '
+              'part',
         },
       ))
         if (listener.hasMatch(file.code)) file.path,

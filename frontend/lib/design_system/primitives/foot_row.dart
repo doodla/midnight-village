@@ -29,6 +29,9 @@ class FootRow extends StatelessWidget {
   /// opener and [aside]'s words are as far from the phone's side.
   static const clear = Space.xs;
 
+  /// Where words beside the opener begin, from the phone's side.
+  static const words = edge + Sizes.finger + Space.xs;
+
   /// Between the button and what stands at either side of it, at most: on a
   /// narrow phone it gives way before [aside] is less than a finger wide.
   static const apart = Space.lg;

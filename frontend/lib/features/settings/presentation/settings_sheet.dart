@@ -44,11 +44,11 @@ List<Widget> settingRows(
       ),
     if (Sounds.available && atTable)
       ValueListenableBuilder(
-        valueListenable: Sounds.on,
+        valueListenable: Sounds.heard,
         builder: (context, on, _) => SettingRow(
-          label: SettingsCopy.sound,
+          label: SpokenCopy.sound,
           on: on,
-          onTap: () => Sounds.turn(on: !on),
+          onTap: () => Sounds.turnHeard(on: !on),
           control: (press) => SoundSwitch.mark(on: on, press: press),
         ),
       ),

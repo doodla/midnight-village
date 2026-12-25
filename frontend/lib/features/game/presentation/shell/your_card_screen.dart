@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../design_system/copy/copy.dart';
 import '../../../../design_system/feel/card_flight.dart';
+import '../../../../design_system/layout/set_words.dart';
 import '../../../../design_system/layout/space.dart';
 import '../../../../design_system/faces/held_face.dart';
 import '../../../../design_system/primitives/face_down_card.dart';
@@ -16,6 +17,7 @@ import '../../../../design_system/primitives/primary_button.dart';
 import '../../../../design_system/primitives/sent_tap.dart';
 import '../../../../design_system/primitives/screen_frame.dart';
 import '../../../../design_system/skin/dress.dart';
+import '../../../../design_system/skin/skin.dart';
 import '../../../../design_system/skin/skin_choice.dart';
 import '../../../../design_system/teach/teach_once.dart';
 import '../../../../design_system/teach/teaching_hold.dart';
@@ -184,14 +186,29 @@ class _YourCardScreenState extends ConsumerState<YourCardScreen>
       math.min(MediaQuery.sizeOf(context).width, ScreenFrame.maxWidth) -
       2 * FootRow.edge;
 
-  /// How far the held card comes down: to the foot, and into the tags' room and
-  /// the button's where the room above is too low to read a role in; never past them.
+  /// How far the held card comes down: to the foot, and into the button's room
+  /// (its two lines), the tags' and the margin under them where the room above
+  /// is too low to read a role in; as clear of the screen's edge as a face over
+  /// the night board.
   double _reach(BuildContext context, GameMe me, BoxConstraints room) {
     const toFoot = ScreenFrame.overActions;
     final lacks = HeldFace.readable(context) - room.maxHeight;
     if (lacks <= toFoot || !WaitingTags.shows(me)) return toFoot;
     final tags = WaitingTags.heightOf(context, me, _tags, _tagsWidth(context));
-    return math.min(lacks, toFoot + Sizes.finger + _actionGap + tags);
+    final type = context.skin.typography;
+    final button = [
+      for (final style in [type.buttonLabelLarge, type.caption])
+        SetWords.of(context, CardCopy.ready, style).lineHeight,
+    ].fold(0.0, (sum, line) => sum + line);
+    const margin = Space.screenBottom - Space.sm;
+    return math.min(
+      lacks,
+      toFoot +
+          math.max(ButtonSize.large.primaryHeight, button) +
+          _actionGap +
+          tags +
+          margin,
+    );
   }
 
   /// The card the night board's "You" is carried from (`CardFlight`), face

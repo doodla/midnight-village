@@ -14,8 +14,10 @@ import '../table_screen.dart';
 /// past the dawn while a card is open on it, and music that waited for it
 /// would tell the table so.
 ///
-/// The tune plays at the table (02, 03) and nowhere else yet. It is first
-/// asked for at a quiet moment there: no picture on its way and nothing
+/// The tune plays at the table (02, 03), sinks to its low strings for the
+/// whole night (the same through every window, whoever acts), and at the dawn
+/// comes back to light for [Sounds.dawn], then leaves the talk its quiet. It is first
+/// asked for at a quiet moment: no picture on its way and nothing
 /// touched for [quiet], so it is never opened, fetched or decoded beside a tap
 /// or a change of screen. Nothing waits for it.
 ///
@@ -44,6 +46,9 @@ class _TableSoundState extends ConsumerState<TableSound>
 
   bool _away = false;
 
+  /// Armed from the dawn until the tune leaves the talk.
+  Timer? _dawn;
+
   @override
   void initState() {
     super.initState();
@@ -55,15 +60,23 @@ class _TableSoundState extends ConsumerState<TableSound>
         (_, table) => scheduleMicrotask(() => _theme.at(table)),
         fireImmediately: true,
       )
-      ..listenManual(
-        tableScreenProvider.select((at) => at.value?.screen),
-        (_, screen) => _stage(screen),
-        fireImmediately: true,
-      );
+      ..listenManual(tableScreenProvider.select((at) => at.value), (_, at) {
+        // No stage named yet: what plays goes on until one is.
+        if (at != null && !at.stageKnown) return;
+        final screen = at?.screen;
+        _stage(screen);
+        // The soundboard is the talk's: the old screen stands a moment more.
+        if (screen != AppScreen.talk) scheduleMicrotask(Sounds.leaveBoard);
+      }, fireImmediately: true);
   }
 
-  static bool _atTable(AppScreen? screen) =>
-      screen == AppScreen.table || screen == AppScreen.deck;
+  /// What plays for as long as the server names [screen]. The card and the
+  /// night board are one night: a change between them would tell.
+  static ThemeVariant? _pieceOf(AppScreen? screen) => switch (screen) {
+    AppScreen.table || AppScreen.deck => ThemeVariant.table,
+    AppScreen.yourCard || AppScreen.nightBoard => ThemeVariant.night,
+    _ => null,
+  };
 
   /// Only [AppLifecycleState.resumed] is back: the browser may say `inactive`
   /// (the focus went) of a page already hidden.
@@ -71,23 +84,58 @@ class _TableSoundState extends ConsumerState<TableSound>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.inactive) return;
     _away = state != AppLifecycleState.resumed;
-    _stage(ref.read(tableScreenProvider).value?.screen);
+    _stage(_named);
   }
+
+  /// The stage the server names; null: none, or none yet.
+  AppScreen? get _named => switch (ref.read(tableScreenProvider).value) {
+    final at? when at.stageKnown => at.screen,
+    _ => null,
+  };
 
   /// Whether the server is being asked where this phone is, or did not say.
   bool get _unsure {
     final table = ref.read(myTableProvider);
-    return table.isLoading || table.hasError;
+    final at = ref.read(tableScreenProvider).value;
+    return table.isLoading || table.hasError || !(at?.stageKnown ?? true);
   }
 
   void _stage(AppScreen? screen) {
-    if (_away || !_atTable(screen)) {
+    final piece = _away ? null : _pieceOf(screen);
+    if (piece == null) {
       _rest();
-      _theme.set(null);
+      if (!_away && screen == AppScreen.talk) return _talk();
+      _hush();
+    } else if (_plays != null && _quiet == null) {
+      // It plays already: the next stage's piece follows at once.
+      _play(piece);
     } else if (_quiet == null) {
       GestureBinding.instance.pointerRouter.addGlobalRoute(_touched);
       _arm();
+    } else if (_plays != null && _plays != piece) {
+      // It waits for the page's first touch still, with the last stage's.
+      _hush();
     }
+  }
+
+  ThemeVariant? _plays;
+
+  void _play(ThemeVariant? piece) {
+    _dawn?.cancel();
+    _dawn = null;
+    _plays = piece;
+    _theme.set(piece);
+  }
+
+  void _hush() => _play(null);
+
+  /// The night that was heard ends in light; a phone that comes to the talk
+  /// any other way hears nothing.
+  void _talk() {
+    if (_dawn != null) return;
+    if (_theme.playing != ThemeVariant.night) return _hush();
+    _play(ThemeVariant.dawn);
+    _dawn = Timer(Sounds.dawn, _hush);
   }
 
   void _touched(PointerEvent event) {
@@ -104,7 +152,9 @@ class _TableSoundState extends ConsumerState<TableSound>
     _quiet = Timer(TableSound.quiet, () {
       final drawing = PaintingBinding.instance.imageCache.pendingImageCount > 0;
       if (drawing || _down.isNotEmpty || _unsure) return _arm();
-      _theme.set(ThemeVariant.table);
+      final piece = _pieceOf(_named);
+      if (piece == null) return _rest();
+      _play(piece);
       // Not touched since the page was opened: the quiet after a touch.
       if (_theme.quiet()) _rest();
     });
@@ -122,6 +172,7 @@ class _TableSoundState extends ConsumerState<TableSound>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _rest();
+    _dawn?.cancel();
     _theme.release();
     super.dispose();
   }

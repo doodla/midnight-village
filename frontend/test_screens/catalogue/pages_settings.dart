@@ -26,6 +26,7 @@ final _pagesSettings = <ScreenEntry>[
             ? _soundOn(tester, pump)
             : _openSettings(tester, pump),
         scale: scale,
+        leavesAtTouch: true,
       ),
     }),
   for (final (id, movesOn, scale) in [
@@ -69,6 +70,6 @@ Future<void> _codeShown(WidgetTester tester, {required bool movesOn}) async {
 Future<void> _soundOn(WidgetTester tester, _Pump pump) async {
   addTearDown(Sounds.reset);
   await _openSettings(tester, pump);
-  await pressLikeAFinger(tester, find.text(SettingsCopy.sound));
+  await pressLikeAFinger(tester, find.text(SpokenCopy.sound));
   await tester.pump(const Duration(milliseconds: 400));
 }

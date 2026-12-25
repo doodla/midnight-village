@@ -102,33 +102,26 @@ class AtTableView extends StatelessWidget {
             }
           },
           child: Column(
-            // The host's page and a guest's are two: when the table is handed
-            // over, the other one is built.
-            key: ValueKey(host),
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: roomy ? Space.md : Space.sm,
             children: [
-              // A guest waits for the host: said by the screen's shape, no
-              // sentence (playtest: Leave read as the one thing to do). Who
-              // deals is the loudest line; Leave is a quiet word in the corner.
-              if (!host)
-                ScreenHead(
-                  child: Semantics(
-                    header: true,
-                    child: FitWords(
-                      TableCopy.hostDeals.fill({'host': lobby.hostName}),
-                      style: skin.typography.headline,
-                    ),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _HostTitle(
+                    host: host ? null : lobby.hostName,
+                    gap: roomy ? Space.md : Space.sm,
                   ),
-                ),
-              _JoinCard(
-                code: lobby.code,
-                link: link,
-                onShare: onShare,
-                headline: host,
-                // Set for a number there is more to show (the places, the
-                // deck): the QR code at its scannable least.
-                compact: !roomy || seats != null,
+                  _JoinCard(
+                    code: lobby.code,
+                    link: link,
+                    onShare: onShare,
+                    headline: host,
+                    // Set for a number there is more to show (the places, the
+                    // deck): the QR code at its scannable least.
+                    compact: !roomy || seats != null,
+                  ),
+                ],
               ),
               // At a number: who is here of it, an empty circle for each place
               // not taken (compact, so the deck and Leave stay in view).
@@ -290,6 +283,59 @@ class AtTableView extends StatelessWidget {
             ? PrimaryButton.locked(label: label, onLockedTap: () => share(link))
             : PrimaryButton.waiting(label: label, reason: SpokenCopy.working),
     };
+  }
+}
+
+/// Who deals, a guest's title. A guest waits for the host: said by the
+/// screen's shape, no sentence (playtest: Leave read as the one thing to do);
+/// this is the loudest line. [host] null: this phone is the host's and has no
+/// title; one handed the table while 02 is up keeps the title's room, empty,
+/// so nothing under it moves.
+class _HostTitle extends StatefulWidget {
+  const _HostTitle({required this.host, required this.gap});
+
+  final String? host;
+
+  /// The room under the title.
+  final double gap;
+
+  @override
+  State<_HostTitle> createState() => _HostTitleState();
+}
+
+class _HostTitleState extends State<_HostTitle> {
+  /// The last host named since this 02 opened, whose line's room is kept.
+  late String? _named = widget.host;
+
+  @override
+  void didUpdateWidget(_HostTitle old) {
+    super.didUpdateWidget(old);
+    _named = widget.host ?? _named;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final named = _named;
+    if (named == null) return const SizedBox.shrink();
+    final title = Semantics(
+      header: true,
+      child: FitWords(
+        TableCopy.hostDeals.fill({'host': named}),
+        style: context.skin.typography.headline,
+      ),
+    );
+    return Padding(
+      padding: EdgeInsets.only(bottom: widget.gap),
+      child: widget.host == null
+          ? Visibility(
+              visible: false,
+              maintainState: true,
+              maintainAnimation: true,
+              maintainSize: true,
+              child: title,
+            )
+          : ScreenHead(child: title),
+    );
   }
 }
 

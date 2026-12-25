@@ -67,17 +67,20 @@ previous-build-check *args:
 
 # A pull request that edits a guard test, or adds words a player reads, says so and why
 # in its description (tool/guard_edits.py, tool/words_added.py). Locally these only
-# remind; on GitHub (PR_BODY set) a missing line fails. Both run even when the first fails.
+# remind; on GitHub (PR_BODY set) a missing line fails. Its title is held to the commit rule
+# (tool/commit_msg.py). All run even when the first fails.
 guard-edits *args:
     #!/usr/bin/env bash
     status=0
+    uv run --quiet --no-project tool/commit_msg.py --title || status=$?
     tool/guard_edits.py {{args}} || status=$?
     tool/words_added.py {{args}} || status=$?
     exit "$status"
 
-# Everything that judges a pull request by its description: the guard edits and words added
-# above. GitHub's "PR description" check runs this, again on every edit of the description;
-# the heavy checks do not read it. Locally it only reminds.
+# Everything that judges a pull request by its title and description: the title (it becomes
+# the commit on main), the guard edits and words added above. GitHub's "PR description" check
+# runs this, again on every edit of either; the heavy checks do not read them. Locally it only
+# reminds.
 description-check:
     @just guard-edits
 

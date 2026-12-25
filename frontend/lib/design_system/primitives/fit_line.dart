@@ -269,7 +269,13 @@ class FitWords extends StatelessWidget {
             // role's, at which no word is left alone on the last line: a
             // balanced width in the same lines, or one line.
             final from = fitted.fontSize! / size;
-            for (var f = from; f >= _oneLineLeast - 0.001; f -= 0.01) {
+            // The [floor] may leave it on more lines than [maxLines].
+            var most = maxLines;
+            for (
+              var f = from;
+              f == from || f >= _oneLineLeast - 0.001;
+              f -= 0.01
+            ) {
               final candidate = f == from ? fitted : _scaled(base, f);
               final p = measure(candidate);
               // A hair over the width found: the paragraph lays out as
@@ -280,7 +286,8 @@ class FitWords extends StatelessWidget {
               final alone = endsAlone(p);
               final lines = p.computeLineMetrics().length;
               p.dispose();
-              if (alone || lines > (maxLines ?? lines)) continue;
+              if (f == from && most != null) most = math.max(most, lines);
+              if (alone || lines > (most ?? lines)) continue;
               fitted = candidate;
               if (balanced < room) narrow = balanced;
               break;

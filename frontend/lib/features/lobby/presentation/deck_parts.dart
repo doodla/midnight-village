@@ -370,7 +370,7 @@ class _Grid extends StatelessWidget {
 Future<void> showRoleSheet(BuildContext context, RoleId role) =>
     showSkinSheet<void>(
       context,
-      builder: (sheet) => SheetScaffold(
+      builder: (sheet) => SheetScaffold.sized(
         actions: [
           const Spacer(),
           // Quiet: the screen under the sheet keeps the one amber.
@@ -379,6 +379,6 @@ Future<void> showRoleSheet(BuildContext context, RoleId role) =>
             onPressed: () => Navigator.of(sheet).pop(),
           ),
         ],
-        child: RoleSheetBody(role),
+        builder: (room) => RoleSheetBody(role, room: room),
       ),
     );

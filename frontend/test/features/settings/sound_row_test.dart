@@ -22,7 +22,7 @@ const _tune = SoundSet(
   },
 );
 
-final _row = find.widgetWithText(SettingRow, SettingsCopy.sound);
+final _row = find.widgetWithText(SettingRow, SpokenCopy.sound);
 final _on02 = find.byType(SoundSwitch);
 
 /// The page opened (again): only what the phone kept is left of before.
@@ -89,7 +89,6 @@ void main() {
 
   for (final (screen, sample) in [
     ('06', 'me_choose_prompt_seer'),
-    ('08', 'me_talk_results_seen'),
     ('09', 'me_voting_picked'),
     ('12', 'me_results'),
   ]) {

@@ -322,6 +322,8 @@ class _JoinViewState extends State<JoinView> {
               // phone or above the keyboard they follow the form (reached by
               // scrolling) rather than take the room its buttons need.
               actionsFollow: true,
+              footAir: NotesLine.footAir,
+              actionsUnderKeyboard: link != null,
               body: Builder(
                 builder: (context) => CutTitle(
                   JoinCopy.title,
@@ -362,18 +364,19 @@ class _JoinViewState extends State<JoinView> {
                               : widget.bannerAction,
                           onAction: widget.onBannerAction,
                         ),
-                      if (link != null && widget.seated)
-                        const SizedBox.shrink()
-                      else if (link != null)
-                        FootRow(
-                          child: _join(
-                            plaque: plaque,
-                            code: link,
-                            size: ButtonSize.large,
-                            busy: busy,
+                      if (link != null) ...[
+                        // Seated elsewhere: only the notice, and no gap under
+                        // it, so the foot stays clear of the fade.
+                        if (!widget.seated)
+                          FootRow(
+                            child: _join(
+                              plaque: plaque,
+                              code: link,
+                              size: ButtonSize.large,
+                              busy: busy,
+                            ),
                           ),
-                        )
-                      else ...[
+                      ] else ...[
                         if (_codeOpen)
                           LayoutBuilder(
                             builder: (context, room) => Row(
@@ -436,15 +439,12 @@ class _JoinViewState extends State<JoinView> {
                   ),
                 ),
               ),
-              actions: [
-                if (_JoinFoot.shows(link: link, onGetApp: widget.onGetApp))
-                  _JoinFoot(
-                    online: widget.online,
-                    lastWon: widget.lastWon,
-                    link: link,
-                    onGetApp: widget.onGetApp,
-                  ),
-              ],
+              overFoot: _JoinFoot(
+                online: widget.online,
+                lastWon: widget.lastWon,
+                link: link,
+                onGetApp: widget.onGetApp,
+              ),
             ),
     );
   }

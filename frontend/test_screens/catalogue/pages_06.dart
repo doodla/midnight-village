@@ -132,6 +132,22 @@ final _pages06 = <ScreenEntry>[
         scale: 1.6,
       ),
     },
+    // The fullest card there is: three Werewolves with longer names.
+    for (final (some, names, scale) in [
+      ('ten-letters', tenLetterTeam, 1.0),
+      ('ten-letters-x2', tenLetterTeam, 2.0),
+      ('fourteen-letters', fourteenLetterTeam, 1.0),
+    ])
+      '-minion-held-three-$some': _NoMain(
+        _asleep,
+        (tester) => pumpNightTeamHeld(
+          tester,
+          'me_choose_prompt_minion',
+          copied: true,
+          names: names,
+        ),
+        scale: scale,
+      ),
     '-minion-one-held': _NoMain(
       _asleep,
       (tester) => pumpNightTeamHeld(tester, 'me_choose_prompt_minion', only: 1),
@@ -175,5 +191,11 @@ final _pages06 = <ScreenEntry>[
     '-10-long': pumpNightTenLong,
     '-10-long-x1.6': const _AtText(1.6, pumpNightTenLong),
     '-x1.3': const _AtText(1.3, pumpNightBoard),
+    // The second turn at 0, a choice still owed.
+    '-moment-left': pumpMomentLeft,
+    '-moment-left-one-of-two': pumpMomentLeftOneOfTwo,
+    '-moment-left-picked': pumpMomentLeftPicked,
+    '-moment-left-10-long': pumpMomentLeftTenLong,
+    '-moment-left-10-long-x2': const _AtText(2, pumpMomentLeftTenLong),
   }),
 ];

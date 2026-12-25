@@ -30,6 +30,7 @@ import '../../game/presentation/table_screen.dart' show localStepsProvider;
 import '../domain/lobby_state.dart';
 import '../domain/role_config.dart';
 import 'lobby_notifier.dart';
+import 'notes_line.dart';
 import 'seats_line.dart';
 import 'where_am_i_provider.dart';
 import '../../../design_system/primitives/dots.dart';
@@ -54,6 +55,7 @@ String lengthText(int seconds, [Length? length]) => switch (seconds) {
 String lengthLabel(Length length) => switch (length) {
   Length.look => DeckCopy.look,
   Length.night => DeckCopy.night,
+  Length.nightExtra => DeckCopy.nightExtra,
   Length.nightMinimum => DeckCopy.nightMinimum,
   Length.doppelganger => RoleId.doppelganger.displayName,
   Length.talk => DeckCopy.talk,
@@ -67,6 +69,7 @@ String lengthLabel(Length length) => switch (length) {
 String? lengthCaption(Length length) => switch (length) {
   Length.look => DeckCopy.lookCaption,
   Length.night => DeckCopy.nightCaption,
+  Length.nightExtra => DeckCopy.nightExtraCaption,
   Length.nightMinimum => DeckCopy.nightMinimumCaption,
   Length.doppelganger => DeckCopy.doppelgangerCaption,
   Length.droppedPhone => DeckCopy.droppedPhoneCaption,
