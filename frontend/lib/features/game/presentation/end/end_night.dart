@@ -18,6 +18,7 @@ import '../../domain/end_board_metrics.dart';
 import '../../domain/end_story.dart';
 import '../../domain/night_timeline.dart';
 import 'end_reveal.dart';
+import 'end_words.dart';
 
 export 'end_night_board.dart';
 
@@ -375,7 +376,7 @@ class _BoardOverFoot extends MultiChildLayoutDelegate {
 
 /// "Go on", the button of the night: on a small scrap of bone paper on the
 /// board's lower edge, in every story until the last step. A tap on the board
-/// does the same.
+/// does the same, and so does its place once it is gone.
 class NightGoOn extends StatefulWidget {
   const NightGoOn({super.key});
 
@@ -391,23 +392,44 @@ class NightGoOn extends StatefulWidget {
 }
 
 class _NightGoOnState extends State<NightGoOn> {
+  /// The paper's room round its words.
+  static const _across = Space.sm, _down = Space.xxs;
+
   var _focused = false;
 
   @override
   Widget build(BuildContext context) {
     final night = EndNightScope.maybeOf(context);
-    if (night == null || !night.goesOn) return const SizedBox.shrink();
+    if (night == null || !night.on) return const SizedBox.shrink();
+    final name = context.skin.typography.name;
+    if (!night.goesOn) {
+      // The paper is gone, its place still answers, as the board does: a
+      // finger that pressed it all the way is not met by nothing.
+      final words = EndWords(
+        context.skin.typography,
+        MediaQuery.textScalerOf(
+          context,
+        ).clamp(maxScaleFactor: NightGoOn.maxScale),
+        Directionality.of(context),
+      );
+      return GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        excludeFromSemantics: true,
+        onTap: night.next,
+        onHorizontalDragEnd: night.swiped,
+        child: SizedBox(
+          width: words.width(name, StoryCopy.goOn) + 2 * _across,
+          height: NightGoOn.reach + words.line(name) + 2 * _down,
+        ),
+      );
+    }
     final ink = PaperPiece.inkOf(context, PaperPart.scrap);
     final words = MediaQuery.withClampedTextScaling(
       maxScaleFactor: NightGoOn.maxScale,
       child: Text(
         StoryCopy.goOn,
         maxLines: 1,
-        style: context.skin.typography.name.copyWith(
-          color: ink,
-          decoration: _focused ? TextDecoration.underline : null,
-          decorationColor: ink,
-        ),
+        style: name.copyWith(color: ink),
       ),
     );
     return Semantics(
@@ -430,10 +452,11 @@ class _NightGoOnState extends State<NightGoOn> {
                 part: PaperPart.scrap,
                 id: StoryCopy.goOn,
                 press: press,
+                lifted: _focused,
                 child: Padding(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: Space.sm,
-                    vertical: Space.xxs,
+                    horizontal: _across,
+                    vertical: _down,
                   ),
                   child: words,
                 ),

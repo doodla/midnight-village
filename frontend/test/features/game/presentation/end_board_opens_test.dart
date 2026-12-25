@@ -117,15 +117,10 @@ void main() {
     addTearDown(tester.view.reset);
     for (final (name, results, players, votes) in [
       ('6 four and two', endSixFourAndTwo(), 6, <String>[]),
-      ('7 four and three', endSevenFourAndThree(), 7, ['Eve for Bea']),
+      ('7 four and three', endSevenFourAndThree(), 7, <String>[]),
       ('7 six votes', endSevenSixVotes(), 7, <String>[]),
       ('7 six for no one', endSevenNoOne(), 7, <String>[]),
-      (
-        '8 one hanged',
-        _tables(8)['8 one-hanged']!,
-        8,
-        ['Cal for Bea', 'Dan for Bea', 'Fay for Bea', 'Gil for Bea'],
-      ),
+      ('8 one hanged', _tables(8)['8 one-hanged']!, 8, <String>[]),
       (
         '8 one hanged, a card moved',
         _tables(8)['8 one-hanged-moved']!,
@@ -177,12 +172,11 @@ void main() {
       'opening hides for nothing', (tester) async {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    for (final (screen, n, table, longNames, at, says) in [
-      (_middle, 7, 'two-hanged', false, 81.318, '5 names, not 4'),
-      (_short, 10, 'one-and-no-one', false, 273.751, '6 names, not 4'),
-      (_tall, 10, 'one-and-no-one', true, 179.442, '8 names, not 6'),
-      (_middle, 8, 'one-hanged', false, 0.0, 'a hanged card cut'),
-      (_low, 4, 'two-hanged', true, 105.282, 'a hanged card cut'),
+    for (final (screen, n, table, longNames, says) in [
+      (_short, 10, 'one-and-no-one', false, ' names, not '),
+      (_tall, 10, 'one-and-no-one', true, ' names, not '),
+      (_middle, 10, 'one-hanged', false, 'a hanged card cut'),
+      (_low, 4, 'two-hanged', true, 'a hanged card cut'),
     ]) {
       tester.view.physicalSize = screen;
       final why = '$n $table on $screen';
@@ -195,13 +189,15 @@ void main() {
       );
       final plan = drawnPlan(tester);
       expectOpensByTheRule(plan, name: why);
-      expect(
-        () => expectOpensByTheRule(openedAt(plan, at), name: why),
-        throwsA(
-          isA<TestFailure>().having((e) => e.message, 'says', contains(says)),
-        ),
-        reason: why,
-      );
+      final said = <String>[];
+      for (var at = 0.0; at < plan.boardHeight - plan.viewHeight; at += 4) {
+        try {
+          expectOpensByTheRule(openedAt(plan, at), name: why);
+        } on TestFailure catch (e) {
+          said.add(e.message!);
+        }
+      }
+      expect(said.where((m) => m.contains(says)), isNotEmpty, reason: why);
     }
   });
 
@@ -239,25 +235,61 @@ void main() {
         }
       }
     }
-    expect(hiding, 15, reason: 'the others have every card in view');
+    expect(hiding, 13, reason: 'the others have every card in view');
     // An edge there would cost a vote.
     expect(bare, [
-      for (final (n, table, who, screen, scale) in [
-        (10, 'one-hanged', 'host', _tall, 1.0),
-        (10, 'one-hanged', 'guest', _tall, 1.0),
-        (10, 'one-hanged-moved', 'host', _tall, 1.0),
-        (10, 'one-hanged-moved', 'guest', _tall, 1.0),
-        (8, 'one-hanged', 'guest', _tall, 1.3),
-        (8, 'one-hanged-moved', 'guest', _tall, 1.3),
-        (8, 'one-hanged-moved', 'host', _low, 1.0),
-        (8, 'one-hanged-moved', 'guest', _low, 1.0),
-        (10, 'one-hanged', 'host', _low, 1.0),
-        (10, 'one-hanged', 'guest', _low, 1.0),
-        (10, 'one-hanged-moved', 'host', _low, 1.0),
-        (10, 'one-hanged-moved', 'guest', _low, 1.0),
+      for (final (n, table) in [
+        (8, 'one-hanged'),
+        (8, 'one-hanged-moved'),
+        (10, 'one-hanged-moved'),
       ])
-        '$n $table, $who, $screen x$scale: roof',
+        for (final who in ['host', 'guest'])
+          '$n $table, $who, $_low x1.0: roof',
     ]);
+  });
+
+  testWidgets('seven to ten: the rows close up, so with one hanged every vote '
+      'is whole and on a large phone the row above, where one is hidden, shows '
+      'under the roof; a hanged card alone on its row stays over its votes', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    var hiding = 0, alone = 0;
+    final bare = <String>[], cut = <String>[];
+    for (final screen in [_low, _short, _tall]) {
+      tester.view.physicalSize = screen;
+      for (var n = 7; n <= 10; n++) {
+        for (final longNames in [false, true]) {
+          final why = '$n${longNames ? ', long names' : ''} on $screen';
+          await tester.pumpWidget(const SizedBox());
+          await pumpEndBoardOn(
+            tester,
+            seatedEnds(n, longNames: longNames)['one-hanged']!,
+          );
+          final plan = drawnPlan(tester);
+          if (votesOutOfView(plan).isNotEmpty) cut.add(why);
+          if (cardsOutOfView(plan).isNotEmpty) hiding++;
+          if (screen == _tall) bare.addAll(bareEnds(plan).map((e) => '$n: $e'));
+          final hung = plan.cards.indexWhere((c) => c.hanged);
+          if (plan.rows.any((r) => r.length == 1 && r.single == hung)) {
+            alone++;
+            expect(
+              plan.cards[hung].rect.center.dx,
+              closeTo(plan.boardWidth / 2, 1),
+              reason: why,
+            );
+          }
+        }
+      }
+    }
+    expect(hiding, greaterThan(5));
+    // Taller with its votes than that phone's window, or with every name in
+    // view and a tag cut at the foot.
+    expect(cut, ['9, long names on $_low', '7, long names on $_short']);
+    // There an edge would cost a name or a vote, as on the smaller phones.
+    expect(bare, ['9: roof'], reason: 'nine with the longest names');
+    expect(alone, greaterThan(0));
   });
 
   testWidgets('who starts the next game costs the board no height at $_tall: '

@@ -293,7 +293,18 @@ void expectOpensByTheRule(EndBoardPlan plan, {String name = ''}) {
           whole(s, everyName) == everyName.length)
         s,
   ];
-  if (open.isNotEmpty) {
+  // At a larger table votes that run on, no tag cut to say so, come first.
+  final votesFirst =
+      friends.length > EndMetrics.fitsUpTo &&
+      open.isNotEmpty &&
+      switch (open.map((s) => whole(s, votes)).reduce(math.max)) {
+        final most =>
+          most < told &&
+              open
+                  .where((s) => whole(s, votes) == most)
+                  .every((s) => unsaid(plan, at: s) > 0),
+      };
+  if (open.isNotEmpty && !votesFirst) {
     expect(
       whole(top, everyName, slack: 0.02),
       everyName.length,

@@ -258,7 +258,7 @@ class EndFootBand extends StatelessWidget {
                   context,
                   narrow == null || foot.hostName == null
                       ? null
-                      : _slip(width: narrow),
+                      : _slip(width: narrow.width, words: narrow.words),
                 ),
         ),
       ],
@@ -332,11 +332,14 @@ class EndFootBand extends StatelessWidget {
 
   /// Who starts the next game, on a phone that opened as a guest's; null on
   /// the host's.
-  Widget? _slip({double? width}) => _names.isEmpty
+  Widget? _slip({double? width, SlipWords words = SlipWords.says}) =>
+      _names.isEmpty
       ? null
       : NextHostSlip(
           names: _names,
+          marked: marked,
           host: foot.host || newGame ? null : foot.hostName,
+          words: words,
           width: width,
         );
 

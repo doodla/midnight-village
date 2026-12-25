@@ -269,7 +269,11 @@ RowTops rowTopsOf(
   // [row] at [at], its hanged cards slid as little as brings it highest.
   (double, RowPlace) standing(List<int> row, RowPlace at) {
     final top = topOf(row, at);
-    if (!fit.slide || !row.any((i) => cards[i].hanged)) return (top, at);
+    if (!fit.slide ||
+        row.length == 1 && !fit.slideAlone ||
+        !row.any((i) => cards[i].hanged)) {
+      return (top, at);
+    }
     // Each hanged card as far right as it may go: the card beside it keeps
     // its gap, its ribbon stays on the board.
     final most = [

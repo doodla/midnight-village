@@ -266,6 +266,7 @@ EndBoardPlan planEndBoard({
     List<EndBoardPlan> refused, {
     bool cut = true,
     bool beside = false,
+    bool low = true,
   }) {
     final (:cards, :rows, tops: rowTops, :growths) = layout(
       fit,
@@ -274,6 +275,15 @@ EndBoardPlan planEndBoard({
 
     final scrolls = rowTops.contentHeight > view + 0.01;
     final tops = [...rowTops.tops];
+    // A larger table opens down the board: its first row, beside the lantern,
+    // hangs as close over the next as the rest do, not alone at the top, so its
+    // edge shows under the roof.
+    if (scrolls && !closesUp && !nobody && low && tops.length > 1) {
+      tops[0] += math.max(
+        0.0,
+        tops[1] - tops[0] - rowTops.heights[0] - 2 * EndMetrics.gap,
+      );
+    }
     var content = rowTops.contentHeight;
     var added = 0.0;
     if (scrolls) {
@@ -390,12 +400,12 @@ EndBoardPlan planEndBoard({
     if (added > 0) {
       final at = openingOf(cardsInOrder, null, view, boardHeight);
       if (at > 0 && cardsInOrder.any((c) => c.hanged)) {
-        return place(fit, refused, cut: false, beside: beside);
+        return place(fit, refused, cut: false, beside: beside, low: low);
       }
       // On a board that closes up the air gives way before a name or a vote
       // does: the rows stand together wherever that shows more of them.
       if (closesUp) {
-        final close = place(fit, refused, cut: false, beside: beside);
+        final close = place(fit, refused, cut: false, beside: beside, low: low);
         final apart = shownTo(cardsInOrder, view, boardHeight);
         final together = shownTo(close.cards, view, close.boardHeight);
         if (together.noLessThan(apart) &&
@@ -463,12 +473,17 @@ EndBoardPlan planEndBoard({
   // whose pieces would cover a card, a name or a tag is not taken (the hard
   // rule never bends); a board that still scrolls stands at the tightest
   // clean step, and keeps the tighter ones it refused.
-  final levels = closesUp ? EndFit.levels : const [EndFit.loose];
+  final levels = closesUp ? EndFit.levels : const [EndFit.loose, EndFit.many];
   final tried = <(EndBoardPlan, List<EndBoardPlan>)>[];
   (EndBoardPlan, List<EndBoardPlan>)? chosen;
   for (final level in levels) {
     final refused = <EndBoardPlan>[];
-    final plan = (place(level, refused), refused);
+    var laid = place(level, refused);
+    // What sticks up from the second row may want the first row's room.
+    if (!closesUp && !coversNothing(laid)) {
+      laid = place(level, refused, low: false);
+    }
+    final plan = (laid, refused);
     tried.add(plan);
     if (!coversNothing(plan.$1)) continue;
     chosen = plan;

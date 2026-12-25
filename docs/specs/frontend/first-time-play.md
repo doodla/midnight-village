@@ -60,9 +60,8 @@ like is its picture (`just look <state>`, `just screens`); what it says is the c
      down with its check, over `TalkCopy.takeBack`.
    A practice player is done at once. No copy says whom anyone voted for before the end board; the night names no one.
 9. **Sentences.** At most 8 words; only a role card's may be longer (operator, 24 December 2026; section 3, "Role
-   text"). No "!", "please", "Are you sure" or "you can". The only questions are "Who dies today?" and
-   `NightCopy.whoIsWithYou`, and on the role
-   cards the three that name the case a player is in (`questionKept`). Plumbing words ("server", "error", "loading") are banned (`banned` in
+   text"). No "!", "please", "Are you sure" or "you can". The only questions are "Who dies today?",
+   `NightCopy.whoIsWithYou` and a guest's `EndCopy.areYouIn`, and on the role cards the three that name the case a player is in (`questionKept`). Plumbing words ("server", "error", "loading") are banned (`banned` in
    `frontend/test/design_system/copy/copy_rules.dart`).
 10. **Amber.** One amber fill per screen, always the primary button; art is exempt. On day grounds it gets a 2 px
     ink outline (amber on dawn grey is 1.55:1). A selection is lift plus an outline (bone on night, ink on day).

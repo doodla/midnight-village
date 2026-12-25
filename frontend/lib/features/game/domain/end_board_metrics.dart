@@ -321,13 +321,15 @@ abstract final class EndMetrics {
 /// hangs between the two cards), strands of two or more hang across where
 /// they fit, and a hanged card slides along its slot so its ribbon clears the
 /// card above and the rows close up. Then [closest]: the air between rows
-/// down to the least ([EndMetrics.gapLeast], [EndMetrics.hangLeast]).
+/// down to the least ([EndMetrics.gapLeast], [EndMetrics.hangLeast]). A larger
+/// board that would scroll takes [many] at once.
 class EndFit {
   const EndFit._(
     this.name, {
     required this.besidePick,
     required this.across,
     required this.slide,
+    this.slideAlone = true,
     required this.gap,
     required this.hangClear,
   });
@@ -346,6 +348,9 @@ class EndFit {
 
   /// A hanged card may slide along its slot to clear its ribbon.
   final bool slide;
+
+  /// A card alone on its row slides too; else it stays over its votes.
+  final bool slideAlone;
 
   /// Air under whatever stands above a card, and above what it holds up.
   final double gap;
@@ -376,6 +381,18 @@ class EndFit {
     besidePick: true,
     across: 1,
     slide: true,
+    gap: EndMetrics.gapLeast,
+    hangClear: EndMetrics.hangLeast,
+  );
+
+  /// As [closest], for a table of more than [EndMetrics.fitsUpTo], which
+  /// scrolls whatever it does: a card alone on its row stays over its votes.
+  static const many = EndFit._(
+    'many',
+    besidePick: true,
+    across: 1,
+    slide: true,
+    slideAlone: false,
     gap: EndMetrics.gapLeast,
     hangClear: EndMetrics.hangLeast,
   );

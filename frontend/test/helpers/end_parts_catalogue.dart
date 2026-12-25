@@ -31,7 +31,7 @@ final List<PartSample> endPartsCatalogue = [
   PartSample(
     'PaperScrap / PaperSlip',
     PartState.picked,
-    (c) => const PaperSlip(label: 'Dev starts the next game.'),
+    (c) => const PaperSlip(label: 'Are you in?\nDev starts.'),
   ),
   PartSample(
     'VoteTag',

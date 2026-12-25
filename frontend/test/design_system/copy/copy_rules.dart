@@ -129,8 +129,13 @@ const bannedKept = <String>{
   RoleCopy.copiedInsomniacMorning,
 };
 
-/// Rule 9: the two questions, each answered at its own tap.
-const questions = ["Who's with you?", 'Who dies today?'];
+/// Rule 9: the three questions (the last in two lengths), each answered at its own tap.
+const questions = [
+  "Who's with you?",
+  'Who dies today?',
+  'Are you in?\n{host} starts the game.',
+  'Are you in?\n{host} starts.',
+];
 
 /// The role cards' lines that ask, each by a decision in the spec (24 December
 /// 2026): the case a player is in, named as she would ask it.

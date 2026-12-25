@@ -8,6 +8,7 @@ import 'package:midnight_village/design_system/models/role.dart';
 import 'package:midnight_village/design_system/primitives/board_pieces.dart';
 import 'package:midnight_village/design_system/primitives/death_mark.dart';
 import 'package:midnight_village/design_system/primitives/layered_art.dart';
+import 'package:midnight_village/design_system/primitives/paper_piece.dart';
 import 'package:midnight_village/design_system/primitives/paper_scrap.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/design_system/primitives/sliced_art.dart';
@@ -280,9 +281,11 @@ void main() {
     await _tapScrap(tester, EndCopy.whatHappened);
     await _done(tester);
     final board = tester.getTopLeft(find.byType(EndBoardWindow));
-    final deals = find.text(EndCopy.hostDealsNext.fill({'host': host}));
+    final deals = find.bySemanticsLabel(
+      EndCopy.hostDealsNext.fill({'host': host}),
+    );
     final again = find.text(EndCopy.playAgain);
-    expect(deals.hitTestable(), findsOneWidget);
+    expect(deals, findsOneWidget);
     final button = tester.getTopLeft(again);
     await pumpEndBoardOn(
       tester,
@@ -291,7 +294,7 @@ void main() {
       hostName: host,
       newGame: true,
     );
-    expect(deals.hitTestable(), findsNothing);
+    expect(deals, findsNothing);
     expect(tester.getTopLeft(again), button);
     final line = StoryCopy.newGame.fillIn([host]);
     expect(_banner(tester), line);
@@ -478,9 +481,11 @@ void main() {
       () => pressAtLikeAFinger(tester, tester.getCenter(words)),
       () async => tester.semantics.tap(find.semantics.byLabel(StoryCopy.goOn)),
       () async {
-        bool focused() =>
-            tester.widget<Text>(words).style!.decoration ==
-            TextDecoration.underline;
+        bool focused() => tester
+            .widget<PaperPiece>(
+              find.ancestor(of: words, matching: find.byType(PaperPiece)),
+            )
+            .lifted;
         for (var i = 0; i < 20 && !focused(); i++) {
           await tester.sendKeyEvent(LogicalKeyboardKey.tab);
           await tester.pump();
@@ -500,6 +505,7 @@ void main() {
           .notifier!;
       final last = night.story!.steps.length;
       expect(last, greaterThan(1), reason: 'a story of several steps');
+      var place = Rect.zero;
       for (var step = 0; step < last; step++) {
         expect(night.step, step);
         expect(words, findsOneWidget, reason: 'step $step of $last');
@@ -511,12 +517,38 @@ void main() {
             hasTapAction: true,
           ),
         );
-        expect(tester.getRect(button).height, greaterThanOrEqualTo(48));
+        place = tester.getRect(button);
+        expect(place.height, greaterThanOrEqualTo(48));
         await press();
         await _done(tester);
       }
       expect(night.step, last);
       expect(words, findsNothing, reason: 'nothing is left to go on to');
+      expect(button, findsNothing);
+      // Its place answers still, all of it, as the board does: back to the
+      // result; while the last step plays, a press only finishes that.
+      final corners = place.deflate(2);
+      for (final at in [
+        corners.topLeft,
+        corners.bottomRight,
+        corners.bottomLeft,
+      ]) {
+        night.back();
+        await _done(tester);
+        night.next();
+        await tester.pump();
+        await pressAtLikeAFinger(tester, at);
+        expect(night.step, last, reason: 'the last step is seen first');
+        await _done(tester);
+        await pressAtLikeAFinger(tester, at);
+        await _done(tester);
+        expect(night.on, isFalse, reason: 'dead at $at of $place');
+        night.open();
+        while (night.step != last) {
+          night.next();
+        }
+        await _done(tester);
+      }
       await _tapBoard(tester);
       await _done(tester);
       expect(night.on, isFalse);

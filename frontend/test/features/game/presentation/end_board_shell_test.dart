@@ -370,7 +370,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
       final state = tester.state(find.byType(EndBoardView));
       expect(
-        find.text('Ana starts the next game.'),
+        find.text(EndCopy.areYouIn.fill({'host': 'Ana'})),
         findsOneWidget,
         reason: 'a guest',
       );
@@ -388,7 +388,7 @@ void main() {
       );
       await s.settle(tester);
       expect(find.byType(PrimaryButton), findsOneWidget);
-      expect(find.textContaining('starts the next game'), findsNothing);
+      expect(find.textContaining('starts'), findsNothing);
       expect(tester.state(find.byType(EndBoardView)), same(state));
       await tester.pump(const Duration(seconds: 4));
       expect(_driver(tester), isNull, reason: 'never stuck mid-reveal');
@@ -531,7 +531,10 @@ void main() {
       'again"; Leave goes to 01',
       (tester) async {
         final s = await _late(tester, recordedResults('results'));
-        expect(find.text('Ana starts the next game.'), findsOneWidget);
+        expect(
+          find.text(EndCopy.areYouIn.fill({'host': 'Ana'})),
+          findsOneWidget,
+        );
         expect(
           find.widgetWithText(PrimaryButton, EndCopy.playAgain),
           findsOneWidget,

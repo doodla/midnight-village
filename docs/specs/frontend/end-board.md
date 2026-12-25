@@ -46,8 +46,8 @@ once, home over the hill (`TableChanges.playAgain`); a guest's marks them as wan
 - Vote tags hang **under the hanged cards only; when nobody is hanged, under every card**. A vote for no one hangs
   under the No one card. Tags whose names are short share a line (`TagPack`), at every table size; a long one has
   its own. Red twine is the Werewolves' alone; the Hunter's pick is bone twine with a slip.
-- A guest sees who starts the next game (14, on a paper slip beside Play again) only while the host is at the table,
-  and not while What happened says the host started a new game.
+- A guest's Play again answers a slip beside it (14): `EndCopy.areYouIn`; once pressed, or where a
+  long name leaves no room to ask, who starts the next game. Only while the host is at the table, and not while What happened says the host started a new game.
 - **The mark:** a guest's Play again sets or clears their mark, shown on the tap; on every phone their card wears a
   green stamp, `EndCopy.againTag`. A stamp, not a paper tag: the owner read a tag as a vote. It sits
   under the name, never on the name, the role's strip, the dealt card, the seal or the ribbon. The marker's own card
@@ -76,8 +76,10 @@ Computed once from the results: night faces, hidden tags and the reveal never mo
 6. **Tilt** is seeded from `player_id`, so a card tilts the same on every phone.
 7. **Ties.** Every hanged card sits in the dead row(s), each with its own strand of tags.
 8. **Nobody hanged.** No dead row and no ribbon; every card carries its tags; the gallows hangs empty.
-9. **When it does not fit, the board scrolls.** Rows never shrink; no scroll bar and no hint words. Six or fewer
-   close up in steps (`EndFit`; the last stands a row beside the lantern, not under it) to fit a 360 x 780 phone where
+9. **When it does not fit, the board scrolls.** Rows never shrink; no scroll bar and no hint words. From seven players
+   the rows close up at once (`EndFit.many`; a hanged card alone stays over its votes), the first row down to the next,
+   so the row above peeks in under the roof, and votes that would run on with no tag cut come before a name. Six or
+   fewer close up in steps (`EndFit`; the last stands a row beside the lantern, not under it) to fit a 360 x 780 phone where
    the hard rule lets them (the owner's wish), and air between rows gives way before a vote is cut; the line (3a) makes
    a few of them scroll a little. Where every player's name can stand in view with the hanged's cards and the top of
    their votes, it opens so, on the most votes, the highest of equals: no vote, Werewolf or own card hides a name, and

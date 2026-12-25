@@ -221,7 +221,7 @@ void main() {
       await _pump(tester, recordedResults('results'), viewer: 1, host: false);
       expect(find.text('Leave'), findsOneWidget);
       expect(
-        find.widgetWithText(PaperSlip, 'Ana starts the next game.'),
+        find.widgetWithText(PaperSlip, 'Are you in?\nAna starts.'),
         findsOneWidget,
       );
       expect(_markedTag(), findsNothing);
@@ -273,7 +273,10 @@ void main() {
           scale: scale,
         );
         expect(truncatedText(tester), isEmpty, reason: 'x$scale');
-        expect(find.text('Ana starts the next game.'), findsOneWidget);
+        expect(
+          find.bySemanticsLabel('Ana starts the next game.'),
+          findsOneWidget,
+        );
       }
     });
 

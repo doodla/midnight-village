@@ -15,7 +15,9 @@ import 'end_board_metrics.dart';
 /// each one's first vote tag, it opens so, on the most votes, then with an edge
 /// of a card at each end that hides one and a tag cut where a strand of votes
 /// runs past an end (then on the most cards, then clear air at the edges), the
-/// highest of equals: no wish below hides a name. Else, within the eave's cut,
+/// highest of equals: no wish below hides a name, but at more than
+/// [EndMetrics.fitsUpTo] where votes would run past the foot with no tag cut to
+/// say so and another opening tells more of them. Else, within the eave's cut,
 /// the most it can show whole above the foot's lip: the hanged with what hangs
 /// on them, the living Werewolves and the viewer's own card; else without the
 /// viewer's; else with fewer of the Werewolves (the nearest the hanged stay),
@@ -284,51 +286,59 @@ double openingOf(
     cardsWhole,
     (s) => musts.every((r) => shows(s, r, EndMetrics.clear)) ? 1 : 0,
   ]);
-  if (every != null) return every;
+  // A larger table's votes are many: none run on with no tag cut to say so.
+  final many = friends.length > EndMetrics.fitsUpTo;
+  if (every != null && (!many || unsaid(every) == 0)) return every;
 
-  // What to show, most first; [uncut]: even with no card cut at the eave. The
-  // vote's dead with every vote come before the Hunter's pick with votes cut,
-  // but for the eave's cut.
-  final ranges = [
-    for (var n = wolves.length; n >= 0; n--) ...[
-      (
-        range([...hanged.map((c) => c.reach), ...wolves.take(n), ...you]),
-        uncut: false,
-      ),
-      if (n > 0)
+  double shown() {
+    // What to show, most first; [uncut]: even with no card cut at the eave. The
+    // vote's dead with every vote come before the Hunter's pick with votes cut,
+    // but for the eave's cut.
+    final ranges = [
+      for (var n = wolves.length; n >= 0; n--) ...[
         (
-          range([...hanged.map((c) => c.reach), ...wolves.take(n)]),
-          uncut: true,
+          range([...hanged.map((c) => c.reach), ...wolves.take(n), ...you]),
+          uncut: false,
         ),
-    ],
-    (reach, uncut: true),
-    (allTops, uncut: false),
-    (range(voted.map((c) => c.reach)), uncut: true),
-    (allTops, uncut: true),
-    (all, uncut: false),
-    (range([...voted.map((c) => c.leaned), ...tagTops]), uncut: true),
-    (all, uncut: true),
-    (range(voted.map((c) => c.leaned)), uncut: true),
-  ];
-  for (final ((:lo, :hi), :uncut) in ranges) {
-    final from = math.max(0.0, lo), to = math.min(hi, most);
-    if (from > to + 1e-9) continue;
-    // In view at the top: nothing above.
-    if (from <= 0) {
-      if (wholeNames(0, math.min(unhidden, to)) case final s?) {
-        return settled(s);
+        if (n > 0)
+          (
+            range([...hanged.map((c) => c.reach), ...wolves.take(n)]),
+            uncut: true,
+          ),
+      ],
+      (reach, uncut: true),
+      (allTops, uncut: false),
+      (range(voted.map((c) => c.reach)), uncut: true),
+      (allTops, uncut: true),
+      (all, uncut: false),
+      (range([...voted.map((c) => c.leaned), ...tagTops]), uncut: true),
+      (all, uncut: true),
+      (range(voted.map((c) => c.leaned)), uncut: true),
+    ];
+    for (final ((:lo, :hi), :uncut) in ranges) {
+      final from = math.max(0.0, lo), to = math.min(hi, most);
+      if (from > to + 1e-9) continue;
+      // In view at the top: nothing above.
+      if (from <= 0) {
+        if (wholeNames(0, math.min(unhidden, to)) case final s?) {
+          return settled(s);
+        }
       }
+      if (cutFrom(from, to) case final s?) return settled(s);
+      if (uncut) if (wholeNames(from, to) case final s?) return settled(s);
     }
-    if (cutFrom(from, to) case final s?) return settled(s);
-    if (uncut) if (wholeNames(from, to) case final s?) return settled(s);
+    // Nothing shows them whole with a card cut above: the vote's first dead as
+    // high as a cut lets them stand (or the top).
+    final first = voted.isEmpty ? hanged.first : voted.first;
+    final to = math.min(first.leaned.top - EndMetrics.clear, most);
+    return settled(
+      cutFrom(0, to, last: true) ?? wholeNames(0, to, last: true) ?? 0,
+    );
   }
-  // Nothing shows them whole with a card cut above: the vote's first dead as
-  // high as a cut lets them stand (or the top).
-  final first = voted.isEmpty ? hanged.first : voted.first;
-  final to = math.min(first.leaned.top - EndMetrics.clear, most);
-  return settled(
-    cutFrom(0, to, last: true) ?? wholeNames(0, to, last: true) ?? 0,
-  );
+
+  // Every name after all, where no opening tells more of the votes.
+  final open = shown();
+  return every == null || told(open) > told(every) ? open : every;
 }
 
 /// What a board shows as it opens, for each player looking at it in turn.

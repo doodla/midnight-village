@@ -75,6 +75,12 @@ abstract final class EndCopy {
   static const backToResultTwoLines = Words._('The\nresult');
   static const playAgain = Words._('Play again');
   static const leave = CommonCopy.leave;
+
+  /// A guest's slip beside their "Play again": what the button answers, and
+  /// that a press starts nothing; once they have pressed it, who does.
+  /// Short where the words do not fit beside the button.
+  static const areYouIn = Template('Are you in?\n{host} starts the game.');
+  static const areYouInShort = Template('Are you in?\n{host} starts.');
   static const hostDealsNext = Template('{host} starts the next game.');
 
   /// The slip the Hunter's pick hangs on.

@@ -702,6 +702,8 @@ final screens = <String, Screen>{
           text(EndCopy.againTag),
           text(EndCopy.leftTag),
           button(EndCopy.whatHappened),
+          text(EndCopy.areYouIn),
+          text(EndCopy.areYouInShort),
           text(EndCopy.hostDealsNext),
           button(EndCopy.leave),
           button(EndCopy.playAgain),
