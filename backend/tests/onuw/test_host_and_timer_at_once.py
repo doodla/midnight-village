@@ -15,7 +15,7 @@ from collections.abc import Callable
 from typing import Any
 from unittest.mock import patch
 
-from django.db import connection
+from django.db import connection, transaction
 from django.urls import reverse
 
 import pytest
@@ -101,9 +101,9 @@ def at_once(
     first: Callable[[], None], second: Callable[[], None], look: Callable[[], Any]
 ) -> Any:
     """``first`` gets the game's row and moves on only when ``second`` waits for it or
-    has got it too. One that waited gets it when ``first`` has let it go, and moves on
-    only when ``first`` has ended. Returns what ``look`` saw then, or None if
-    ``second`` did not wait."""
+    has got it too. One that waited gets it at ``first``'s commit, before ``first`` does
+    anything more, and moves on only when ``first`` has ended. Returns what ``look`` saw
+    then, or None if ``second`` did not wait."""
     let_go = threading.Event()
     seen: list[Any] = []
     too_soon: list[bool] = []
@@ -111,6 +111,7 @@ def at_once(
     def hold() -> None:
         one.read_or_ended.set()
         let_go.wait()
+        transaction.on_commit(lambda: two.read_or_ended.wait(PATIENCE))
 
     def follow() -> None:
         waited = let_go.is_set()
@@ -158,7 +159,6 @@ def played_to(make_night: Any, stage: str) -> Night:
 
 
 def rows(night: Night) -> list[dict[str, Any]]:
-    """The table, its game and its players as they are stored now."""
     game, lobby = night.game.id, night.game.lobby_id
     return [
         *Lobby.objects.filter(id=lobby).values(),

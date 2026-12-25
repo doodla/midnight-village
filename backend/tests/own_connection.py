@@ -17,7 +17,6 @@ PATIENCE = 20
 
 
 def postgres(question: str, *about: int | None) -> Any:
-    """Postgres's one answer to ``question``."""
     with connection.cursor() as cursor:
         cursor.execute(question, about)
         [[answer]] = cursor.fetchall()
@@ -44,8 +43,10 @@ class OwnConnection(threading.Thread):
 
     def end(self) -> bool:
         """Wait for it. False if it hung and its connection had to be closed for it."""
+        if self.hung:
+            return False
         self.join(PATIENCE)
-        if self.is_alive() and not self.hung:
+        if self.is_alive():
             self.hung = True
             postgres("SELECT pg_terminate_backend(%s)", self.backend)
             self.join(PATIENCE)
