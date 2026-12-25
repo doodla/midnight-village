@@ -17,6 +17,7 @@ job (tool/jobs.py, `just heavy --start`) are runs of this.
 import json
 import os
 import re
+import select
 import signal
 import subprocess
 import sys
@@ -27,6 +28,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import foreground
 import heavy
+from job_log import Reader, first_failure, heard
 
 PASSED, FAILED, RUNNING, WAITING, SKIPPED = (
     "passed",
@@ -37,22 +39,10 @@ PASSED, FAILED, RUNNING, WAITING, SKIPPED = (
 )
 MARK = "JOB_RUN"
 POLL = 1.0
-STARTING = 10
+STARTING = 60
+READY_FD = "JOB_RUN_READY_FD"  # the pipe a new run closes once it holds its lock
 NAMING = 5
 HEARTBEAT = 30
-NAMED = re.compile(r"^(FAIL|ERROR):|^FAILED\b|\bFAILED \S|^\[E\]|✗")
-FILE_LINE = re.compile(r"^[\w./-]+\.\w+:\d+")
-FAILING = re.compile(r"FAILED|FAIL\b|Error|error:|Traceback|failed")
-NOT_FAILING = re.compile(r"\b0 (errors?|failed|failures)\b|^heavy: |Warning\b")
-# A line that says, while the step still runs, that something in it failed: a test named
-# as failing (pytest, unittest, flutter's `[E]`), a model run that ended otherwise than
-# recorded, a block of `just gate-full` that failed.
-FAILING_NOW = re.compile(NAMED.pattern + r"|\[E\]\s*$|\bUNEXPECTED\b|^FAIL\s+\w")
-# A line that says a piece of a step ended: piece-check's and the models' `== ...`, the
-# `ok   <block>` and `FAIL <block>` of `just gate-full`.
-PIECE = re.compile(r"^== |^(ok|FAIL)\s+\w")
-PIECES = 30
-ANSI = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
 
 
 def load(path: Path) -> dict | None:
@@ -90,61 +80,10 @@ def save(state: dict | list, path: Path) -> None:
     whole(path, json.dumps(state, indent=1))
 
 
-def first_failure(text: str) -> str:
-    """The line most likely to say what failed: a test named as failing, else a
-    file:line, else a failing word, else the last line."""
-    lines = [line.strip() for line in text.splitlines() if line.strip()]
-    lines = [line for line in lines if not NOT_FAILING.search(line)]
-    for pattern in (NAMED, FILE_LINE, FAILING):
-        found = next((line for line in lines if pattern.search(line)), None)
-        if found:
-            return found[:200]
-    return lines[-1][:200] if lines else "(it printed nothing)"
-
-
-def clean(line: str) -> str:
-    return ANSI.sub("", line).strip()
-
-
 def log_of(home: Path, number: int, step: dict) -> Path:
     words = step["what"].split()
     tail = re.sub(r"[^\w.-]", "_", f"{words[0]}-{words[-1]}")[:60]
     return home / "logs" / f"{number}-{tail}.log"
-
-
-class Reader:
-    """Reads a log as it grows: the lines added since the last read (a line still being
-    written waits for its end; a progress line rewritten with \\r counts as its last)."""
-
-    def __init__(self, log: Path):
-        self.log, self.at, self.rest = log, 0, ""
-
-    def lines(self) -> list[str]:
-        try:
-            with self.log.open("rb") as text:
-                text.seek(self.at)
-                new = text.read()
-        except OSError:
-            return []
-        self.at += len(new)
-        whole = (self.rest + new.decode(errors="replace")).split("\n")
-        self.rest = whole.pop()
-        return [clean(line.split("\r")[-1]) for line in whole if line.strip()]
-
-
-def heard(step: dict, lines: list[str]) -> bool:
-    """Takes in what a running step printed: its first failing line, the pieces that
-    ended and its last line. True when the step's first failure was heard just now."""
-    new = False
-    for line in lines:
-        if not line:
-            continue
-        step["last"] = line[:200]
-        if PIECE.search(line):
-            step["pieces"] = [*step.get("pieces", []), line[:200]][-PIECES:]
-        if "failing" not in step and FAILING_NOW.search(line):
-            step["failing"], new = line[:200], True
-    return new
 
 
 def run_step(
@@ -249,25 +188,41 @@ def let_go(fd: int) -> None:
 
 def start(entry: Path, path: Path, lock: Path, log: Path) -> None:
     """Starts `entry --run <state>` (a run of this file's shape): a process that leaves at
-    once, after starting the run in a session of its own, so nobody's child is left."""
+    once, after starting the run in a session of its own, so nobody's child is left.
+    Returns when the run holds its lock, or is gone: either closes its end of a pipe."""
     log.parent.mkdir(parents=True, exist_ok=True)
-    with log.open("a") as out:
+    ready, theirs = os.pipe()
+    with log.open("a") as out, open(ready, "rb"), open(theirs, "wb") as end:
         subprocess.run(
             [sys.executable, str(entry), "--run", str(path)],
             stdin=subprocess.DEVNULL,
             stdout=out,
             stderr=subprocess.STDOUT,
             start_new_session=True,
-            close_fds=True,
+            pass_fds=(theirs,),
+            env={**os.environ, READY_FD: str(theirs)},
             check=True,
         )
-    deadline = time.monotonic() + STARTING
-    while time.monotonic() < deadline and not holder(lock):
-        time.sleep(0.05)
+        end.close()
+        select.select([ready], [], [], STARTING)
 
 
-def stop(info: dict, lock: Path, grace: float = 10.0) -> None:
-    """Stops a run and waits for it to let go of its lock."""
+def ready() -> None:
+    """Tells `start` that this run holds its lock, can be stopped and has its warden."""
+    fd = os.environ.pop(READY_FD, "")
+    if fd:
+        os.close(int(fd))
+
+
+def why_of(lock: Path) -> Path:
+    return lock.with_name(lock.name + ".why")
+
+
+def stop(info: dict, lock: Path, grace: float = 10.0, why: str = "") -> None:
+    """Stops a run and waits for it to let go of its lock. The run itself writes down
+    `why`, so the reason is kept however long it takes to end."""
+    if why:
+        whole(why_of(lock), why)
     try:
         pid = int(info.get("pid") or 0)
     except TypeError, ValueError:
@@ -386,6 +341,9 @@ def run_steps(
     if not heavy.try_lock(fd):
         print("run: another run holds this lock; this one ends.")
         return 0
+    # The run before this one may have ended since `state` was read: its steps count.
+    state.update(load(path) or {})
+    why_of(lock).unlink(missing_ok=True)
     mark = f"{os.getpid()}-{time.time_ns()}"
     heavy.write_info(
         fd,
@@ -394,7 +352,10 @@ def run_steps(
     stopped = {"why": ""}
 
     def on_signal(number, _frame):
-        stopped["why"] = f"stopped by signal {number}"
+        try:
+            stopped["why"] = why_of(lock).read_text()
+        except OSError:
+            stopped["why"] = f"stopped by signal {number}"
         raise KeyboardInterrupt
 
     for number in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT):
@@ -407,6 +368,7 @@ def run_steps(
     }
     save(state, path)
     watch(entry, path)
+    ready()
     steps = state["steps"]
     begun: set[int] = set()
 

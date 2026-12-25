@@ -22,13 +22,18 @@ NAME_TAG = "frontend/lib/design_system/primitives/name_tag.dart"
 HELD_FIELD = (
     "  /// The note is held (or shown to a screen reader).\n  var _held = false;\n"
 )
-NOTE_GAP = "                        SizedBox(height: _underNote(low)),\n"
+NOTE_GAP = "                        SizedBox(height: _underNote(low, slim: slim)),\n"
 
 
 NOTE = "frontend/lib/design_system/primitives/sealed_note.dart"
 NOTE_AT = (
     "                        Center(\n"
-    "                          child: _note(me, pressed: _held, low: low),\n"
+    "                          child: _note(\n"
+    "                            me,\n"
+    "                            pressed: _held,\n"
+    "                            low: low,\n"
+    "                            slim: slim,\n"
+    "                          ),\n"
     "                        ),\n"
 )
 
@@ -71,8 +76,8 @@ ROLES: tuple[Break, ...] = (
         "the sealed note sits 6 px higher for a player whose night told them something",
         NOTE_GAP,
         NOTE_GAP.replace(
-            "_underNote(low)",
-            "_underNote(low) + (me.hasUnseenResults ? 6 : 0)",
+            "_underNote(low, slim: slim)",
+            "_underNote(low, slim: slim) + (me.hasUnseenResults ? 6 : 0)",
         ),
     ),
     _talk_leak(
@@ -101,8 +106,8 @@ ROLES: tuple[Break, ...] = (
         "            stir: _stirs,\n            woke: me.hasUnseenResults,\n",
         Edit(
             NOTE,
-            "    this.low = false,\n  });",
-            "    this.low = false,\n    this.woke = false,\n  });\n  final bool woke;",
+            "    this.slim = false,\n  });",
+            "    this.slim = false,\n    this.woke = false,\n  });\n  final bool woke;",
         ),
         Edit(
             NOTE,
@@ -123,7 +128,7 @@ ROLES: tuple[Break, ...] = (
         "                        offset: Offset(0, t > 0.8 ? 2 : 0),\n"
         "                        child: note,\n"
         "                      ),\n"
-        "                      child: _note(me, pressed: _held, low: low),\n"
+        "                      child: _note(me, pressed: _held, low: low, slim: slim),\n"
         "                    ),\n"
         "                  ),\n",
     ),
@@ -142,7 +147,7 @@ ROLES: tuple[Break, ...] = (
         "                  Center(\n"
         "                    child: Semantics(\n"
         "                      selected: me.hasUnseenResults,\n"
-        "                      child: _note(me, pressed: _held, low: low),\n"
+        "                      child: _note(me, pressed: _held, low: low, slim: slim),\n"
         "                    ),\n"
         "                  ),\n",
     ),

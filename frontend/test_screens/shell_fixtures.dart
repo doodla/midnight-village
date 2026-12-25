@@ -987,3 +987,12 @@ Future<void> pumpYourCardWaiting(WidgetTester tester) =>
 /// 04's wait while the game cannot be read: the lantern out, "Try again".
 Future<void> pumpYourCardWaitFailing(WidgetTester tester) =>
     _pumpFrame(tester, const CardWait(failing: true, onRetry: _noRetry));
+
+/// The wait of a game with no frame of its own to wait in.
+Future<void> pumpGameWaiting(WidgetTester tester) =>
+    _pumpFrame(tester, const GameWait(failing: false, onRetry: _noRetry));
+
+/// The same while the game cannot be read (a night whose deal this phone
+/// missed): the lantern out, "Try again".
+Future<void> pumpGameWaitFailing(WidgetTester tester) =>
+    _pumpFrame(tester, const GameWait(failing: true, onRetry: _noRetry));
