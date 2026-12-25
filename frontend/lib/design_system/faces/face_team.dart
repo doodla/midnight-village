@@ -28,14 +28,14 @@ class FaceTeam {
   final List<String> names;
   final bool withYou;
 
-  /// What the card says first under "Tonight", or once the night is [past],
-  /// when there are none.
-  String? alone({bool past = false}) => names.isNotEmpty
+  /// What the card says first under "Tonight" (or "Last night") when there are
+  /// none.
+  String? get alone => names.isNotEmpty
       ? null
       : !withYou
       ? SawCopy.noWerewolves
       : role == RoleId.mason
-      ? (past ? NightStoryCopy.wasOnlyMason : NightStoryCopy.onlyMason)
+      ? NightStoryCopy.onlyMason
       : NightStoryCopy.onlyWerewolf;
 
   /// The words there once the picture names the others.
@@ -57,7 +57,7 @@ class FaceTeam {
     List<String>? saw,
   }) {
     final past = text.past;
-    if (alone(past: past) case final nobody?) {
+    if (alone case final nobody?) {
       return RoleSteps(
         past
             ? text.tonight([
@@ -94,7 +94,7 @@ class FaceTeam {
   /// What a screen reader says of it: "Werewolves: You, Ida.", or that
   /// there is nobody ([alone]).
   String get spoken =>
-      alone() ??
+      alone ??
       SpokenCopy.team.fill({
         'team': label,
         'names': nameList([if (withYou) NightCopy.you, ...names]),

@@ -573,10 +573,10 @@ class _Piece {
         const [],
         const [],
         StoryLine._(NightStoryCopy.both, {
-          'first': StoryLine._(NightStoryCopy.wasOnlyMason),
+          'first': StoryLine._(NightStoryCopy.onlyMason),
           'then': StoryLine._(RoleCopy.otherMasonCenter),
         }),
-        brief: StoryLine._(NightStoryCopy.wasOnlyMason),
+        brief: StoryLine._(NightStoryCopy.onlyMason),
       ),
       MasonsResult(:final names) => switch (team(names, RoleId.mason)) {
         (final rows, final links) => _Piece(

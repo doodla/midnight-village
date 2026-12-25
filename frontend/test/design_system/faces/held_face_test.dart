@@ -453,7 +453,7 @@ void main() {
             'Tonight. Werewolves: You, Ida. The other Werewolf.',
         'me_choose_prompt_mason': 'Tonight. Masons: You, Fin. The other Mason.',
         'me_choose_prompt_mason, nobody':
-            'Tonight. You are the only Mason. The other card',
+            'Tonight. No other player started as a Mason. The other card',
         'me_choose_prompt_minion':
             "Tonight. Werewolves: Cleo, Ida. They don't see you.",
         'me_choose_prompt_minion, nobody':

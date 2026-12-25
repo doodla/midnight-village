@@ -41,9 +41,8 @@ abstract final class NightStoryCopy {
   static const minionOne = Template('{names} was the Werewolf.');
   static const masons = Template('You and {names} were the Masons.');
 
-  /// A Mason alone: on the card at night, and once the night is over.
-  static const onlyMason = Words._('You are the only Mason.');
-  static const wasOnlyMason = Words._('You were the only Mason.');
+  /// A Mason alone, by night and after it: "started as" as [onlyWerewolf].
+  static const onlyMason = Words._('No other player started as a Mason.');
 
   /// Two whole sentences as one line.
   static const both = Template('{first} {then}');

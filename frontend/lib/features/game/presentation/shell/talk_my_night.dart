@@ -87,11 +87,13 @@ mixin _MyNight on ConsumerState<TalkView> {
   }
 
   void _fingerMove(PointerMoveEvent event) {
-    if (event.pointer == _finger) _slide.follow(event.position.dy - _from);
+    if (!mounted || event.pointer != _finger) return;
+    _slide.follow(event.position.dy - _from);
   }
 
   void _fingerUp(PointerEvent event) {
-    if (event.pointer != _finger) return;
+    // The vote can come while the finger is still down.
+    if (!mounted || event.pointer != _finger) return;
     _finger = null;
     if (!_tapped) return;
     _slide.slid || event is PointerCancelEvent ? _readOn() : _cover();

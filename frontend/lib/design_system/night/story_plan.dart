@@ -161,7 +161,7 @@ class StoryPlan {
   /// 1 and the slip's to the reading floor; then without
   /// [NightStory.unplayed]; then without the line that the
   /// card cannot have moved (that it may have is never left out); and only
-  /// then do the slip's last lines slide.
+  /// then do the slip's last lines slide, that line with them.
   static StoryPlan of(BuildContext context, NightStory story, Size room) {
     layouts++;
     final phone = MediaQuery.textScalerOf(context);
@@ -264,7 +264,7 @@ class StoryPlan {
       squeeze: squeeze,
       said: story.brief,
       unplayed: false,
-      since: moved,
+      since: true,
       fits: false,
     );
   }

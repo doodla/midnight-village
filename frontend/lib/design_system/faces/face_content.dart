@@ -329,7 +329,7 @@ final class MasonsResult extends NightResult {
   @override
   List<String> get lines => [
     names.isEmpty
-        ? NightStoryCopy.wasOnlyMason
+        ? NightStoryCopy.onlyMason
         : SawCopy.masons.fill({'names': nameList(names)}),
   ];
 

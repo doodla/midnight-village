@@ -5,6 +5,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:midnight_village/design_system/night/night_story.dart';
+import 'package:midnight_village/design_system/night/night_story_view.dart';
+import 'package:midnight_village/design_system/night/story_slip.dart';
 import 'package:midnight_village/design_system/primitives/sealed_note.dart';
 import 'package:midnight_village/design_system/teach/learned_store.dart';
 import 'package:midnight_village/features/game/domain/game_me.dart';
@@ -156,6 +159,50 @@ void main() {
     await pressLikeAFinger(tester, _note);
     await tester.pump();
     expect(_panel, findsNothing, reason: 'a touch beside it covers it');
+  });
+
+  testWidgets('the vote comes while a finger slides it: the lift is nothing', (
+    tester,
+  ) async {
+    await _talk(
+      tester,
+      worstNights['z-minion-three-long']!(),
+      const Size(360, 560),
+      2,
+    );
+    await _tap(tester);
+    final finger = await tester.startGesture(tester.getCenter(_panel));
+    await finger.moveBy(const Offset(0, -40));
+    await tester.pump(fingerFrame);
+    await tester.pumpWidget(const SizedBox());
+    await finger.moveBy(const Offset(0, -40));
+    await finger.up();
+    await tester.pump(const Duration(minutes: 1));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a night that slides anyway keeps the line that nobody could '
+      'swap the card', (tester) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final story = NightStory.of(GameMe.fromJson(allNights['minion']!()).report);
+    expect(story.wins.mayHaveMoved, isFalse);
+    await pumpSkinned(
+      tester,
+      Center(
+        child: SizedBox(
+          width: 230,
+          height: 180,
+          child: NightStoryView(story: story),
+        ),
+      ),
+    );
+    final slip = tester.widget<StorySlip>(find.byType(StorySlip));
+    expect(slip.whole, isFalse);
+    expect(
+      find.textContaining(story.wins.since, findRichText: true),
+      findsOneWidget,
+    );
   });
 
   testWidgets('a touch the phone takes away leaves it open', (tester) async {

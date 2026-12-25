@@ -382,7 +382,7 @@ List<String> _learned(ReferenceGame g, int seat) {
         ],
         ('masons', []) => [
           NightStoryCopy.both.fill({
-            'first': NightStoryCopy.wasOnlyMason,
+            'first': NightStoryCopy.onlyMason,
             'then': RoleCopy.otherMasonCenter,
           }),
         ],

@@ -358,7 +358,7 @@ void main() {
         final record = _record(night);
         final text = story.line.text;
         final two =
-            record.foundChanged || text.startsWith(NightStoryCopy.wasOnlyMason);
+            record.foundChanged || text.startsWith(NightStoryCopy.onlyMason);
         expect(
           RegExp(r'[.!?](\s|$)').allMatches(text),
           hasLength(two ? 2 : 1),

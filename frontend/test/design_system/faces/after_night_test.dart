@@ -208,7 +208,7 @@ void main() {
       'minion-none': ['No player started as a Werewolf.'],
       'doppelganger-minion-none': ['No player started as a Werewolf.'],
       'mason-alone': [
-        'You were the only Mason.',
+        'No other player started as a Mason.',
         'The other Mason card was in the center.',
       ],
       'werewolf-lone': [

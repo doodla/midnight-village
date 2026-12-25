@@ -52,7 +52,7 @@ final _saw = <String, List<Object>>{
   'Minion': [SawCopy.werewolves],
   'Minion, none': [SawCopy.noWerewolves],
   'Masons': [SawCopy.masons],
-  'Mason alone': [NightStoryCopy.wasOnlyMason],
+  'Mason alone': [NightStoryCopy.onlyMason],
   'Slept': [NightCopy.slept],
   'Chose, nothing happened': [SawCopy.didNothing],
 };
@@ -230,10 +230,7 @@ final _you = <String, (NightPrompt, List<Object>)>{
       ),
   for (final (key, lines) in const [
     ('the Minion', [RoleCopy.minionWasUnseen]),
-    (
-      'alone, the Mason',
-      [NightStoryCopy.wasOnlyMason, RoleCopy.otherMasonCenter],
-    ),
+    ('alone, the Mason', [NightStoryCopy.onlyMason, RoleCopy.otherMasonCenter]),
     ('alone, the Werewolf', [NightStoryCopy.onlyWerewolf, SawCopy.centerLook]),
     ('the Insomniac', [NightStoryCopy.stayed]),
     (
@@ -371,7 +368,7 @@ final _myNight = <String, List<Object>>{
     NightStoryCopy.stayed,
     NightStoryCopy.onlyWerewolf,
     NightStoryCopy.minionOne,
-    NightStoryCopy.wasOnlyMason,
+    NightStoryCopy.onlyMason,
     NightStoryCopy.startBecame,
     NightStoryCopy.startCopied,
     NightStoryCopy.startBrief,
@@ -406,7 +403,7 @@ final _myNight = <String, List<Object>>{
     ],
   // Two sentences as one line.
   for (final (key, first, then) in <(String, Object, Object)>[
-    ('lone Mason', NightStoryCopy.wasOnlyMason, RoleCopy.otherMasonCenter),
+    ('lone Mason', NightStoryCopy.onlyMason, RoleCopy.otherMasonCenter),
     ('copied, then changed', NightCopy.copied, NightStoryCopy.changed),
   ])
     'both, $key': [
