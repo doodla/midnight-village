@@ -66,13 +66,13 @@ IDLE_TESTS = re.compile(
 
 
 def idle(name: str) -> bool:
-    """A tool the checks and the release never run, or a known test of one. Not one named
-    like a module of Python: every script beside it would import it instead."""
-    return bool(IDLE_TESTS.match(name)) or (
-        bool(SCRIPT.match(name))
-        and name not in ALONE | HOOKED
-        and re.split(r"[/.]", name)[1] not in sys.stdlib_module_names
-    )
+    """A tool the checks and the release never run, or a known test of one. Not one
+    named like a held script or a module of Python: Python would load tool/heavy/ in place
+    of tool/heavy.py, and tool/json.py in place of its own."""
+    if not SCRIPT.match(name):
+        return bool(IDLE_TESTS.match(name))
+    held = {re.split(r"[/.]", script)[1] for script in ALONE | HOOKED}
+    return re.split(r"[/.]", name)[1] not in held | sys.stdlib_module_names
 
 
 def protects(name: str) -> bool:

@@ -68,12 +68,15 @@ class TheRealTree(unittest.TestCase):
         """The list is all that keeps such a file out of a group with players' changes."""
         found = checks_reach.reached(REPO)
         with mock.patch.object(checks_reach, "reached", return_value=found):
-            for name in protected.ALONE & set(found):
+            for stem in {name.rsplit(".", 1)[0] for name in protected.ALONE}:
+                twins = [n for n in protected.ALONE if n.rsplit(".", 1)[0] == stem]
                 with (
-                    self.subTest(name),
-                    mock.patch.object(protected, "ALONE", protected.ALONE - {name}),
+                    self.subTest(stem),  # x.py and x.sh hold each other
+                    mock.patch.object(protected, "ALONE", protected.ALONE - set(twins)),
                 ):
-                    self.assertEqual(lets_through(REPO), [name])
+                    self.assertEqual(
+                        sorted(lets_through(REPO)), sorted(set(twins) & set(found))
+                    )
 
     def test_what_may_ride_with_players_changes(self):
         """One answer in both places: the group (train) and the short way live (live_proof)."""
@@ -98,6 +101,8 @@ class TheRealTree(unittest.TestCase):
             ("backend/conftest.py", False),
             ("tool/selectors.py", False),  # in place of Python's own
             ("tool/json/look.py", False),
+            ("tool/live_proof/__init__.py", False),  # in place of tool/live_proof.py
+            ("tool/heavy.sh", False),
             ("backend/uv.lock", False),
             ("backend/pyproject.toml", False),
             (".github/workflows/backend-tests.yml", False),
@@ -125,6 +130,11 @@ class TheRealTree(unittest.TestCase):
             used = re.findall(r"(?m)^\s*(?:from|import) (\w+)", text)
             used += re.findall(r"load\(\"(\w+)", text)
             named |= {f"tool/{module}.py" for module in used}
+            for name in held:  # a path written in pieces: ROOT / "tool" / "heavy.py"
+                if re.search(rf"[\"'/]{re.escape(name.removeprefix('tool/'))}\b", text):
+                    named.add(name)
+            if file.name == "test_speed_verdict.py":
+                named.discard("tool/heavy.py")  # starts it; test_heavy.py judges it
             with self.subTest(file.name):
                 self.assertEqual(
                     sorted(n for n in named if n in held or n.startswith(".")), []
