@@ -11,7 +11,7 @@ A notice board in the village square at dawn, lit by one lantern. A banner says 
 every player's card is pinned on it, the winners bigger and in the light. The owner: small scraps,
 with air between the scraps, the center cards and the plaque. Its foot: your own card's line (3a), then "Leave" and
 "Play again" on every phone, no "Edit deck" (that is the table's, 02). The host's Play again takes the table back at
-once; a guest's marks them as wanting another game.
+once, home over the hill (`TableChanges.playAgain`); a guest's marks them as wanting another game.
 
 ## 1. Rules that hold everywhere
 
