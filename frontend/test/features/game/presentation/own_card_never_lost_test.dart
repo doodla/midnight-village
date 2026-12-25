@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/faces/held_face.dart';
+import 'package:midnight_village/design_system/night/night_card.dart';
 import 'package:midnight_village/design_system/night/own_night_card.dart';
 import 'package:midnight_village/design_system/primitives/deck_pile.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
@@ -127,7 +128,16 @@ void main() {
             await tester.pump(_ms * 5);
           }
           await tester.pump(_ms * 20);
-          expect(tester.getRect(_face), before, reason: 'it does not move');
+          final after = tester.getRect(_face);
+          expect(
+            (after.topLeft, after.width),
+            (before.topLeft, before.width),
+            reason: 'it does not move',
+          );
+          // Only its foot draws in, and only as far as the button needs.
+          final ready = tester.getRect(find.byType(PrimaryButton).last);
+          expect(after.bottom, lessThanOrEqualTo(before.bottom));
+          if (still) expect(after.bottom, lessThanOrEqualTo(ready.top));
           expect(
             find.descendant(of: _face, matching: find.text(partner)),
             findsOneWidget,
@@ -138,6 +148,45 @@ void main() {
         });
       }
     }
+  }
+
+  for (final still in [false, true]) {
+    testWidgets('a finger that lands on the card on the talk keeps it, its '
+        'foot drawn in (reduce motion: $still)', (tester) async {
+      final s = await _at(tester, 'me_choose_prompt_minion', still: still);
+      await pressLikeAFinger(tester, _look);
+      await tester.pump();
+      await tester.pump();
+      final before = tester.getRect(_face);
+      final talk = recordedMe('me_discussion_choose_minion');
+      s.answerMe(talk);
+      s.ws.addServerEvent(GameEvents.ownView(talk));
+      s.ws.addServerEvent(GameEvents.phaseChange(phase: 'discussion'));
+      for (
+        var i = 0;
+        i < 500 && tester.getRect(_face.last).bottom == before.bottom;
+        i++
+      ) {
+        await tester.pump(_ms * 10);
+      }
+      await tester.pump(NightCardOver.firstMoment);
+      final finger = await tester.startGesture(before.center);
+      for (var i = 0; i < 300; i++) {
+        await tester.pump(_ms * 50);
+        expect(_face, findsOneWidget);
+      }
+      final after = tester.getRect(_face);
+      expect(
+        (after.topLeft, after.width),
+        (before.topLeft, before.width),
+        reason: 'it does not move',
+      );
+      final ready = tester.getRect(find.byType(PrimaryButton).last);
+      expect(after.bottom, lessThan(before.bottom));
+      expect(after.bottom, lessThanOrEqualTo(ready.top));
+      await finger.up();
+      await s.close(tester);
+    });
   }
 
   testWidgets('a hold is a hold: let go of after a while, it covers', (
