@@ -92,6 +92,14 @@ abstract final class NightCopy {
   static const loneWerewolfTitle = Words._('See 1 center card');
   static const doppelgangerTitle = Words._("Copy a player's role");
 
+  /// The board's title once its clock stands at 0 in the night's second turn
+  /// while this phone still owes a choice: [momentLeft], then what is
+  /// missing ([momentNone], [momentMore]; a whole pick misses nothing). One
+  /// line for every role.
+  static const momentLeft = Words._('A moment left.');
+  static const momentNone = Words._('Choose a card.');
+  static const momentMore = Words._('Choose 1 more.');
+
   /// The tag over the role a Doppelganger copied, on the card it is now.
   static const youAreNow = Words._('You are now');
 

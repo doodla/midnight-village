@@ -17,6 +17,7 @@ final _pages03 = <ScreenEntry>[
     '-seats-8': pumpDeckSeats,
     '-alone': pumpDeckAlone,
     '-lengths': pumpDeckLengths,
+    '-lengths-extra-time': pumpDeckExtraTime,
     '-lengths-doppelganger': pumpDeckLengthsDoppelganger,
     // What is in the notes: the slip the line under the lengths opens.
     '-notes': const _NoMain(_sheet, pumpDeckNotes),
