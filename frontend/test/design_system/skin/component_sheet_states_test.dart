@@ -32,7 +32,7 @@ void main() {
     ComponentPage.talkDoppelganger: [
       'You became a Seer, then saw 2 center cards.',
     ],
-    ComponentPage.actionFollowUpHeld: [NightCopy.youAreNow, NightCopy.seer],
+    ComponentPage.actionFollowUpHeld: [NightCopy.youAreNow, RoleCopy.seerNight],
     ComponentPage.voteLocked: ['1 of 5 voted'],
   };
   for (final MapEntry(key: page, value: words) in shows.entries) {

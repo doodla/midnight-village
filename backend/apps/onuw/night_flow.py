@@ -116,16 +116,17 @@ def _auto_advance_wave(game: Game, wave_number: int, deferred: bool = False) -> 
     ``deferred`` marks the early close scheduled for a window's minimum length
     (everyone it waited for was done). Anything may have happened since: a
     player treated as gone may have reconnected. So it re-checks, under the
-    lock, that the window may still close; if not, the window's normal deadline
-    timer is put back instead. A deadline that has been reached always closes.
+    lock, that the window may still close; if not, the window's normal
+    timer is put back instead. An end that has been reached (``basics.stage_ends_at``)
+    always closes.
     In the ordinary case (still ready) this closes at exactly the same moment.
     """
     if game.current_wave != wave_number:
         return  # Wave already advanced — stale callback.
     if deferred:
-        deadline = game.phase_deadline
-        deadline_reached = deadline is not None and timezone.now() >= deadline
-        if not deadline_reached and not readiness._night_ready_to_close(game):
+        ends_at = basics.stage_ends_at(game)
+        end_reached = ends_at is not None and timezone.now() >= ends_at
+        if not end_reached and not readiness._night_ready_to_close(game):
             night_window._restore_deadline_timer(game)
             return
     advance_wave(game)

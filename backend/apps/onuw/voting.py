@@ -80,13 +80,13 @@ def transition_to_voting(game: Game) -> None:
         # Reset has_acted for all players (tracks vote submission)
         game.player_roles.update(has_acted=False, vote_target=None, vote_no_one=False)
 
-    if voting_seconds > 0:
-        basics._schedule_after_commit(
-            f"{game.id}:voting",
-            voting_seconds,
-            "voting_deadline",
-            {"game_id": str(game.id)},
-        )
+    basics._schedule_end_after_commit(
+        game,
+        f"{game.id}:voting",
+        "voting_deadline",
+        {"game_id": str(game.id)},
+        now=opened_at,
+    )
 
     # A phone that dropped during the talk is already on the clock: the vote
     # stops waiting for it when its grace period ends.
