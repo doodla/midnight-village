@@ -13,6 +13,7 @@ import '../../../design_system/feel/control_taps.dart';
 import '../../../design_system/feel/sounds.dart';
 import '../../../design_system/layout/space.dart';
 import '../../../design_system/models/role.dart';
+import '../../../design_system/perf/effects_ahead.dart';
 import '../../../design_system/primitives/chips.dart';
 import '../../../design_system/primitives/fanned.dart';
 import '../../../design_system/primitives/fit_line.dart';
@@ -153,35 +154,38 @@ class _AtTableScreenState extends ConsumerState<AtTableScreen> {
     }
     final notifier = ref.read(lobbyProvider(code).notifier);
     final origin = ref.watch(appOriginProvider);
-    return AtTableView(
-      lobby: lobby,
-      viewerId: viewer,
-      link: origin == null ? null : joinLink(origin, code),
-      dealing: _dealing,
-      leaving: _leave.busy,
-      notSent: lobby.notSent,
-      leaveFailure: _leave.failure,
-      copied: _copied,
-      onRetry: () {
-        if (_leave.failed) {
-          unawaited(_leave.retry());
-        } else {
-          unawaited(notifier.retry());
-        }
-      },
-      onShare: (link) => unawaited(_share(link)),
-      onEditDeck: () => ref.read(localStepsProvider.notifier).openDeck(table),
-      onPlayWith: (players) {
-        unawaited(notifier.setSeats(players));
-        // A deck of the host's own was built for more: 03, its count
-        // showing, so the host fixes it (never thrown away).
-        if (!lobby.table.autoDeck) {
-          ref.read(localStepsProvider.notifier).openDeck(table);
-        }
-      },
-      onDeal: () => unawaited(_deal(notifier)),
-      onLeave: () => _leaveTable(code),
-      onGoHome: () => ref.invalidate(myTableProvider),
+    return EffectsAhead(
+      stop: _dealing,
+      child: AtTableView(
+        lobby: lobby,
+        viewerId: viewer,
+        link: origin == null ? null : joinLink(origin, code),
+        dealing: _dealing,
+        leaving: _leave.busy,
+        notSent: lobby.notSent,
+        leaveFailure: _leave.failure,
+        copied: _copied,
+        onRetry: () {
+          if (_leave.failed) {
+            unawaited(_leave.retry());
+          } else {
+            unawaited(notifier.retry());
+          }
+        },
+        onShare: (link) => unawaited(_share(link)),
+        onEditDeck: () => ref.read(localStepsProvider.notifier).openDeck(table),
+        onPlayWith: (players) {
+          unawaited(notifier.setSeats(players));
+          // A deck of the host's own was built for more: 03, its count
+          // showing, so the host fixes it (never thrown away).
+          if (!lobby.table.autoDeck) {
+            ref.read(localStepsProvider.notifier).openDeck(table);
+          }
+        },
+        onDeal: () => unawaited(_deal(notifier)),
+        onLeave: () => _leaveTable(code),
+        onGoHome: () => ref.invalidate(myTableProvider),
+      ),
     );
   }
 
