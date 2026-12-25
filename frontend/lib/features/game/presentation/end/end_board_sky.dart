@@ -144,13 +144,15 @@ class _NightBanner extends StatelessWidget {
 /// is its words'; in the reveal furled on the roof until its beat.
 class _HungBanner extends StatelessWidget {
   const _HungBanner({
-    required this.banner,
+    required this.forms,
+    required this.red,
     required this.width,
     required this.height,
     required this.restDrop,
   });
 
-  final EndBanner banner;
+  final List<String> forms;
+  final bool red;
   final double width;
   final double height;
   final double restDrop;
@@ -160,11 +162,7 @@ class _HungBanner extends StatelessWidget {
     final driver = EndRevealScope.maybeOf(context);
     final words = EndRead.banner.part(
       _NightBanner(
-        day: BannerSlice.sentences(
-          forms: banner.forms,
-          minLines: 2,
-          red: banner.red,
-        ),
+        day: BannerSlice.sentences(forms: forms, minLines: 2, red: red),
       ),
     );
     return LanternEdge(

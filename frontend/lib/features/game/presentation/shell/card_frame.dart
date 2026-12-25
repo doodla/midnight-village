@@ -17,6 +17,7 @@ class CardFrame extends StatelessWidget {
   const CardFrame({
     super.key,
     this.dress,
+    this.title = CardCopy.headline,
     required this.countdown,
     required this.board,
     this.boardAt = Alignment.center,
@@ -27,6 +28,8 @@ class CardFrame extends StatelessWidget {
 
   /// `ScreenFrame.dress`; null: as the screen above it.
   final Dress? dress;
+
+  final Words title;
 
   /// Null: no number (no deadline is known).
   final Countdown? countdown;
@@ -53,7 +56,7 @@ class CardFrame extends StatelessWidget {
     topStands: true,
     fitsHeight: true,
     bodyOver: true,
-    topSlot: ClockBanner(title: CardCopy.headline, countdown: countdown),
+    topSlot: ClockBanner(title: title, countdown: countdown),
     body: LayoutBuilder(
       builder: (context, room) => Align(
         alignment: boardAt,

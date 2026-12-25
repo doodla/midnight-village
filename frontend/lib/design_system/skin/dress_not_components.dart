@@ -37,6 +37,10 @@ const notAComponent = <String, String>{
       "PrimaryButton's sizes and phases, nothing drawn: PrimaryButton paints them",
   'primitives/primary_button_words.dart':
       "part of the PrimaryButton row: its label and the line under it",
+  'primitives/button_keys.dart':
+      "part of the PrimaryButton row: the keyboard's focus and keys",
+  'primitives/title_words.dart':
+      "part of the ClockBanner row: its title, and how a new one comes",
   'primitives/sent_tap.dart':
       'what a tap on its way or lost is to its button (ButtonTap), nothing drawn',
   'primitives/vote_stamp.dart':

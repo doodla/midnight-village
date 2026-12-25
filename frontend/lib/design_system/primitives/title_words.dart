@@ -1,0 +1,98 @@
+import 'package:flutter/widgets.dart';
+
+import '../feel/press.dart';
+import '../layout/space.dart';
+import 'fit_line.dart';
+
+/// A screen's title on its paper, at the start of the line. Where the title
+/// changes while the screen stands (04, once this phone is ready), the old
+/// words fade out and the new ones in, within [Motion.quick] and in one place,
+/// and a screen reader hears the new ones, once. A title that is there from
+/// the first frame is only drawn. With reduce motion the change is a cut.
+class TitleWords extends StatefulWidget {
+  const TitleWords(
+    this.title, {
+    super.key,
+    this.heard = false,
+    required this.style,
+    required this.maxLines,
+  });
+
+  final String title;
+
+  /// It cannot wait (the night's clock is at 0): it comes and goes at once, no
+  /// fade, and a screen reader says it as it comes, unasked.
+  final bool heard;
+  final TextStyle style;
+  final int maxLines;
+
+  @override
+  State<TitleWords> createState() => _TitleWordsState();
+}
+
+class _TitleWordsState extends State<TitleWords>
+    with SingleTickerProviderStateMixin {
+  late final _change = AnimationController(vsync: this, value: 1);
+  late final _going = _change.drive(CurveTween(curve: const Interval(0, 0.5)));
+  late final _coming = _change.drive(
+    Tween(
+      begin: 1.0,
+      end: 0.0,
+    ).chain(CurveTween(curve: const Interval(0.5, 1))),
+  );
+
+  /// The words on their way out.
+  String? _old;
+
+  /// It has changed here: the title is news.
+  var _told = false;
+
+  @override
+  void didUpdateWidget(TitleWords old) {
+    super.didUpdateWidget(old);
+    if (old.title == widget.title) return;
+    _told = true;
+    if (widget.heard || old.heard) {
+      _old = null;
+      _change.value = 1;
+      return;
+    }
+    _old = old.title;
+    _change
+      ..duration = Motion.within(context, Motion.quick)
+      ..forward(from: 0).whenComplete(() {
+        if (mounted) setState(() => _old = null);
+      });
+  }
+
+  @override
+  void dispose() {
+    _change.dispose();
+    super.dispose();
+  }
+
+  Widget _words(String words) => Align(
+    alignment: AlignmentDirectional.centerStart,
+    child: FitWords(
+      words,
+      maxLines: widget.maxLines,
+      noWidow: true,
+      style: widget.style,
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    header: true,
+    liveRegion: _told || widget.heard,
+    child: Stack(
+      children: [
+        if (_old case final old?)
+          ExcludeSemantics(
+            child: PressFade(press: _going, to: 0, child: _words(old)),
+          ),
+        PressFade(press: _coming, to: 0, child: _words(widget.title)),
+      ],
+    ),
+  );
+}

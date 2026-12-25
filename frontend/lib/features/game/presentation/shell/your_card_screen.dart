@@ -36,8 +36,9 @@ import 'waiting_tags.dart';
 /// text ([GameMe.report]'s card) for as long as it is held; "Ready" is locked
 /// until the card has been turned on this phone in this stage (a tap on it
 /// replays the hold cue), then sends `ready` through the game's outbox: it
-/// stays down until the server has it (lost, it says "Try again"), and rests
-/// as a check and how many are ready. Until then the count is under the
+/// stays down until the server has it (lost, it says "Try again"), and for
+/// good once it has: the same paper, darker, with a check, and the title says
+/// what is next. How many are ready is under the
 /// button's words; over the button, who the table still waits on: a small tag
 /// with the hourglass for each player still to look ([WaitingTags]; none where
 /// the server did not say who). Their room is kept from the start, so the card
@@ -206,6 +207,7 @@ class _YourCardScreenState extends ConsumerState<YourCardScreen>
   Widget _screen(BuildContext context) {
     final me = widget.game.settledMe;
     final frame = CardFrame(
+      title: me.ready ?? false ? CardCopy.nightNext : CardCopy.headline,
       countdown: stageCountdown(
         _notifier,
         deadline: me.deadline,
@@ -318,8 +320,10 @@ class _YourCardScreenState extends ConsumerState<YourCardScreen>
         : CommonCopy.progress.fill({'d': progress.done, 'n': progress.needed});
     if (me.ready ?? false) {
       return PrimaryButton.done(
-        label: count ?? CommonCopy.readyDone,
+        label: CardCopy.ready,
+        detail: count,
         roomForDetail: true,
+        stays: true,
         size: ButtonSize.large,
       );
     }
@@ -338,6 +342,7 @@ class _YourCardScreenState extends ConsumerState<YourCardScreen>
       detail: count,
       roomForDetail: true,
       tap: tap,
+      stays: true,
       onPressed: () => unawaited(
         tap.again
             ? tryAgain(() => _notifier.retry(OutboxLane.ready))
