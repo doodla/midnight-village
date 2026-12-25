@@ -62,7 +62,6 @@ abstract final class BoldEnd {
   static const sprigOut = 0.24;
   static const sprigTurn = -8 * math.pi / 180;
 
-  /// The torn hole of a shot.
   static const hole = 30.0;
   static const holeShare = 0.5;
   static const holeDown = 0.3;

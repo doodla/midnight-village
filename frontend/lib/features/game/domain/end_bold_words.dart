@@ -2,7 +2,6 @@ import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart' show StringCharacters;
 
-/// The faces the end's words are set in.
 enum BoldFace { name, role, foot, strong }
 
 /// The width of a text in a face at a size, the reader's text size in it.

@@ -187,7 +187,6 @@ class BoldEndPlan {
     );
   }
 
-  /// The hole of a shot.
   Rect hole(int friend) {
     final card = cards[friend].box;
     final size = math.min(BoldEnd.hole, card.width * BoldEnd.holeShare);

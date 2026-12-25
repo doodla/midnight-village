@@ -33,7 +33,6 @@ class BoldEndHarness {
   final String viewer;
   final bool host;
 
-  /// A guest's host.
   final String? hostName;
   final double textScale;
   final double inset;

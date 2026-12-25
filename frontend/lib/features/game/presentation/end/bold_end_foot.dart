@@ -170,7 +170,6 @@ class BoldEndFoot extends StatelessWidget {
   }
 }
 
-/// One paper of the foot that is pressed.
 class _FootPart extends StatelessWidget {
   const _FootPart({
     required this.says,
