@@ -354,7 +354,7 @@ void main() {
     board.waiting = false;
     await tester.pumpWidget(board.build());
     expect(
-      find.byType(BoardGround).hitTestable(),
+      find.byType(BoardGround),
       findsOneWidget,
       reason: 'the ground stays while the cards are read',
     );

@@ -60,6 +60,32 @@ enum BoardShape {
   /// How it is written in a picture's file name.
   String get file => '${size.width.round()}x${size.height.round()}';
 
+  /// Where the lantern hangs on a [screen], whoever is on the board: what the
+  /// lamp says stands beside it.
+  static Rect lampOn(Size screen) {
+    final shape = nearest(screen);
+    final top = shape.top * screen.height / shape.size.height;
+    final middle = screen.width / 2;
+    return tallOn(screen)
+        ? Rect.fromLTWH(middle - 26, top - 21, 46, 79)
+        : Rect.fromLTWH(middle - 15, top - 13, 27, 46);
+  }
+
+  /// The warm light round the lamp.
+  static Rect glowOn(Size screen) {
+    final shape = nearest(screen);
+    final top = shape.top * screen.height / shape.size.height;
+    return Rect.fromLTWH(
+      screen.width / 2 - 120,
+      top - (tallOn(screen) ? 61 : 95),
+      240,
+      240,
+    );
+  }
+
+  /// A phone with room for the board's larger parts.
+  static bool tallOn(Size screen) => screen.height > 720;
+
   static BoardShape nearest(Size screen) => values.reduce(
     (a, b) =>
         (b.size.aspectRatio - screen.aspectRatio).abs() <

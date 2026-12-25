@@ -13,15 +13,12 @@ import '../night/night_pick.dart';
 import '../primitives/countdown.dart';
 import '../primitives/hold_to_reveal.dart';
 import '../skin/card_back_scope.dart';
-import '../skin/dress.dart';
-import '../skin/ground.dart';
-import '../skin/ground_scope.dart';
 import '../skin/art_set.dart';
 import '../skin/skin.dart';
 import '../skin/werewolf_portrait.dart';
 import '../teach/learned_store.dart';
 import 'board_card.dart';
-import 'board_ground.dart';
+import 'board_host.dart';
 import 'board_hour.dart';
 import 'board_pictures.dart';
 import 'board_places.dart';
@@ -34,8 +31,9 @@ import 'frame_shown.dart';
 /// It takes what `NightBoard` takes, and stands in its place where `boldBoard`
 /// is on.
 ///
-/// - The board comes up at dusk, whole, once every picture of it is unpacked;
-///   then the night comes over it ([BoardGround]).
+/// - It is a stage on the evening's board ([BoardStage]). One that comes up here
+///   does so at dusk, whole, once every picture of it is unpacked; once the cards
+///   hang, the night comes over it.
 /// - The viewer's own card ("You") comes up into the hand and turns its face to
 ///   them while it is held; a tap opens it for as long as its words take to
 ///   read, then it goes back by itself. A result or a role that has just come
@@ -106,11 +104,11 @@ class BoldNight extends ConsumerStatefulWidget {
   final ChooseState choose;
   final ValueChanged<BoardKeep>? onKeep;
 
-  /// Holds the board at an hour (a test, a picture); null: dusk, then night.
+  /// Holds the board at an hour (a test, a picture); null: as it is, then night.
   final BoardHour? hour;
 
   /// Told each time the board is up, the light has changed and everything on
-  /// it stands still ([BoardGround.onStill]).
+  /// it stands still ([BoardStage.onStill]).
   final VoidCallback? onStill;
 
   /// Where the viewer's own card is taken hold of.
@@ -130,17 +128,17 @@ class _BoldNightState extends ConsumerState<BoldNight>
   /// The own card's face is there: open, or on its way.
   var _faced = false;
 
+  BoardView? _board;
+
+  /// The night's pictures: the last ones until another order is in.
   BoardPictures? _pictures;
   PictureOrder? _order;
 
-  /// The ground's first pictures are in.
-  var _grounded = false;
-
-  /// The board has been drawn once since its pictures came.
+  /// The cards have been drawn once since their pictures came.
   var _warm = false;
 
-  /// The light stands still.
-  var _still = false;
+  /// The hour the board stands still in, as it said last.
+  BoardHour? _still;
 
   /// Why the own card is open: a finger or a key on it, a tap, a result.
   var _held = false;
@@ -153,13 +151,9 @@ class _BoldNightState extends ConsumerState<BoldNight>
   var _keep = BoardKeep.nothing;
 
   bool get _waits => widget.prompt == null;
-  bool get _up => _grounded && _pictures != null && !_waits;
+  bool get _up => (_board?.up ?? false) && _pictures != null && !_waits;
 
-  /// The board is there to be seen, and stays so.
-  var _seen = false;
-
-  BoardHour get _hour =>
-      widget.hour ?? (_warm ? BoardHour.night : BoardHour.dusk);
+  BoardHour? get _hour => widget.hour ?? (_warm ? BoardHour.night : null);
 
   /// Everyone, the viewer last, as the board's places are listed.
   late List<NightSeat> _friends = _inPlaces();
@@ -185,12 +179,17 @@ class _BoldNightState extends ConsumerState<BoldNight>
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _follow();
+  }
+
+  @override
   void didUpdateWidget(BoldNight old) {
     super.didUpdateWidget(old);
     _friends = _inPlaces();
+    _follow();
     if (_waits) return _holdNothing();
-    if (!_warm) unawaited(_warmed());
-    if (old.hour != widget.hour) _still = false;
     if (old.prompt case final before?) {
       if (before.stage != widget.prompt!.stage) _opened = false;
       if ((widget.told && !old.told) || (widget.became && !old.became)) {
@@ -205,7 +204,6 @@ class _BoldNightState extends ConsumerState<BoldNight>
     _away.dispose();
     _reading?.cancel();
     _open.dispose();
-    if (_pictures case final last?) unawaited(letGoWhenGone(last.dispose));
     super.dispose();
   }
 
@@ -313,20 +311,27 @@ class _BoldNightState extends ConsumerState<BoldNight>
     return _places;
   }
 
-  void _readFor(FaceContent face) {
-    final art = context.skin.art;
-    final order = PictureOrder(
-      art: art,
-      back: CardBackScope.of(context),
-      tokens: [
-        for (final seat in _friends)
-          if (seat.token case final token?) art.token(token) else null,
-      ],
-      portrait: _portrait(face),
-    );
-    if (order == _order) return;
-    _order = order;
-    unawaited(_read(order, createLocalImageConfiguration(context)));
+  /// What this night needs, and what the board has of it. While it waits it
+  /// still asks for the last night's.
+  void _follow() {
+    final (board, order) = (_board, _order);
+    _board = BoardHost.of(context);
+    if (widget.face case final face?) {
+      final art = context.skin.art;
+      _order = PictureOrder(
+        art: art,
+        back: CardBackScope.of(context),
+        tokens: [
+          for (final seat in _friends)
+            if (seat.token case final token?) art.token(token) else null,
+        ],
+        portrait: _portrait(face),
+      );
+    }
+    if (_order case final now? when now != order || _board != board) {
+      _pictures = BoardPictures.of(now, _board!) ?? _pictures;
+    }
+    if (!_warm) unawaited(_warmed());
   }
 
   ArtImage _portrait(FaceContent face) => switch (face.pages.first.portrait) {
@@ -334,59 +339,39 @@ class _BoldNightState extends ConsumerState<BoldNight>
     MoonFacePortrait() => context.skin.art.sleepingVillage,
   };
 
-  Future<void> _read(PictureOrder order, ImageConfiguration reads) async {
-    final read = await BoardPictures.read(
-      order,
-      reads,
-      stop: () => !mounted || _order != order,
-    );
-    if (read == null) return;
-    final old = _pictures;
-    setState(() => _pictures = read);
-    unawaited(_warmed());
-    if (old != null) await letGoWhenGone(old.dispose);
-  }
-
   /// The night may begin once the cards of [_pictures] have been on the page.
   Future<void> _warmed() async {
     final pictures = _pictures;
     if (!_up) return;
     await frameShown();
     if (!mounted || _warm || !_up || pictures != _pictures) return;
-    final hour = _hour;
     setState(() => _warm = true);
-    if (_hour != hour) _still = false;
-    if (_still) widget.onStill?.call();
+    _tellStill();
+  }
+
+  void _tellStill() {
+    if (_up && _warm && _still == _hour) widget.onStill?.call();
   }
 
   @override
-  Widget build(BuildContext context) {
-    return GroundScope(
-      ground: GroundKind.night,
-      child: DressScope(
-        dress: Dress.paper,
-        child: Listener(
-          onPointerDown: (_) => _touched(),
-          onPointerUp: (_) => _lifted(),
-          onPointerCancel: (_) => _lifted(),
-          child: ColoredBox(
-            color: const Color(0xFF14172F),
-            child: LayoutBuilder(
-              builder: (context, room) {
-                final places = _placed(room.biggest);
-                if (widget.face case final face?) _readFor(face);
-                _seen = _seen || _up || _waits && _grounded;
-                return Offstage(
-                  offstage: !_seen,
-                  child: _board(context, places, _pictures),
-                );
-              },
-            ),
-          ),
-        ),
+  Widget build(BuildContext context) => BoardStage(
+    hour: _hour,
+    pictures: _order?.all ?? const [],
+    onStill: (hour) {
+      _still = hour;
+      _tellStill();
+    },
+    child: Listener(
+      behavior: HitTestBehavior.opaque,
+      onPointerDown: (_) => _touched(),
+      onPointerUp: (_) => _lifted(),
+      onPointerCancel: (_) => _lifted(),
+      child: LayoutBuilder(
+        builder: (context, room) =>
+            _layer(context, _placed(room.biggest), _pictures),
       ),
-    );
-  }
+    ),
+  );
 
   /// A finger anywhere puts a card that opened by itself away; the board keeps
   /// until it lifts, so the dawn does not come under it.
@@ -406,25 +391,13 @@ class _BoldNightState extends ConsumerState<BoldNight>
     });
   }
 
-  Widget _board(
+  Widget _layer(
     BuildContext context,
     BoardPlaces places,
     BoardPictures? pictures,
   ) => Stack(
     clipBehavior: Clip.none,
     children: [
-      BoardGround(
-        places: places,
-        hour: _hour,
-        onReady: () {
-          setState(() => _grounded = true);
-          unawaited(_warmed());
-        },
-        onStill: (hour) {
-          _still = hour == _hour;
-          if (_up && _warm && _still) widget.onStill?.call();
-        },
-      ),
       if (widget.face case final face? when pictures != null) ...[
         ..._others(places, pictures),
         ..._own(places, pictures, face),

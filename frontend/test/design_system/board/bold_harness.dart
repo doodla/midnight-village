@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:midnight_village/design_system/board/board_host.dart';
 import 'package:midnight_village/design_system/board/board_hour.dart';
 import 'package:midnight_village/design_system/board/bold_night.dart';
 import 'package:midnight_village/design_system/faces/night_report.dart';
@@ -62,7 +63,7 @@ class BoldHarness {
   var retries = 0;
 
   /// The pictures asked for, in order.
-  final asked = _HeardBundle();
+  final asked = HeardBundle();
   final keeps = <BoardKeep>[];
   var stills = 0;
   final sent = <List<NightPick>>[];
@@ -84,7 +85,7 @@ class BoldHarness {
               padding: EdgeInsets.only(top: inset),
               textScaler: TextScaler.linear(textScale),
             ),
-            child: child!,
+            child: BoardHost(child: child!),
           ),
           home: CardBackScope(back: back, child: waiting ? _wait() : _night()),
         ),
@@ -153,7 +154,8 @@ class BoldHarness {
   }
 }
 
-class _HeardBundle extends CachingAssetBundle {
+/// Every file a widget asks for, in order.
+class HeardBundle extends CachingAssetBundle {
   final paths = <String>[];
 
   /// The board's own, by their file's name.

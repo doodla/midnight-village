@@ -39,6 +39,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:midnight_village/design_system/board/board_host.dart';
 import 'package:midnight_village/design_system/board/board_hour.dart';
 import 'package:midnight_village/design_system/board/bold_night.dart';
 import 'package:midnight_village/design_system/faces/night_report.dart';
@@ -353,7 +354,7 @@ class _MomentState extends State<_Moment> {
         onPointerDown: _touched,
         onPointerUp: _touched,
         onPointerCancel: _touched,
-        child: app,
+        child: widget.bold ? BoardHost(child: app!) : app,
       ),
     ),
     home: KeyedSubtree(

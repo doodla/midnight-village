@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 
 import '../skin/art_set.dart';
 import '../skin/card_back.dart';
+import 'board_host.dart' show BoardHost, BoardView;
 
 /// The shapes the board's paper pieces are drawn in ahead, as files: each with
 /// its rim or torn edge, its grain and its shadow in the picture. A piece takes
@@ -56,9 +57,9 @@ enum PieceShape {
       });
 }
 
-/// Which pictures a board needs: another of any of these, and they are read
-/// again. Nothing here says who holds which card but the viewer's own
-/// [portrait], which every phone reads for its own.
+/// Which pictures the night needs beside the board's own ([BoardPictures.stock]).
+/// Nothing here says who holds which card but the viewer's own [portrait], which
+/// every phone reads for its own.
 @immutable
 class PictureOrder {
   const PictureOrder({
@@ -75,6 +76,10 @@ class PictureOrder {
   final List<ArtImage?> tokens;
   final ArtImage portrait;
 
+  ArtImage get _back => PieceShape.card.art(art, back.fileName);
+
+  List<ArtImage> get all => [_back, ...tokens.nonNulls, portrait];
+
   @override
   bool operator ==(Object other) =>
       other is PictureOrder &&
@@ -87,19 +92,18 @@ class PictureOrder {
   int get hashCode => Object.hash(back, portrait, Object.hashAll(tokens));
 }
 
-/// The board's cards, signs and tokens, unpacked together. The app makes none
-/// of them itself: a picture made while it runs is dear, most of all on an
-/// iPhone.
+/// The night's cards, signs and tokens, as the board holds them ([BoardHost]):
+/// read once, together, and never disposed here. The app makes none of them
+/// itself: a picture made while it runs is dear, most of all on an iPhone.
 class BoardPictures {
-  BoardPictures._(this._all, int tokens)
-    : back = _all[0]!,
-      front = _all[1]!,
-      own = _all[2]!,
-      signs = [for (var i = 0; i < 4; i++) _all[3 + i]!],
-      tokens = [for (var i = 0; i < tokens; i++) _all[7 + i]],
-      portrait = _all[7 + tokens];
-
-  final List<ui.Image?> _all;
+  const BoardPictures._({
+    required this.back,
+    required this.front,
+    required this.own,
+    required this.signs,
+    required this.tokens,
+    required this.portrait,
+  });
 
   /// Any card face down, and the blank front of the viewer's own.
   final ui.Image back;
@@ -112,37 +116,43 @@ class BoardPictures {
   final List<ui.Image?> tokens;
   final ui.Image? portrait;
 
-  /// Reads them all; null when [stop] says they are no longer wanted, or a
-  /// piece of the board's own cannot be read.
-  static Future<BoardPictures?> read(
-    PictureOrder order,
-    ImageConfiguration configuration, {
-    required bool Function() stop,
-  }) async {
-    Future<ui.Image?> piece(PieceShape shape, String name) =>
-        readPicture(shape.art(order.art, name), configuration);
-    final all = await Future.wait<ui.Image?>([
-      piece(PieceShape.card, order.back.fileName),
-      piece(PieceShape.card, 'front'),
-      piece(PieceShape.signs.first, 'own'),
-      for (final shape in PieceShape.signs) piece(shape, 'sign'),
-      for (final art in order.tokens)
-        art == null ? Future.value() : readPicture(art, configuration),
-      readPicture(order.portrait, configuration),
-    ]);
-    if (stop() || all.take(7).contains(null)) {
-      for (final image in all) {
-        image?.dispose();
-      }
-      return null;
-    }
-    return BoardPictures._(all, order.tokens.length);
-  }
+  static ArtImage _front(ArtSet art) => PieceShape.card.art(art, 'front');
+  static ArtImage _own(ArtSet art) => PieceShape.signs.first.art(art, 'own');
+  static List<ArtImage> _signs(ArtSet art) => [
+    for (final shape in PieceShape.signs) shape.art(art, 'sign'),
+  ];
 
-  void dispose() {
-    for (final image in _all) {
-      image?.dispose();
-    }
+  /// The board's own pieces, the same on every evening and every stage.
+  static List<ArtImage> stock(ArtSet art) => [
+    _front(art),
+    _own(art),
+    ..._signs(art),
+  ];
+
+  /// What [board] has of [order]; null while any of it is on its way, or where
+  /// a piece of the board's own cannot be read.
+  static BoardPictures? of(PictureOrder order, BoardView board) {
+    if (!board.has(stock(order.art).followedBy(order.all))) return null;
+    final signs = [for (final art in _signs(order.art)) ?board[art]];
+    return switch ((
+      board[order._back],
+      board[_front(order.art)],
+      board[_own(order.art)],
+    )) {
+      (final back?, final front?, final own?)
+          when signs.length == PieceShape.signs.length =>
+        BoardPictures._(
+          back: back,
+          front: front,
+          own: own,
+          signs: signs,
+          tokens: [
+            for (final art in order.tokens) art == null ? null : board[art],
+          ],
+          portrait: board[order.portrait],
+        ),
+      _ => null,
+    };
   }
 }
 

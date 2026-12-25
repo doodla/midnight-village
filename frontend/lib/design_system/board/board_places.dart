@@ -69,7 +69,7 @@ class BoardPlaces {
     final sky = shape.sky * stretch;
     final top = shape.top * stretch;
     final bottom = shape.bottom * stretch;
-    final big = height > 720;
+    final big = BoardShape.tallOn(size);
     final left = (friends / 2).floor();
     final right = friends - 1 - left;
     final few = left < 3 && big;

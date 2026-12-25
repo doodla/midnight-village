@@ -218,9 +218,11 @@ class CardFront extends StatelessWidget {
                             ),
                             children: [
                               if (name != null) TextSpan(text: name),
-                              for (final line in told)
+                              for (final (i, line) in told.indexed)
                                 TextSpan(
-                                  text: '\n$line',
+                                  text: i == 0 && name == null
+                                      ? line
+                                      : '\n$line',
                                   style: type.body.copyWith(
                                     color: BoardPaper.ink,
                                   ),

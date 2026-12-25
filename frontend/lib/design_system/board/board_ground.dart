@@ -97,12 +97,16 @@ class BoardGround extends StatefulWidget {
     super.key,
     required this.places,
     required this.hour,
+    this.lampOut = false,
     this.onReady,
     this.onStill,
   });
 
   final BoardPlaces places;
   final BoardHour hour;
+
+  /// The lantern does not burn: no warm light on the cloth, at any hour.
+  final bool lampOut;
 
   /// Told once, when the first hour's pictures are unpacked.
   final VoidCallback? onReady;
@@ -114,6 +118,7 @@ class BoardGround extends StatefulWidget {
   static const moonGoes = Duration(milliseconds: 900);
   static const lightTurns = Duration(milliseconds: 700);
   static const lanternSwings = Motion.swing;
+  static const lampTurns = Motion.settle;
 
   @override
   State<BoardGround> createState() => _BoardGroundState();
@@ -135,6 +140,13 @@ class _BoardGroundState extends State<BoardGround>
     vsync: this,
     duration: BoardGround.lanternSwings,
     value: 1,
+  );
+
+  /// How far the lantern burns: 1 lit, 0 out.
+  late final _burn = AnimationController(
+    vsync: this,
+    duration: BoardGround.lampTurns,
+    value: widget.lampOut ? 0 : 1,
   );
 
   /// The coming light's strength: never nothing, so it is taken in before.
@@ -178,6 +190,16 @@ class _BoardGroundState extends State<BoardGround>
     super.didUpdateWidget(old);
     if (old.hour != widget.hour || old.places.shape != widget.places.shape) {
       _follow();
+    }
+    if (old.lampOut != widget.lampOut) _turnLamp();
+  }
+
+  void _turnLamp() {
+    final to = widget.lampOut ? 0.0 : 1.0;
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _burn.value = to;
+    } else {
+      unawaited(_burn.animateTo(to));
     }
   }
 
@@ -344,6 +366,7 @@ class _BoardGroundState extends State<BoardGround>
     _moon.dispose();
     _light.dispose();
     _swing.dispose();
+    _burn.dispose();
     _drop();
     super.dispose();
   }
@@ -353,13 +376,7 @@ class _BoardGroundState extends State<BoardGround>
     final now = _now;
     final places = widget.places;
     if (now == null) return const SizedBox.expand();
-    final big = places.big;
-    final lamp = big ? const Size(46, 79) : const Size(27, 46);
-    final middle = places.size.width / 2;
-    final lampAt = Offset(
-      middle - (big ? 26 : 15),
-      places.top - (big ? 21 : 13),
-    );
+    final lamp = BoardShape.lampOn(places.size);
     return ExcludeSemantics(
       child: Stack(
         children: [
@@ -376,36 +393,25 @@ class _BoardGroundState extends State<BoardGround>
               ),
             ),
           ),
-          Positioned(
-            left: middle - 120,
-            top: places.top - (big ? 61 : 95),
-            width: 240,
-            height: 240,
+          Positioned.fromRect(
+            rect: BoardShape.glowOn(places.size),
             child: RepaintBoundary(
               child: RawImage(
                 image: _glow,
                 fit: BoxFit.fill,
-                opacity: _light.drive(
-                  Tween(begin: _from.glow, end: _shown.glow),
+                opacity: _Both(
+                  _light.drive(Tween(begin: _from.glow, end: _shown.glow)),
+                  _burn,
                 ),
               ),
             ),
           ),
-          Positioned(
-            left: lampAt.dx,
-            top: lampAt.dy,
-            width: lamp.width,
-            height: lamp.height,
+          Positioned.fromRect(
+            rect: lamp,
             child: Flow(
-              delegate: _LanternSwing(_swing, lamp),
+              delegate: _LanternSwing(_swing, lamp.size),
               clipBehavior: Clip.none,
-              children: [
-                RawImage(
-                  image: _lantern,
-                  fit: BoxFit.fill,
-                  filterQuality: FilterQuality.medium,
-                ),
-              ],
+              children: [CustomPaint(painter: _Lantern(_burn, _lantern))],
             ),
           ),
         ],
@@ -459,6 +465,48 @@ class _MoonWay extends CustomPainter {
       old.from != from ||
       old.to != to ||
       old.picture != picture;
+}
+
+/// One strength times another.
+class _Both extends CompoundAnimation<double> {
+  _Both(Animation<double> light, Animation<double> burn)
+    : super(first: light, next: burn);
+
+  @override
+  double get value => first.value * next.value;
+}
+
+/// The lantern's picture; where it does not burn the same one, dark. By its
+/// own paint, so no off-screen surface.
+class _Lantern extends CustomPainter {
+  _Lantern(this.burn, this.picture) : super(repaint: burn);
+
+  final Animation<double> burn;
+  final ui.Image? picture;
+
+  static const _dark = Color(0xFF4A4E6B);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final image = picture;
+    if (image == null) return;
+    final paint = Paint()..filterQuality = FilterQuality.medium;
+    if (burn.value < 1) {
+      paint.colorFilter = ColorFilter.mode(
+        Color.lerp(_dark, const Color(0xFFFFFFFF), burn.value)!,
+        BlendMode.modulate,
+      );
+    }
+    canvas.drawImageRect(
+      image,
+      Offset.zero & Size(image.width.toDouble(), image.height.toDouble()),
+      Offset.zero & size,
+      paint,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_Lantern old) => old.picture != picture;
 }
 
 /// The lantern on its hook: one swing that dies away.
