@@ -77,7 +77,9 @@ class TheTool(unittest.TestCase):
     def test_a_change_to_any_of_its_shell_scripts_is_another_tool(self):
         here = Path(tempfile.mkdtemp()) / "phone_frames"
         self.addCleanup(shutil.rmtree, here.parent)
-        shutil.copytree(base_film.HERE, here)
+        # Other tests import these files meanwhile: Python renames its caches under a copy.
+        no_caches = shutil.ignore_patterns("__pycache__")
+        shutil.copytree(base_film.HERE, here, ignore=no_caches)
         with unittest.mock.patch.object(base_film, "HERE", here):
             said = {base_film.instrument()}
             for name in ("run.sh", "build_kind.sh"):

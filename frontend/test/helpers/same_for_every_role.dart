@@ -66,6 +66,8 @@ class Volatile {
 
   final String why;
   final String? Function() read;
+
+  /// These two read [widget] alone: each widget is asked once.
   final String? Function(Widget widget)? drawnFor;
   final bool Function(Widget widget)? shownBy;
 

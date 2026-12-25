@@ -118,13 +118,13 @@ class Tidy(unittest.TestCase):
 
     def test_a_worktree_with_a_process_in_it_is_left_alone_however_quiet(self):
         helper = self.worktree("worktree-agent-1", pushed=False)
-        running = subprocess.Popen(["sleep", "30"], cwd=helper / "frontend")
+        inside = helper / "frontend"
+        running = subprocess.Popen(["cat"], stdin=subprocess.PIPE, cwd=inside)
         try:
             self.run_it("--worktrees", later=True)
             self.assertTrue(self.built(helper))
         finally:
-            running.kill()
-            running.wait()
+            running.communicate()  # it lives until its input closes, here
 
     def test_a_long_run_that_only_writes_build_output_does_not_count_as_source_changing(
         self,

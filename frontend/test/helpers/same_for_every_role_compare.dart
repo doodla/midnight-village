@@ -121,7 +121,7 @@ List<_Frame> _merged(List<_Frame> frames) {
     last = f.pixels;
     if (out case [..., final before]
         when f.calls.isEmpty &&
-            f.raw == before.raw &&
+            _sameLines(f.lines, before.lines) &&
             listEquals(f.pixels?.hashes, before.pixels?.hashes) &&
             '${f.words}' == '${before.words}') {
       continue;
@@ -131,10 +131,36 @@ List<_Frame> _merged(List<_Frame> frames) {
   return out;
 }
 
+bool _sameLines(List<_Line> a, List<_Line> b) {
+  if (a.length != b.length) return false;
+  for (var i = 0; i < a.length; i++) {
+    if (!identical(a[i], b[i]) && a[i].raw != b[i].raw) return false;
+  }
+  return true;
+}
+
+/// What each widget that draws nothing itself is drawn by, for one frame:
+/// each found from its child's (what `renderObject` does from the top for
+/// every one).
+final _drawnFrom = <Element, RenderObject?>{};
+
+RenderObject? _objectOf(Element e) {
+  if (e is RenderObjectElement) return e.renderObject;
+  if (_drawnFrom.containsKey(e)) return _drawnFrom[e];
+  // ignore: invalid_use_of_protected_member
+  final child = e.renderObjectAttachingChild;
+  return _drawnFrom[e] = child == null ? null : _objectOf(child);
+}
+
+/// Each box's place on the screen, for one frame.
+final _rects = <RenderBox, Rect>{};
+
 /// Where [object] is drawn on the screen, as the box around its corners.
-Rect _rectOf(RenderBox object) {
+Rect _rectOf(RenderBox object) => _rects[object] ??= _rectAround(object);
+
+List<Offset> _corners(RenderBox object) {
   final s = object.size;
-  final corners = [
+  return [
     for (final p in [
       Offset.zero,
       Offset(s.width, 0),
@@ -143,6 +169,10 @@ Rect _rectOf(RenderBox object) {
     ])
       _corner(object, p),
   ];
+}
+
+Rect _rectAround(RenderBox object) {
+  final corners = _corners(object);
   return Rect.fromLTRB(
     corners.map((p) => p.dx).reduce(math.min),
     corners.map((p) => p.dy).reduce(math.min),
@@ -215,7 +245,11 @@ extension on SameForEveryRole {
         (words[key] ??= {}).add(value);
       }
     }
-    final (a, b) = (_seen(mine.frames, words), _seen(base.frames, words));
+    final plain = _plainer(words);
+    final (a, b) = (
+      _seen(mine.frames, words, plain),
+      _seen(base.frames, words, plain),
+    );
     for (var i = 0; i < a.length && i < b.length; i++) {
       final at = 'frame $i (${b[i].at.inMilliseconds} ms)';
       if (!listEquals(a[i].lines, b[i].lines)) {
@@ -254,10 +288,14 @@ extension on SameForEveryRole {
 
   /// [frames] as compared ([_render]), each one that shows what the one
   /// before it showed left out: what was seen, and when it changed.
-  List<_Seen> _seen(List<_Frame> frames, Map<String, Set<String>> words) {
+  List<_Seen> _seen(
+    List<_Frame> frames,
+    Map<String, Set<String>> words,
+    String Function(String) plain,
+  ) {
     final out = <_Seen>[];
     for (final f in frames) {
-      final (lines, masks) = _render(f, words);
+      final (lines, masks) = _render(f, words, plain);
       final seen = _Seen(f, lines, masks);
       if (out case [..., final before]
           when listEquals(lines.sublist(1), before.lines.sublist(1)) &&
@@ -268,6 +306,20 @@ extension on SameForEveryRole {
       out.add(seen);
     }
     return out;
+  }
+
+  /// A text with every Volatile's [words] written as its name: each text
+  /// once in a comparison (most lines are the same from frame to frame).
+  String Function(String) _plainer(Map<String, Set<String>> words) {
+    final swaps = [
+      for (final MapEntry(:key, :value) in words.entries)
+        for (final w in value) (w, '<$key>'),
+    ]..sort((x, y) => y.$1.length.compareTo(x.$1.length));
+    final id = RegExp('#[0-9a-f]{5}');
+    final known = <String, String>{};
+    return (s) => known[s] ??= swaps
+        .fold(s, (out, to) => out.replaceAll(to.$1, to.$2))
+        .replaceAll(id, '#');
   }
 
   /// Every tappable part a kept hold names is there.
@@ -287,19 +339,11 @@ extension on SameForEveryRole {
   /// insides in a set at the end; then the platform calls. With the pixels
   /// that draw a Volatile inside its part ([Volatile.shownBy], else a text
   /// or picture holding its words), each with all it draws below it.
-  (List<String>, List<Rect>) _render(_Frame f, Map<String, Set<String>> words) {
-    final swaps = [
-      for (final MapEntry(:key, :value) in words.entries)
-        for (final w in value) (w, '<$key>'),
-    ]..sort((x, y) => y.$1.length.compareTo(x.$1.length));
-    String plain(String s) {
-      var out = s;
-      for (final (w, name) in swaps) {
-        out = out.replaceAll(w, name);
-      }
-      return out.replaceAll(RegExp('#[0-9a-f]{5}'), '#');
-    }
-
+  (List<String>, List<Rect>) _render(
+    _Frame f,
+    Map<String, Set<String>> words,
+    String Function(String) plain,
+  ) {
     bool draws(_Line l, String key) => switch (volatile[key]!.shownBy) {
       null => switch (l.ink) {
         final ink? => words[key]?.any(ink.contains) ?? false,
