@@ -436,6 +436,24 @@ void main() {
     }
   });
 
+  testWidgets('a change the player made on this phone: a second press that '
+      'landed before the next screen was there is let go', (tester) async {
+    final table = _Table(tester, change: TableChanges.dawn, byHand: true);
+    await table.show('last');
+    await _finger(tester, const Offset(100, 100), landed: await _now(tester));
+    await tester.pump(_ms * 600);
+    final at = await _now(tester);
+    await tester.pump(_ms * 200);
+    await table.show('next');
+    table.presses.clear();
+    await tester.pump(_ms * 500);
+    final button = tester.getCenter(table.button);
+    await _finger(tester, button, landed: at);
+    expect(table.presses, isEmpty);
+    await _finger(tester, button, landed: await _now(tester));
+    expect(table.presses, ['next']);
+  });
+
   testWidgets('a change the player made on this phone: it answers at '
       'once', (tester) async {
     final table = await _changed(tester, byHand: true);

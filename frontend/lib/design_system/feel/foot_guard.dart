@@ -21,12 +21,13 @@ import '../layout/space.dart';
 /// When a screen changed by itself (the clock, the server, a friend), the
 /// arriving one's foot (`ScreenPart.foot`) takes no press that lands within
 /// [Motion.footWakes] of its first drawn frame, however late a busy phone
-/// hears of it. After the player's own tap it answers at once, but for the
-/// second half of a double tap. A press let go does nothing at all: it shows
+/// hears of it. After the player's own tap it answers as soon as it is there,
+/// but for the second half of a double tap. A press let go does nothing at all: it shows
 /// no press and does not settle the change.
-/// So does every button of the arriving screen that lies where the last one
-/// had any ([lastButtons]): a finger on its way to Ready ticked the centre
-/// card that came in its place. A hold and a scroll are nobody's mistake.
+///
+/// As long, no tap presses a button of the arriving screen where the last one
+/// had any ([ButtonMark]): a finger on its way to Ready ticked the centre card
+/// that came in its place. A hold and a scroll are nobody's mistake.
 /// The rest of the screen answers from the first frame, and so does all of it
 /// after a screen that had no foot, once a half second begun is over.
 ///
@@ -83,8 +84,8 @@ class FootGuard with WidgetsBindingObserver {
   /// Where the last screen's lay as it went.
   var _last = const <Rect>[];
 
-  /// Whether a finger landing [at] is let go: it was on its way to a button
-  /// that has just gone.
+  /// Whether a finger landing [at] was on its way to a button that has just
+  /// gone.
   bool lastButtons(Offset at) =>
       asleep && _last.any((button) => button.contains(at));
 
@@ -127,9 +128,9 @@ class FootGuard with WidgetsBindingObserver {
       false => Motion.footWakes,
       true when lifted != null && lifted < kDoubleTapTimeout =>
         kDoubleTapTimeout - lifted,
-      true => null,
+      // No finger was meant for a screen it landed before.
+      true => Duration.zero,
     };
-    if (_sleeps == null) return;
     // However long its first frame takes to draw, its time starts after it.
     SchedulerBinding.instance.addPostFrameCallback((_) {
       if (arrival == _arrivals) _seen = _start();
@@ -237,52 +238,63 @@ class LetGo extends BoxHitTestEntry {
   LetGo(super.target, super.localPosition);
 }
 
-/// Lies under a button that can be pressed by mistake.
-class ButtonMark extends MetaData {
-  const ButtonMark({super.key, required bool takes, super.child})
-    : super(metaData: takes ? ButtonMark : null);
+/// Round a button that can be pressed by mistake: a finger that was on its way
+/// to one of the last screen's ([FootGuard.lastButtons]) presses nothing in
+/// [child]. Only its tap is taken from it: what lies round the button (a hold,
+/// a scroll) has the finger as ever.
+class ButtonMark extends SingleChildRenderObjectWidget {
+  const ButtonMark({
+    super.key,
+    required this.guard,
+    required this.takes,
+    super.child,
+  });
 
-  static bool _under(HitTestResult result) => result.path.any(
-    (entry) => switch (entry.target) {
-      RenderMetaData(:final metaData) => metaData == ButtonMark,
-      _ => false,
-    },
-  );
-}
+  final FootGuard? guard;
 
-/// A screen whose buttons take no finger that was on its way to a button of
-/// the last one ([FootGuard.lastButtons]).
-class LetGoOverLast extends SingleChildRenderObjectWidget {
-  const LetGoOverLast({super.key, required this.guard, super.child});
-
-  final FootGuard guard;
+  /// It is a button a tap presses now.
+  final bool takes;
 
   @override
   RenderObject createRenderObject(BuildContext context) =>
-      _RenderLetGoOverLast(guard);
+      _RenderButtonMark(guard)..takes = takes;
+
+  @override
+  void updateRenderObject(BuildContext context, RenderObject renderObject) =>
+      (renderObject as _RenderButtonMark).takes = takes;
 }
 
-class _RenderLetGoOverLast extends RenderProxyBox {
-  _RenderLetGoOverLast(this._guard);
+class _RenderButtonMark extends RenderProxyBox {
+  _RenderButtonMark(this._guard);
 
-  final FootGuard _guard;
+  final FootGuard? _guard;
+  var takes = false;
+
+  /// Takes the tap, so that nothing round the button hears one either.
+  late final _nothing = TapGestureRecognizer(debugOwner: this)..onTap = () {};
 
   @override
   bool hitTest(BoxHitTestResult result, {required Offset position}) {
-    if (!_guard.lastButtons(localToGlobal(position))) {
+    final guard = _guard;
+    if (!takes ||
+        guard == null ||
+        !guard.asleep ||
+        !guard.lastButtons(localToGlobal(position))) {
       return super.hitTest(result, position: position);
     }
-    final under = BoxHitTestResult();
-    super.hitTest(under, position: position);
-    if (!ButtonMark._under(under)) {
-      return super.hitTest(result, position: position);
-    }
+    if (!super.hitTest(BoxHitTestResult(), position: position)) return false;
     result.add(LetGo(this, position));
     return true;
   }
 
   @override
   void handleEvent(PointerEvent event, BoxHitTestEntry entry) {
-    if (entry is LetGo && event is PointerDownEvent) _guard.drop(event);
+    if (entry is LetGo && event is PointerDownEvent) _nothing.addPointer(event);
+  }
+
+  @override
+  void dispose() {
+    _nothing.dispose();
+    super.dispose();
   }
 }

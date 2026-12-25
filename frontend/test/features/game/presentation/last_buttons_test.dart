@@ -6,10 +6,15 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
+import 'package:midnight_village/design_system/faces/held_face.dart';
 import 'package:midnight_village/design_system/feel/press.dart';
 import 'package:midnight_village/design_system/night/night_board.dart';
+import 'package:midnight_village/features/game/presentation/shell/talk_square.dart';
+import 'package:midnight_village/design_system/night/own_night_card.dart';
 import 'package:midnight_village/design_system/primitives/face_down_card.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
+import 'package:midnight_village/design_system/primitives/sealed_note.dart';
+import 'package:midnight_village/design_system/primitives/vote_slip.dart';
 import 'package:midnight_village/design_system/teach/learned_store.dart';
 import 'package:midnight_village/features/game/domain/screen_table.dart';
 import 'package:midnight_village/features/game/presentation/shell/your_card_screen.dart';
@@ -17,6 +22,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../helpers/contract/server_json.dart' show withValues;
 import '../../../helpers/finger.dart';
+import '../../../helpers/sheet/sheet_data.dart' show tenLong;
 import '../../../helpers/shell_setup.dart';
 
 const _ms = Duration(milliseconds: 1);
@@ -180,6 +186,27 @@ void main() {
       });
     }
 
+    for (final (change, part, shows) in [
+      (_changes[0], OwnNightCard, HeldFace),
+      (_changes[1], SealedNote, MyNightPanel),
+    ]) {
+      testWidgets('$phone, ${change.name}: a hold answers at once, where a '
+          'button was too', (tester) async {
+        final s = await _on(tester, change, size, still: false);
+        await _goesOn(tester, s, change, after: 100);
+        final finger = await tester.startGesture(
+          tester.getCenter(find.byType(part).last),
+        );
+        for (var i = 0; i < 40; i++) {
+          await tester.pump(fingerFrame);
+        }
+        expect(find.byType(shows), findsOneWidget);
+        await finger.up();
+        await s.settle(tester);
+        await s.close(tester);
+      });
+    }
+
     for (final change in _changes) {
       testWidgets('$phone, ${change.name}: nothing to tap answers where a '
           'button just was', (tester) async {
@@ -200,4 +227,33 @@ void main() {
       });
     }
   }
+
+  testWidgets('the vote of ten scrolls at once, from a row where a button '
+      'was too', (tester) async {
+    final last = _changes.last;
+    final change = (
+      name: last.name,
+      from: () => tenLong(last.from()),
+      to: () => tenLong(last.to()),
+      lands: last.lands,
+    );
+    final s = await _on(tester, change, const Size(360, 640), still: false);
+    final buttons = [
+      for (final e in find.byType(Pressable).hitTestable().evaluate())
+        tester.getRect(find.byWidget(e.widget)),
+    ];
+    await _goesOn(tester, s, change, after: 100);
+    final list = tester
+        .stateList<ScrollableState>(find.byType(Scrollable))
+        .lastWhere((list) => list.position.maxScrollExtent > 0);
+    final row = tester
+        .widgetList(find.byType(VoteSlip))
+        .map((slip) => tester.getCenter(find.byWidget(slip)))
+        .firstWhere((at) => buttons.any((button) => button.contains(at)));
+    await tester.dragFrom(row, const Offset(0, -80));
+    await tester.pump();
+    expect(list.position.pixels, greaterThan(20));
+    await s.settle(tester);
+    await s.close(tester);
+  });
 }

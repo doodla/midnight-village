@@ -173,7 +173,7 @@ class _PressableState extends State<Pressable>
     if (_pointer != null || widget.held) return;
     _pointer = event.pointer;
     _from = event.position;
-    if (!widget.holds) _guard?.pressing.add(event.pointer);
+    if (!widget.holds && !widget.always) _guard?.pressing.add(event.pointer);
     if (_reduced) {
       _press.value = 1;
       _drawn = false;
@@ -274,13 +274,14 @@ class _PressableState extends State<Pressable>
   @override
   Widget build(BuildContext context) => PressLayer(
     press: _press,
-    child: Listener(
-      onPointerDown: _down,
-      onPointerMove: _move,
-      onPointerUp: _end,
-      onPointerCancel: _end,
-      child: ButtonMark(
-        takes: widget.enabled && !widget.holds && !widget.always,
+    child: ButtonMark(
+      guard: _guard,
+      takes: widget.enabled && !widget.holds && !widget.always,
+      child: Listener(
+        onPointerDown: _down,
+        onPointerMove: _move,
+        onPointerUp: _end,
+        onPointerCancel: _end,
         child: widget.builder(context, _press.view, widget.child),
       ),
     ),

@@ -414,10 +414,7 @@ class _Layer extends StatelessWidget {
                 clock: clock,
                 leaving: leaving,
                 pair: pair,
-                child: FootGuardScope(
-                  guard: foot,
-                  child: LetGoOverLast(guard: foot, child: child),
-                ),
+                child: FootGuardScope(guard: foot, child: child),
               ),
             ),
           ),
