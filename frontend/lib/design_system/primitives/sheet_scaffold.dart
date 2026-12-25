@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
+import '../feel/foot_guard.dart';
 import '../layout/space.dart';
 import '../skin/dress.dart';
 import '../skin/game_scopes.dart';
@@ -34,6 +35,7 @@ Future<T?> showSkinSheet<T>(
 }) {
   assert(FrameMark.under(context));
   final scopes = GameScopes.capture(context);
+  final close = _closesOver(context);
   return showModalBottomSheet<T>(
     context: context,
     builder: (sheetContext) => scopes.wrap(Builder(builder: builder)),
@@ -46,7 +48,7 @@ Future<T?> showSkinSheet<T>(
     elevation: 0,
     clipBehavior: Clip.none,
     constraints: const BoxConstraints(maxWidth: ScreenFrame.maxWidth),
-  );
+  ).whenComplete(close);
 }
 
 /// Opens [builder]'s content as a dialog over the scrim, on the ground of the
@@ -59,12 +61,24 @@ Future<T?> showSkinDialog<T>(
 }) {
   assert(FrameMark.under(context));
   final scopes = GameScopes.capture(context);
+  final close = _closesOver(context);
   return showDialog<T>(
     context: context,
     barrierDismissible: barrierDismissible,
     barrierColor: context.skin.scrim,
     builder: (dialogContext) => scopes.wrap(Builder(builder: builder)),
-  );
+  ).whenComplete(close);
+}
+
+/// To be called as a sheet over [context]'s screen begins to close, however
+/// it does: the second tap of a double tap on its button is not a press of
+/// the screen's own under it ([FootGuard]). The screen never hears a finger
+/// on a sheet, so the double tap counts from the close.
+VoidCallback _closesOver(BuildContext context) {
+  final guard = FootGuardScope.of(context);
+  return () => guard
+    ?..lifted()
+    ..arrive(byHand: true);
 }
 
 /// A sheet's "Close": the quiet outlined button on a plain screen (as it was),
