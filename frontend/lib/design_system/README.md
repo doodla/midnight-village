@@ -36,8 +36,8 @@ its line out.
 
 - Copy a screen from the component sheet, which rebuilds each mock from the kit, not from a mock's pixels.
 - A new font is registered with its OFL licence in `frontend/lib/main.dart`, and only the weights the type roles use ship.
-- A torn piece is a `TornPaper` (`deckledPaper` makes one), never a plain `ShapeDecoration` over a `DeckleBorder`: it is drawn once
-  (`paint_cache_test.dart`); a test that reads paint calls walks inside `drawnStraight`.
+- A torn piece is a `TornPaper` (`deckledPaper` makes one), never a plain `ShapeDecoration` over a `DeckleBorder`: it is drawn once,
+  for every box that shows the same paper at the same place (`shared_paper_test.dart`); a test that reads paint calls walks inside `drawnStraight`.
 
 ## Press and Ambient (`feel/`)
 
