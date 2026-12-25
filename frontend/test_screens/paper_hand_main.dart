@@ -41,7 +41,8 @@ class _ProbeState extends State<_Probe> with SingleTickerProviderStateMixin {
     vsync: this,
     duration: const Duration(milliseconds: 700),
   );
-  late final _ends = HangedRopesPainter(
+  late HangedRopesPainter _ends;
+  HangedRopesPainter _makeEnds() => HangedRopesPainter(
     cards: _friends,
     leans: const [.03, -.02, -.03, .02],
     top: 80,
@@ -158,6 +159,7 @@ class _ProbeState extends State<_Probe> with SingleTickerProviderStateMixin {
         _rope = rope;
         _ribbon = ribbon;
         _picture = picture;
+        _ends = _makeEnds();
       });
     }
   }

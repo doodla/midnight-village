@@ -17,8 +17,10 @@ class VoteRopePainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    if (rope.size < .05) return;
-    final mesh = ribbon.mesh([
+    final seen = rope.size >= .05;
+    // once before the first throw, unseen: the art is sent up then
+    if (!seen && _last != null) return;
+    final mesh = ribbon.mesh(seen: seen, [
       RopeRibbon.smooth(rope.line),
       // smaller than its own thickness it is no noose yet
       if (rope.size > .25) rope.noose,
@@ -36,7 +38,7 @@ class VoteRopePainter extends CustomPainter {
 }
 
 /// The end's ropes: one round each hanged card, straight up to [top]. Made
-/// once; while [pull] goes from 0 (loose) to 1 (tight) they are only moved,
+/// once, with the painter: make it before they are wanted. While [pull] goes from 0 (loose) to 1 (tight) they are only moved,
 /// [rise] px, and whoever draws the card moves it with them. No clock here.
 class HangedRopesPainter extends CustomPainter {
   HangedRopesPainter({
@@ -46,7 +48,9 @@ class HangedRopesPainter extends CustomPainter {
     required this.middle,
     required this.pull,
     required this.ribbon,
-  }) : super(repaint: pull);
+  }) : super(repaint: pull) {
+    _mesh = _make();
+  }
 
   final List<Rect> cards;
   final List<double> leans;
@@ -57,7 +61,7 @@ class HangedRopesPainter extends CustomPainter {
   final double middle;
   final ValueListenable<double> pull;
   final RopeRibbon ribbon;
-  ui.Vertices? _mesh;
+  late final ui.Vertices _mesh;
 
   /// How far up a card and its rope are at [pull]: thrown 14 px as the rope
   /// snaps tight, then 2 px higher than they lay.
@@ -106,11 +110,11 @@ class HangedRopesPainter extends CustomPainter {
       ..save()
       ..clipRect(Rect.fromLTRB(0, top, size.width, size.height))
       ..translate(0, -rise(pull.value));
-    ribbon.draw(canvas, _mesh ??= _make());
+    ribbon.draw(canvas, _mesh);
     canvas.restore();
   }
 
-  void dispose() => _mesh?.dispose();
+  void dispose() => _mesh.dispose();
 
   @override
   bool shouldRepaint(HangedRopesPainter old) =>

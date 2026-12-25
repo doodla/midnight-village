@@ -32,7 +32,8 @@ class RopeRibbon {
   static const _fall = Offset(2, 5);
 
   /// The mesh of [lines], each two numbers a point; whoever asks disposes it.
-  ui.Vertices mesh(List<Float32List> lines) {
+  /// Not [seen], it only has the art sent up before the first throw.
+  ui.Vertices mesh(List<Float32List> lines, {bool seen = true}) {
     var points = 0, pieces = 0;
     for (final line in lines) {
       points += line.length ~/ 2;
@@ -69,7 +70,11 @@ class RopeRibbon {
             place[v * 2 + 1] = y + dx * half * side + off.dy;
             from[v * 2] = along * strip.height / thick;
             from[v * 2 + 1] = side < 0 ? 0 : strip.height.toDouble();
-            colour[v++] = top ? 0xFFFFFFFF : _dark;
+            colour[v++] = !seen
+                ? 0x01FFFFFF
+                : top
+                ? 0xFFFFFFFF
+                : _dark;
           }
           if (i == 0) continue;
           for (final k in const [-4, -3, -2, -2, -3, -1]) {
