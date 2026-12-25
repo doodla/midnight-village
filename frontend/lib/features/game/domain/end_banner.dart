@@ -128,3 +128,45 @@ String _join(List<String> names) => names.length < 2
         'first': names.sublist(0, names.length - 1).join(EndCopy.listComma),
         'last': names.last,
       });
+
+/// The teams with somebody who won. Who won is the list of players who did; a
+/// team the server names without one of them won nothing.
+List<TeamId> _wonTeams(GameOutcome outcome) {
+  final won = {
+    for (final s in endSeatsOf(outcome))
+      if (s.won) s.team,
+  };
+  return [
+    for (final team in outcome.result.winningTeams)
+      if (won.remove(team)) team,
+    ...won,
+  ];
+}
+
+/// What the end means for the viewer [viewerId], as the painted board's banner
+/// says it on its second line, whole and short.
+({String whole, String short}) wonLineOf(GameOutcome outcome, int viewerId) {
+  final seats = endSeatsOf(outcome);
+  final teams = _wonTeams(outcome);
+  final you = seats.where((s) => s.seat.id == viewerId).firstOrNull;
+  final whole = _you(
+    you,
+    teams,
+    soleWinner: seats.where((s) => s.won).length == 1,
+  );
+  return (
+    whole: whole,
+    short: you == null || teams.isEmpty
+        ? whole
+        : (you.won ? EndCopy.youWinShort : EndCopy.youLoseShort),
+  );
+}
+
+/// The painted banner's paper: red as [EndBanner.red], null where nobody won.
+bool? endIsRed(GameOutcome outcome) => switch (_wonTeams(outcome)) {
+  [] => null,
+  final teams => _isRed(teams),
+};
+
+/// The [names] of a list as the banner says it.
+String joinNames(List<String> names) => _join(names);

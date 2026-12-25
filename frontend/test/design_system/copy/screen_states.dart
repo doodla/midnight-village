@@ -644,6 +644,31 @@ final screens = <String, Screen>{
           button(EndCopy.leave),
           button(EndCopy.playAgain),
         ],
+      // The painted board's banner, in each of its forms, and who starts.
+      for (final died in _boldDied)
+        'painted board, $died': [
+          text(died),
+          headline(EndCopy.youWinVillage),
+          button(EndCopy.whatHappenedTwoLines),
+          button(EndCopy.leave),
+          button(EndCopy.playAgain),
+          text(EndCopy.youStart),
+        ],
+      'painted board, a guest who is in': [
+        text(EndCopy.nobodyDied),
+        headline(EndCopy.nobodyWins),
+        text(EndCopy.inTag),
+        text(EndCopy.leftTag),
+        text(EndCopy.hostStarts),
+        button(EndCopy.whatHappenedTwoLines),
+        button(EndCopy.leave),
+      ],
+      for (var n = 1; n <= 10; n++)
+        'painted board, $n hanged': [
+          text(EndCopy.count(n)),
+          text(EndCopy.wereHanged),
+          headline(EndCopy.youWinVillage),
+        ],
       // The reveal at the stamp: the word on the hanged card, the banner
       // just out, the foot live.
       'reveal, the stamp': [
@@ -725,6 +750,19 @@ const _storyLines = [
   StoryCopy.inMiddle,
 ];
 
+const _boldDied = [
+  EndCopy.wasHanged,
+  EndCopy.wereHanged,
+  EndCopy.hangedAndShot,
+  EndCopy.shot,
+  EndCopy.shotOne,
+  EndCopy.shotEach,
+  EndCopy.hangedAndCount,
+  EndCopy.oneHangedAndCount,
+  EndCopy.tieHangs,
+  EndCopy.nobodyDied,
+];
+
 const _endYouLines = [
   EndCopy.youWinVillage,
   EndCopy.youWinWerewolves,
@@ -753,6 +791,7 @@ final banners = <(String, String?)>[
 
 /// Everything a screen reader says that no screen shows.
 final spoken = [
+  EndCopy.settings,
   // Words on a card that no state above lists: the caption of the card a
   // step gave you (My night, held), and the Werewolf team's tag.
   NightStoryCopy.nowCard,

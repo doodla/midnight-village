@@ -19,6 +19,33 @@ abstract final class EndCopy {
   /// A number in place of the names, when the names will not fit.
   static const hangedCount = Template('{n} hanged.');
 
+  /// The painted board's banner: who died, in one of these sentences.
+  static const wasHanged = Template('{name} was hanged.');
+  static const wereHanged = Template('{names} were hanged.');
+  static const hangedAndShot = Template('{name} was hanged and shot {shot}.');
+  static const shot = Template('{names} shot {shot}.');
+  static const shotEach = Template('{first} and {last}.');
+  static const shotOne = Template('{hunter} shot {shot}');
+  static const hangedAndCount = Template('{n} were hanged, {m} shot.');
+  static const oneHangedAndCount = Template('{n} was hanged, {m} shot.');
+  static const tieHangs = Template('A tie hangs {names}.');
+  static const nobodyDied = Words._('Nobody died.');
+
+  /// How many died, from one: there are ten friends at most.
+  static const _counts = [
+    Words._('One'),
+    Words._('Two'),
+    Words._('Three'),
+    Words._('Four'),
+    Words._('Five'),
+    Words._('Six'),
+    Words._('Seven'),
+    Words._('Eight'),
+    Words._('Nine'),
+    Words._('Ten'),
+  ];
+  static String count(int n) => _counts[n - 1];
+
   /// Line 2 when you won.
   static const youWinVillage = Words._('You and the village win.');
   static const youWinWerewolves = Words._('You and the Werewolves win.');
@@ -74,6 +101,13 @@ abstract final class EndCopy {
   static const leave = CommonCopy.leave;
   static const hostDealsNext = Template('{host} starts the next game.');
 
+  /// Under "Play again" on the painted board.
+  static const hostStarts = TableCopy.hostDeals;
+  static const youStart = Words._('You start');
+
+  /// What a screen reader says for the cog there.
+  static const settings = Words._('Settings');
+
   /// The slip the Hunter's pick hangs on.
   static const picked = Template("{hunter}'s pick");
 
@@ -96,6 +130,9 @@ abstract final class EndCopy {
   /// the owner's words, read across a table.
   static const againTag = Words._('Go again');
   static const leftTag = Words._('Left the game');
+
+  /// [againTag] on the painted board.
+  static const inTag = Words._('In');
 
   /// The same two, said by a screen reader with the card.
   static const againWord = Words._('Wants to play again.');

@@ -1,0 +1,726 @@
+[
+ {
+  "case": "11 a hanged Hunter shoots the Werewolf",
+  "cards at the end": {
+   "Ann": "hunter",
+   "Ben": "werewolf",
+   "Cat": "villager",
+   "Dan": "villager",
+   "Eve": "seer"
+  },
+  "votes": {
+   "Ann": "Ben",
+   "Ben": "Ann",
+   "Cat": "Ann",
+   "Dan": "Ann",
+   "Eve": "Cat"
+  },
+  "hanged": [
+   "Ann"
+  ],
+  "shot by the Hunter": [
+   "Ben"
+  ],
+  "teams that win": [
+   "village"
+  ],
+  "winners": [
+   "Ann",
+   "Cat",
+   "Dan",
+   "Eve"
+  ],
+  "dead and winning": [
+   "Ann"
+  ]
+ },
+ {
+  "case": "11b a hanged Hunter voted for no one",
+  "cards at the end": {
+   "Ann": "hunter",
+   "Ben": "werewolf",
+   "Cat": "villager",
+   "Dan": "villager",
+   "Eve": "seer"
+  },
+  "votes": {
+   "Ann": "no one",
+   "Ben": "Ann",
+   "Cat": "Ann",
+   "Dan": "Ann",
+   "Eve": "Cat"
+  },
+  "hanged": [
+   "Ann"
+  ],
+  "shot by the Hunter": [],
+  "teams that win": [
+   "werewolf"
+  ],
+  "winners": [
+   "Ben"
+  ],
+  "dead and winning": []
+ },
+ {
+  "case": "11c the Hunter's friend hangs in the same tie",
+  "cards at the end": {
+   "Ann": "hunter",
+   "Ben": "werewolf",
+   "Cat": "villager",
+   "Dan": "villager",
+   "Eve": "seer"
+  },
+  "votes": {
+   "Ann": "Ben",
+   "Ben": "Ann",
+   "Cat": "Ann",
+   "Dan": "Ben",
+   "Eve": "no one"
+  },
+  "hanged": [
+   "Ann",
+   "Ben"
+  ],
+  "shot by the Hunter": [],
+  "teams that win": [
+   "village"
+  ],
+  "winners": [
+   "Ann",
+   "Cat",
+   "Dan",
+   "Eve"
+  ],
+  "dead and winning": [
+   "Ann"
+  ]
+ },
+ {
+  "case": "11d the shot friend is a Hunter too (the Doppelganger): no second shot",
+  "cards at the end": {
+   "Ann": "hunter",
+   "Ben": "doppelganger, as hunter",
+   "Cat": "villager",
+   "Dan": "werewolf",
+   "Eve": "seer"
+  },
+  "votes": {
+   "Ann": "Ben",
+   "Ben": "Dan",
+   "Cat": "Ann",
+   "Dan": "Ann",
+   "Eve": "Ann"
+  },
+  "hanged": [
+   "Ann"
+  ],
+  "shot by the Hunter": [
+   "Ben"
+  ],
+  "teams that win": [
+   "werewolf"
+  ],
+  "winners": [
+   "Dan"
+  ],
+  "dead and winning": []
+ },
+ {
+  "case": "12 two hanged and one shot at five",
+  "cards at the end": {
+   "Ann": "hunter",
+   "Ben": "villager",
+   "Cat": "villager",
+   "Dan": "werewolf",
+   "Eve": "seer"
+  },
+  "votes": {
+   "Ann": "Cat",
+   "Ben": "Ann",
+   "Cat": "Ann",
+   "Dan": "Ben",
+   "Eve": "Ben"
+  },
+  "hanged": [
+   "Ann",
+   "Ben"
+  ],
+  "shot by the Hunter": [
+   "Cat"
+  ],
+  "teams that win": [
+   "werewolf"
+  ],
+  "winners": [
+   "Dan"
+  ],
+  "dead and winning": []
+ },
+ {
+  "case": "12b two hanged, both Hunters, two shot at six",
+  "cards at the end": {
+   "Ann": "hunter",
+   "Ben": "doppelganger, as hunter",
+   "Cat": "villager",
+   "Dan": "werewolf",
+   "Eve": "seer",
+   "Fay": "villager"
+  },
+  "votes": {
+   "Ann": "Cat",
+   "Ben": "Dan",
+   "Cat": "Ann",
+   "Dan": "Ann",
+   "Eve": "Ben",
+   "Fay": "Ben"
+  },
+  "hanged": [
+   "Ann",
+   "Ben"
+  ],
+  "shot by the Hunter": [
+   "Cat",
+   "Dan"
+  ],
+  "teams that win": [
+   "village"
+  ],
+  "winners": [
+   "Ann",
+   "Ben",
+   "Cat",
+   "Eve",
+   "Fay"
+  ],
+  "dead and winning": [
+   "Ann",
+   "Ben",
+   "Cat"
+  ]
+ },
+ {
+  "case": "12c three hanged and one shot at seven",
+  "cards at the end": {
+   "Ann": "hunter",
+   "Ben": "villager",
+   "Cat": "villager",
+   "Dan": "werewolf",
+   "Eve": "seer",
+   "Fay": "villager",
+   "Gus": "villager"
+  },
+  "votes": {
+   "Ann": "Gus",
+   "Ben": "Ann",
+   "Cat": "Ann",
+   "Dan": "Ben",
+   "Eve": "Ben",
+   "Fay": "Cat",
+   "Gus": "Cat"
+  },
+  "hanged": [
+   "Ann",
+   "Ben",
+   "Cat"
+  ],
+  "shot by the Hunter": [
+   "Gus"
+  ],
+  "teams that win": [
+   "werewolf"
+  ],
+  "winners": [
+   "Dan"
+  ],
+  "dead and winning": []
+ },
+ {
+  "case": "13 no one, and none at all",
+  "cards at the end": {
+   "Ann": "werewolf",
+   "Ben": "villager",
+   "Cat": "villager",
+   "Dan": "seer",
+   "Eve": "villager"
+  },
+  "votes": {
+   "Ann": "Ben",
+   "Ben": "no one",
+   "Cat": "Ann",
+   "Dan": "Ann",
+   "Eve": "gave none"
+  },
+  "hanged": [
+   "Ann"
+  ],
+  "shot by the Hunter": [],
+  "teams that win": [
+   "village"
+  ],
+  "winners": [
+   "Ben",
+   "Cat",
+   "Dan",
+   "Eve"
+  ],
+  "dead and winning": []
+ },
+ {
+  "case": "14 nobody wins",
+  "cards at the end": {
+   "Ann": "villager",
+   "Ben": "villager",
+   "Cat": "seer",
+   "Dan": "hunter",
+   "Eve": "robber"
+  },
+  "votes": {
+   "Ann": "Ben",
+   "Ben": "Cat",
+   "Cat": "Ben",
+   "Dan": "Ben",
+   "Eve": "no one"
+  },
+  "hanged": [
+   "Ben"
+  ],
+  "shot by the Hunter": [],
+  "teams that win": "nobody wins",
+  "winners": [],
+  "dead and winning": []
+ },
+ {
+  "case": "14b nobody wins: only the Minion hanged",
+  "cards at the end": {
+   "Ann": "minion",
+   "Ben": "villager",
+   "Cat": "seer",
+   "Dan": "villager",
+   "Eve": "robber"
+  },
+  "votes": {
+   "Ann": "Ben",
+   "Ben": "Ann",
+   "Cat": "Ann",
+   "Dan": "Ann",
+   "Eve": "no one"
+  },
+  "hanged": [
+   "Ann"
+  ],
+  "shot by the Hunter": [],
+  "teams that win": "nobody wins",
+  "winners": [],
+  "dead and winning": []
+ },
+ {
+  "case": "15 Tanner and Village win",
+  "cards at the end": {
+   "Ann": "tanner",
+   "Ben": "werewolf",
+   "Cat": "villager",
+   "Dan": "villager",
+   "Eve": "seer",
+   "Fay": "villager"
+  },
+  "votes": {
+   "Ann": "Ben",
+   "Ben": "Ann",
+   "Cat": "Ann",
+   "Dan": "Ben",
+   "Eve": "no one",
+   "Fay": "no one"
+  },
+  "hanged": [
+   "Ann",
+   "Ben"
+  ],
+  "shot by the Hunter": [],
+  "teams that win": [
+   "tanner",
+   "village"
+  ],
+  "winners": [
+   "Ann",
+   "Cat",
+   "Dan",
+   "Eve",
+   "Fay"
+  ],
+  "dead and winning": [
+   "Ann"
+  ]
+ },
+ {
+  "case": "15b Tanner and the Minion win",
+  "cards at the end": {
+   "Ann": "tanner",
+   "Ben": "minion",
+   "Cat": "villager",
+   "Dan": "villager",
+   "Eve": "seer",
+   "Fay": "villager"
+  },
+  "votes": {
+   "Ann": "Cat",
+   "Ben": "Ann",
+   "Cat": "Ann",
+   "Dan": "Cat",
+   "Eve": "no one",
+   "Fay": "no one"
+  },
+  "hanged": [
+   "Ann",
+   "Cat"
+  ],
+  "shot by the Hunter": [],
+  "teams that win": [
+   "tanner",
+   "werewolf"
+  ],
+  "winners": [
+   "Ann",
+   "Ben"
+  ],
+  "dead and winning": [
+   "Ann"
+  ]
+ },
+ {
+  "case": "16a the hanged Tanner wins alone",
+  "cards at the end": {
+   "Ann": "tanner",
+   "Ben": "werewolf",
+   "Cat": "villager",
+   "Dan": "villager",
+   "Eve": "minion"
+  },
+  "votes": {
+   "Ann": "Ben",
+   "Ben": "Ann",
+   "Cat": "Ann",
+   "Dan": "Ann",
+   "Eve": "Ann"
+  },
+  "hanged": [
+   "Ann"
+  ],
+  "shot by the Hunter": [],
+  "teams that win": [
+   "tanner"
+  ],
+  "winners": [
+   "Ann"
+  ],
+  "dead and winning": [
+   "Ann"
+  ]
+ },
+ {
+  "case": "16b a hanged Minion wins",
+  "cards at the end": {
+   "Ann": "minion",
+   "Ben": "werewolf",
+   "Cat": "villager",
+   "Dan": "villager",
+   "Eve": "seer"
+  },
+  "votes": {
+   "Ann": "Cat",
+   "Ben": "Ann",
+   "Cat": "Ann",
+   "Dan": "Ann",
+   "Eve": "no one"
+  },
+  "hanged": [
+   "Ann"
+  ],
+  "shot by the Hunter": [],
+  "teams that win": [
+   "werewolf"
+  ],
+  "winners": [
+   "Ann",
+   "Ben"
+  ],
+  "dead and winning": [
+   "Ann"
+  ]
+ },
+ {
+  "case": "16c a hanged Villager wins",
+  "cards at the end": {
+   "Ann": "villager",
+   "Ben": "werewolf",
+   "Cat": "villager",
+   "Dan": "villager",
+   "Eve": "seer"
+  },
+  "votes": {
+   "Ann": "Ben",
+   "Ben": "Ann",
+   "Cat": "Ann",
+   "Dan": "Ben",
+   "Eve": "no one"
+  },
+  "hanged": [
+   "Ann",
+   "Ben"
+  ],
+  "shot by the Hunter": [],
+  "teams that win": [
+   "village"
+  ],
+  "winners": [
+   "Ann",
+   "Cat",
+   "Dan",
+   "Eve"
+  ],
+  "dead and winning": [
+   "Ann"
+  ]
+ },
+ {
+  "case": "17a most votes for no one, no Werewolf at the table",
+  "cards at the end": {
+   "Ann": "villager",
+   "Ben": "seer",
+   "Cat": "villager",
+   "Dan": "hunter",
+   "Eve": "robber"
+  },
+  "votes": {
+   "Ann": "no one",
+   "Ben": "no one",
+   "Cat": "no one",
+   "Dan": "Ann",
+   "Eve": "Ann"
+  },
+  "hanged": [],
+  "shot by the Hunter": [],
+  "teams that win": [
+   "village"
+  ],
+  "winners": [
+   "Ann",
+   "Ben",
+   "Cat",
+   "Dan",
+   "Eve"
+  ],
+  "dead and winning": []
+ },
+ {
+  "case": "17b a circle, one vote each, a Werewolf at the table",
+  "cards at the end": {
+   "Ann": "werewolf",
+   "Ben": "seer",
+   "Cat": "villager",
+   "Dan": "hunter",
+   "Eve": "robber"
+  },
+  "votes": {
+   "Ann": "Ben",
+   "Ben": "Cat",
+   "Cat": "Dan",
+   "Dan": "Eve",
+   "Eve": "Ann"
+  },
+  "hanged": [],
+  "shot by the Hunter": [],
+  "teams that win": [
+   "werewolf"
+  ],
+  "winners": [
+   "Ann"
+  ],
+  "dead and winning": []
+ },
+ {
+  "case": "17c no one ties with a friend: the friend hangs",
+  "cards at the end": {
+   "Ann": "werewolf",
+   "Ben": "seer",
+   "Cat": "villager",
+   "Dan": "hunter",
+   "Eve": "robber"
+  },
+  "votes": {
+   "Ann": "no one",
+   "Ben": "Ann",
+   "Cat": "Ann",
+   "Dan": "no one",
+   "Eve": "Cat"
+  },
+  "hanged": [
+   "Ann"
+  ],
+  "shot by the Hunter": [],
+  "teams that win": [
+   "village"
+  ],
+  "winners": [
+   "Ben",
+   "Cat",
+   "Dan",
+   "Eve"
+  ],
+  "dead and winning": []
+ },
+ {
+  "case": "17d no one ties with the Seer, both Werewolves in the center: the Seer hangs, nobody wins",
+  "cards at the end": {
+   "Ann": "villager",
+   "Ben": "insomniac",
+   "Cat": "robber",
+   "Dan": "troublemaker",
+   "Eve": "seer",
+   "Fay": "villager"
+  },
+  "votes": {
+   "Ann": "Eve",
+   "Ben": "Eve",
+   "Cat": "Eve",
+   "Dan": "no one",
+   "Eve": "no one",
+   "Fay": "no one"
+  },
+  "hanged": [
+   "Eve"
+  ],
+  "shot by the Hunter": [],
+  "teams that win": "nobody wins",
+  "winners": [],
+  "dead and winning": []
+ },
+ {
+  "case": "17e no one ties with the Hunter: the Hunter hangs and shoots the Werewolf",
+  "cards at the end": {
+   "Ann": "hunter",
+   "Ben": "werewolf",
+   "Cat": "villager",
+   "Dan": "villager",
+   "Eve": "seer",
+   "Fay": "villager"
+  },
+  "votes": {
+   "Ann": "Ben",
+   "Ben": "Ann",
+   "Cat": "Ann",
+   "Dan": "no one",
+   "Eve": "no one",
+   "Fay": "Cat"
+  },
+  "hanged": [
+   "Ann"
+  ],
+  "shot by the Hunter": [
+   "Ben"
+  ],
+  "teams that win": [
+   "village"
+  ],
+  "winners": [
+   "Ann",
+   "Cat",
+   "Dan",
+   "Eve",
+   "Fay"
+  ],
+  "dead and winning": [
+   "Ann"
+  ]
+ },
+ {
+  "case": "17f no one ties with two friends, one the Hunter who voted for the other: two hang, no shot",
+  "cards at the end": {
+   "Ann": "hunter",
+   "Ben": "villager",
+   "Cat": "werewolf",
+   "Dan": "villager",
+   "Eve": "seer",
+   "Fay": "villager",
+   "Gus": "villager"
+  },
+  "votes": {
+   "Ann": "Ben",
+   "Ben": "Ann",
+   "Cat": "Ann",
+   "Dan": "Ben",
+   "Eve": "no one",
+   "Fay": "no one",
+   "Gus": "Dan"
+  },
+  "hanged": [
+   "Ann",
+   "Ben"
+  ],
+  "shot by the Hunter": [],
+  "teams that win": [
+   "werewolf"
+  ],
+  "winners": [
+   "Cat"
+  ],
+  "dead and winning": []
+ },
+ {
+  "case": "18 another player holds her card, copied from a Werewolf",
+  "cards at the end": {
+   "Ann": "robber",
+   "Ben": "doppelganger, as werewolf",
+   "Cat": "villager",
+   "Dan": "villager",
+   "Eve": "seer"
+  },
+  "votes": {
+   "Ann": "Ben",
+   "Ben": "Ann",
+   "Cat": "Ben",
+   "Dan": "no one",
+   "Eve": "no one"
+  },
+  "hanged": [
+   "Ben"
+  ],
+  "shot by the Hunter": [],
+  "teams that win": [
+   "village"
+  ],
+  "winners": [
+   "Ann",
+   "Cat",
+   "Dan",
+   "Eve"
+  ],
+  "dead and winning": []
+ },
+ {
+  "case": "18b no Werewolf card at the table, but hers counts as one, and nobody dies",
+  "cards at the end": {
+   "Ann": "villager",
+   "Ben": "doppelganger, as werewolf",
+   "Cat": "villager",
+   "Dan": "hunter",
+   "Eve": "seer"
+  },
+  "votes": {
+   "Ann": "no one",
+   "Ben": "no one",
+   "Cat": "no one",
+   "Dan": "no one",
+   "Eve": "no one"
+  },
+  "hanged": [],
+  "shot by the Hunter": [],
+  "teams that win": [
+   "werewolf"
+  ],
+  "winners": [
+   "Ben"
+  ],
+  "dead and winning": []
+ }
+]
