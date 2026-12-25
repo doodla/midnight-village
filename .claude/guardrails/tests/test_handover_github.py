@@ -362,6 +362,24 @@ class TheWaitEnds(Asked):
                 self.assertFalse(self.later(github.LONG), "it asks no more")
                 self.assertEqual(step["status"], handover_file.WAITING)
 
+    def test_marked_ready_while_other_steps_run_the_wait_begins_anew(self):
+        self.hub.pulls = [pull(7) | {"draft": True}]
+        self.hub.runs = []
+        step = self.step()
+        self.state["draft"] = True
+        self.assertFalse(self.ask(self.state))
+        self.assertFalse(self.later(github.LONG))
+        self.hub.down = True
+        self.assertFalse(self.later(github.LONG))
+        self.hub.down, self.hub.pulls = False, [pull(7)]
+        self.assertTrue(self.later(github.LONG))
+        self.assertFalse(self.state["draft"])
+        self.assertFalse(self.later(), "silent only since it is ready")
+        self.assertEqual(step["status"], handover_file.WAITING)
+        self.hub.runs = [run(1, BACKEND)]
+        self.assertTrue(self.later())
+        self.assertEqual(step["status"], handover_file.PASSED)
+
     def test_it_asks_no_more_often_than_it_should(self):
         self.hub.runs = []
         self.step()
@@ -724,6 +742,29 @@ class InTheRun(Tip):
                 self.assertEqual(done["steps"][0]["status"], handover_file.PASSED)
                 first = self.target.read_text().splitlines()[0]
                 self.assertRegex(first, rf"NOT READY.*REVIEW NOW: .*{why}")
+
+    def test_marked_ready_while_the_sheets_are_drawn_the_same_run_asks_github(self):
+        drawn = Path(self.tmp.name) / "drawn"
+        steps = [
+            ("pictures", ".", [PY, "-c", f"open({str(drawn)!r}, 'w').write('x')"]),
+            (handover_file.WALL, ".", ["GitHub"]),
+        ]
+        hub = FakeGitHub()
+        hub.pulls = [pull(7, head=self.head) | {"draft": True}]
+        asking = github.Asking(unittest.mock.Mock(api=hub))
+
+        def answer(state):
+            state["onto"] = "origin/main"
+            if drawn.exists():
+                hub.pulls = [pull(7, head=self.head)]
+            if not state["draft"]:
+                return self.settle(state, status=handover_file.PASSED, seconds=1)
+            return asking(state)
+
+        # EVERY as it is: the last question is asked right before the run would end
+        done = self.play(steps, answer, draft=True)
+        self.assertFalse(done["draft"])
+        self.assertTrue(self.target.read_text().startswith("**READY**"))
 
     def test_a_red_step_without_a_pull_request_leaves_nothing_said_to_be_running(self):
         steps = [

@@ -417,9 +417,9 @@ def main(argv: list[str]) -> int:
                 open_draft(state, opens)
             except handover_github.Doubt as doubt:
                 print(f"\nhandover: the pull request was not opened: {doubt}.")
-        if any(state[k] != held.get(k) for k in now):
+        if state["pull"] != held.get("pull"):
             print(
-                "\nhandover: that run began before the pull request was as it is now:"
+                "\nhandover: that run began before there was a pull request:"
                 f" once it ends, `just handover {target}` again."
             )
         handover_file.write(state, [target])

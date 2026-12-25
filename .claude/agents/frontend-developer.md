@@ -13,6 +13,8 @@ You build one frontend piece for Midnight Village.
    rule is ambiguous, decide, say so, carry on.
 2. Work in your own worktree. Build from the primitives. Keep the README beside the code you change true.
 3. Run `just piece-check` while you work; `just look <state>` shows one state at a phone's size.
-4. Run the `no-comments` skill (`.claude/skills/no-comments/SKILL.md`). Push, then
-   open the draft pull request (`just handover <file> --draft <words>`). It draws the contact sheets: look at those, not single pictures.
-   Reply in the shape your brief ends with: the reading and the play run beside GitHub's checks.
+4. Run the `no-comments` skill (`.claude/skills/no-comments/SKILL.md`). Push once, when you think
+   it is done; open the pull request as a draft; `just handover <file> --draft <words>` does it (fast checks and pictures). Look at its
+   contact sheets, not single pictures. Reply in the shape your brief ends with.
+   Once it is read and played, mend it in one push (a changed screen: hand over again) and mark it ready: GitHub then runs the full round, and its
+   green on that commit is the answer.

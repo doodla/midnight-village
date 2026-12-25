@@ -28,7 +28,7 @@ from pathlib import Path
 
 import commit_msg
 import promote_live
-from handover_file import FAILED, PASSED, WAITING, WALL, asked
+from handover_file import FAILED, PASSED, RUNNING, WAITING, WALL, asked
 from live_proof import Doubt, Proof
 from release import REPO
 
@@ -244,21 +244,28 @@ def one(name: str, jobs: list[dict], over: bool) -> tuple[str, object]:
 
 class Asking:
     """Asks for a run's marked steps, at most every EVERY seconds: each call is quick when
-    there is nothing to ask. True when a step changed, or the pull request was turned
-    back into a draft (`draft` in the state): from then on nothing is asked."""
+    there is nothing to ask. True when a step changed or the pull request was turned into
+    a draft or marked ready (`draft` in the state). On a draft only that is asked, while
+    other steps run; once it is ready the wait for GitHub's checks begins."""
 
     def __init__(self, proved: Proof | None = None):
         self.proved = proved
         self.began, self.asked, self.heard = clock(), 0.0, clock()
 
     def __call__(self, state: dict) -> bool:
-        ask = asked(state)
-        mine = [s for s in state["steps"] if waits(s)] if ask else []
+        mine = [s for s in state["steps"] if waits(s)] if state.get("pull") else []
         now = clock()
-        if not mine or (self.asked and now - self.asked < EVERY):
+        # the run ends on a draft once nothing else is left: then it is asked at once
+        ends = not asked(state) and not any(
+            s["status"] in (WAITING, RUNNING) and not s.get("github")
+            for s in state["steps"]
+        )
+        if not mine or (self.asked and now - self.asked < EVERY and not ends):
             return False
         self.asked, why = now, ""
         said: dict = {}
+        if not asked(state):
+            return self.marked_ready(state, now)
         try:
             self.proved = self.proved or proof(state["onto"])
             names = {n for s in mine for n in s["github"]}
@@ -290,6 +297,18 @@ class Asking:
             self.heard = now
         settled = [self.settle(s, said, why, now) for s in mine]
         return any(settled)
+
+    def marked_ready(self, state: dict, now: float) -> bool:
+        try:
+            base = state["onto"].split("/", 1)[1]
+            self.proved = self.proved or proof(state["onto"])
+            state["pull"], state["draft"] = pull_request(
+                state["branch"], base, state["head"], self.proved.api
+            )
+        except Exception:  # noqa: BLE001 (no answer: it stays the draft it was)
+            return False
+        self.began = self.heard = now
+        return not state["draft"]
 
     def settle(self, step: dict, said: dict, why: str, now: float) -> bool:
         answers = [said.get(n, ("waiting", False)) for n in step["github"]]
