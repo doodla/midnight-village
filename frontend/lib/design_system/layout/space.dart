@@ -370,6 +370,16 @@ abstract final class Motion {
   /// its way (`BusyGlow`).
   static const breath = Duration(milliseconds: 1200);
 
+  /// The night's sheep over its gap (`CountingSheep`), each a stretch of
+  /// [sheepJump]: down in its legs ([sheepGathers]), through the air
+  /// ([sheepOver]) and the give as it lands ([sheepLands]). For [sheepNear]
+  /// after it a tap on the sheep is the sheep's; nothing waits for either.
+  static const sheepJump = Duration(milliseconds: 640);
+  static const sheepGathers = Interval(0, 0.2, curve: curve);
+  static const sheepOver = Interval(0.2, 0.7);
+  static const sheepLands = Interval(0.7, 1);
+  static const sheepNear = Duration(seconds: 1);
+
   static const curve = Curves.easeOutCubic;
 
   /// A stamp coming down: a short move that overshoots its rest by under a

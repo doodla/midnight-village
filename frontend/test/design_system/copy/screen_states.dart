@@ -880,6 +880,8 @@ final spoken = [
   SpokenCopy.pickFirst,
   // A dimmed night card: a tap still switches the pick.
   NightCopy.switchesPick,
+  // 06's sheep.
+  SpokenCopy.sheep,
   // 01's scan glyph, and the viewfinder's: what it does, Back and the light.
   ScanCopy.scan,
   ScanCopy.looking,

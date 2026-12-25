@@ -26,7 +26,8 @@ its line out.
 - The end board differs from the mock on purpose (no posts, no dim notices, a level row of middle cards, the banner
   red only for a Werewolf or lone Tanner win): `docs/specs/frontend/end-board.md` holds why.
 - The night's sheep (`CountingSheep`) stands behind the torn top edge of the player's own paper (`SheepOnBand`), the same on every
-  phone; whoever places it hands it its two ends and its height, so it can stand on another edge.
+  phone; whoever places it hands it its two ends and its height, so it can stand on another edge. One tap is one jump. A tap in
+  doubt is a card's; for `Motion.sheepNear` after a jump the sheep has its own 48 (`SheepReach`), so a second tap picks nobody.
 
 ## The pieces of first-time play
 

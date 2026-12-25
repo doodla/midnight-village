@@ -23,6 +23,9 @@ abstract final class SpokenCopy {
   /// The hourglass in the button's place on 06, while the Doppelganger looks.
   static const wait = Words._('Wait');
 
+  /// The night's sheep, the same words on every phone.
+  static const sheep = Words._('Sheep');
+
   /// After the name on the row your vote is given to (09).
   static const yourVote = Words._('Your vote');
 

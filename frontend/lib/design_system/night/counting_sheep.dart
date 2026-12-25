@@ -1,46 +1,193 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
 
+import '../copy/copy.dart';
+import '../feel/press.dart';
+import '../layout/space.dart';
 import '../primitives/paper_grain.dart';
 import '../primitives/paper_light.dart';
 import '../skin/elevation.dart';
 import '../skin/skin.dart';
+import 'board_layout.dart';
 
 /// A small sheep cut from paper, for whoever lies awake: wool in the
-/// ground's paper, head and legs in light slate, a dark ear, no outline and
+/// ground's paper, head and legs in its warm edge, a dark ear, no outline and
 /// no face.
 ///
 /// It knows nothing of where it stands: it is handed the two [ends] of its
 /// ground, in the box it is given, and its [height], and stands on the first,
 /// looking at the second. Any edge will do, a level one or not.
-class CountingSheep extends StatelessWidget {
-  const CountingSheep({super.key, required this.ends, required this.height});
+///
+/// A tap: it gathers itself, jumps to the other end and gives a little in the
+/// legs; it turns round only as the next tap sends it back. A tap in the air
+/// does nothing and is not kept. It never moves by itself, makes no sound and
+/// tells nobody. Reduce motion: it stands at the other end.
+class CountingSheep extends StatefulWidget {
+  const CountingSheep({
+    super.key,
+    required this.ends,
+    required this.height,
+    this.reach,
+  });
 
-  /// Where its feet stand, and where they would after a jump.
+  /// Where its feet stand first, and where they land.
   final (Offset, Offset) ends;
 
   /// Feet to tuft.
   final double height;
 
+  /// Told which touches are the sheep's before anything drawn over it.
+  final SheepReach? reach;
+
   /// How wide it is for a [height].
   static double widthFor(double height) => height * _Cut.width / _Cut.height;
+
+  /// What is the sheep's alone just after a jump, with its feet at [feet]: a
+  /// finger's room, round its middle.
+  static Rect nearAt(Offset feet, double height) => Rect.fromCenter(
+    center: feet - Offset(0, height / 2),
+    width: BoardLayout.minTap,
+    height: BoardLayout.minTap,
+  );
+
+  /// What takes a tap with its feet at [feet]: [nearAt], and the air over it
+  /// up to the top of its box, for where the ground itself takes the tap.
+  static Rect touchAt(Offset feet, double height) {
+    final near = nearAt(feet, height);
+    return Rect.fromLTRB(
+      near.left,
+      math.min(near.top, 0),
+      near.right,
+      near.bottom,
+    );
+  }
+
+  @override
+  State<CountingSheep> createState() => _CountingSheepState();
+}
+
+/// The touches that are the sheep's before the cards'. At rest none: a tap in
+/// doubt is a card's. From a jump until [Motion.sheepNear] after it, the room
+/// round where it lands is ([near]), so a second tap on it picks nobody; and
+/// while it is in the air the place it left ([left]) takes a tap and does
+/// nothing. Both in the sheep's own box.
+class SheepReach {
+  Rect? near;
+  Rect? left;
+
+  /// The sheep is being asked before the cards.
+  bool asked = false;
+
+  /// A finger rests on the board: the sheep takes no tap.
+  final held = ValueNotifier(false);
+}
+
+class _CountingSheepState extends State<CountingSheep>
+    with SingleTickerProviderStateMixin {
+  late final _jump = AnimationController(
+    vsync: this,
+    duration: Motion.sheepJump,
+    value: 1,
+  )..addListener(_landed);
+
+  /// It stands at the second end, or is on its way there.
+  var _over = false;
+
+  /// Its last jump was the one back.
+  var _back = false;
+
+  /// How low it already was as the jump began, under the finger.
+  var _low = 0.0;
+  Timer? _near;
+
+  bool get _inAir => _jump.value < Motion.sheepLands.begin;
+
+  void _landed() {
+    if (!_inAir) widget.reach?.left = null;
+  }
+
+  void _tap(Animation<double> press) {
+    if (_inAir) return;
+    final still = MediaQuery.disableAnimationsOf(context);
+    final (first, second) = widget.ends;
+    final (from, to) = _over ? (second, first) : (first, second);
+    widget.reach
+      ?..near = CountingSheep.nearAt(to, widget.height)
+      ..left = still ? null : CountingSheep.nearAt(from, widget.height);
+    _near?.cancel();
+    _near = Timer(
+      Motion.sheepNear + Motion.within(context, Motion.sheepJump),
+      () => widget.reach?.near = null,
+    );
+    _low = _SheepPainter.lowAt(_jump.value, _low, press.value);
+    setState(() {
+      _back = _over;
+      _over = !_over;
+    });
+    still ? _jump.value = 1 : _jump.forward(from: 0);
+  }
+
+  @override
+  void dispose() {
+    _near?.cancel();
+    _jump.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final ground = context.ground;
-    final (here, there) = ends;
-    return CustomPaint(
-      painter: _SheepPainter(
-        feet: here,
-        looksRight: there.dx >= here.dx,
-        height: height,
-        wool: ground.paper,
-        edge: ground.paperEdge,
-        bare: context.skin.parts.donePaper,
-        ear: context.skin.parts.gonePaper,
-        shadow: ground.shadow,
-        lean: PaperLight.of(context),
+    final (first, second) = widget.ends;
+    final (from, to) = _over ? (first, second) : (second, first);
+    final right = second.dx >= first.dx;
+    // Its own layer: a jump draws the sheep again, never the board over it.
+    return RepaintBoundary(
+      child: Stack(
+        fit: StackFit.expand,
+        clipBehavior: Clip.none,
+        children: [
+          Positioned.fromRect(
+            rect: CountingSheep.touchAt(to, widget.height),
+            child: Pressable(
+              builder: (context, press, _) => ValueListenableBuilder(
+                valueListenable:
+                    widget.reach?.held ?? const AlwaysStoppedAnimation(false),
+                builder: (context, held, child) => Semantics(
+                  button: true,
+                  label: SpokenCopy.sheep,
+                  onTap: held ? null : () => _tap(press),
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    excludeFromSemantics: true,
+                    onTap: held ? null : () => _tap(press),
+                    child: child,
+                  ),
+                ),
+                child: CustomPaint(
+                  painter: _SheepPainter(
+                    jump: _jump,
+                    press: MediaQuery.disableAnimationsOf(context)
+                        ? kAlwaysDismissedAnimation
+                        : press,
+                    low: _low,
+                    stands:
+                        to - CountingSheep.touchAt(to, widget.height).topLeft,
+                    from: from - to,
+                    looksRight: right != _back,
+                    height: widget.height,
+                    wool: ground.paper,
+                    edge: ground.paperEdge,
+                    ear: context.skin.parts.gonePaper,
+                    shadow: ground.shadow,
+                    lean: PaperLight.of(context),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -50,6 +197,9 @@ class CountingSheep extends StatelessWidget {
 abstract final class _Cut {
   static const width = 42.0;
   static const height = 32.4;
+
+  /// How long its legs are, up to the wool.
+  static const leg = 10.0;
 
   static const _lobes = 11;
   static const _body = Rect.fromLTRB(-18, -30.5, 12, -10.5);
@@ -118,25 +268,41 @@ abstract final class _Cut {
   }
 }
 
+/// The sheep in its touch's box, round where it lands.
 class _SheepPainter extends CustomPainter {
-  const _SheepPainter({
-    required this.feet,
+  _SheepPainter({
+    required this.jump,
+    required this.press,
+    required this.low,
+    required this.stands,
+    required this.from,
     required this.looksRight,
     required this.height,
     required this.wool,
     required this.edge,
-    required this.bare,
     required this.ear,
     required this.shadow,
     required this.lean,
-  });
+  }) : super(repaint: Listenable.merge([jump, press]));
 
-  final Offset feet;
+  /// The jump, 1 at rest.
+  final Animation<double> jump;
+
+  /// The finger on it: it goes down in the legs.
+  final Animation<double> press;
+
+  /// How low it was as the jump began.
+  final double low;
+
+  /// Where its feet land.
+  final Offset stands;
+
+  /// Where it jumps from, seen from where it lands.
+  final Offset from;
   final bool looksRight;
   final double height;
   final Color wool;
   final Color edge;
-  final Color bare;
   final Color ear;
   final Color shadow;
   final double lean;
@@ -146,26 +312,62 @@ class _SheepPainter extends CustomPainter {
   static const _thick = Offset(0, 1.1);
   static const _drop = 2.2;
 
+  /// How high it jumps, of its height; how far it tips up and then down on
+  /// the way; how short its legs go; how much of that the landing takes.
+  static const _rise = 0.42;
+  static const _tip = 0.13;
+  static const _short = 0.55;
+  static const _give = 0.75;
+
+  /// How low it is in its legs, 0 to 1, at [jump]: down as it gathers, up as
+  /// it leaves, a give as it lands, and as low as the [press] at rest.
+  static double lowAt(double jump, double low, double press) {
+    if (jump >= 1) return press;
+    if (jump < Motion.sheepOver.begin) {
+      return low + (1 - low) * Motion.sheepGathers.transform(jump);
+    }
+    if (jump < Motion.sheepLands.begin) {
+      return math.max(0, 1 - 4 * Motion.sheepOver.transform(jump));
+    }
+    final lands = Motion.sheepLands.transform(jump);
+    return math.max(_give * math.sin(math.pi * lands), press * lands);
+  }
+
   @override
   void paint(Canvas canvas, Size size) {
     final scale = height / _Cut.height;
+    final over = Motion.sheepOver.transform(jump.value);
+    final low = lowAt(jump.value, this.low, press.value);
+    final feet =
+        stands +
+        from * (1 - over) -
+        Offset(0, 4 * _rise * height * over * (1 - over));
     canvas
       ..save()
       ..translate(feet.dx, feet.dy)
-      ..scale(looksRight ? scale : -scale, scale);
+      ..scale(looksRight ? scale : -scale, scale)
+      ..rotate(-_tip * math.sin(2 * math.pi * over));
+    final legs = 1 - _short * low;
     // The light stays where it is when the sheep turns round.
     final side = looksRight ? lean : -lean;
+    final down = Offset(0, _Cut.leg * (1 - legs));
+    final legsNow = _Cut.legs.transform(
+      Matrix4.diagonal3Values(1, legs, 1).storage,
+    );
     for (final cast in PaperShadow.of(Offset(side * _drop, _drop), shadow)) {
       final paint = Paint()..color = cast.color;
-      for (final piece in [_Cut.wool, _Cut.head, _Cut.legs]) {
-        canvas.drawPath(piece.shift(cast.offset), paint);
-      }
+      canvas
+        ..drawPath(_Cut.wool.shift(cast.offset + down), paint)
+        ..drawPath(_Cut.head.shift(cast.offset + down), paint)
+        ..drawPath(legsNow.shift(cast.offset), paint);
     }
-    canvas.drawPath(_Cut.legs, Paint()..color = bare);
+    canvas
+      ..drawPath(legsNow, Paint()..color = edge)
+      ..translate(down.dx, down.dy);
     _lay(canvas, _Cut.wool);
     canvas
       ..drawPath(_Cut.head.shift(_thick), Paint()..color = shadow)
-      ..drawPath(_Cut.head, Paint()..color = bare)
+      ..drawPath(_Cut.head, Paint()..color = edge)
       ..drawPath(_Cut.ear.shift(_thick), Paint()..color = shadow)
       ..drawPath(_Cut.ear, Paint()..color = ear);
     _lay(canvas, _Cut.tuft);
@@ -181,16 +383,16 @@ class _SheepPainter extends CustomPainter {
   }
 
   @override
-  bool hitTest(Offset position) => false;
-
-  @override
   bool shouldRepaint(_SheepPainter old) =>
-      old.feet != feet ||
+      old.jump != jump ||
+      old.press != press ||
+      old.low != low ||
+      old.stands != stands ||
+      old.from != from ||
       old.looksRight != looksRight ||
       old.height != height ||
       old.wool != wool ||
       old.edge != edge ||
-      old.bare != bare ||
       old.ear != ear ||
       old.shadow != shadow ||
       old.lean != lean;

@@ -399,7 +399,7 @@ const inventory = <PartEntry>[
     'night/counting_sheep.dart',
     plain: 'not drawn: there is no paper for it to stand on',
     paper:
-        'a small sheep, filled shapes of paper: bone wool with its grain, light slate head and legs, a dark ear, no outline, no face',
+        'a small sheep, filled shapes of paper: bone wool with its grain, warm head and legs, a dark ear, no outline, no face',
   ),
   // ---- Scanner
   PartEntry(
