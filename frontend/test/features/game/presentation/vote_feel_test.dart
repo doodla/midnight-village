@@ -32,8 +32,8 @@ import '../../../helpers/sheet/sheet_data.dart' as sheet;
 import '../../../helpers/truncated_text.dart';
 
 // 09 choosing and giving (feel.md, "The micro-interactions"): a finger on a slip sinks it
-// the frame it lands, a pick lifts it, a vote stamps a seal on it and turns its
-// paper dried-blood red while the others stay as they were, a tick and a light
+// the frame it lands, a pick lifts it, a vote stamps a seal on it and the red
+// runs from it over the slip while the others stay as they were, a tick and a light
 // knock go with the pick and the vote (the vote is the day's, under its night
 // sky: `OpenDay`), reduce motion cuts every move, and a name is whole at ten
 // players on the narrowest phone.
@@ -165,6 +165,16 @@ Rect _bounds(Iterable<Offset> points) {
   );
 }
 
+/// A stamp from the tap to its end, the answer there at once: the seal down,
+/// then the red.
+final _stampLength = Motion.press + Motion.quick + Motion.press;
+
+Future<void> _stampDone(WidgetTester tester) async {
+  for (var t = Duration.zero; t <= _stampLength; t += fingerFrame) {
+    await tester.pump(fingerFrame);
+  }
+}
+
 /// The seal's four corners as drawn this frame (its tilt and scale in),
 /// as the box that holds them.
 Rect _sealBox(WidgetTester tester) {
@@ -291,7 +301,7 @@ void main() {
       await _pump(tester, unpicked);
       expect(_rowSeal, findsNothing);
       await lock(tester);
-      await tester.pump(Motion.quick);
+      await _stampDone(tester);
       expect(_rowSeal, findsOneWidget);
       expect(
         find.descendant(of: _row(cleo), matching: _rowSeal),
@@ -333,17 +343,40 @@ void main() {
       await pressLikeAFinger(tester, find.byType(PrimaryButton).last);
       var frames = 0;
       // The tap's own frame, then a frame every 17 ms until it settles.
-      for (var t = 0; t <= Motion.settle.inMilliseconds; t += 17) {
+      for (var t = 0; t <= _stampLength.inMilliseconds; t += 17) {
         await tester.pump(
           t == 0 ? Duration.zero : const Duration(milliseconds: 17),
         );
-        final ink = tester.widget<Text>(voteRow(cleo)).style!.color!;
-        final paper = _paintedPaper(tester, cleo);
-        expect(
-          contrast(ink, paper),
-          greaterThanOrEqualTo(4.5),
-          reason: 'frame $frames: $ink on $paper',
+        // Bone and red lie over each other while the red runs: each whole.
+        final papers = find.descendant(
+          of: _row(cleo),
+          matching: find.byType(PaperPiece),
         );
+        for (final piece in papers.evaluate()) {
+          final on = find.byElementPredicate((e) => e == piece);
+          final ink = tester
+              .widget<Text>(find.descendant(of: on, matching: find.text(cleo)))
+              .style!
+              .color!;
+          final paper =
+              (tester
+                          .widget<TiltedPaper>(
+                            find
+                                .descendant(
+                                  of: on,
+                                  matching: find.byType(TiltedPaper),
+                                )
+                                .first,
+                          )
+                          .decoration
+                      as ShapeDecoration)
+                  .color!;
+          expect(
+            contrast(ink, paper),
+            greaterThanOrEqualTo(4.5),
+            reason: 'frame $frames: $ink on $paper',
+          );
+        }
         frames++;
       }
       expect(frames, greaterThan(10));
@@ -363,7 +396,7 @@ void main() {
     });
 
     testWidgets('the seal lands: it comes down large and settles, over '
-        '`quick`', (tester) async {
+        '`press`', (tester) async {
       await _pump(tester, unpicked);
       await lock(tester);
       await tester.pump(const Duration(milliseconds: 20));
@@ -378,7 +411,7 @@ void main() {
       final early = scale();
       expect(early, greaterThan(1.2));
       expect(early, lessThanOrEqualTo(PaperSeal.landFrom));
-      await tester.pump(Motion.quick);
+      await tester.pump(Motion.press);
       expect(scale(), closeTo(1, 0.001));
     });
 
@@ -387,7 +420,7 @@ void main() {
         'no stamp', (tester) async {
       await _pump(tester, sheet.recordedMe('me_voting_locked'));
       expect(_rowSeal, findsOneWidget);
-      expect(tester.widget<PaperSeal>(_rowSeal).lands, isFalse);
+      expect(tester.widget<PaperSeal>(_rowSeal).landing?.value, 1);
       expect(
         tester
             .widget<Opacity>(
@@ -406,7 +439,7 @@ void main() {
       final votes = <VoteChoice>[];
       await _pump(tester, unpicked, onPick: picks.add, onLock: votes.add);
       await lock(tester);
-      await tester.pump(Motion.settle);
+      await _stampDone(tester);
       picks.clear();
       votes.clear();
       final rest = _paperTop(tester, ben);
@@ -423,7 +456,7 @@ void main() {
       expect(picks, isEmpty, reason: 'nothing sent');
       expect(find.text(VoteCopy.changeTo.fill({'name': ben})), findsOneWidget);
       await pressLikeAFinger(tester, find.byType(PrimaryButton).last);
-      await tester.pump(Motion.settle);
+      await _stampDone(tester);
       expect(votes, [VoteChoice.player(sheet.fiveSeats[1].id)]);
       expect(_rowOf(tester, ben).sealed, isTrue);
       expect(_rowOf(tester, cleo).sealed, isFalse);
@@ -494,8 +527,8 @@ void main() {
           );
           await tester.pump();
           flip(() => sealed = true);
-          Rect nameBox() => tester.getRect(find.text(name));
-          Rect token() => tester.getRect(find.byType(PlayerToken));
+          Rect nameBox() => tester.getRect(find.text(name).first);
+          Rect token() => tester.getRect(find.byType(PlayerToken).first);
           Rect paper() => tester.getRect(find.byType(TiltedPaper).first);
           var frames = 0;
           for (var t = 0; t <= Motion.settle.inMilliseconds; t += 17) {
@@ -615,7 +648,7 @@ void main() {
         await tester.pump(Motion.quick);
         if (locked) {
           await pressLikeAFinger(tester, find.byType(PrimaryButton).last);
-          await tester.pump(Motion.settle);
+          await _stampDone(tester);
         }
         for (final name in long.values) {
           expect(_row(name), findsOneWidget, reason: name);
