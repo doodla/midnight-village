@@ -8,7 +8,8 @@ Its first line is one of four, and only one says READY:
   piece since. `just handover --wait <file>` looks again and takes READY back.
 - **FAILED**: a step failed; its name and first failing line follow.
 - **STILL RUNNING, NOT READY**: steps are running or have not started; it says which.
-  **REVIEW NOW** stands there once only GitHub still runs: reviewers and critics start.
+  **REVIEW NOW** stands there once every step here passed: a reviewer reads the branch,
+  and only then is the draft opened. GitHub's checks cost its machines, reading does not.
 - **STOPPED, NOT READY**: not every step ran on the tip's files (the worktree differed, or
   the run ended first), and why.
 """
@@ -119,7 +120,7 @@ def facts(changed: list[str], base: str) -> dict:
 
 
 def verdict(state: dict) -> str:
-    """READY, FAILED, RUNNING or STOPPED: what the tip's steps add up to. READY needs the
+    """READY, FAILED, RUNNING, STOPPED or REVIEW (all passed here, no pull request): what the tip's steps add up to. READY needs the
     last look at the worktree to have found the tip's files (tool/handover_run.py's `look`)
     and a passed pictures step to have its pictures."""
     shots = state.get("pictures")
@@ -137,7 +138,15 @@ def verdict(state: dict) -> str:
         return "STOPPED" if state.get("moved") else "READY"
     if state.get("run", {}).get("stopped"):
         return "STOPPED"
+    if reviewable(state) and not state.get("pull"):
+        return "REVIEW"
     return "RUNNING"
+
+
+def reviewable(state: dict) -> bool:
+    """Every step this machine runs has passed on the tip."""
+    here = [s for s in state["steps"] if s["what"] != WALL]
+    return all(s["status"] == PASSED for s in here) and len(here) < len(state["steps"])
 
 
 def stopped_why(state: dict) -> str:
@@ -187,11 +196,17 @@ def first_line(state: dict) -> str:
             + (" Commit or remove what differs, then" if state.get("tree") else " Run")
             + " `just handover <file>` again."
         )
+    if said == "REVIEW":
+        return (
+            f"**{word}**: REVIEW NOW: every step here passed on {head} and every reached"
+            " state is drawn; no pull request yet. Once a reviewer has read it:"
+            " `just handover <file> --draft <words>` opens the draft and GitHub begins."
+        )
     left = [s for s in state["steps"] if s["status"] in (RUNNING, WAITING)]
     now = next((s for s in left if s["status"] == RUNNING), None)
     if all(s.get("github") for s in left):
         return (
-            f"**{word}**: REVIEW NOW: every step here passed on {head} and every reached"
+            f"**{word}**: ON GITHUB: every step here passed on {head} and every reached"
             " state is drawn; GitHub still runs its checks. This file is rewritten when"
             " they end; `just handover --wait <file>` waits."
         )

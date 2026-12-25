@@ -135,6 +135,7 @@ class Asked(unittest.TestCase):
             "head": HEAD,
             "branch": "piece",
             "onto": "origin/main",
+            "pull": 7,
             "steps": [step],
         }
         return step
@@ -503,8 +504,9 @@ class WhichSteps(unittest.TestCase):
 class InTheRun(Tip):
     """The background run beside a GitHub that answers as `answer` says."""
 
-    def play(self, steps, answer):
+    def play(self, steps, answer, pull=7):
         state, path = self.state(steps)
+        state["pull"] = pull
         for step in state["steps"]:
             if step["what"] == handover_file.WALL:
                 step["github"] = ["Widget Tests"]
@@ -634,7 +636,30 @@ class InTheRun(Tip):
                 line = self.target.read_text().splitlines()[0]
                 self.assertIn(first, line)
 
-    def test_reviewers_may_start_once_only_github_still_runs(self):
+    def test_without_a_pull_request_it_ends_for_the_review_and_asks_github_nothing(
+        self,
+    ):
+        steps = [
+            ("pictures", ".", [PY, "-c", "print('drawn')"]),
+            (handover_file.WALL, ".", ["GitHub"]),
+        ]
+        asking, calls = (
+            github.Asking(unittest.mock.Mock(side_effect=AssertionError)),
+            [],
+        )
+
+        def answer(state):
+            calls.append(1)
+            if len(calls) > 200:
+                raise RuntimeError("the run waits for a pull request nobody opened")
+            return asking(state)
+
+        with unittest.mock.patch.object(github, "SILENT", 0):
+            self.play(steps, answer, pull=None)
+        first = self.target.read_text().splitlines()[0]
+        self.assertRegex(first, r"REVIEW NOW: .*no pull request yet")
+
+    def test_the_file_says_so_once_only_github_still_runs(self):
         steps = [
             ("pictures", ".", [PY, "-c", "print('drawn')"]),
             (handover_file.WALL, ".", ["GitHub"]),
@@ -650,7 +675,7 @@ class InTheRun(Tip):
             )
 
         self.play(steps, answer)
-        self.assertRegex(seen[-1], r"^\*\*NOT READY\*\*: REVIEW NOW: ")
+        self.assertRegex(seen[-1], r"^\*\*NOT READY\*\*: ON GITHUB: ")
 
 
 del Tip  # its own tests run in test_handover_run.py

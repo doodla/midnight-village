@@ -390,7 +390,7 @@ def run_steps(
                     break
             found = following()
             if found is None:
-                if ask is None or not any(
+                if not state.get("pull") or not any(
                     s.get("github") and s["status"] == WAITING for s in steps
                 ):
                     break

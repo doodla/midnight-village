@@ -6,9 +6,10 @@
 """The last thing a builder runs, and the only way to hand a piece over. It answers on the
 fast checks within a minute or so, and runs the slow steps without the builder waiting.
 
-    just handover <file> --draft <words>   the first time: it opens the pull request, as a
-                                   draft, with the title and description in <words>
-    just handover <file>           the fast steps now, then the slow ones in the background;
+    just handover <file> --draft <words>   once a reviewer has read the branch: it opens the
+                                   pull request, as a draft, with the title and
+                                   description in <words>
+    just handover <file>           first: the fast steps now, then the slow ones in the background;
                                    <file> is the file the hand-over writes (a new file in
                                    the scratchpad: never one git tracks, never one that is
                                    already there and is not an earlier hand-over)
@@ -32,20 +33,21 @@ from facts, not from a summary.
 3. Runs the fast steps (the ones that only read and lint: tool/piece_check.py's
    `is_fast`) now and stops at the first failure, naming the step, its first failing line
    and how to run it alone. They hold the builder at most tool/foreground.py's bound.
-   Then it opens the pull request as a DRAFT when there is none (tool/handover_github.py).
-   GitHub judges: its required checks on exactly this commit are the last step. Reviewers
-   and critics start while it runs, once the file says REVIEW NOW.
 4. Starts the slow steps ONCE for this commit, in the background through the heavy queue
    (tool/handover_run.py), and returns at once saying what still runs and where. The file
    is rewritten as each step ends; its first line says READY only when every step passed
    on the commit it names (tool/handover_file.py). A second `just handover` on the same
    commit attaches to the run, or returns its result.
-5. The file also gives the "Guards changed" and "Words added" lines the pull request
+5. Once every step here passed the file says REVIEW NOW: reviewers and critics start. When
+   they have read, `--draft <words>` opens the pull request as a DRAFT
+   (tool/handover_github.py) and GitHub judges: its required checks on exactly this commit
+   are the last step.
+6. The file also gives the "Guards changed" and "Words added" lines the pull request
    needs, the words that changed, and whether a spec file was touched.
 
-Exit 0 only when READY, 1 when FAILED or STOPPED, 3 while the slow steps still run in the
-background (hand back; a reviewer starts from the file once it says REVIEW NOW, or from
-`just handover --wait <file>`, which answers within the bound: run it again on exit 3).
+Exit 0 only when READY, 1 when FAILED or STOPPED, 3 at REVIEW NOW and while the slow steps
+still run in the background (hand back; a reviewer starts from the file once it says REVIEW
+NOW, or from `just handover --wait <file>`, which answers within the bound: run it again on exit 3).
 """
 
 import contextlib
@@ -252,7 +254,7 @@ def report(state: dict, path: Path, target: Path, said: str) -> int:
         )
         return 3
     print(f"handover: {handover_file.first_line(state).split('**: ', 1)[-1]}")
-    return 0 if said == "READY" else 1
+    return {"READY": 0, "REVIEW": 3}.get(said, 1)
 
 
 def fast_failure(state: dict) -> None:
@@ -275,20 +277,17 @@ def pull_words(state: dict, draft: str) -> tuple[str, str] | None:
             state["branch"], base, state["head"]
         )
         return None
-    except handover_github.NoPull as none:
-        if draft:
-            return handover_github.words(Path(draft))
-        raise handover_github.Doubt(
-            f"{none}. Write its title on the first line of a new file and its description"
-            " below (what a player notices, how it was checked, what could go wrong), then"
-            " `just handover <file> --draft <that file>`: it opens the draft"
-        ) from none
+    except handover_github.NoPull:
+        state["pull"] = None
+        return handover_github.words(Path(draft)) if draft else None
 
 
 def run(state: dict, path: Path, started: float, draft=None) -> str | None:
     """The fast steps now, then the slow ones in the background: the verdict when it is
     known already, else None (the background run has started)."""
     said = handover_file.verdict(state)
+    if said == "REVIEW" and not draft:
+        return handover_run.publish(state, path)
     if said in ("READY", "FAILED"):
         print(f"\nhandover: every step has its result on this commit already ({said}).")
         for step in state["steps"]:
@@ -301,9 +300,13 @@ def run(state: dict, path: Path, started: float, draft=None) -> str | None:
     said = handover_run.publish(state, path)
     if fast == "failed":
         fast_failure(state)
-    if said != "RUNNING":
+    if said not in ("RUNNING", "REVIEW") or (said == "REVIEW" and not draft):
         return said
-    if draft:
+    if draft and said == "RUNNING":
+        print(
+            "\nhandover: no draft yet: `--draft` again once the file says REVIEW NOW."
+        )
+    elif draft:
         try:
             state["pull"] = handover_github.open_draft(state, *draft)
         except handover_github.Doubt as doubt:
@@ -370,7 +373,7 @@ def main(argv: list[str]) -> int:
         print(f"handover: not yet. Nothing was run.\n\n {doubt}.", file=sys.stderr)
         handover_file.take_back(Path(names[0]), f"{doubt}.")
         return 1
-    if draft and not opens:
+    if draft and state["pull"]:
         print(f"handover: #{state['pull']} is open already: {draft} was not used.")
     target = Path(names[0]).resolve()
     handover_run.add_target(path, target)
@@ -382,6 +385,7 @@ def main(argv: list[str]) -> int:
     if running and running.get("head") == state["head"]:
         print(
             f"\nhandover: attached to the background run on this commit (pid {running['pid']})."
+            + (" No draft yet: `--draft` again at REVIEW NOW." if opens else "")
         )
         state = handover_run.load(path) or state
         handover_file.write(state, [target])
@@ -408,8 +412,8 @@ def main(argv: list[str]) -> int:
 USAGE = f"""usage: just handover <file> [--draft <words>] [--wait] [--again] [--plan]
   <file>   the file the hand-over writes: a new one (in your scratchpad), or an earlier
            hand-over file; never a file git tracks or any other that is already there
-  --draft <words>   when the branch has no pull request yet: opens it as a draft; the
-           first line of the file <words> is its title, the rest its description
+  --draft <words>   once a reviewer has read the branch: opens its pull request as a
+           draft; the first line of the file <words> is its title, the rest its description
   --wait   block until the slow steps end, answering within {foreground.FOREGROUND_SECONDS} s
            (exit 3: still running, run it again)
   --again  run again a slow step that failed on this commit

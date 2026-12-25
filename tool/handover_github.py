@@ -1,9 +1,10 @@
 """GitHub's part of a hand-over: READY means every required check is green there, on exactly
 this commit. The last step of every hand-over (`WALL`) waits for them; it never runs here.
 
-- **The pull request** is opened by the hand-over as a DRAFT, once the fast steps passed,
-  from the title and description its author wrote (`--draft <file>`): GitHub runs every
-  check on a draft, and a draft stands in nobody's way to main.
+- **The pull request** is opened by the hand-over as a DRAFT, from the title and
+  description its author wrote (`--draft <file>`, held to GitHub's own rules for them
+  first), and only once every step here passed and a reviewer has read the branch: a round
+  of GitHub's checks takes 74 minutes of its machines, a reviewer's remark another one.
 - **What GitHub runs is not run here too** (`CHECKS`), but for a change to GitHub's own
   jobs (.github/): a job emptied there is green, so that runs whole here as well. Which
   checks are required is read from the branch it goes into, never from the piece.
@@ -242,7 +243,7 @@ class Asking:
         self.began, self.asked, self.heard = clock(), 0.0, clock()
 
     def __call__(self, state: dict) -> bool:
-        mine = [s for s in state["steps"] if waits(s)]
+        mine = [s for s in state["steps"] if waits(s)] if state.get("pull") else []
         now = clock()
         if not mine or (self.asked and now - self.asked < EVERY):
             return False

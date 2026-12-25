@@ -16,6 +16,8 @@ from types import SimpleNamespace
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "tool"))
+import by_path
 from test_handover import Piece
 
 
@@ -31,12 +33,12 @@ class GitHubJudges(Piece):
         self.github, self.run_ = self.tool.handover_github, self.tool.handover_run
         self.checks, self.tested = "not yet started", ""
         self.none = self.github.NoPull("this branch has no open pull request")
-        self.step = ("a check", ".", ["true"])
+        self.steps = [("a check", ".", ["true"])]
         fake = {
             "piece_check": SimpleNamespace(
                 changed_files=lambda base: ["b.txt"],
-                plan=lambda changed: [self.step],
-                is_fast=lambda command: command == ["true"],
+                plan=lambda changed: self.steps,
+                is_fast=lambda command: command in (["true"], ["false"]),
                 guess=lambda what, command: 1,
                 minutes=str,
             ),
@@ -62,7 +64,7 @@ class GitHubJudges(Piece):
         """GitHub's answer about the wall: `self.checks`, tested a moment ago."""
         wall = state["steps"][-1]
         state["tested"] = self.tested
-        if self.checks != "not yet started":
+        if state["pull"] and self.checks != "not yet started":
             wall.update(status=self.checks, seconds=1, first_failure="GitHub: red: x")
         return True
 
@@ -76,32 +78,54 @@ class GitHubJudges(Piece):
         ):
             return self.tool.main([str(self.file), *more]), said.getvalue()
 
-    def test_without_a_pull_request_or_words_for_one_nothing_runs(self):
-        code, said = self.main(pull=self.none)
-        self.assertEqual(code, 1)
-        self.assertIn("--draft <that file>", said)
-        self.assertFalse(self.file.exists())
-
-    def test_the_draft_is_opened_after_the_fast_steps_and_never_on_a_red_one(self):
-        words = Path(self.tmp.name) / "words.md"
-        words.write_text("fix: the piece\n\nIt works.\n")
-        opened = mock.Mock(return_value=9)
+    @contextlib.contextmanager
+    def opening(self, **how):
+        self.words = Path(self.tmp.name) / "words.md"
+        opened = mock.Mock(**how or {"return_value": 9})
         with (
             mock.patch.object(self.github, "open_draft", opened),
             mock.patch.object(self.github, "words", return_value=("fix: it", "b\n")),
         ):
-            self.step = ("a check", ".", ["false"])
-            with mock.patch.object(
-                self.tool.tool("piece_check"), "is_fast", lambda c: c == ["false"]
-            ):
-                code, _ = self.main("--draft", str(words), pull=self.none)
-            self.assertEqual((code, opened.call_count), (1, 0))
-            self.step = ("a check", ".", ["true"])
-            code, said = self.main("--draft", str(words), pull=self.none)
+            yield opened
+
+    def draft(self) -> tuple[int, str]:
+        return self.main("--draft", str(self.words), pull=self.none)
+
+    def test_a_draft_opens_on_the_second_word_once_every_step_here_passed(self):
+        with self.opening() as opened:
+            code, _ = self.main(pull=self.none)
+            self.assertEqual(
+                (code, opened.call_count, self.start.call_count), (3, 0, 0)
+            )
+            self.assertRegex(
+                self.first(), r"NOT READY\*\*: REVIEW NOW: .*--draft <words>"
+            )
+            self.assertEqual(self.main(pull=self.none)[0], 3, "asked again: the same")
+            code, said = self.draft()
         self.assertEqual((code, opened.call_count), (3, 1), said)
         self.assertIn("opened pull request #9, a draft", said)
         self.assertEqual(self.start.call_count, 1)
         self.assertIn("- Pull request #9.", self.file.read_text())
+        self.assertRegex(self.first(), r"NOT READY\*\*: ON GITHUB")
+
+    def test_no_draft_while_a_step_here_still_has_to_pass(self):
+        self.steps = [("a check", ".", ["true"]), ("a slow one", ".", ["sleep", "0"])]
+        with self.opening() as opened:
+            code, said = self.draft()
+        self.assertEqual((code, opened.call_count, self.start.call_count), (3, 0, 1))
+        self.assertIn("no draft yet", said)
+
+    def test_no_draft_on_a_red_step(self):
+        self.steps = [("a check", ".", ["false"])]
+        with self.opening() as opened:
+            code, _ = self.draft()
+        self.assertEqual((code, opened.call_count, self.start.call_count), (1, 0, 0))
+
+    def test_a_hand_over_waiting_for_its_reviewer_did_not_die(self):
+        self.main(pull=self.none)
+        path = self.run_.state_path(self.git(self.root, "rev-parse", "HEAD").strip())
+        died = by_path.load(Path(by_path.__file__).with_name("handover_died.py"))
+        self.assertFalse(died.unfinished(self.run_.load(path)))
 
     def green(self) -> None:
         self.tested = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
@@ -142,16 +166,13 @@ class GitHubJudges(Piece):
 
     def test_ready_is_taken_back_when_the_pull_request_proves_nothing_now(self):
         self.green()
-        self.assertEqual(self.main(pull=self.none)[0], 1)
-        self.assertRegex(self.first(), "NOT READY.*it was READY, but .*no open pull")
+        self.assertEqual(self.main(pull=self.none)[0], 3)
+        self.assertRegex(self.first(), "NOT READY.*no pull request yet")
 
     def test_a_draft_github_refuses_stops_and_says_so(self):
         no = self.github.Doubt("GitHub refused pulls: No commits")
-        with (
-            mock.patch.object(self.github, "open_draft", side_effect=no),
-            mock.patch.object(self.github, "words", return_value=("fix: it", "b\n")),
-        ):
-            code, _ = self.main("--draft", "words.md", pull=self.none)
+        with self.opening(side_effect=no):
+            code, _ = self.draft()
         self.assertEqual((code, self.start.call_count), (1, 0))
         self.assertRegex(self.first(), "STOPPED.*No commits.*--draft <words>")
 
