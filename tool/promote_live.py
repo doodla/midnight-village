@@ -341,7 +341,8 @@ def overtaken(ended: bool = False) -> str:
     """The newer release than this run, in words; '' also when nobody can say. `ended`:
     only one that has ended counts."""
     try:
-        newer = proof().newer_release(os.environ["GITHUB_RUN_ID"], ended)
+        mine = git("rev-parse", "HEAD", check=False).stdout.strip()
+        newer = proof().newer_release(os.environ["GITHUB_RUN_ID"], mine, ended)
         return who_goes_on(newer) if newer else ""
     except (Doubt, Refused, *UNKNOWN_SHAPE):
         return ""

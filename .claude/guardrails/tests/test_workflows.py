@@ -1401,7 +1401,8 @@ class WorkflowMainIsRed(unittest.TestCase):
             ([{**failed, "event": "schedule"}], False),
             ([{**passed, "event": "workflow_dispatch"}], True),
             ([{**passed, "event": "pull_request"}, {**failed, "event": "push"}], False),
-            ([], True),
+            ([{**passed, "event": "pull_request"}], True),  # none on main itself
+            ([], False),  # no answer, not a workflow that never ran
         ):
             with self.subTest(runs=runs):
                 self.tool.gh = lambda *_a, runs=runs: json.dumps(runs)
@@ -1474,6 +1475,8 @@ class WorkflowMainIsRed(unittest.TestCase):
             self.assertEqual(len(made), int(opens), said)
             if opens:
                 self.assertIn("may not be live", made[0][-1])
+                self.assertIn("Re-run all jobs", made[0][-1])
+                self.assertIn("a new one started by hand does not", made[0][-1])
                 self.assertNotIn("broke it", made[0][-1])
 
     def test_a_red_weekly_run_blames_no_one_merge(self):

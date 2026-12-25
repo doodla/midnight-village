@@ -8,8 +8,9 @@ the newest puts live what both carry.
 
 The first job of .github/workflows/deployed-check.yml. Writes `overtaken` to $GITHUB_OUTPUT:
 "true" only when GitHub shows a newer run of that workflow on main, waiting or ended (runs
-may start out of order). When nobody can say, the release goes on: forward only. A release
-by hand with `--skip-waits` yields only to a newer one that has ended.
+may start out of order), whose commit holds this one's. When nobody can say, the release goes
+on: forward only. A release by hand with `--skip-waits` yields only to a newer one that has
+ended.
 
 usage: tool/release_turn.py [--skip-waits]
 """

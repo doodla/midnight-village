@@ -42,7 +42,8 @@ permissions:
 
 # One at a time. With `queue: max` up to 100 runs wait and a new one cancels none of them, so
 # a red cross means that something failed. GitHub does not promise their order, so a run goes
-# by the numbers: overtaken is one with a newer run, waiting or ended. It moves nothing (its
+# by the numbers: overtaken is one with a newer run, waiting or ended, whose commit holds its
+# own (an older merge's run can get the higher number). It moves nothing (its
 # jobs show as skipped, or it says "OVERTAKEN"), and once it moved the branches it waits for
 # no build: the way back after a fault must not stand in line. That loses nothing: the newest
 # compares with the branches themselves, reads the builds of what they hold, and a try that

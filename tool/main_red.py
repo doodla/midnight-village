@@ -77,9 +77,11 @@ def opening(weekly: bool) -> str:
 
 
 def newest_release(url: str) -> bool:
-    """Whether no later release carries what the one at `url` did."""
+    """Whether no later release carries what the one at `url` did; also when GitHub lists
+    none: better told once too often."""
     asks = ("--branch", "main", "--workflow", LIVE, "--limit", "1", "--json", "url")
-    return [r["url"] for r in json.loads(gh("run", "list", *asks))] == [url]
+    runs = json.loads(gh("run", "list", *asks))
+    return not runs or runs[0]["url"] == url
 
 
 def gh(*args: str) -> str:
@@ -105,7 +107,9 @@ def open_issue() -> int | None:
 
 
 def newest_passed(workflow: str) -> bool:
-    """Its newest run on main itself passed, or it never ran there. A pull request's branch
+    """Its newest run on main itself passed, or none of those listed is main's own. An empty
+    list is no answer, so not passed; that cannot last: each watched workflow runs at every
+    merge or every week, and the end of its first run asks again. A pull request's branch
     in someone's copy can be called main too. A run by hand counts for the weekly breaks
     alone: "Flutter Tests" by hand can redraw the pictures it then compares. A round main
     skipped is no pass: the newest that ran decides."""
@@ -126,6 +130,9 @@ def newest_passed(workflow: str) -> bool:
             "databaseId,conclusion,status,event",
         )
     )
+    if not runs:
+        print(f"GitHub lists no run of {workflow}; the next run on main asks again")
+        return False
     # the next try of the live game may be ten changes away, so one by hand that did not pass
     # counts, and so does one that waits or was cancelled: the run it overtook ends green
     # without a try
@@ -187,8 +194,10 @@ def main() -> int:
         line = f"**{workflow}** was cancelled at {merge}: {url}"
         why = (
             "What it carries, with the releases that stepped aside for it, may not be live."
-            " Run it again, or the next merge takes it along. This issue closes itself when"
-            " a release has passed."
+            ' To put it live, open that same run and press "Re-run all jobs", or merge'
+            " something: the next merge takes it along. This issue closes itself once either"
+            " has passed and main's other newest runs have too; a new one started by hand"
+            " does not close it."
         )
     elif workflow == LIVE:  # the live game is tried once in ten changes or more
         line += " (the run's summary lists every change since the last try that passed)"

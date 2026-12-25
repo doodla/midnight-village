@@ -43,7 +43,6 @@ import sys
 import time
 from collections.abc import Callable
 from datetime import datetime
-from itertools import islice
 
 import promote_live
 import train
@@ -232,24 +231,28 @@ def moved(proved: Proof, run: dict) -> bool:
 
 
 def usual(proved: Proof, runs: list[dict]) -> float:
-    """How long such a run takes, by the newest few that passed and were not skipped; ten
-    minutes when nobody can say: a guess stops no merge."""
+    """How long such a run takes, by those of the newest eight green ones that did their
+    work: not a skipped round, nor a release that stepped aside. Ten minutes when nobody can
+    say: a guess stops no merge."""
+
+    def worked(run: dict) -> bool:
+        if run["path"].endswith(LIVE_CHECK):
+            return moved(proved, run)
+        return not skipped(proved.jobs_of(run))
+
+    green = [r for r in runs if r["conclusion"] == "success"][:8]
     try:
-        ran = (
-            r
-            for r in runs
-            if r["conclusion"] == "success" and not skipped(proved.jobs_of(r))
-        )
         return statistics.median(
             seconds(r["updated_at"]) - seconds(r["run_started_at"])
-            for r in islice(ran, 5)
+            for r in green
+            if worked(r)
         )
     except Doubt, statistics.StatisticsError:
         return 600
 
 
 def in_the_way(proved: Proof) -> list[str]:
-    """Main's own runs a merge now would cut off late: whose, and about how long is left."""
+    """Main's own runs a merge now would overtake late: whose, and about how long is left."""
     found = []
     tip, merged = git("show", "-s", "--format=%H %ct", MAIN).stdout.split()
     must_try = overdue(proved)
@@ -296,8 +299,8 @@ def take_turn(proved: Proof, pulls: list[dict]) -> None:
     if waiting and not is_way_back(proved, pulls):
         lines = "\n".join(f"  {line}" for line in waiting)
         raise Refused(
-            "another merge is first: main is still checking it, and merging now would cut"
-            f" that off.\n{lines}\nTry again then. Nothing was merged."
+            "another merge is first: main is still checking it, and merging now would"
+            f" leave that unfinished.\n{lines}\nTry again then. Nothing was merged."
         )
 
 

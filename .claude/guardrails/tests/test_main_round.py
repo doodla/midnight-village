@@ -30,6 +30,15 @@ FILE_OF = {
     "PR Description": "pr-description.yml",
     "Deployed Check": "deployed-check.yml",
 }
+GREEN = {
+    "id": 1,
+    "html_url": "https://github.test/1",
+    "conclusion": "success",
+    "status": "completed",
+    "event": "push",
+    "run_attempt": 1,
+    "head_branch": "main",
+}
 
 
 class ARound(ReleaseRepo):
@@ -315,6 +324,50 @@ class ASkippedRoundIsNoPass(ARound):
             self.github.jobs[run["id"]] = jobs
             self.assertEqual(proof.jobs_of(run), jobs, change)
 
+    def nothing_listed(self, workflow: str):
+        """GitHub answers with an empty list for this one workflow."""
+        return mock.patch.dict(FILE_OF, {workflow: "none"})
+
+    def test_an_empty_list_of_runs_closes_no_issue(self):
+        rounds = self.github.check(self.one(), "push", "main")
+        for number, name in enumerate(main_red.ROUNDS):
+            issue = ["open"]
+            with self.subTest(name), self.nothing_listed(name):
+                self.watch(issue, rounds[1 - number], main_red.ROUNDS[1 - number])
+                self.assertEqual(issue, ["open"])
+            self.watch(issue, rounds[number], name)
+            self.assertEqual(issue, [], "its next run asks again")
+
+    def test_a_cancelled_release_is_told_when_github_lists_none(self):
+        cut = self.github.live_check(self.one(), "cancelled", tried="skipped")
+        issue: list[str] = []
+        with self.nothing_listed(main_red.LIVE):
+            self.watch(issue, cut, main_red.LIVE)
+        self.assertEqual(issue, ["open"])
+
+    def test_a_cancelled_release_is_closed_by_itself_run_again_or_the_next_merge(self):
+        """As the issue says: a new run by hand is no answer, it may have skipped its waits."""
+        for event in ("push", "workflow_dispatch"):
+            for way in ("again", "merge"):
+                with self.subTest(event, way=way):
+                    self.setUp()
+                    merge = self.one(1)
+                    self.github.check(merge, "push", "main")
+                    cut = self.github.live_check(merge, "cancelled", tried="skipped")
+                    cut.update(event=event)
+                    issue: list[str] = []
+                    self.watch(issue, cut, main_red.LIVE)
+                    fresh = self.github.live_check(merge)
+                    fresh.update(event="workflow_dispatch")
+                    self.watch(issue, fresh, main_red.LIVE)
+                    self.assertEqual(issue, ["open"])
+                    if way == "again":
+                        cut.update(conclusion="success", run_attempt=2)
+                    else:
+                        cut = self.github.live_check(self.one(2), tried="skipped")
+                    self.watch(issue, cut, main_red.LIVE)
+                    self.assertEqual(issue, [])
+
     def test_a_green_round_under_24_skipped_ones_still_closes_the_issue(self):
         """As many as main skips before a round runs in full."""
         merge = self.one()
@@ -440,8 +493,10 @@ class ASkippedRoundIsNoPass(ARound):
                 case ("issue", "close"):
                     issue.clear()
                 case ("run", "list"):
-                    file = FILE_OF.get(args[args.index("--workflow") + 1], "none")
+                    file = FILE_OF.get(args[args.index("--workflow") + 1])
                     rows = [r for r in self.github.runs if r["name"] == file]
+                    if not rows and file != "none":  # one these tests are not about
+                        rows = [GREEN]
                     return json.dumps(
                         [
                             {

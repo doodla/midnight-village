@@ -8,6 +8,7 @@ Run with: uv run --no-project python -m unittest discover -s .claude/guardrails/
 
 import contextlib
 import io
+import itertools
 import os
 import shutil
 import subprocess
@@ -258,6 +259,88 @@ class Release(ReleaseRepo):
         self.answers = {}
         del os.environ["GITHUB_RUN_ID"]
         self.assertEqual(promote_live.overtaken(), "")
+
+    def runs_of(self, *commits: str) -> list[dict]:
+        """One waiting release for each, numbered in this order."""
+        runs = [self.github.live_check(c, None, tried=None) for c in commits]
+        for run in runs:
+            run["status"] = "pending"
+        return runs
+
+    def yields_to(self, run: dict) -> list[str]:
+        """The link of the run that `run` steps aside for, if any."""
+        os.environ["GITHUB_RUN_ID"] = str(run["id"])
+        self.checkout(run["head_sha"])
+        said = promote_live.overtaken()
+        return [r["html_url"] for r in self.github.runs if f"{r['html_url']} " in said]
+
+    def test_it_steps_aside_only_for_a_run_that_holds_its_commit(self):
+        """GitHub may number an older merge's run later: that one does not carry this."""
+        older = self.merged()
+        newest = self.squash(self.pull(2, {"backend/apps/b.py": "2\n"}))
+        mine, late = self.runs_of(newest, older)
+        self.assertEqual((self.yields_to(mine), self.yields_to(late)), ([], []))
+        os.environ["GITHUB_RUN_ID"] = str(mine["id"])
+        code, said = self.release()
+        self.assertEqual((code, "OVERTAKEN" in said), (0, False), said)
+        self.assertEqual(promote_live.remote_head("live-server"), newest)
+
+    def test_it_steps_aside_for_the_newest_and_no_two_wait_for_each_other(self):
+        one = self.merged()
+        two = self.squash(self.pull(2, {"backend/apps/b.py": "2\n"}))
+        three = self.squash(self.pull(3, {"backend/apps/c.py": "2\n"}))
+        for order in itertools.permutations((one, two, two, three)):
+            self.github.runs = [r for r in self.github.runs if "run_number" not in r]
+            runs = self.runs_of(*order)
+            on = []
+            for place, run in enumerate(runs):
+                holds = [
+                    later["html_url"]
+                    for later in runs[place + 1 :]
+                    if (one, two, three).index(later["head_sha"])
+                    >= (one, two, three).index(run["head_sha"])
+                ]
+                self.assertEqual(self.yields_to(run), holds[-1:], order)
+                on += [] if holds else [run["head_sha"]]
+            self.assertIn(three, on, "nobody releases the newest merge")
+
+    def test_a_run_whose_commit_cannot_be_seen_overtakes_nobody(self):
+        merge = self.merged()
+        mine, newer = self.runs_of(merge, merge)
+        self.assertEqual(self.yields_to(mine), [newer["html_url"]])
+        for commit in ("f" * 40, "", None):
+            newer["head_sha"] = commit
+            self.assertEqual(self.yields_to(mine), [], commit)
+
+    def test_the_first_job_sees_it_from_a_checkout_of_one_commit(self):
+        """actions/checkout takes no history there; what is newer is fetched."""
+        older = self.merged()
+        mid = self.squash(self.pull(2, {"backend/apps/b.py": "2\n"}))
+        shallow = Path(self.tmp.name) / "shallow"
+        url = self.remote.as_uri()
+        self.sh("clone", "-q", "--depth", "1", url, str(shallow), at=self.remote)
+        newest = self.squash(self.pull(3, {"backend/apps/c.py": "2\n"}))
+        self.enterContext(mock.patch.object(promote_live, "ROOT", shallow))
+        for commit, yields in ((older, False), (mid, True), (newest, True)):
+            with self.subTest(commit):
+                mine, _ = self.runs_of(mid, commit)
+                os.environ["GITHUB_RUN_ID"] = str(mine["id"])
+                self.assertEqual(bool(promote_live.overtaken()), yields)
+                self.github.runs = self.github.runs[:-2]
+
+    def test_a_revert_after_a_cut_between_the_branches_completes_the_move(self):
+        both = {"backend/apps/a.py": "2\n", "frontend/lib/a.dart": "2\n"}
+        merge = self.merged(both)
+        self.github.check(merge, "push", "main")
+        self.go_live(merge, "server")  # cut off here: the app's branch did not move
+        self.github.live_check(merge, "cancelled", tried="skipped")
+        flow = {".github/workflows/deployed-check.yml": "old\n"}
+        revert = self.squash(self.pull(2, flow))
+        self.github.check(revert, "push", "main")
+        code, said = self.release()
+        self.assertEqual(code, 0, said)
+        heads = [promote_live.remote_head(f"live-{side}") for side in ("server", "app")]
+        self.assertEqual(heads, [merge, revert])
 
     def test_an_older_run_that_starts_after_the_newest_ended_moves_nothing(self):
         """The newest took the older one's change back, so no branch had to move: by the

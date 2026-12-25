@@ -310,10 +310,12 @@ class Proof:
                 elif ended != ["skipped"]:
                     raise Doubt(f"{LIVE_JOB}: {ended or 'did not run'}")
 
-    def newer_release(self, run_id: str, ended: bool) -> dict | None:
-        """The newest run of the release after `run_id`: one that waits or runs (not with
-        `ended`), or one that ended (GitHub does not promise the order) and could have moved
-        a branch: it may have undone what `run_id` carries."""
+    def newer_release(self, run_id: str, commit: str, ended: bool) -> dict | None:
+        """The newest run of the release after `run_id` that carries its `commit`: one that
+        waits or runs (not with `ended`), or one that ended (GitHub does not promise the
+        order) and could have moved a branch: it may have undone what `run_id` carries. A
+        higher number alone says nothing: an older merge's run can have it. Only ever a
+        higher one, so no two wait for each other."""
         newer = [
             r
             for r in self.on_main(LIVE_CHECK)
@@ -324,7 +326,12 @@ class Proof:
                 else not ended
             )
         ]
-        return max(newer, key=lambda r: r["id"], default=None)
+        for run in sorted(newer, key=lambda r: r["id"], reverse=True):
+            holder = _text(run, "head_sha")
+            # fetched: it may be merged since the checkout, which may hold one commit only
+            if self.fetched("main", holder) and self.holds(commit, holder):
+                return run
+        return None
 
     def since(self, older: str, newer: str) -> int:
         """How many changes main took after `older`, up to `newer`."""

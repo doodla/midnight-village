@@ -224,6 +224,33 @@ class Groups(ReleaseRepo):
         self.running(3, "flutter-tests.yml")
         self.refuses("about 7 min left", "1", step=release.finish)
 
+    def test_the_time_left_leaves_out_a_release_that_stepped_aside(self):
+        for _ in range(3):
+            self.moving(self.github.live_check(self.first), "completed")
+        for _ in range(4):
+            aside = self.github.live_check(self.first, tried="skipped")
+            aside["updated_at"] = "2026-01-01T00:00:30Z"
+        self.github.runs.reverse()  # newest first, as GitHub answers
+        proved = live_proof.Proof(promote_live.git, self.github, NAME, self.required)
+        runs = [r for r in self.github.runs if r["name"] == "deployed-check.yml"]
+        self.assertEqual(release.usual(proved, runs), 600)
+        for run in runs:
+            if run["updated_at"].endswith("10:00Z"):
+                run["updated_at"] = "2026-01-01T00:08:00Z"
+        self.assertEqual(release.usual(proved, runs), 480)
+
+    def test_a_long_row_of_skipped_rounds_is_not_asked_about_one_by_one(self):
+        rounds = [self.github.skipped_round(self.first)[1] for _ in range(30)]
+        self.github.asked.clear()
+        self.assertEqual(
+            release.usual(
+                live_proof.Proof(promote_live.git, self.github, NAME, self.required),
+                rounds,
+            ),
+            600,
+        )
+        self.assertLessEqual(len(self.github.asked), 8)
+
     def test_a_release_waits_for_the_live_check_only_after_too_many_without_one(self):
         most = mock.patch.object(release, "AT_MOST", 2)
         most.start()
