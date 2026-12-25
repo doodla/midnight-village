@@ -1,4 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:midnight_village/design_system/models/role.dart';
+import 'package:midnight_village/features/lobby/domain/card_offer.dart';
 import 'package:midnight_village/features/lobby/domain/lobby_state.dart';
 
 import '../../../helpers/contract/contract_samples.dart';
@@ -124,7 +126,15 @@ void main() {
       expect(chaos.deal, const DealReadiness(ok: true, need: 7, have: 7));
       final short = lobby('detail_custom_deck_short');
       expect(short.deckPreview, isNull);
-      expect(short.deal, const DealReadiness(ok: false, need: 11, have: 10));
+      expect(
+        short.deal,
+        const DealReadiness(
+          ok: false,
+          need: 11,
+          have: 10,
+          offer: CardOffer(add: {RoleId.hunter: 1}),
+        ),
+      );
     });
 
     test('a body missing any of them is broken, never a default', () {

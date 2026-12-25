@@ -156,6 +156,7 @@ class Toucher:
     def __init__(self, run, args):
         self.run, self.P, self.args = run, run.P, args
         self.results = []  # (part, cpu, kind, nominal ms, measured ms, hold ms, tapped, held)
+        self.before = {}  # part name -> what puts it back before each touch
         self.started = time.monotonic()
 
     async def finger(self, x, y, ms, busy=None):
@@ -270,6 +271,8 @@ class Toucher:
                         await self.run.tap(
                             "minion out", f"^{part.tap[1]}", [f"!{part.tap[1]}"]
                         )
+                if part.name in self.before:
+                    await self.before[part.name]()
                 # found again each time: a tap can move the page (03 scrolls its count into view)
                 box = await self.P.find(part.find)
                 length, tapped, held, timing = await self.one(part, box, ms, busy)
@@ -388,7 +391,7 @@ async def play(args):
         await P.want(["Start the game"])
         if await P.seen(30) is None:
             raise LookupError("02: the bots never sat down")
-        await run.tap("edit", "^Edit\\s", ["Classic"], at=(0.92, 0.15))
+        await run.tap("edit", "^Edit\\s(?!your name)", ["Classic"], at=(0.92, 0.15))
         await run.quiet()
         lowers = (await P.text()).count("Lower")
         # A finger lands where it does on a phone with no screen reader: on
@@ -414,16 +417,34 @@ async def play(args):
             )
             await run.quiet()
         await run.tap("done", "^Done", ["Start the game", "Need"])
-        host = {"Authorization": tokens["h"]}
-        r = await bots.c.patch(
-            api + f"/lobbies/{code}/",
-            headers=host,
-            json={"settings": {"deck": "custom", "roles": DECK, **LENGTHS}},
-        )
-        if r.status_code != 200:
-            raise RuntimeError(
-                f"the table's settings were refused: {r.status_code} {r.text[:300]}"
+
+        async def deck(roles):
+            r = await bots.c.patch(
+                api + f"/lobbies/{code}/",
+                headers={"Authorization": tokens["h"]},
+                json={"settings": {"deck": "custom", "roles": roles, **LENGTHS}},
             )
+            if r.status_code != 200:
+                raise RuntimeError(
+                    f"the table's settings were refused: {r.status_code} {r.text[:300]}"
+                )
+
+        async def one_too_many():
+            """A tap takes the card out: each touch starts with it back."""
+            await deck({**DECK, "Villager": DECK["Villager"] + 1})
+            await P.want(["Villager, Take out"])
+            if await P.seen(30) is None:
+                raise LookupError("02: the card too many was never offered")
+            await run.quiet()
+
+        if "02 offered card" in by:
+            t.before["02 offered card"] = one_too_many
+            await one_too_many()
+            await speeds(t, by["02 offered card"], cpus)
+        await deck(DECK)
+        await P.want(["Start the game"])
+        if await P.seen(30) is None:
+            raise LookupError("02: the table's own cards never fitted")
         forced["player_roles"] = {
             str(me["id"]): "Drunk",
             **{

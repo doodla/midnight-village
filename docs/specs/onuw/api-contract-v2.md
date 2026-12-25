@@ -60,6 +60,17 @@ commit.
   requests a phone sends.
 - **Settings** are merged per key and only the keys given are validated, so a stored value nobody touches never
   blocks a change. A deck being built is stored card by card; `deal` reports whether it fits.
+- **The cards the game offers (`deal.offer`).** While the table waits with an own set that does not fit: `{"seats",
+  "out", "in"}`, the cards to take out or put in so that the deal is accepted, else null (also when no exact choice
+  exists, or the set already fits who is here). It is for the table's number, or who is here at an open table; when fewer are here than the number but
+  enough to play, for them, and `seats` is that count. It never takes a Werewolf, nor one Mason alone, and special cards the
+  host put in one by one after the others (the server notes them in `settings.by_hand`; a phone never sends it). The order:
+  `backend/apps/onuw/engine/offer.py`.
+- **Using the offer.** `POST /lobbies/<code>/use-offer/`, `{"offer", "asked"}`, the offer as it was shown (the app always
+  sends `asked`), host-only: all of it is applied if the game still offers the same, a copy of a used tap changes
+  nothing, and it answers the lobby body.
+  `409 offer_moved` (another offer now, or none), `409 lobby_in_game`, `409 stale_request`, `400 bad_request`, `403`,
+  `404 lobby_not_found`: nothing changes.
 - **Tokens** come from a permutation seeded by the table code, kept across play again.
 
 ## 3. The deal
@@ -212,7 +223,8 @@ A phone whose answer is lost sends the request again; the game ends as if sent o
 answers `false`, or knocks again once 5 s have passed. After its
 first copy ended the stage it is `409 wrong_stage`. A second `join` is `400 already_in_lobby` (also at a full or dealt
 table), a `leave` `400 not_in_lobby` (`404` once the table is gone), a `start` `400 lobby_not_waiting`: the app counts
-its resend as done and rereads the table. A second `play-again` is 200 and changes nothing (409 once a game runs).
+its resend as done and rereads the table. A second `play-again` is 200 and changes nothing (409 once a game runs); a
+second `use-offer` with the same `asked` is 200 and changes nothing, a new tap `409 offer_moved`: the app rereads.
 Very late is a new tap: after "Play again" a `start` deals (403 if the host role moved), after the next game a
 `play-again` reopens the table, unless it carries `after_game`.
 
@@ -220,9 +232,9 @@ Very late is a new tap: after "Play again" a `start` deals (403 if the host role
 given, or null if the player is not in it. If no longer so, nothing changes: `409 game_dealt`. `404`, `not_in_lobby`
 and the host's `403` come first. Left out, nothing is asked. Another type: `400`; an unreadable body: `400`, `415`.
 
-**A late request (`asked`).** A settings `PATCH`, `practice`, `vote` and `ready` may, and a night `pick` must, carry `asked`: when the tap was
-made, by that phone's own clock, always rising. The server compares it only with the highest `asked` it judged for the
-same thing (in a game: and stage; a `pick`: and `chosen`) from the same player, also one that changed nothing (not one refused for another
+**A late request (`asked`).** A settings `PATCH`, `use-offer`, `practice`, `vote` and `ready` may, and a night `pick` must, carry
+`asked`: when the tap was made, by that phone's own clock, always rising. The server compares it only with the highest `asked`
+it judged for the same thing (in a game: and stage; a `pick`: and `chosen`) from the same player, also one that changed nothing (not one refused for another
 reason), never with its own clock and never between two people. An older one changes nothing: `409 stale_request` with
 `newest`, always the caller's own number, also when it repeats the vote that stands. An equal one is the same tap and
 gets the same answer. The app sends it with every `vote` and `ready`. A phone whose NEWEST tap is answered stale may

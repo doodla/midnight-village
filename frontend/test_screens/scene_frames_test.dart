@@ -230,7 +230,13 @@ void main() {
         again
           ..['deck_cards'] = deck
           ..['settings'] = {'roles': deck}
-          ..['deal'] = {'ok': true, 'need': 13, 'have': 13, 'seats': null};
+          ..['deal'] = {
+            'ok': true,
+            'need': 13,
+            'have': 13,
+            'seats': null,
+            'offer': null,
+          };
       }
       final host = players.first['player_id'];
       again['original_host_id'] = host;

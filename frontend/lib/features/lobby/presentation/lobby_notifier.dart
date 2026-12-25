@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -20,6 +21,7 @@ import '../../../features/auth/presentation/auth_notifier.dart';
 import '../../game/domain/game_me.dart' show GamePhase;
 import '../../game/presentation/table_screen.dart' show localStepsProvider;
 import '../data/lobby_service.dart';
+import '../domain/card_offer.dart';
 import '../domain/lobby_state.dart';
 import '../domain/same_deal.dart';
 import '../domain/settings_lane.dart';
@@ -162,6 +164,7 @@ class LobbyNotifier extends _$LobbyNotifier
     _base = base;
     // Another host named: this phone's lane is a guest's (nothing kept).
     if (_me case final me?) _lane = _lane.hosting(isHost: base.hostId == me);
+    _lane = _lane.offered(base.deal?.offer);
     state = AsyncData(_lane.over(base));
     _askWhereIfMoved(base);
     _followHost(base);

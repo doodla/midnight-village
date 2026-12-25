@@ -65,8 +65,8 @@ void main() {
       // Another player joins: the server's deal now needs one more card.
       setup.event(ContractSamples.map('ws/lobby/lobby_update_joined'));
       await setup.settle(tester);
-      expect(_primary(DeckCopy.addCard), findsOneWidget);
-      expect(_button(tester, DeckCopy.addCard).onPressed, isNotNull);
+      expect(_primary('Add a Hunter'), findsOneWidget);
+      expect(_button(tester, 'Add a Hunter').onPressed, isNotNull);
       await setup.close(tester);
     });
 
@@ -105,11 +105,11 @@ void main() {
       await setup.close(tester);
     });
 
-    testWidgets('a wrong deck: the button is the fix, "Edit" is hidden, and '
+    testWidgets('a wrong deck, no cards offered: "Edit" is hidden, and '
         'there is no second red count', (tester) async {
       final setup = await TableSetup.pump(
         tester,
-        lobby: v2Lobby('settings_seats_lowered'),
+        lobby: v2Lobby('settings_seats_lowered', offer: false),
         viewer: 'Tia',
       );
       expect(_button(tester, DeckCopy.removeCard).phase, ButtonPhase.ready);

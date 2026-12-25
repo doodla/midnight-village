@@ -207,6 +207,10 @@ ORDINARY: dict[str, At] = {
     "/api/lobbies/<code>/join/": At(WAITING, {}),
     "/api/lobbies/<code>/leave/": At(WAITING, {}),
     "/api/lobbies/<code>/rename/": At(WAITING, {"display_name": "Ann"}),
+    "/api/lobbies/<code>/use-offer/": At(
+        WAITING,
+        {"offer": {"seats": None, "out": {"Villager": 1}, "in": {}}, "asked": 5},
+    ),
     "/api/lobbies/<code>/play-again/": At(Phase.RESULTS, {}),
     "/api/lobbies/<code>/again/": At(Phase.RESULTS, {"again": True}),
     "/api/lobbies/<code>/practice/": At(WAITING, {"on": True, "count": 1, "asked": 5}),
@@ -239,6 +243,7 @@ ORDINARY: dict[str, At] = {
 # The host's ordinary request is not taken here, and why.
 NOT_FOR_THE_HOST = {
     "/api/lobbies/<code>/join/": 400,  # at the table already
+    "/api/lobbies/<code>/use-offer/": 409,  # this table's cards fit: nothing offered
     "/api/onuw/internal/sweep-timers/": 403,  # the platform's cron only
     "/api/onuw/games/<game_id>/knock/": 409,  # the host is not ready itself
     "/api/onuw/games/<game_id>/debug-fire-timer/": 403,  # a DEBUG server only

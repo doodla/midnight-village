@@ -26,6 +26,13 @@ final _pages02 = <ScreenEntry>[
     '-seats-7': pumpTableSeatsSeven,
     '-seats-lowered': pumpTableSeatsLowered,
     '-blocked': pumpTableLowered,
+    '-blocked-no-offer': (tester) => pumpTableOffered(tester, null),
+    '-blocked-four': (tester) => pumpTableOffered(tester, const {
+      'Villager': 2,
+      'Drunk': 1,
+      'Insomniac': 1,
+    }),
+    '-blocked-x1.6': const _AtText(1.6, pumpTableLowered),
     '-blocked-guest': const _NoMain(_guest, pumpTableLoweredGuest),
     '-seats-full': pumpTableSeatsFull,
     '-practice': pumpTablePractice,

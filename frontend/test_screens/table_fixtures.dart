@@ -597,7 +597,7 @@ Future<void> pumpTableSeatsSeven(WidgetTester tester) => TableSetup.pump(
   viewer: 'Tia',
 );
 
-/// "Play with 7" tapped: set for seven, the deck for eight now one over.
+/// "Play with 7" tapped: set for seven, the deck's one too many lifted.
 Future<void> pumpTableSeatsLowered(WidgetTester tester) async {
   final setup = await TableSetup.pump(
     tester,
@@ -613,12 +613,22 @@ Future<void> pumpTableSeatsLowered(WidgetTester tester) async {
 }
 
 /// 02 at the blocked table, the host's: set for seven, her own deck of eleven
-/// one over: "Remove 1 card", no "Edit", no second count.
+/// one over: the card the server offers is lifted, "Take out a Villager".
 Future<void> pumpTableLowered(WidgetTester tester) => TableSetup.pump(
   tester,
   lobby: v2Lobby('settings_seats_lowered'),
   viewer: 'Tia',
 );
+
+/// The blocked table with [out] offered, or nothing ("Remove 1 card", no
+/// "Edit": the button is the way to the cards).
+Future<void> pumpTableOffered(WidgetTester tester, Map<String, int>? out) {
+  final lobby = v2Lobby('settings_seats_lowered');
+  (lobby['deal'] as Map)['offer'] = out == null
+      ? null
+      : {'seats': null, 'out': out, 'in': <String, int>{}};
+  return TableSetup.pump(tester, lobby: lobby, viewer: 'Tia');
+}
 
 /// The same blocked table on a guest's phone (set for seven, the host's deck
 /// of eleven one over): the same places and cards, no button to fix it.

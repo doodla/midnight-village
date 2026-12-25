@@ -52,6 +52,15 @@ class Part:
 # kind "count": the words show more or fewer times after the touch (a stepper comes or goes).
 PARTS = [
     Part(
+        "02 offered card",
+        "features/lobby/presentation/at_table_parts.dart",
+        "onLongPress",
+        ("design_system/primitives/role_card.dart", "holdDelay"),
+        "^Villager, Take out",
+        ("flips", "Villager, Take out"),
+        ("shows", "Close"),
+    ),
+    Part(
         "03 role card",
         "features/lobby/presentation/deck_parts.dart",
         "onLongPress",

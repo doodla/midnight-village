@@ -20,6 +20,9 @@
       "Troublemaker": 1
     },
     "seats": 4,
+    "by_hand": {
+      "Insomniac": 1
+    },
     "deck_chip": "simple",
     "card_look_seconds": 30
   },
@@ -67,7 +70,14 @@
     "ok": false,
     "need": 7,
     "have": 7,
-    "seats": 4
+    "seats": 4,
+    "offer": {
+      "seats": 3,
+      "out": {
+        "Villager": 1
+      },
+      "in": {}
+    }
   },
   "seats_range": [
     3,

@@ -116,7 +116,8 @@
     "ok": true,
     "need": 10,
     "have": 10,
-    "seats": 7
+    "seats": 7,
+    "offer": null
   },
   "seats_range": [
     7,

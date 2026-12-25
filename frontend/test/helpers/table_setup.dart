@@ -78,14 +78,17 @@ import 'text_scale.dart';
 ///   chip, its cards.
 /// - `detail_custom_deck_ok`, `_short`: Kai's own deck of ten for seven,
 ///   then an eighth player: one card short.
+/// - [offer] false: the same table when the server offers no cards.
 /// - `detail_member_dropped`: Kai's four, Noa's phone dropped.
 Map<String, dynamic> v2Lobby(
   String sample, {
   Map<String, String> rename = const {},
   Set<String> dropped = const {},
   bool asRecorded = false,
+  bool offer = true,
 }) {
   final body = ContractSamples.map('http/lobby/$sample');
+  if (!offer) (body['deal'] as Map<String, dynamic>)['offer'] = null;
   final members = (body['players'] as List).cast<Map<String, dynamic>>();
   for (final member in members) {
     final user = member['user'] as Map<String, dynamic>;

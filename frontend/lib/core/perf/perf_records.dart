@@ -342,6 +342,7 @@ const apiWords = {
   'sweep-timers',
   'table',
   'token',
+  'use-offer',
   'vote',
 };
 

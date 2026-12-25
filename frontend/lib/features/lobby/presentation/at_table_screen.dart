@@ -11,6 +11,7 @@ import '../../../design_system/primitives/waiting_sign.dart';
 import '../../../design_system/primitives/pending.dart';
 import '../../../design_system/copy/copy.dart';
 import '../../../design_system/feel/control_taps.dart';
+import '../../../design_system/feel/foot_guard.dart';
 import '../../../design_system/feel/sounds.dart';
 import '../../../design_system/layout/space.dart';
 import '../../../design_system/models/role.dart';
@@ -36,6 +37,7 @@ import '../../auth/domain/auth_state.dart';
 import '../../auth/presentation/auth_notifier.dart';
 import '../../game/presentation/live_game.dart' show liveGameProvider;
 import '../../game/presentation/table_screen.dart' show localStepsProvider;
+import '../domain/card_offer.dart';
 import '../domain/lobby_state.dart';
 import 'deck_screen.dart'
     show deckChipLabel, deckFixWords, lengthText, minSeats, showRoleSheet;
@@ -88,6 +90,24 @@ class AtTableScreen extends ConsumerStatefulWidget {
 
 class _AtTableScreenState extends ConsumerState<AtTableScreen> {
   var _dealing = false;
+
+  /// What each finger down landed on: the cards offered then, and whether it
+  /// is the second half of the tap that used some ([FootGuard]).
+  final _down = <int, ({CardOffer? offer, bool late})>{};
+
+  /// The finger just lifted, whose tap this is; null without one (a screen
+  /// reader, the keyboard). A tap does what was shown where its finger landed,
+  /// never what came under it since.
+  ({CardOffer? offer, bool late})? _finger;
+
+  /// The offered cards, or "Play with 4", were just used.
+  var _used = false;
+
+  bool get _late => _finger?.late ?? false;
+
+  /// Whether the cards offered have changed under the finger.
+  bool _moved(CardOffer? now) =>
+      _late || (_finger != null && _finger!.offer != now);
 
   /// 02's Leave: busy in the frame of the tap and until the phone is off the
   /// table (01 is named), its failure its own (`Pending`).
@@ -155,36 +175,59 @@ class _AtTableScreenState extends ConsumerState<AtTableScreen> {
     }
     final notifier = ref.read(lobbyProvider(code).notifier);
     final origin = ref.watch(appOriginProvider);
-    return AtTableView(
-      lobby: lobby,
-      viewerId: viewer,
-      link: origin == null ? null : joinLink(origin, code),
-      dealing: _dealing,
-      leaving: _leave.busy,
-      notSent: lobby.notSent,
-      leaveFailure: _leave.failure,
-      copied: _copied,
-      onRetry: () {
-        if (_leave.failed) {
-          unawaited(_leave.retry());
-        } else {
-          unawaited(notifier.retry());
-        }
+    return Listener(
+      onPointerDown: (event) {
+        _used = _used && (FootGuardScope.of(context)?.asleep ?? false);
+        _down[event.pointer] = (offer: lobby.cardOffer, late: _used);
       },
-      onShare: (link) => unawaited(_share(link)),
-      onEditDeck: () => ref.read(localStepsProvider.notifier).openDeck(table),
-      onPlayWith: (players) {
-        unawaited(notifier.setSeats(players));
-        // A deck of the host's own was built for more: 03, its count
-        // showing, so the host fixes it (never thrown away).
-        if (!lobby.table.autoDeck) {
-          ref.read(localStepsProvider.notifier).openDeck(table);
-        }
+      onPointerUp: (event) {
+        _finger = _down.remove(event.pointer);
+        // A third quick tap is no more meant than the second.
+        if (_finger?.late ?? false) _usedUp();
+        // After the tap it ends.
+        scheduleMicrotask(() => _finger = null);
       },
-      onDeal: () => unawaited(_deal(notifier)),
-      onLeave: () => _leaveTable(code),
-      onGoHome: () => ref.invalidate(myTableProvider),
-      onRename: (context) => unawaited(showRenameSheet(context, code: code)),
+      onPointerCancel: (event) => _down.remove(event.pointer),
+      child: AtTableView(
+        lobby: lobby,
+        viewerId: viewer,
+        link: origin == null ? null : joinLink(origin, code),
+        dealing: _dealing,
+        still: () => _late,
+        leaving: _leave.busy,
+        notSent: lobby.notSent,
+        leaveFailure: _leave.failure,
+        copied: _copied,
+        onRetry: () {
+          if (_leave.failed) {
+            unawaited(_leave.retry());
+          } else {
+            unawaited(notifier.retry());
+          }
+        },
+        onShare: (link) => unawaited(_share(link)),
+        onEditDeck: () => ref.read(localStepsProvider.notifier).openDeck(table),
+        onPlayWith: (players) {
+          final offer = lobby.cardOffer;
+          if (_moved(offer)) return;
+          _usedUp();
+          unawaited(notifier.setSeats(players));
+          // A deck of the host's own was built for more: the cards to take out
+          // lift, as at an open table, or 03 where the server names none.
+          if (!lobby.table.autoDeck && offer?.seats != players) {
+            ref.read(localStepsProvider.notifier).openDeck(table);
+          }
+        },
+        onUseOffer: (offer) {
+          if (!_moved(offer)) _useOffer(notifier, offer);
+        },
+        onDeal: () {
+          if (!_moved(lobby.cardOffer)) unawaited(_deal(notifier));
+        },
+        onLeave: () => _leaveTable(code),
+        onGoHome: () => ref.invalidate(myTableProvider),
+        onRename: (context) => unawaited(showRenameSheet(context, code: code)),
+      ),
     );
   }
 
@@ -236,6 +279,22 @@ class _AtTableScreenState extends ConsumerState<AtTableScreen> {
     });
     await notifier.deal();
     if (mounted) setState(() => _dealing = false);
+  }
+
+  /// What was under the finger is another thing at once ("Start the game", a
+  /// card, "Edit"): the second half of a double tap does nothing.
+  void _usedUp() {
+    FootGuardScope.of(context)
+      ?..lifted()
+      ..arrive(byHand: true);
+    // The guard counts from the next frame; a still table draws none by itself.
+    WidgetsBinding.instance.scheduleFrame();
+    _used = true;
+  }
+
+  void _useOffer(LobbyNotifier notifier, CardOffer offer) {
+    _usedUp();
+    unawaited(notifier.useOffer(offer));
   }
 
   void _leaveTable(String code, {bool lost = false}) {

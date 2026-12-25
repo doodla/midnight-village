@@ -22,6 +22,11 @@
       "Troublemaker": 1
     },
     "seats": 7,
+    "by_hand": {
+      "Drunk": 1,
+      "Minion": 1,
+      "Insomniac": 1
+    },
     "deck_chip": "classic",
     "card_look_seconds": 30
   },
@@ -107,7 +112,14 @@
     "ok": false,
     "need": 10,
     "have": 11,
-    "seats": 7
+    "seats": 7,
+    "offer": {
+      "seats": null,
+      "out": {
+        "Villager": 1
+      },
+      "in": {}
+    }
   },
   "seats_range": [
     7,

@@ -39,6 +39,7 @@ imports only the ones before it (`backend/tests/onuw/test_module_directions.py`)
 
 The engine (`engine/`) is pure Python with no Django; `backend/apps/onuw/engine/choose.py` reads a `choose`,
 `backend/apps/onuw/engine/timeline.py` builds the end board's night, `backend/apps/onuw/engine/decks.py` the automatic decks,
+`backend/apps/onuw/engine/offer.py` the cards offered when an own set no longer fits (`deal.offer`),
 `backend/apps/onuw/engine/validation.py` is the one rule table for every length and seat count.
 
 ## Rules that bite here

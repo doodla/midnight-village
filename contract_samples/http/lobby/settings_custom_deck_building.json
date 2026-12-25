@@ -45,7 +45,18 @@
     "ok": false,
     "need": 11,
     "have": 5,
-    "seats": 8
+    "seats": 8,
+    "offer": {
+      "seats": null,
+      "out": {},
+      "in": {
+        "Villager": 2,
+        "Insomniac": 1,
+        "Drunk": 1,
+        "Hunter": 1,
+        "Minion": 1
+      }
+    }
   },
   "seats_range": [
     3,

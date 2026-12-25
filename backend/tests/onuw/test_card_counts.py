@@ -86,7 +86,8 @@ def test_a_table_stored_with_true_is_shown_and_dealt_as_one_card() -> None:
 
     body = client.get(path).data
     assert body["deck_cards"] == WHOLE
-    assert body["deal"] == {"ok": True, "need": 6, "have": 6, "seats": None}
+    fits = {"ok": True, "need": 6, "have": 6, "seats": None, "offer": None}
+    assert body["deal"] == fits
     paced = client.patch(path, {"settings": {"pace": "quick"}}, format="json")
     assert paced.status_code == 200
 
