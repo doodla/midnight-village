@@ -22,6 +22,6 @@ jobs:
     steps:
       - name: Wait 90 seconds
         run: |
-          echo "second push: $GITHUB_SHA starts at $(date -u +%T)"
+          echo "third push: $GITHUB_SHA starts at $(date -u +%T)"
           sleep 90
           echo "$GITHUB_SHA ends at $(date -u +%T)"
