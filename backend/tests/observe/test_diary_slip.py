@@ -17,7 +17,7 @@ COPY = Path(__file__).resolve().parents[3] / (
 )
 SET, PARTS = (
     "The roles and times you set.",
-    "How long each part took, except the night.",
+    "How long each part took. Not the night, not the vote.",
 )
 HOST, AGAIN = "Who hosted,", "and who wanted another game."
 AWAY, LONG = "Whose phone was away.", "Who took long."
