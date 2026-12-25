@@ -47,6 +47,8 @@ Future<void> _nightEnds(WidgetTester tester, ShellSetup s) async {
     await tester.pump(_ms * 5);
   }
   expect(find.byType(TalkScreen), findsOneWidget);
+  // The first frame that shows any of it.
+  await tester.pump(fingerFrame);
 }
 
 void main() {
@@ -82,6 +84,8 @@ void main() {
         ..resume();
       await tester.pump(_ms * 700);
       await pressAtLikeAFinger(tester, confirm);
+      await tester.pump(fingerFrame);
+      await tester.pump(fingerFrame);
       await tester.pump(_ms * 320);
       expect(find.byType(TalkScreen), findsOneWidget);
       await pressAtLikeAFinger(tester, confirm);
@@ -110,6 +114,8 @@ void main() {
           GameEvents.ownView(recordedMe('me_discussion_choose_troublemaker')),
         );
         await tester.pump();
+        await tester.pump(fingerFrame);
+        await tester.pump(fingerFrame);
         await tester.pump(_ms * 320);
         expect(find.byType(TalkScreen), findsOneWidget);
         await pressAtLikeAFinger(tester, confirm);

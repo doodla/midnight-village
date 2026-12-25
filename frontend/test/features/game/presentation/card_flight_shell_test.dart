@@ -413,25 +413,30 @@ void main() {
       }
     }
 
-    testWidgets('the board, whole, takes a press during the flight, and a '
-        'finger on "You" lands it at once', (tester) async {
+    testWidgets('a tap where 04\'s big card just was picks nobody during the '
+        'flight, the card comes home by itself, and half a second on the '
+        'same tap picks', (tester) async {
       final (_, s) = await _open(tester, first);
-      await tester.pump(Motion.settle);
+      await tester.pump(fingerFrame);
+      await tester.pump(fingerFrame);
       expect(_flying, findsOneWidget);
       final seat = find.ancestor(
         of: find.text(sheet.ben.name).last,
         matching: find.byType(FaceDownCard),
       );
       await pressLikeAFinger(tester, seat);
-      expect(tester.widget<FaceDownCard>(seat).selected, isTrue);
+      expect(tester.widget<FaceDownCard>(seat).selected, isFalse);
       expect(
         _flying,
         findsOneWidget,
         reason: 'a press elsewhere lands nothing',
       );
-      await pressLikeAFinger(tester, find.byKey(OwnNightCard.boardKey));
+      await tester.pump(Motion.footWakes);
+      await tester.pump(fingerFrame);
       expect(_flying, findsNothing);
       expect(_ownBacks(tester), ['the board\'s "You"']);
+      await pressLikeAFinger(tester, seat);
+      expect(tester.widget<FaceDownCard>(seat).selected, isTrue);
       await s.close(tester);
     });
 

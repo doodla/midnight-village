@@ -68,7 +68,7 @@ class FootGuard with WidgetsBindingObserver {
   Stopwatch? _seen;
   Duration? _sleeps;
 
-  /// The arriving screen's first frame, and how long after it was built the
+  /// The first frame that shows the arriving screen, and how long after it was built the
   /// phone had it on the glass.
   int? _frame;
   var _glass = Duration.zero;
@@ -107,7 +107,7 @@ class FootGuard with WidgetsBindingObserver {
 
   /// A new screen is being built, the last one still on the screen.
   /// [byHand]: the player changed it on this phone, or never does (the end of
-  /// a night or a vote, however soon after their own tap); null: their last tap may have.
+  /// a stage, however soon after their own tap); null: their last tap may have.
   void arrive({required bool? byHand}) {
     // No button here to press by mistake; a half second still running is not
     // cut short by the screen between two that have one.
@@ -115,13 +115,14 @@ class FootGuard with WidgetsBindingObserver {
       _acted = null;
       return;
     }
-    _last = [for (final place in buttons) ?place()];
+    // A thumb beside the button was on its way to it too.
+    _last = [for (final place in buttons) ?place()?.inflate(Space.md)];
     final arrival = ++_arrivals;
     final acted = _acted?.elapsed;
     final lifted = _lifted?.elapsed;
     _acted = null;
     _seen = null;
-    _frame = PlatformDispatcher.instance.frameData.frameNumber;
+    _frame = null;
     _glass = Duration.zero;
     final own = byHand ?? (acted != null && acted < _answers);
     _sleeps = switch (own) {
@@ -131,10 +132,19 @@ class FootGuard with WidgetsBindingObserver {
       // No finger was meant for a screen it landed before.
       true => Duration.zero,
     };
-    // However long its first frame takes to draw, its time starts after it.
-    SchedulerBinding.instance.addPostFrameCallback((_) {
-      if (arrival == _arrivals) _seen = _start();
+    // However long its first frames take to draw, its time starts after them.
+    // In motion the first still shows the last screen alone.
+    final binding = SchedulerBinding.instance;
+    binding.addPostFrameCallback((_) {
+      if (!binding.hasScheduledFrame) return _shown(arrival);
+      binding.addPostFrameCallback((_) => _shown(arrival));
     });
+  }
+
+  void _shown(int arrival) {
+    if (arrival != _arrivals) return;
+    _seen = _start();
+    _frame = PlatformDispatcher.instance.frameData.frameNumber;
   }
 
   void _drawn(List<FrameTiming> frames) {

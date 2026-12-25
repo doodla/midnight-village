@@ -108,6 +108,8 @@ Future<void> _goesOn(
     await tester.pump(_ms * 5);
   }
   expect(s.screenOn(tester), change.lands);
+  // The first frame that shows any of it.
+  await tester.pump(fingerFrame);
   await tester.pump(_ms * after);
 }
 
@@ -161,6 +163,13 @@ void main() {
           final ready = tester.getRect(find.byType(PrimaryButton).last);
           await _goesOn(tester, s, change, after: after);
           await pressAtLikeAFinger(tester, ready.center);
+          // Still within the half second: a thumb just beside it.
+          if (after < 400) {
+            await pressAtLikeAFinger(
+              tester,
+              ready.topCenter - const Offset(0, 8),
+            );
+          }
           await s.settle(tester);
           for (final name in [
             NightCopy.left,
@@ -172,6 +181,22 @@ void main() {
           await s.close(tester);
         });
       }
+
+      testWidgets('$how: the last to press Ready presses again as the night '
+          'comes: no centre card is picked', (tester) async {
+        final change = _changes.first;
+        final s = await _on(tester, change, size, still: still);
+        final ready = tester.getRect(find.byType(PrimaryButton).last);
+        await pressAtLikeAFinger(tester, ready.center);
+        await tester.pump(_ms * 700);
+        await _goesOn(tester, s, change, after: 150);
+        await pressAtLikeAFinger(tester, ready.center);
+        await s.settle(tester);
+        expect(_picked(tester, NightCopy.left), isFalse);
+        expect(_picked(tester, NightCopy.middle), isFalse);
+        expect(_picked(tester, NightCopy.right), isFalse);
+        await s.close(tester);
+      });
 
       testWidgets('$how: half a second on, a tap on a centre card picks it', (
         tester,
