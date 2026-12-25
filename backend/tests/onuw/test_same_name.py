@@ -14,8 +14,8 @@ from django.utils import timezone
 
 import pytest
 
-from apps.core import presence
-from apps.core.models import LobbyMember, User
+from apps.core import practice, presence
+from apps.core.models import Lobby, LobbyMember, LobbySocket, User
 from tests.onuw.test_lobby_rev_writers import Tables
 
 pytestmark = pytest.mark.integration
@@ -117,6 +117,49 @@ def test_an_empty_chair_keeps_nobody_out(table) -> None:
     assert join(t, code, "dev") == (200, "")
 
 
+def test_a_phone_with_an_open_line_holds_its_name_however_long_it_sat(table) -> None:
+    t, code = table
+    named(t, "cleo", "Ben")
+    seat(t, "ben", joined_at=long_ago())
+    now = timezone.now()
+    LobbySocket.objects.create(
+        lobby=Lobby.objects.get(code=code),
+        user=t.users["ben"],
+        channel_name="ben",
+        connected_at=now,
+        last_seen=now,
+    )
+
+    assert join(t, code, "cleo") == TAKEN
+
+
+def test_who_comes_back_to_their_own_chair_is_never_kept_out(table) -> None:
+    t, code = table
+    keeps = {"keeps_nothing": True, **APART}
+    User.objects.filter(pk__in=[t.users[who].pk for who in PEOPLE]).update(
+        is_guest=True
+    )
+    named(t, "cleo", "Zoë")
+    named(t, "dev", "Zoë")
+    assert join(t, code, "cleo", keeps) == (200, "")
+    seat(t, "cleo", disconnected_at=timezone.now())
+    assert rename(t, code, "ben", "Zoë") == (200, "")
+
+    assert join(t, code, "dev", keeps) == (200, "")
+    assert LobbyMember.objects.filter(lobby__code=code).count() == 3
+
+
+def test_a_practice_player_never_takes_the_name_of_a_person(table) -> None:
+    t, code = table
+    named(t, "ben", practice.NAMES[0])
+    reply = t.call(
+        "ana", "post", t.url(code, "lobby-practice"), {"on": True, "count": 1}
+    )
+    names = [p["user"]["display_name"] for p in reply.data["players"]]
+
+    assert len(set(names)) == len(names) == 3
+
+
 def test_the_second_of_two_who_sit_down_at_once_is_refused(table) -> None:
     t, code = table
     named(t, "cleo", "Zoë")
@@ -145,7 +188,7 @@ def test_a_seat_just_taken_over_holds_its_name_before_its_line_opens(table) -> N
 def test_a_practice_player_always_holds_its_name(table) -> None:
     t, code = table
     reply = t.call(
-        "ana", "post", t.url(code, "lobby-practice"), {"enabled": True, "count": 1}
+        "ana", "post", t.url(code, "lobby-practice"), {"on": True, "count": 1}
     )
     assert reply.status_code == 200, reply.data
     (robot,) = [p for p in reply.data["players"] if p.get("practice")]

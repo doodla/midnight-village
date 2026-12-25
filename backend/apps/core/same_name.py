@@ -7,7 +7,8 @@ refusal (409 ``name_taken``) and sits down as it always did.
 
 The same name is the same whatever its case and spaces (``plain``). Only a seat whose
 phone is here holds its name (a practice player's always does): a friend with a new
-phone, or whose browser was cleared, is not kept out by their own empty chair. A phone
+phone, or whose browser was cleared, is not kept out by their own empty chair, and one who comes back
+to that very chair (``apps.core.take_over``) is never asked. A phone
 that sat down less than the cutoff ago and has had no line yet is on its way: here.
 """
 

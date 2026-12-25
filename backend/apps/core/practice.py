@@ -216,7 +216,8 @@ def set_practice(lobby: Lobby, *, on: bool | None, count: int | None) -> None:
         present = lobby.players.count()
         if count > most(lobby, present, len(seated)):
             raise PracticeError(400, "Lobby is full.", "lobby_full")
-        taken = {m.user.display_name for m in seated}
+        everyone = lobby.players.select_related("user")
+        taken = {m.user.display_name for m in everyone}
         for _ in range(count - len(seated)):
             try:
                 _seat_one(lobby, taken)
