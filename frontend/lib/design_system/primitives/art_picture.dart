@@ -1,7 +1,7 @@
 import 'package:flutter/widgets.dart';
 
-import '../../core/update/stale_smell.dart';
 import '../skin/art_set.dart';
+import 'asked_again.dart';
 
 /// The one way a skin's picture is drawn: cropped to cover the space it is
 /// given, around its focus, and decoded at the size it is shown (times the
@@ -41,16 +41,10 @@ class ArtPicture extends StatelessWidget {
   /// paper shadow.
   final Color? tint;
 
-  /// Test hooks (`test/flutter_test_config.dart`); null in the app. Quietly
-  /// drawing nothing is right for a player on a bad line, but it let a missing
-  /// Werewolf portrait ship with every test green: under test a picture that
-  /// is not in the bundle, or whose bytes do not decode, fails the test that
-  /// shows it.
+  /// Test hook (`test/flutter_test_config.dart`); null in the app: under test
+  /// a picture that is not in the bundle fails the test that shows it.
   @visibleForTesting
   static void Function(ArtImage image)? debugBeforeDraw;
-
-  @visibleForTesting
-  static void Function(ArtImage image, Object error)? debugOnError;
 
   @override
   Widget build(BuildContext context) {
@@ -58,25 +52,20 @@ class ArtPicture extends StatelessWidget {
     final ratio = MediaQuery.maybeDevicePixelRatioOf(context) ?? 1;
     return LayoutBuilder(
       builder: (context, constraints) => _cropped(
-        Image(
-          image: image.decodedFor(decodeAt ?? constraints.biggest, ratio),
-          fit: BoxFit.cover,
-          alignment: focus ?? image.focus,
-          opacity: opacity,
-          color: tint,
-          colorBlendMode: tint == null ? null : BlendMode.srcIn,
-          gaplessPlayback: true,
-          excludeFromSemantics: true,
-          // Bytes that are not a picture (a Wi-Fi sign-in page answered for
-          // it) are not kept: the bundle reads the file again next time
-          // (`LoadOnceBundle`). Nothing is drawn meanwhile, as without this.
-          errorBuilder: (context, error, stack) {
-            DefaultAssetBundle.of(context).evict(image.path);
-            // A page where a picture should be: the build may be out of date.
-            StaleSmell.report();
-            debugOnError?.call(image, error);
-            return const SizedBox.expand();
-          },
+        AskedAgain(
+          image.path,
+          builder: (key, lost) => Image(
+            key: key,
+            image: image.decodedFor(decodeAt ?? constraints.biggest, ratio),
+            fit: BoxFit.cover,
+            alignment: focus ?? image.focus,
+            opacity: opacity,
+            color: tint,
+            colorBlendMode: tint == null ? null : BlendMode.srcIn,
+            gaplessPlayback: true,
+            excludeFromSemantics: true,
+            errorBuilder: lost,
+          ),
         ),
       ),
     );

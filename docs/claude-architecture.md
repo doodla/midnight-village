@@ -92,7 +92,8 @@ after it takes the lock, and `holder` waits for it.
 **A rule holds per change.** Two pull requests can each pass a check that reads the whole tree and fail it once
 both are merged. So a rule compares a change with the branch it was built on, never as it is now
 (`tool/change_base.py`), and fails only for what that change did. What cannot be made so (two changes that break each other's code) is caught by the
-branch's own run after each merge, and on main said in one issue, "main is red" (`tool/main_red.py`).
+branch's own run after a merge, which main skips only when these files already passed (`tool/main_round.py`;
+a skip is no pass), and said in one issue, "main is red" (`tool/main_red.py`).
 
 **A release may trust checks that already ran, never its own word.** What lets a merge go live before main
 repeats its checks (`tool/live_proof.py`) reads GitHub's runs, not a claim, and a change to what
