@@ -32,6 +32,7 @@ from .engine.validation import (
     seats_of,
     seats_range,
     stored_counts,
+    validate_host_moves_on,
     validate_onuw_settings,
 )
 from .models import Game
@@ -46,11 +47,14 @@ def _allow_untimed() -> bool:
 def dealt_settings(settings: Any) -> dict[str, Any]:
     """The settings a deal of a table with ``settings`` uses: stored timer values the
     server refuses today (a table older code wrote) clamped, so no stored table is
-    stuck (``engine.validation.clamp_night_timing``), and its card counts as numbers
-    (``stored_counts``). A ``night_protocol`` key an
-    older table still stores is carried along and ignored. A new dict."""
+    stuck (``engine.validation.clamp_night_timing``), a spoiled ``host_moves_on``
+    dropped (it is off), and its card counts as numbers (``stored_counts``). A
+    ``night_protocol`` key an older table still stores is carried along and ignored.
+    A new dict."""
     base = settings if isinstance(settings, dict) else {}
     out = dict(clamp_night_timing(base, allow_untimed=_allow_untimed()))
+    if validate_host_moves_on(out):
+        del out["host_moves_on"]
     if isinstance(out.get("roles"), dict):
         out["roles"] = stored_counts(out["roles"])
     return out

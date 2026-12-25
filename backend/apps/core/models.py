@@ -69,7 +69,8 @@ class Lobby(models.Model):
     max_players = models.PositiveIntegerField(default=10)
     settings = models.JSONField(default=dict, blank=True)
     # The newest ``asked`` applied per settings key (and ``practice``):
-    # key -> [user_id, asked] (``apps.core.asked``). Never in a response.
+    # key -> [user_id, asked] (``apps.core.asked``); beside them the seats whose phone
+    # keeps nothing (``apps.core.keeps_nothing``). Never in a response.
     # django-types has no db_default on JSONField; Django has.
     asked: models.JSONField[dict[str, Any]] = models.JSONField(  # ty: ignore[no-matching-overload, invalid-assignment]
         default=dict,

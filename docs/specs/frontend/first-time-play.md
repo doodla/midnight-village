@@ -113,8 +113,10 @@ quote in this section that repeats a key's words. Words with no key (a pass line
 - **Window 1** runs, at a fixed length, only with the Doppelganger card in the deck, dealt or in the center;
   every phone sees a board in it. Her board re-arms when her look's answer arrives, under the face that opens
   by itself (section 7).
-- **Window 2** always runs; it closes when every present phone with a choice has chosen once (never before the
-  table's minimum), else when the table's extra night time after the deadline is over (the clock stays at zero). Cards
+- **Window 2** always runs; it closes when every present phone with a choice has chosen once and nobody with a team
+  has still to look who is with them (never before the table's minimum; such a look never holds it past the clock's zero), else when the table's extra night time
+  after the deadline is over (the clock stays at zero).
+  Cards
   tapped by then count unconfirmed; a Drunk who tapped none gets the seeded swap. Then every phone goes to 08.
 - **Extra time** (`DeckCopy.nightExtra`, the host's length on 03): at window 2's deadline those who still owe a choice
   get it, and the window closes as soon as the last has chosen. The deadline does not move: the clock stays at 0, taps
@@ -123,10 +125,14 @@ quote in this section that repeats a key's words. Words with no key (a pass line
   differ in size; then `NightCopy.momentMore`; nothing after a whole pick); every other phone stays as it is. The
   phone reads the length from its own `/me/` (`night_extra_seconds`, always sent): at 0
   no line shows and the window closes at the deadline. A server without this length has no row on 03.
+- **The host moves the game on** (`host_moves_on`, the table's switch, off unless set; in every `/me/`). On, the clock
+  still runs to 0 and stays there, and 0 ends nothing: the look, window 2, the talk and the vote go on until everyone
+  present is done or the host moves on; window 1 always until the host does. Taps after 0 count, there is no extra
+  time (`night_extra_seconds` is 0), and a look at who is with you is waited for past 0.
 - **Drops and missed closes.** A lost socket puts out that phone's lantern; no other phone changes or
   names it; a stage waits the grace period only for a phone that still owes it something. Back in the same
   window: the same screen, picks kept. Back after a close: the current phase (08 sealed; the end board settled).
-  A phone fetches 2 s after its local deadline, then every 5 s until the stage changes.
+  A phone fetches 2 s after its local deadline, then every 5 s until the stage changes; with `host_moves_on` only once.
 
 **How the server reads a `choose`** (and, at the close, an unconfirmed `pick`). It takes the first valid action in tap order. `NightCopy.you` is never a valid target.
 
@@ -286,7 +292,7 @@ The faces: `frontend/lib/design_system/faces/face_content.dart`.
   low (a small phone, a big table) into the button's and the tags' room as far as reading needs: one height whatever
   the role. While the card is held, the button and every tag are out of sight and take no press, on every phone; let
   go, they are back at once, and nothing on the page has moved.
-- The host has no "Don't wait": the backstop covers it.
+- The host has no "Don't wait": the backstop covers it, but not with `host_moves_on`.
 - Clock: the look stage's time left, in every state (owner, 24 November 2026: some stages showed no timer though
   the server runs one: a stage the server times is a stage the phone counts down). A table with no
   look length has no look stage.
@@ -440,8 +446,8 @@ the Doppelganger; no sound or vibration at night.
   a resting finger, open again at will. The foot is empty
   meanwhile, then `NightCopy.nothingToDo`. While the Doppelganger looks (window 1) nobody has been told who is with
   them, so nobody is asked: the title is
-  `NightCopy.nightFalls`, the hourglass stands in the button's place (no words, no paper), and a look then does not count. Nothing is sent and nobody waits for it: a window waits only for phones
-  WITH a choice.
+  `NightCopy.nightFalls`, the hourglass stands in the button's place (no words, no paper), and a look then does not count. A window waits only
+  for phones WITH a choice, and for a team still at this question whose phone says so (this app does not yet).
 - **One choose per window;** only the Doppelganger gets a second in window 1.
 - **A held face has no cap;** it hides on release. A face is as tall as what is on it; do not police its content.
 - **The only gates** are 04's Ready and buttons waiting for a valid pick; a tap on one replays its cue.
@@ -449,7 +455,7 @@ the Doppelganger; no sound or vibration at night.
   prompt and the player's own picks.
 
 **Pace.** Each stage ends the moment everyone present is done; the timers (window 2's plus the extra night time)
-are backstops. No animation blocks input.
+are backstops, or with `host_moves_on` only shown: the host is the backstop. No animation blocks input.
 
 **Accepted tells** (the card game has them too): an actor may take a little longer than a sleeper; a neighbour who
 reads your button sees how many cards you pick; the Doppelganger taps twice; who taps at night (only a phone with a

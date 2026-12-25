@@ -14,17 +14,21 @@ Three phones: `d` the Doppelganger, `r` the Robber (also the host), `v` a Villag
   duplicate and stale deliveries are no-ops.
 - `GET /me/` reads the Game unlocked, then `ensure_timers` schedules from that snapshot: two steps.
 - `v` drops, its grace runs out (`Tick`) and it comes back; the clock is abstracted: window 2's timer may
-  fire at any time, so the table's extra night time (a later firing) adds no step.
+  fire at any time, so the table's extra night time (a later firing) adds no step, and a table whose host moves
+  the game on (`host_moves_on`: no stage's timer fires) only takes steps away. `NobodyWaitsForGood` never counts on one.
 - `v` may be dealt in without opening the game (`STARTS`), and may read it with no socket (`Read`).
 - The server may stop once between a commit and its timers (`Lose`), and another phone's read or beat plans the
   grace timer of a stage that should have ended (`Repair`).
 - The Doppelganger may resend her look once as if its answer was lost, then send her follow-up.
 - A given vote (or one for no one) may move until the reveal.
 
-Left out: other roles, the picks' meaning, a `pick` (it moves no stage: `backend/tests/onuw/test_pick_races.py`), card movements and the win; resends of anything but
+Left out: other roles, the picks' meaning, a `pick` (it moves no stage: `backend/tests/onuw/test_pick_races.py`),
+the open "Who's with you?" (it only puts the early end off, to the window's end the model has:
+`backend/tests/onuw/test_asks_hold.py`), card movements
+and the win; resends of anything but
 her look (`backend/tests/onuw/test_resend.py` covers every request sent twice); the queue
 backend's retries, the sweep, host handover, play again, more than one dropped phone (so not a whole
-table that comes back: `backend/tests/onuw/test_a_stage_without_a_clock.py`); the note that a drop is
+table that comes back: `backend/tests/onuw/test_a_stage_without_a_clock.py`, `test_first_one_back.py`); the note that a drop is
 dealt with (`backend/tests/onuw/test_grace_told_once.py`).
 
 Rules: `ChooseLimit`, `AppliedAtMostOnce`, `AppliedExactlyOnce`, `LockedVoteKept`,

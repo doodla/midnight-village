@@ -9,7 +9,7 @@ from rest_framework import serializers
 from apps.core.practice import is_practice
 from apps.core.wire import public_name, wire_time
 
-from .basics import night_extra_seconds
+from .basics import clock_ends_stages, night_extra_seconds
 from .engine.validation import stored_counts
 from .models import Game, Phase, PlayerRole
 from .protocol import in_look_stage, stage_token
@@ -60,6 +60,7 @@ class GameMeSerializer(serializers.Serializer):
     current_wave = serializers.IntegerField()
     deadline = serializers.SerializerMethodField()
     night_extra_seconds = serializers.SerializerMethodField()
+    host_moves_on = serializers.SerializerMethodField()
     your_role = serializers.SerializerMethodField()
     is_host = serializers.SerializerMethodField()
     host_id = serializers.SerializerMethodField()
@@ -125,8 +126,14 @@ class GameMeSerializer(serializers.Serializer):
 
     def get_night_extra_seconds(self, game: Game) -> int:
         """The table's setting: the same on every phone and in every stage, so it
-        says nothing about who still has a choice."""
+        says nothing about who still has a choice. 0 while the host moves the game
+        on: nothing ends, so nothing is lengthened."""
         return night_extra_seconds(game)
+
+    def get_host_moves_on(self, game: Game) -> bool:
+        """The clock reaching zero ends nothing: the host moves the game on. The
+        table's setting, the same on every phone and in every stage."""
+        return not clock_ends_stages(game)
 
     def get_host_id(self, game: Game) -> int:
         """Who holds the host role now (the acting host while the owner is away)."""

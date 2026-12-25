@@ -89,6 +89,15 @@ def _fixed_window_seconds(game: Game, window: int) -> int:
     )
 
 
+def closes_when_done(game: Game, window: int) -> bool:
+    """Whether the window closes once its actors are done. Window 1 does not: it lasts
+    its fixed length, or waits for the host while no clock ends it (closing by itself
+    would tell whether her card is in the middle)."""
+    return window != 1 or (
+        _fixed_window_seconds(game, window) == 0 and basics.clock_ends_stages(game)
+    )
+
+
 def drunk_timeout_center_index(
     random_seed: int, player_id: int, center_size: int
 ) -> int:

@@ -9,11 +9,12 @@ from django.conf import settings as django_settings
 from django.db.models import Exists, OuterRef
 
 from apps.core.games import EndBoard, GameHooks
+from apps.core.host import DEFAULT_HOST_HANDOVER_SECONDS
 
 from . import deal, groups, presence, readiness
 from .basics import DEFAULT_DISCONNECT_GRACE_SECONDS
-from .engine.validation import SETTING_KEYS, seats_of, validate_onuw_settings
-from .models import Game, Phase, PlayerRole
+from .engine.validation import SETTING_KEYS, as_played, seats_of, validate_onuw_settings
+from .models import Game, Phase, PlayerRole, SocketPresence
 
 # What a lobby made with ``defaults: "v2"`` (the app's name for its starting set)
 # starts with: a look at the cards and the automatic Simple deck. It writes no timer
@@ -95,15 +96,29 @@ class OnuwHooks(GameHooks):
         return seats_of(lobby.settings)
 
     def presence_grace_seconds(self, lobby) -> int:
-        """The table's ``disconnect_grace_seconds`` (the game's own grace)."""
+        """The table's ``disconnect_grace_seconds`` (the game's own grace), as it is
+        played (``as_played``)."""
         stored = (
             lobby.settings.get("disconnect_grace_seconds")
             if isinstance(lobby.settings, dict)
             else None
         )
         if isinstance(stored, int) and not isinstance(stored, bool) and stored >= 0:
-            return stored
+            return as_played(
+                lobby.settings,
+                "disconnect_grace_seconds",
+                stored,
+                DEFAULT_DISCONNECT_GRACE_SECONDS,
+            )
         return DEFAULT_DISCONNECT_GRACE_SECONDS
+
+    def handover_seconds(self, lobby, seconds: int) -> int:
+        return as_played(
+            lobby.settings,
+            "host_handover_seconds",
+            seconds,
+            DEFAULT_HOST_HANDOVER_SECONDS,
+        )
 
     def member_game(self, lobby, user_id: int) -> dict[str, Any] | None:
         plays = PlayerRole.objects.filter(game=OuterRef("pk"), user_id=user_id)
@@ -141,6 +156,13 @@ class OnuwHooks(GameHooks):
             for seat in seats
             if seat.user.username.startswith(username_prefix)
         }
+
+    def forget_sockets(self, lobby, user_id: int) -> list[str]:
+        its_games = Game.objects.filter(lobby=lobby)
+        rows = SocketPresence.objects.filter(game__in=its_games, user_id=user_id)
+        taken = presence.locked(rows)
+        rows.filter(pk__in=[row.pk for row in taken]).delete()
+        return [groups.game_group(row.game_id) for row in taken]
 
     def in_running_game(self, user_id: int, since: datetime) -> bool:
         return (

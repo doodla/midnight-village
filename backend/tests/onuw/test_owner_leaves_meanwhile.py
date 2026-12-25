@@ -21,7 +21,7 @@ from django.utils import timezone
 
 import pytest
 
-from apps.core import host, lobbies, timers, views
+from apps.core import host, leaving, lobbies, timers
 from apps.core.models import Lobby, LobbyMember, LobbySocket, ScheduledTimer
 from apps.onuw import game_presence, services
 from tests.onuw.test_leave_at_once import (
@@ -78,12 +78,12 @@ def while_the_owner_leaves(
         finally:
             connections.close_all()
 
-    def last(lobby: Lobby) -> None:
+    def last(lobby: Lobby) -> dict[str, Any]:
         keep()
-        lobbies.announce_lobby(lobby)
+        return lobbies.announce_lobby(lobby)
 
     if at_its_end:
-        held = patch.object(views, "announce_lobby", last)
+        held = patch.object(leaving, "announce_lobby", last)
         after: Callable[[], None] = nothing
     else:
         held, after = nullcontext(), keep

@@ -84,27 +84,29 @@ def heard_lately(pr: PlayerRole, now: datetime) -> bool:
     )
 
 
+def waited_again(pr: PlayerRole) -> bool:
+    """The grace period ``pr`` is in, or has used up, was started again since it left."""
+    again, _ = pr.asked.get(LEFT, (None, None))
+    return pr.disconnected_at is not None and again == pr.disconnected_at.isoformat()
+
+
 def left_at(pr: PlayerRole) -> datetime | None:
-    """When the player's phone left, however often a talk has waited for it again."""
-    stamp = pr.disconnected_at
-    again, left = pr.asked.get(LEFT, (None, None))
-    if stamp is None or again != stamp.isoformat():
-        return stamp
-    return datetime.fromisoformat(left)
+    """When the player's phone left, however often a stage has waited for it again."""
+    if not waited_again(pr):
+        return pr.disconnected_at
+    return datetime.fromisoformat(pr.asked[LEFT][1])
 
 
 def wait_again(pr: PlayerRole, now: datetime) -> None:
     """Set on ``pr`` that its grace period starts again now. ``asked`` goes on saying
-    what the stamp is: that of a phone that only reads, or of a drop, and since when."""
+    what the stamp is: whether of a phone that only reads, and since when it is away."""
     left = left_at(pr)
     if left is None:
         return
-    mark = (
-        {ONLY_READ: now.isoformat()}
-        if _only_read(pr)
-        else {LEFT: [now.isoformat(), left.isoformat()]}
-    )
-    pr.asked = {**pr.asked, **mark}
+    marks: dict[str, Any] = {LEFT: [now.isoformat(), left.isoformat()]}
+    if _only_read(pr):
+        marks[ONLY_READ] = now.isoformat()
+    pr.asked = {**pr.asked, **marks}
     pr.disconnected_at = now
 
 
@@ -177,15 +179,17 @@ def look_progress(game: Game, prs: list[PlayerRole] | None = None) -> dict[str, 
     return _progress(game, "look", lambda pr: bool(pr.phase_ready), prs)
 
 
-def stage_progress(game: Game) -> dict[str, Any] | None:
+def stage_progress(
+    game: Game, prs: list[PlayerRole] | None = None
+) -> dict[str, Any] | None:
     """The count for whichever stage the game is in (``/me/`` ``progress``), or
     None outside the stages that have one (look, talk, vote)."""
     if game.phase == Phase.VOTING:
-        return vote_progress(game)
+        return vote_progress(game, prs)
     if game.phase == Phase.DISCUSSION:
-        return talk_progress(game)
+        return talk_progress(game, prs)
     if in_look_stage(game):
-        return look_progress(game)
+        return look_progress(game, prs)
     return None
 
 
@@ -253,6 +257,15 @@ def grace_is_over(game: Game, stamp: datetime | None) -> bool:
         stamp is not None
         and grace > 0
         and seconds_away(game, stamp, timezone.now()) >= grace
+    )
+
+
+def was_away(game: Game, pr: PlayerRole) -> bool:
+    """Whether the player's phone has left the table (as it opens a socket: had left):
+    gone past the grace period, or dropped inside it. One that has opened no socket yet is waited
+    for as if it were here, until its wait is over."""
+    return pr.disconnected_at is not None and (
+        grace_is_over(game, pr.disconnected_at) or not _no_socket_yet(game, pr)
     )
 
 
@@ -419,7 +432,7 @@ def _schedule_grace_timers_after_commit(game: Game) -> None:
     """Time the grace period of every player who is already disconnected.
 
     Used when voting opens, so the vote times every phone still away, and when a
-    talk waits again for phones that were gone (``game_presence``).
+    stage waits again for phones that were gone (``game_presence``).
     """
     prs = list(game.player_roles.filter(disconnected_at__isnull=False))
     for user_id, delay in _grace_timer_plan(game, prs, include_expired=False):

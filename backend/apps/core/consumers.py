@@ -8,6 +8,7 @@ from functools import partial
 from typing import Any
 
 from django.conf import settings
+from django.db.models import Exists, OuterRef
 
 from channels.consumer import get_handler_name
 from channels.db import database_sync_to_async
@@ -25,6 +26,9 @@ logger = logging.getLogger(__name__)
 TidyStep = Callable[[], Awaitable[None]]
 
 AT_LENGTH = 32
+
+NO_SEAT = 4004
+TAKEN_OFF = 4010
 
 
 class TolerantJsonWebsocketConsumer(AsyncJsonWebsocketConsumer):
@@ -49,6 +53,8 @@ class TolerantJsonWebsocketConsumer(AsyncJsonWebsocketConsumer):
 
     _tidying: asyncio.Future[None] | None = None
     _heartbeat_task: asyncio.Future[None] | None = None
+    # The host took this player off the table: the end of this line is no drop.
+    _taken_off = False
 
     def tidy_steps(self) -> list[TidyStep]:
         """What undoes this connection, in order. Each step may find nothing to undo
@@ -106,6 +112,40 @@ class TolerantJsonWebsocketConsumer(AsyncJsonWebsocketConsumer):
             with contextlib.suppress(asyncio.CancelledError):
                 await self._heartbeat_task
 
+    async def _end(self, code: int) -> None:
+        """Close the line from here and tidy it up at once: nothing is sent after the
+        close, whatever the table says meanwhile."""
+        await self._stop_heartbeat()
+        await self.close(code=code)
+        await self.websocket_disconnect({"code": code})
+
+    async def seat_lost(self, event):
+        """A player's seat is another account's now (``apps.core.take_over``): their own
+        lines at the table close, and no other line says a word of it. One who has sat
+        down again since keeps theirs."""
+        user = self.scope["user"]
+        if user.id != event["player_id"]:
+            return
+        if not await self._is_seated(event["lobby_code"], user.id):
+            await self._end(NO_SEAT)
+
+    async def player_taken_off(self, event):
+        """The host took a player off the table (``apps.core.leaving``): their own lines
+        there close. One who has sat down again since keeps theirs."""
+        user = self.scope["user"]
+        if user.id != event["player_id"]:
+            return
+        if await self._is_seated(event["lobby_code"], user.id):
+            return
+        self._taken_off = True
+        await self._end(TAKEN_OFF)
+
+    @database_sync_to_async
+    def _is_seated(self, code: str, user_id: int) -> bool:
+        from apps.core.models import LobbyMember
+
+        return LobbyMember.objects.filter(lobby__code=code, user_id=user_id).exists()
+
     async def receive(self, text_data=None, bytes_data=None, **kwargs):
         """Any frame from a phone gets the one answer ``receive_json`` gives: it is not
         read, so one that is not JSON, or not text, is no error and closes nothing."""
@@ -133,6 +173,9 @@ class LobbyConsumer(TolerantJsonWebsocketConsumer):
     _rev: int | None = None
     # Set before the row is written: a connection that ends meanwhile takes it out.
     _presence_counted = False
+    # Read again once this socket is in the table's group: a seat lost before that was
+    # told to a group it was not in yet.
+    _seated = True
 
     async def connect(self):
         self.lobby_code = self.scope["url_route"]["kwargs"]["code"]
@@ -147,7 +190,7 @@ class LobbyConsumer(TolerantJsonWebsocketConsumer):
         # Check lobby exists and user is a member
         is_member = await self._check_lobby_membership(self.lobby_code, user.id)
         if not is_member:
-            await self.close(code=4004)
+            await self.close(code=NO_SEAT)
             return
 
         # Join lobby group
@@ -166,6 +209,8 @@ class LobbyConsumer(TolerantJsonWebsocketConsumer):
         # accept; a rejected connection is never counted.
         self._presence_counted = True
         news = await self._count_connection(True)
+        if not self._seated:
+            await self._end(NO_SEAT)
         # Before the first beat: its ``rev`` would send a phone that missed the
         # deal to read the lobby over HTTP.
         if news is not None:
@@ -254,8 +299,8 @@ class LobbyConsumer(TolerantJsonWebsocketConsumer):
                 host.register_lobby_connection(
                     self.lobby_code, self.scope["user"].id, self.channel_name
                 )
-                self._rev, status = self._read_table()
-                return self._missed_game(status)
+                self._rev, status, self._seated = self._read_table()
+                return self._missed_game(status) if self._seated else None
             else:
                 host.unregister_lobby_connection(
                     self.lobby_code, self.scope["user"].id, self.channel_name
@@ -303,6 +348,7 @@ class LobbyConsumer(TolerantJsonWebsocketConsumer):
         import logging
 
         from apps.core import host, presence, timers
+        from apps.core.models import Lobby
 
         try:
             beat = presence.lobby_beat(self.channel_name)
@@ -313,7 +359,8 @@ class LobbyConsumer(TolerantJsonWebsocketConsumer):
                 host.register_lobby_connection(
                     self.lobby_code, self.scope["user"].id, self.channel_name
                 )
-                self._rev, _status = self._read_table()
+                table = Lobby.objects.filter(code=self.lobby_code)
+                self._rev = table.values_list("rev", flat=True).first()
         except Exception:
             logging.getLogger(__name__).exception(
                 "Lobby presence heartbeat failed for %s", self.lobby_code
@@ -321,11 +368,19 @@ class LobbyConsumer(TolerantJsonWebsocketConsumer):
         finally:
             timers.release_connections()
 
-    def _read_table(self) -> tuple[int | None, str | None]:
-        from apps.core.models import Lobby
+    def _read_table(self) -> tuple[int | None, str | None, bool]:
+        """The table's ``rev`` and status, and whether this user sits there."""
+        from apps.core.models import Lobby, LobbyMember
 
-        table = Lobby.objects.filter(code=self.lobby_code)
-        return table.values_list("rev", "status").first() or (None, None)
+        seat = LobbyMember.objects.filter(
+            lobby=OuterRef("pk"), user_id=self.scope["user"].id
+        )
+        table = Lobby.objects.filter(code=self.lobby_code).annotate(seated=Exists(seat))
+        return table.values_list("rev", "status", "seated").first() or (
+            None,
+            None,
+            False,
+        )
 
     @database_sync_to_async
     def _check_lobby_membership(self, code, user_id):

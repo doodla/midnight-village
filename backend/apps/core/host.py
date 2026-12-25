@@ -9,7 +9,8 @@ the acting host if set, else the owner. Every host-only check goes through
 Shared by every game: what only a game knows (its socket group, who is connected
 to it, when its players were noticed gone) comes through ``apps.core.games``.
 
-Rules (setting ``host_handover_seconds``, default 60, 0 to 600, 0 = off):
+Rules (setting ``host_handover_seconds``, default 60, 0 to 600, 0 = off
+unless the game gives the default for it: ``GameHooks.handover_seconds``):
 
 * When the effective host has had no open socket (lobby OR the lobby's newest
   game) for that long, the next lobby member in join order who is connected
@@ -23,7 +24,8 @@ Rules (setting ``host_handover_seconds``, default 60, 0 to 600, 0 = off):
 * The OWNER leaving while other members remain does not delete the table: the
   ownership moves for good to the next member in join order (a connected one
   preferred), ``acting_host`` is cleared and everyone is told (reason
-  ``transferred``). Only the last member leaving deletes the lobby.
+  ``transferred``). Only the last member leaving deletes the lobby. An owner the
+  acting host takes off the table passes it to that host.
 
 Lobby presence (``LobbySocket`` rows plus ``LobbyMember.disconnected_at``) exists only for this: it is never broadcast and
 plays no part in the night/vote grace logic. A socket that dies silently is
@@ -46,9 +48,9 @@ from django.db import transaction
 from django.db.models.functions import Now
 from django.utils import timezone
 
-from apps.core import games, lobbies, practice, presence, timers
+from apps.core import games, keeps_nothing, lobbies, practice, presence, timers
 from apps.core.effects import after_commit, schedule_after_commit, send_after_commit
-from apps.core.models import Lobby, LobbyMember, LobbySocket
+from apps.core.models import Lobby, LobbyMember, LobbySocket, User
 from apps.core.wire import public_name
 
 logger = logging.getLogger(__name__)
@@ -59,7 +61,8 @@ SETTING_KEY = "host_handover_seconds"
 
 
 def handover_seconds(lobby: Lobby) -> int:
-    """The lobby's host_handover_seconds (a bad stored value falls back to the default)."""
+    """The lobby's host_handover_seconds (a bad stored value falls back to the default),
+    as its game uses it (``GameHooks.handover_seconds``)."""
     stored = (
         lobby.settings.get(SETTING_KEY, DEFAULT_HOST_HANDOVER_SECONDS)
         if isinstance(lobby.settings, dict)
@@ -70,7 +73,7 @@ def handover_seconds(lobby: Lobby) -> int:
         and not isinstance(stored, bool)
         and 0 <= stored <= MAX_HOST_HANDOVER_SECONDS
     ):
-        return stored
+        return games.hooks_for(lobby).handover_seconds(lobby, stored)
     return DEFAULT_HOST_HANDOVER_SECONDS
 
 
@@ -94,6 +97,7 @@ class _Presence:
     (``apps.core.practice``) never host, so no handover or transfer can pick one."""
 
     def __init__(self, lobby: Lobby) -> None:
+        self._lobby = lobby
         self.members = list(
             LobbyMember.objects.filter(lobby=lobby)
             .exclude(user__username__startswith=practice.USERNAME_PREFIX)
@@ -110,8 +114,9 @@ class _Presence:
 
     def away_seconds(self, user_id: int, now: Any) -> float | None:
         """Seconds with no open socket at all; None if connected or never seen
-        disconnected (nothing to time). A user who is no longer a member counts
-        as away forever."""
+        disconnected (nothing to time), but a phone that keeps nothing counts from when
+        it sat down: it may take the host's seat over and never open a line. A user who
+        is no longer a member counts as away forever."""
         if self.connected(user_id):
             return None
         member = next((m for m in self.members if m.user_id == user_id), None)
@@ -119,6 +124,11 @@ class _Presence:
             return float("inf")
         stamps = [member.disconnected_at, self.game_stamps.get(user_id)]
         known = [t for t in stamps if t is not None]
+        if since := keeps_nothing.noted_since(self._lobby, member):
+            rows = LobbySocket.objects.filter(lobby=self._lobby, user_id=user_id)
+            if not known and rows.exists():
+                return None  # their line went quiet: its presence check stamps it
+            known.append(since)
         if not known:
             return None
         return (now - max(known)).total_seconds()
@@ -290,7 +300,9 @@ def register_lobby_connection(
         )
         if member is None:
             return False
-        was_connected = presence.fresh_rows(lobby_id=lobby.pk, user_id=user_id).exists()
+        was_connected = presence.sweep(
+            LobbySocket.objects.filter(lobby=lobby, user_id=user_id)
+        )
         # Whether the table shows this member as here right now (inside a grace
         # period counts): a return is announced only if it was shown as gone, so
         # a flapping phone sends nothing.
@@ -300,9 +312,6 @@ def register_lobby_connection(
             if shows
             else True
         )
-        LobbySocket.objects.filter(lobby=lobby, user_id=user_id).exclude(
-            last_seen__gte=presence.cutoff()
-        ).delete()
         LobbySocket.objects.update_or_create(
             channel_name=channel_name,
             defaults={
@@ -409,19 +418,12 @@ def unregister_lobby_connection(
         if member is None:
             return False
         rows = LobbySocket.objects.filter(lobby=lobby, user_id=user_id)
-        if channel_name is not None:
-            rows = rows.filter(channel_name=channel_name)
-        else:
-            newest = rows.order_by("-connected_at", "-id").first()
-            rows = rows.filter(pk=newest.pk) if newest else rows.none()
-        if not rows.delete()[0]:
+        counted, age = presence.take_out(rows, channel_name)
+        if not counted:
             return False
-        left = LobbySocket.objects.filter(lobby=lobby, user_id=user_id)
-        age = presence.seconds_since_newest(left)
-        if age is not None and age <= presence.stale_seconds():
+        if age is not None:
             presence.look_again("lobby", lobby.pk, user_id, age)
             return False
-        left.delete()
         after_commit(
             lambda: timers.cancel(presence.check_key("lobby", lobby.pk, user_id))
         )
@@ -471,7 +473,7 @@ def check_lobby_presence(lobby_id: Any, user_id: int) -> bool:
             .first()
         )
         rows = LobbySocket.objects.filter(lobby=lobby, user_id=user_id)
-        age = presence.seconds_since_newest(rows)
+        age = min((row.age for row in presence.locked(rows)), default=None)
         if age is None or member is None:
             return False
         if age <= presence.stale_seconds():
@@ -496,10 +498,21 @@ def member_presence_changed(lobby_id: int, user_id: int, connected: bool) -> Non
             _on_disconnected(lobby, user_id)
 
 
+def forget_sockets(lobby: Lobby, user_id: int) -> None:
+    """Whoever left has no lobby socket here any more (``presence.locked``'s order)."""
+    rows = LobbySocket.objects.filter(lobby=lobby, user_id=user_id).order_by("pk")
+    LobbySocket.objects.filter(pk__in=rows.select_for_update()).delete()
+
+
 def member_leaving(lobby: Lobby, user_id: int) -> None:
     """A non-owner is leaving (their membership is deleted by the caller, who
     holds the Lobby lock). If they hold the acting role, pass it to the next
-    connected member, or to nobody (the role is back with the owner)."""
+    connected member, or to nobody (the role is back with the owner).
+
+    Their presence check, like an owner's (``transfer_ownership``), is left to fire: it
+    finds no member and stops, while a cancel that comes late could take the check of
+    one who is back."""
+    forget_sockets(lobby, user_id)
     if lobby.acting_host_id != user_id:
         return
     presence = _Presence(lobby)
@@ -510,29 +523,47 @@ def member_leaving(lobby: Lobby, user_id: int) -> None:
     _arm_timer(lobby, _Presence(lobby))
 
 
-def transfer_ownership(lobby: Lobby, leaver_id: int) -> int | None:
+def seat_changed_hands(lobby: Lobby, old: int, new: User) -> None:
+    """The seat of ``old`` is ``new``'s now (``apps.core.take_over``; the caller holds
+    the Lobby lock): the role goes with it if it was that seat's. Told as any other
+    change of host, and only if it changes who the host is now."""
+    was_host = lobby.effective_host_id == old
+    owned = lobby.host_id == old
+    if not owned and lobby.acting_host_id != old:
+        return
+    if owned:
+        lobby.host = new
+    else:
+        lobby.acting_host = new
+    lobby.save(update_fields=["host", "acting_host", "updated_at"])
+    if was_host:
+        _announce(lobby, "transferred" if owned else "handover")
+    _arm_timer(lobby, _Presence(lobby))
+
+
+def transfer_ownership(
+    lobby: Lobby, leaver_id: int, heir_id: int | None = None
+) -> int | None:
     """The OWNER is leaving. If anyone else is in the lobby, ownership moves for
-    good to the next member in join order (a connected one preferred), the
-    acting host is cleared, the leaver's membership and sockets go, everyone is
-    told (``host.changed``, reason ``transferred``, ``host_id`` and
-    ``original_host_id`` both the new owner), and the new owner's id is returned.
+    good to ``heir_id`` (the acting host who took the owner off), else to the next
+    member in join order (a connected one preferred), the acting host is cleared,
+    the leaver's membership and sockets go, everyone is told (``host.changed``,
+    reason ``transferred``, ``host_id`` and ``original_host_id`` both the new owner),
+    and the new owner's id is returned.
     Returns None, changing nothing, when nobody else is there, or only practice
     players (the caller closes the table). The caller holds the Lobby row lock
     inside an atomic block.
     """
-    from apps.core.models import User
-
     presence = _Presence(lobby)
     # People only (``_Presence``): with nobody else but practice players the
     # caller closes the table (``practice.close_table``).
     others = [m.user_id for m in presence.members if m.user_id != leaver_id]
     if not others:
         return None
-    new_owner: int = presence.next_connected({leaver_id}) or others[0]
+    new_owner: int = heir_id or presence.next_connected({leaver_id}) or others[0]
 
     LobbyMember.objects.filter(lobby=lobby, user_id=leaver_id).delete()
-    LobbySocket.objects.filter(lobby=lobby, user_id=leaver_id).delete()
-    after_commit(lambda: timers.cancel(presence_check_key(lobby.pk, leaver_id)))
+    forget_sockets(lobby, leaver_id)
     lobby.host = User.objects.get(pk=new_owner)
     lobby.acting_host = None
     lobby.save(update_fields=["host", "acting_host", "updated_at"])
@@ -540,10 +571,6 @@ def transfer_ownership(lobby: Lobby, leaver_id: int) -> int | None:
     # The handover clock now belongs to the new owner (connected = no timer).
     _arm_timer(lobby, _Presence(lobby))
     return new_owner
-
-
-def presence_check_key(lobby_id: int, user_id: int) -> str:
-    return presence.check_key("lobby", lobby_id, user_id)
 
 
 def ensure_timers_after_restart() -> None:
