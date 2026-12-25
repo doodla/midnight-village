@@ -94,6 +94,26 @@ mixin _LiveGameTaps on _$LiveGameNotifier, _LiveGameSending {
     return _submit(OutboxLane.vote, stage, request);
   }
 
+  /// A tap on the name of the last player the table waits for (08, 09): the
+  /// table knocks for them. One at a time; lost or too late it is over, never
+  /// an error (the server holds them apart).
+  Future<void> knock() async {
+    final server = _game.server;
+    final last = Knock.askable(server), stage = server.stage;
+    if (last == null || stage == null || _knocking) return;
+    _knocking = true;
+    try {
+      final answer = await playerRequest(
+        (door) => _service.knock(door, gameId, playerId: last, stage: stage),
+      );
+      if (answer == StageAnswer.stale && ref.mounted) unawaited(refresh());
+    } finally {
+      _knocking = false;
+    }
+  }
+
+  bool _knocking = false;
+
   /// My night held for the first time this game: acknowledge every night
   /// result `/me/` lists. Every phone sends it once, results or not; whether
   /// it is done is read from `/me/` (`night_results_seen`), so a restart does

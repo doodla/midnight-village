@@ -20,6 +20,9 @@ abstract final class SpokenCopy {
   /// hourglass, said.
   static const stillToGo = Words._('Still to go');
 
+  /// What a tap on that name does, once it is the last one (08, 09).
+  static const knock = Words._('knock');
+
   /// After the name on the row your vote is given to (09).
   static const yourVote = Words._('Your vote');
 

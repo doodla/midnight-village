@@ -14,6 +14,7 @@ class LiveGame {
     this.fetchFailing = false,
     this.outcomeFailing = false,
     this.againTap,
+    this.knock,
   });
 
   /// The last `/me/` the server sent.
@@ -47,6 +48,9 @@ class LiveGame {
   /// This phone's own "Play again" mark as tapped, shown before the server
   /// has it ([LiveGameNotifier.setAgain]); null once it has answered.
   final bool? againTap;
+
+  /// The last knock heard, in any stage.
+  final Knock? knock;
 
   /// The end board's marks: the results' with this phone's own tap on them.
   EndMarks marksFor(int viewerId) {
@@ -91,7 +95,8 @@ class LiveGame {
           other.tableClosed == tableClosed &&
           other.fetchFailing == fetchFailing &&
           other.outcomeFailing == outcomeFailing &&
-          other.againTap == againTap;
+          other.againTap == againTap &&
+          other.knock == knock;
 
   @override
   int get hashCode => Object.hash(
@@ -105,6 +110,7 @@ class LiveGame {
     fetchFailing,
     outcomeFailing,
     againTap,
+    knock,
   );
 
   LiveGame copyWith({
@@ -119,6 +125,7 @@ class LiveGame {
     bool? outcomeFailing,
     bool? againTap,
     bool clearAgainTap = false,
+    Knock? knock,
   }) => LiveGame._(
     server: server ?? this.server,
     outbox: outbox ?? this.outbox,
@@ -129,5 +136,6 @@ class LiveGame {
     fetchFailing: fetchFailing ?? this.fetchFailing,
     outcomeFailing: outcomeFailing ?? this.outcomeFailing,
     againTap: clearAgainTap ? null : againTap ?? this.againTap,
+    knock: knock ?? this.knock,
   );
 }

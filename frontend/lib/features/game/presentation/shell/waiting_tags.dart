@@ -3,11 +3,15 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
+import '../../../../design_system/copy/copy.dart';
+import '../../../../design_system/feel/press.dart';
+import '../../../../design_system/feel/press_paint.dart';
 import '../../../../design_system/layout/space.dart';
 import '../../../../design_system/night/night_pick.dart';
 import '../../../../design_system/primitives/name_tag.dart';
 import '../../../../design_system/skin/skin.dart';
 import '../../domain/game_me.dart';
+import '../../domain/knock.dart';
 
 /// Who the look (04), the talk (08) or the vote (09) still waits on: the same
 /// on every phone, from `/me/`'s `progress`, kept current by the `progress`
@@ -166,15 +170,62 @@ class TagPlanner {
   }
 }
 
+/// The [tag] of [seat]: once the table waits for them alone, a tap on it
+/// knocks ([Knock.askable]). It goes down under the finger at once; the
+/// hourglass turns when the table hears the knock. It looks no different.
+class KnockableTag extends StatelessWidget {
+  const KnockableTag({
+    super.key,
+    required this.me,
+    required this.seat,
+    required this.onKnock,
+    required this.tag,
+  });
+
+  final GameMe me;
+  final int seat;
+  final VoidCallback? onKnock;
+  final NameTag tag;
+
+  @override
+  Widget build(BuildContext context) {
+    final knocks = onKnock != null && Knock.askable(me) == seat;
+    return MergeSemantics(
+      child: Semantics(
+        button: knocks ? true : null,
+        onTapHint: knocks ? SpokenCopy.knock : null,
+        child: Pressable(
+          enabled: knocks,
+          builder: (context, press, child) =>
+              PressSettle(press: press, child: child!),
+          child: GestureDetector(
+            behavior: knocks ? HitTestBehavior.opaque : null,
+            onTap: knocks ? onKnock : null,
+            child: tag,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// 08: every player's name on the board, each in one place all through the talk
 /// ([TagPlan]): bright with the hourglass while still to go, pressed flat and
 /// dim once ready, torn and dark with "Left" for one who left ([NameTag]).
 /// Plain when the server did not say who is ready.
 class BoardTags extends StatelessWidget {
-  const BoardTags({super.key, required this.me, required this.plan});
+  const BoardTags({
+    super.key,
+    required this.me,
+    required this.plan,
+    this.knock,
+    this.onKnock,
+  });
 
   final GameMe me;
   final TagPlan plan;
+  final Knock? knock;
+  final VoidCallback? onKnock;
 
   @override
   Widget build(BuildContext context) => Column(
@@ -187,13 +238,19 @@ class BoardTags extends StatelessWidget {
           spacing: plan.gap,
           children: [
             for (final seat in row)
-              NameTag(
+              KnockableTag(
                 key: ValueKey(seat.id),
-                name: seat.name,
-                token: seat.token,
-                size: plan.size,
-                you: seat.id == me.playerId,
-                state: Waiting.stateOf(me, seat.id),
+                me: me,
+                seat: seat.id,
+                onKnock: onKnock,
+                tag: NameTag(
+                  name: seat.name,
+                  token: seat.token,
+                  size: plan.size,
+                  you: seat.id == me.playerId,
+                  state: Waiting.stateOf(me, seat.id),
+                  knocks: knock.on(seat.id),
+                ),
               ),
           ],
         ),
@@ -224,11 +281,12 @@ class WaitingTags extends StatelessWidget {
     BuildContext context,
     List<NightSeat> seats,
     TagPlanner planner,
-    double width,
-  ) => planner.plan(
+    double width, {
+    double most = ReadingFloor.act,
+  }) => planner.plan(
     context,
     seats,
-    most: ReadingFloor.act,
+    most: most,
     width: width,
     room: MediaQuery.sizeOf(context).height * _share,
   );
@@ -262,6 +320,8 @@ class TagsToGo extends StatefulWidget {
     required this.plan,
     required this.width,
     this.inPlace = false,
+    this.knock,
+    this.onKnock,
   });
 
   final GameMe me;
@@ -270,6 +330,8 @@ class TagsToGo extends StatefulWidget {
 
   /// Every tag stays where it first lay.
   final bool inPlace;
+  final Knock? knock;
+  final VoidCallback? onKnock;
 
   @override
   State<TagsToGo> createState() => _TagsToGoState();
@@ -311,12 +373,18 @@ class _TagsToGoState extends State<TagsToGo> {
                 top: at.dy,
                 child: _FadingTag(
                   shown: waiting.contains(seat.id),
-                  child: NameTag(
-                    name: seat.name,
-                    token: seat.token,
-                    size: plan.size,
-                    you: seat.id == me.playerId,
-                    state: TagState.pending,
+                  child: KnockableTag(
+                    me: me,
+                    seat: seat.id,
+                    onKnock: widget.onKnock,
+                    tag: NameTag(
+                      name: seat.name,
+                      token: seat.token,
+                      size: plan.size,
+                      you: seat.id == me.playerId,
+                      state: TagState.pending,
+                      knocks: widget.knock.on(seat.id),
+                    ),
                   ),
                 ),
               ),

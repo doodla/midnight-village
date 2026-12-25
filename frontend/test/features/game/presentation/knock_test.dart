@@ -1,0 +1,163 @@
+// The knock (08, 09): the last one the table waits for is knocked for by a tap
+// on their name; every phone sees their hourglass turn, theirs buzzes once and
+// its button nods. Nothing moves under a finger, nothing open is lost.
+
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:midnight_village/design_system/feel/knock.dart';
+import 'package:midnight_village/design_system/primitives/name_tag.dart';
+import 'package:midnight_village/design_system/primitives/primary_button.dart';
+
+import '../../../helpers/contract/server_json.dart' show withValues;
+import '../../../helpers/finger.dart';
+import '../../../helpers/sheet/sheet_data.dart' as sheet;
+import '../../../helpers/shell_setup.dart';
+
+const _frame = Duration(milliseconds: 20);
+const _ana = 27, _esme = 31;
+
+Map<String, dynamic> _waitsFor(
+  List<int> pending, {
+  bool vote = false,
+  bool mineGiven = true,
+}) {
+  final talk = sheet.recordedMe('me_talk_ready');
+  final seats = [
+    for (final p in talk['players'] as List) (p as Map)['player_id'] as int,
+  ];
+  return withValues(talk, {
+    'ready': vote ? null : mineGiven,
+    'progress': {
+      'stage': vote ? 'vote' : 'talk',
+      'done': 5 - pending.length,
+      'needed': 5,
+      'pending': pending,
+      'gone': <int>[],
+    },
+    if (vote) ...{
+      'phase': 'voting',
+      'stage': 'vote.000000000004',
+      'vote_targets': seats.where((s) => s != _ana).toList(),
+      'my_vote': mineGiven ? {'target_player_id': 28, 'locked': true} : null,
+    },
+  });
+}
+
+Finder _tag(String name) =>
+    find.byWidgetPredicate((w) => w is NameTag && w.name == name);
+
+List<Map<String, dynamic>> _knocks(ShellSetup shell) => [
+  for (final request in shell.http.requests)
+    if (request.path.endsWith('/knock/'))
+      (request.data as Map).cast<String, dynamic>(),
+];
+
+/// How far a paint-only move under [of] has [it] from its place, now.
+bool _moves(WidgetTester tester, Finder of) => tester
+    .widgetList<Transform>(
+      find.descendant(of: of, matching: find.byType(Transform)),
+    )
+    .any((t) => !t.transformHitTests && !t.transform.isIdentity());
+
+Future<bool> _movedSoon(WidgetTester tester, Finder of) async {
+  var moved = false;
+  for (var i = 0; i < 40; i++) {
+    await tester.pump(_frame);
+    moved = moved || _moves(tester, of);
+  }
+  return moved;
+}
+
+List<Object?> _buzzes(WidgetTester tester) {
+  final felt = <Object?>[];
+  tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+    SystemChannels.platform,
+    (call) async {
+      if (call.method == 'HapticFeedback.vibrate') felt.add(call.arguments);
+      return null;
+    },
+  );
+  return felt;
+}
+
+void main() {
+  for (final vote in [false, true]) {
+    final at = vote ? '09' : '08';
+
+    testWidgets('$at: a tap on the last name knocks, and the hourglass turns '
+        'once the table hears it', (tester) async {
+      final felt = _buzzes(tester);
+      final shell = await ShellSetup.pump(
+        tester,
+        _waitsFor([_esme], vote: vote),
+      );
+      await tester.pump(const Duration(seconds: 1));
+      // Not answered: a knock that is lost is over, no error.
+      shell.failPost('/knock/');
+      await pressLikeAFinger(tester, _tag('Esme'));
+      await tester.pump();
+      expect(_knocks(shell), [
+        {'player_id': _esme, 'stage': shell.me['stage']},
+      ]);
+      expect(_moves(tester, _tag('Esme')), isFalse);
+
+      shell.ws.addOffContractEvent({'type': 'knock', 'player_id': _esme});
+      expect(await _movedSoon(tester, _tag('Esme')), isTrue);
+      expect(_moves(tester, _tag('Esme')), isFalse, reason: 'and rests');
+      expect(felt, isEmpty, reason: 'only the one knocked for feels it');
+    });
+
+    testWidgets('$at: two still to go, or this phone the last: no knock', (
+      tester,
+    ) async {
+      final shell = await ShellSetup.pump(
+        tester,
+        _waitsFor([30, _esme], vote: vote),
+      );
+      await tester.pump(const Duration(seconds: 1));
+      if (_tag('Esme').evaluate().isNotEmpty) {
+        await pressLikeAFinger(tester, _tag('Esme'));
+      }
+      await tester.pump();
+      expect(_knocks(shell), isEmpty);
+    });
+
+    testWidgets('$at: knocked for, the phone buzzes once and its button nods, '
+        'but not under a finger', (tester) async {
+      final felt = _buzzes(tester);
+      final shell = await ShellSetup.pump(
+        tester,
+        _waitsFor([_ana], vote: vote, mineGiven: false),
+      );
+      await tester.pump(const Duration(seconds: 1));
+      final nod = find.byType(KnockNod);
+      final place = tester.getRect(find.byType(PrimaryButton));
+      shell.ws.addOffContractEvent({'type': 'knock', 'player_id': _ana});
+      expect(await _movedSoon(tester, nod), isTrue);
+      expect(felt, ['HapticFeedbackType.mediumImpact']);
+      expect(tester.getRect(find.byType(PrimaryButton)), place);
+
+      final finger = await tester.startGesture(place.center);
+      await tester.pump(_frame);
+      shell.ws.addOffContractEvent({'type': 'knock', 'player_id': _ana});
+      expect(await _movedSoon(tester, nod), isFalse);
+      expect(felt, hasLength(2));
+      await finger.cancel();
+      await tester.pump(const Duration(seconds: 1));
+    });
+  }
+
+  testWidgets('reduce motion: the buzz, and nothing moves', (tester) async {
+    final felt = _buzzes(tester);
+    final shell = await ShellSetup.pump(
+      tester,
+      _waitsFor([_ana], mineGiven: false),
+      disableAnimations: true,
+    );
+    await tester.pump(const Duration(seconds: 1));
+    shell.ws.addOffContractEvent({'type': 'knock', 'player_id': _ana});
+    expect(await _movedSoon(tester, find.byType(KnockNod)), isFalse);
+    expect(felt, hasLength(1));
+  });
+}

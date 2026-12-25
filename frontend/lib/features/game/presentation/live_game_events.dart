@@ -246,6 +246,10 @@ mixin _LiveGameEvents on _$LiveGameNotifier, _LiveGameSending, _LiveGameTaps {
         // the view lost). The seat is not asked: the table is where it was.
         if (state.requireValue.server.place < place) unawaited(refresh());
         if (type == 'game_results') _results(results);
+      case KnockEvent(:final playerId):
+        _update(
+          (s) => s.copyWith(knock: Knock(playerId, (s.knock?.count ?? 0) + 1)),
+        );
       case MarkEvent():
         // Held results only: results read later carry the mark already.
         _update(

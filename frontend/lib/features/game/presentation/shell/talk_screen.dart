@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../design_system/copy/copy.dart';
 import '../../../../design_system/feel/double_press.dart';
+import '../../../../design_system/feel/knock.dart';
 import '../../../../design_system/feel/phase_change.dart';
 import '../../../../design_system/layout/space.dart';
 import '../../../../design_system/night/night_story.dart';
@@ -26,6 +27,7 @@ import '../../../../design_system/skin/ground.dart';
 import '../../../../design_system/skin/skin.dart';
 import '../../../../design_system/teach/learned_store.dart';
 import '../../domain/game_me.dart';
+import '../../domain/knock.dart';
 import '../live_game.dart';
 import '../stage_seconds.dart';
 import 'lane_tap.dart';
@@ -72,6 +74,8 @@ class _TalkScreenState extends ConsumerState<TalkScreen> with SentTap, LaneTap {
             : _notifier.setReady(!(me.ready ?? false)),
       ),
       onMyNightSeen: () => unawaited(_notifier.acknowledgeNightResults()),
+      knock: widget.game.knock,
+      onKnock: () => unawaited(_notifier.knock()),
     );
   }
 }
@@ -105,6 +109,8 @@ class TalkView extends ConsumerStatefulWidget {
     required this.onReady,
     this.onMyNightSeen,
     this.tap = ButtonTap.rest,
+    this.knock,
+    this.onKnock,
   });
 
   final GameMe me;
@@ -120,6 +126,13 @@ class TalkView extends ConsumerStatefulWidget {
 
   /// Where the last tap on the button stands.
   final ButtonTap tap;
+
+  /// The last knock the table heard; for this phone's own player it buzzes
+  /// once and the button nods.
+  final Knock? knock;
+
+  /// The name of the last one waited for tapped ([KnockableTag]).
+  final VoidCallback? onKnock;
 
   @override
   ConsumerState<TalkView> createState() => _TalkViewState();
@@ -366,7 +379,12 @@ class _TalkViewState extends ConsumerState<TalkView> {
           const SizedBox(height: _tagsGap),
           ChangePart(
             name: ScreenPart.tag,
-            child: BoardTags(me: me, plan: plan),
+            child: BoardTags(
+              me: me,
+              plan: plan,
+              knock: widget.knock,
+              onKnock: widget.onKnock,
+            ),
           ),
           SizedBox(height: under),
         ],
@@ -463,7 +481,10 @@ class _TalkViewState extends ConsumerState<TalkView> {
             onPressed: widget.onReady,
           );
     return SquareFoot(
-      action: DoublePressOnce(child: button),
+      action: KnockNod(
+        knocks: widget.knock.on(me.playerId),
+        child: DoublePressOnce(child: button),
+      ),
       beside: const SoundBoard(),
     );
   }

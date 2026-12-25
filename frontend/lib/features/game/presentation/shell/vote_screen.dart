@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../design_system/copy/copy.dart';
 import '../../../../design_system/feel/haptics.dart';
+import '../../../../design_system/feel/knock.dart';
 import '../../../../design_system/feel/phase_change.dart';
 import '../../../../design_system/layout/space.dart';
 import '../../../../design_system/night/night_pick.dart';
@@ -23,6 +24,7 @@ import '../../../../design_system/teach/learned_store.dart';
 import '../../../../design_system/teach/teach_once.dart';
 import '../../data/stage_requests.dart';
 import '../../domain/game_me.dart';
+import '../../domain/knock.dart';
 import '../end/end_board_art.dart';
 import '../live_game.dart';
 import '../stage_seconds.dart';
@@ -95,6 +97,8 @@ class _VoteScreenState extends ConsumerState<VoteScreen> with SentTap, LaneTap {
       onTryAgain: again,
       accepts: () => _notifier.voteDeclined == null,
       notSent: !gives && tap == ButtonTap.lost,
+      knock: game.knock,
+      onKnock: () => unawaited(_notifier.knock()),
     );
   }
 }
@@ -114,7 +118,8 @@ class _VoteScreenState extends ConsumerState<VoteScreen> with SentTap, LaneTap {
 /// rows never change places, so where they do not all fit, the last player
 /// waited for may be out of view: once this phone has voted, the tags of those
 /// still to vote are over the plaque ([TagsToGo]) from when they fit on two
-/// lines. Every other row stays a button: a tap lifts it, nothing is sent, and
+/// lines, or once one alone is waited for: a tap on their tag knocks. Every
+/// other row stays a button: a tap lifts it, nothing is sent, and
 /// the plaque says "Change to {name}"; given, the seal moves there. A tap on
 /// the sealed row puts the change down. In a first vote the slips nudge once,
 /// in a wave. A pick ticks and a vote knocks ([OpenDay]: the vote is the day's,
@@ -141,6 +146,8 @@ class VoteView extends StatefulWidget {
     this.accepts = VoteRows.defaultAccepts,
     this.notSent = false,
     this.onTryAgain,
+    this.knock,
+    this.onKnock,
   });
 
   final GameMe me;
@@ -169,6 +176,13 @@ class VoteView extends StatefulWidget {
   /// pressed (for a vote the button calls it, [tap]).
   final bool notSent;
   final VoidCallback? onTryAgain;
+
+  /// The last knock the table heard; for this phone's own player it buzzes
+  /// once and the plaque nods.
+  final Knock? knock;
+
+  /// The tag of the last one still to vote tapped ([KnockableTag]).
+  final VoidCallback? onKnock;
 
   /// The players this phone may vote for: exactly `/me/`'s `vote_targets`
   /// (the server sends it in every vote), in seat order. The phone holds no
@@ -227,7 +241,8 @@ class _VoteViewState extends State<VoteView> {
       for (final seat in others)
         if (Waiting.stateOf(widget.me, seat.id) == TagState.pending) seat,
     ];
-    if (!voted || !_short) return _tags = null;
+    final last = widget.onKnock != null && Knock.askable(widget.me) != null;
+    if (!voted || !_short && !last) return _tags = null;
     final kept = _tags?.widths.keys.toSet();
     if (kept != null && kept.containsAll([for (final s in waiting) s.id])) {
       return _tags;
@@ -327,6 +342,7 @@ class _VoteViewState extends State<VoteView> {
                 ? null
                 // The rows say who, to a screen reader.
                 : ExcludeSemantics(
+                    excluding: Knock.askable(me) == null,
                     child: TweenAnimationBuilder<double>(
                       tween: Tween(begin: 0, end: 1),
                       duration: Motion.within(context, Motion.settle),
@@ -338,10 +354,15 @@ class _VoteViewState extends State<VoteView> {
                         plan: tags,
                         width: SquareFoot.widthOf(context),
                         inPlace: true,
+                        knock: widget.knock,
+                        onKnock: widget.onKnock,
                       ),
                     ),
                   ),
-            action: _plaque(count, others, pick, given),
+            action: KnockNod(
+              knocks: widget.knock.on(me.playerId),
+              child: _plaque(count, others, pick, given),
+            ),
           ),
         ),
         body: Column(

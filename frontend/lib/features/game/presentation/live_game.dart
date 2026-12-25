@@ -30,6 +30,7 @@ import '../data/game_service.dart';
 import '../domain/game_event.dart';
 import '../domain/game_me.dart';
 import '../domain/game_outcome.dart';
+import '../domain/knock.dart';
 import '../domain/server_clock.dart';
 import '../domain/stage_progress.dart';
 import 'game_socket.dart';

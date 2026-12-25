@@ -85,6 +85,22 @@ class GameService {
     {...request.toJson(), 'asked': ?asked},
   );
 
+  /// Knocks for [playerId], the last one the table waits for in [stage]. The
+  /// table hears it (`knock`), and so does this phone; the answer itself
+  /// changes nothing on it.
+  Future<StageAnswer> knock(
+    Door door,
+    String gameId, {
+    required int playerId,
+    required String stage,
+  }) async {
+    final reply = await _stage(door, '/onuw/games/$gameId/knock/', {
+      'player_id': playerId,
+      'stage': stage,
+    });
+    return reply.answer;
+  }
+
   static String _choose(String gameId) => '/onuw/games/$gameId/action/';
   static String _ready(String gameId) => '/onuw/games/$gameId/ready/';
   static String _vote(String gameId) => '/onuw/games/$gameId/vote/';

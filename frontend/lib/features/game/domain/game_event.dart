@@ -24,6 +24,9 @@ import 'stage_progress.dart';
 ///   decision);
 /// - [HostEvent]: `/me/`'s `host_id` (the event's names are for the notice);
 /// - [MarkEvent]: the results body's `again` and `left`.
+///
+/// [KnockEvent] alone is in no read: it is a sign for now, and one that is
+/// missed is over.
 @immutable
 sealed class GameEvent {
   const GameEvent();
@@ -78,6 +81,7 @@ sealed class GameEvent {
         again: event['again'] as bool,
       ),
       'player_left' => MarkEvent(event['player_id'] as int, left: true),
+      'knock' => KnockEvent(event['player_id'] as int),
       // Read tolerantly: a token this app cannot read (an older server's
       // none, a phase it does not know) is no token, never a read; the
       // socket heard the frame all the same.
@@ -179,6 +183,13 @@ final class PresenceEvent extends GameEvent {
 
   final int playerId;
   final bool connected;
+}
+
+/// The table knocked for the last player it waits for; not who knocked.
+final class KnockEvent extends GameEvent {
+  const KnockEvent(this.playerId);
+
+  final int playerId;
 }
 
 /// The host role moved.

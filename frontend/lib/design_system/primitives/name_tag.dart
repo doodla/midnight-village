@@ -4,6 +4,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
 import '../copy/copy.dart';
+import '../feel/knock.dart';
 import '../layout/space.dart';
 import '../skin/art_set.dart';
 import '../skin/dress.dart';
@@ -50,6 +51,7 @@ class NameTag extends StatelessWidget {
     required this.size,
     this.state = TagState.plain,
     this.you = false,
+    this.knocks = 0,
   });
 
   final String name;
@@ -60,6 +62,10 @@ class NameTag extends StatelessWidget {
 
   /// This phone's own player.
   final bool you;
+
+  /// How often the table has knocked for them: the hourglass turns over each
+  /// time it grows.
+  final int knocks;
 
   /// The size the name is drawn at, as pixels on the phone.
   final double size;
@@ -231,7 +237,10 @@ class NameTag extends StatelessWidget {
             opacity: state == TagState.pending ? 1 : 0,
             duration: duration,
             curve: Motion.curve,
-            child: WaitingMark(size: size * _sign),
+            child: KnockTurn(
+              knocks: knocks,
+              child: WaitingMark(size: size * _sign),
+            ),
           ),
   );
 
