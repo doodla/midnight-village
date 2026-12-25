@@ -141,6 +141,31 @@ const _sites = [
     'least => type.nameSmall.copyWith(fontSize: ReadingFloor.caption),',
     'the strip over a little card at the reading floor on a small phone',
   ),
+  _Site(
+    'design_system/night/night_story_view.dart',
+    'data: MediaQuery.of(context).copyWith(textScaler: plan.scaler),',
+    'My night\'s cards drawn at the text size their plan was measured at',
+  ),
+  _Site(
+    'design_system/night/night_story_view.dart',
+    ').copyWith(textScaler: plan.slipScaler),',
+    'My night\'s slip drawn at the text size its plan was measured at',
+  ),
+  _Site(
+    'design_system/night/story_plan.dart',
+    '(TextScaler.linear(s), TextScaler.linear(s)),',
+    'My night measured at a candidate size, from the phone\'s own down to 1',
+  ),
+  _Site(
+    'design_system/night/story_plan.dart',
+    'if (most >= 1) (one, const TextScaler.linear(StoryMetrics.slipLeast)),',
+    'the slip\'s words at their least, floor kept, before its lines slide',
+  ),
+  _Site(
+    'design_system/primitives/story_card.dart',
+    'type.name.copyWith(fontSize: ReadingFloor.act);',
+    'a name on My night\'s smallest chips at the reading floor',
+  ),
 ];
 
 /// Every hand-set style, scaling or text wrapper in lib/, as `path: line`.
