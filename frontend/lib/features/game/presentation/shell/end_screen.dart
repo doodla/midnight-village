@@ -9,9 +9,11 @@ import '../../../../design_system/teach/learned_store.dart';
 import '../../../lobby/presentation/lobby_notifier.dart' show lobbyProvider;
 import '../../../lobby/presentation/table_sendings.dart';
 import '../../../lobby/presentation/where_am_i_provider.dart';
+import '../end/bold_end_view.dart';
 import '../end/end_board_view.dart';
 import '../live_game.dart';
 import '../table_screen.dart';
+import 'night_screen.dart' show NightScreen;
 import 'waits.dart' show EndWaiting;
 
 /// Which games' end boards this device has shown in this run, and which it
@@ -221,7 +223,10 @@ class _EndScreenState extends ConsumerState<EndScreen> {
     ref.listen<TableSending?>(tableSendingsProvider, _goesAgain);
     final outcome = game?.outcome;
     if (game == null || outcome == null) {
-      return EndWaiting(failing: game?.outcomeFailing ?? false);
+      final failing = game?.outcomeFailing ?? false;
+      return NightScreen.bold
+          ? BoldEndWaiting(failing: failing)
+          : EndWaiting(failing: failing);
     }
     final me = game.me;
     final reveal = _reveal ??= ref
@@ -231,26 +236,49 @@ class _EndScreenState extends ConsumerState<EndScreen> {
     final marks = game.marksFor(me.playerId);
     final markFailed = _markLost != null && _pending.failure == null;
     final table = ref.watch(myTableProvider.select((t) => t.value));
+    // The host's name from the table; none when it is not there (then
+    // nothing is said about who starts).
+    final hostName = me.seats.where((s) => s.id == me.hostId).firstOrNull?.name;
+    final newGame = table?.waitsAfter(widget.gameId) ?? false;
+    final failure = markFailed ? RequestFailure.notSent : _pending.failure;
+    void leave() => _run(EndAct.leave);
+    void mark() => unawaited(_mark(!marks.marked(me.playerId)));
+    void story(bool open) => _story(open: open);
+    if (NightScreen.bold) {
+      return BoldEndView(
+        outcome: outcome,
+        viewerId: me.playerId,
+        isHost: me.isHost,
+        hostName: hostName,
+        marks: marks,
+        newGame: newGame,
+        busy: busy,
+        failure: failure,
+        onTryAgain: _tryAgain,
+        onPlayAgain: _playAgain,
+        onLeave: leave,
+        onMark: mark,
+        onStory: story,
+      );
+    }
     return EndBoardView(
       outcome: outcome,
       viewerId: me.playerId,
       isHost: me.isHost,
-      // The host's name from the table; none when it is not there (then
-      // nothing is said about who deals).
-      hostName: me.seats.where((s) => s.id == me.hostId).firstOrNull?.name,
+      hostName: hostName,
       reveal: reveal,
       stepTaught: ref.watch(learnedCuesProvider).contains(Cue.endStep),
       onStepTaught: () =>
           unawaited(ref.read(learnedCuesProvider.notifier).learn(Cue.endStep)),
-      newGame: table?.waitsAfter(widget.gameId) ?? false,
-      onStory: (open) => _story(open: open),
+      newGame: newGame,
+      onStory: story,
       busy: busy,
-      failure: markFailed ? RequestFailure.notSent : _pending.failure,
+      failure: failure,
       onTryAgain: _tryAgain,
       onPlayAgain: _playAgain,
-      onLeave: () => _run(EndAct.leave),
+      onLeave: leave,
       marks: marks,
-      onMark: () => unawaited(_mark(!marks.marked(me.playerId))),
+      onMark: mark,
     );
   }
 }

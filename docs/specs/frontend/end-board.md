@@ -13,6 +13,11 @@ with air between the scraps, the center cards and the plaque. Its foot: your own
 "Play again" on every phone, no "Edit deck" (that is the table's, 02). The host's Play again takes the table back at
 once; a guest's marks them as wanting another game.
 
+**The painted board** (`BOLD_BOARD`, off in every build) has its own end, and the look below is not its look: every card
+face up in its friend's place, a vote as an arrow behind the voter's name, rope for the hanged, a sprig for the winners,
+a red name for the dead. Who gets which, case by case: `frontend/test/features/game/domain/end_bold_cases.json`.
+So far it is the end at rest: no reveal, no "What happened".
+
 ## 1. Rules that hold everywhere
 
 - **Four text sizes:** 24 the banner; 16 names, tags, scraps, slips and the plaque; 14 who starts the next
