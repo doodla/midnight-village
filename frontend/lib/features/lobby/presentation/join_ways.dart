@@ -122,7 +122,8 @@ extension _JoinWays on _JoinViewState {
 
 /// 01's quiet foot: "{n} at tables", how the last game went, and in an
 /// Android browser "Get the app" (on the numbers' row, at its end; alone at
-/// the end with no numbers). None of it from a table's link.
+/// the end with no numbers), none of it from a table's link; last, always,
+/// that notes are kept ([NotesLine]).
 ///
 /// The numbers come from the server after the first frame, so their room is
 /// kept from the first frame (the rule, the "{n} at tables" line, and for a
@@ -142,10 +143,6 @@ class _JoinFoot extends StatelessWidget {
 
   final String? link;
   final VoidCallback? onGetApp;
-
-  /// Whether there is anything to show, or room to keep for it.
-  static bool shows({required String? link, required VoidCallback? onGetApp}) =>
-      link == null || onGetApp != null;
 
   @override
   Widget build(BuildContext context) {
@@ -167,49 +164,118 @@ class _JoinFoot extends StatelessWidget {
               quiet: true,
             ),
           );
-    final onlineLine = stats
-        ? _Arrives(
-            here: online != null,
-            child: FitWords(
-              JoinCopy.online.fill({'n': online ?? 0}),
-              style: style,
+    // Their room is kept for everyone, so 01 has one shape whoever opens it,
+    // and the title stands where the opening drew it.
+    final numbers = stats
+        ? _Numbers(
+            online: _Arrives(
+              here: online != null,
+              child: FitWords(
+                JoinCopy.online.fill({'n': online ?? 0}),
+                style: style,
+              ),
             ),
+            last: _Arrives(
+              here: won != null,
+              child: FitWords(
+                won ?? false ? JoinCopy.lastWon : JoinCopy.lastLost,
+                style: style,
+              ),
+            ),
+            style: style,
           )
         : null;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: Space.xs,
       children: [
         if (stats)
-          _Arrives(
-            here: online != null || won != null,
-            child: const Rule.divider(height: Space.mdPlus),
+          Padding(
+            padding: const EdgeInsets.only(bottom: Space.xs),
+            child: _Arrives(
+              here: online != null || won != null,
+              child: const Rule.divider(height: Space.mdPlus),
+            ),
           ),
-        if (onlineLine != null && getApp != null)
+        if (numbers != null && getApp != null)
           Row(
             spacing: Space.sm,
             children: [
-              Expanded(child: onlineLine),
+              Expanded(child: numbers),
               getApp,
             ],
           )
-        else if (onlineLine != null)
-          onlineLine
+        else if (numbers != null)
+          numbers
         else if (getApp != null)
           Align(alignment: AlignmentDirectional.centerEnd, child: getApp),
-        // Its room is kept for everyone, so 01 has one shape whoever opens
-        // it, and the title stands where the opening drew it.
-        if (stats)
-          _Arrives(
-            here: won != null,
-            child: FitWords(
-              won ?? false ? JoinCopy.lastWon : JoinCopy.lastLost,
-              style: style,
-            ),
-          ),
+        // Every phone passes 01 before its first game, a link's guest too.
+        const Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: NotesLine(),
+        ),
       ],
     );
   }
+}
+
+/// The two numbers of 01's foot, left and right on one line, or one under
+/// the other where larger text does not leave the room. Told by the widest
+/// they can be, never by what is in them: the answers land after 01 is
+/// drawn, and the form above never moves for them.
+class _Numbers extends StatelessWidget {
+  const _Numbers({
+    required this.online,
+    required this.last,
+    required this.style,
+  });
+
+  final Widget online;
+  final Widget last;
+  final TextStyle style;
+
+  static final _widest = [
+    [
+      JoinCopy.online.fill({'n': 99999}),
+    ],
+    [JoinCopy.lastWon, JoinCopy.lastLost],
+  ];
+
+  double _room(BuildContext context) {
+    final painter = TextPainter(
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+    );
+    final base = DefaultTextStyle.of(context).style.merge(style);
+    var room = Space.md;
+    for (final either in _widest) {
+      var width = 0.0;
+      for (final words in either) {
+        painter
+          ..text = TextSpan(text: words, style: base)
+          ..layout();
+        width = math.max(width, painter.width);
+      }
+      room += width;
+    }
+    painter.dispose();
+    return room;
+  }
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) => _room(context) <= box.maxWidth
+        ? Row(
+            spacing: Space.md,
+            children: [
+              Expanded(child: online),
+              last,
+            ],
+          )
+        : Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [online, last],
+          ),
+  );
 }
 
 /// A piece of 01's foot that comes from the server: its room is kept before
