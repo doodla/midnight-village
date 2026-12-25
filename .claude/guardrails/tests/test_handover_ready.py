@@ -109,6 +109,14 @@ class GitHubJudges(Piece):
         self.assertIn("- Pull request #9.", self.file.read_text())
         self.assertRegex(self.first(), r"NOT READY\*\*: ON GITHUB")
 
+    def test_no_draft_when_a_step_has_to_run_again_after_review_now(self):
+        with self.opening() as opened:
+            self.assertEqual(self.main(pull=self.none)[0], 4)
+            self.steps = [*self.steps, ("a slow one", ".", ["sleep", "0"])]
+            code, said = self.draft()
+        self.assertEqual((code, opened.call_count, self.start.call_count), (3, 0, 1))
+        self.assertIn("no draft yet", said)
+
     def test_a_draft_asked_for_before_review_now_was_said_opens_nothing(self):
         fast, slow = ("a check", ".", ["true"]), ("a slow one", ".", ["sleep", "0"])
         for steps, code, started in (([fast], 4, 0), ([fast, slow], 3, 1), ([], 4, 0)):

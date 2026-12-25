@@ -308,7 +308,7 @@ def run(state: dict, path: Path, started: float, draft=None) -> str | None:
         fast_failure(state)
     if said not in ("RUNNING", "REVIEW") or (said == "REVIEW" and not draft):
         return said
-    if draft and not state["offered"]:
+    if draft and not (said == "REVIEW" and state["offered"]):
         print("\nhandover: no draft yet: `--draft` again once a reviewer has read it.")
         if said == "REVIEW":
             return said
@@ -320,8 +320,8 @@ def run(state: dict, path: Path, started: float, draft=None) -> str | None:
             state["run"] = {"stopped": why}
             return handover_run.publish(state, path)
         print(
-            f"\nhandover: opened pull request #{state['pull']}, a draft. A session that"
-            " subscribes to it (subscribe_pr_activity) is woken by GitHub's answer."
+            f"\nhandover: opened pull request #{state['pull']}, a draft. Subscribe to it"
+            " (subscribe_pr_activity) to hear of a red check; this same command says READY."
         )
         handover_run.publish(state, path)
     handover_run.start(path)
@@ -424,7 +424,7 @@ USAGE = f"""usage: just handover <file> [--draft <words>] [--wait] [--again] [--
   --draft <words>   once a reviewer has read the branch: opens its pull request as a
            draft; the first line of the file <words> is its title, the rest its description
   --wait   block until the slow steps end, answering within {foreground.FOREGROUND_SECONDS} s
-           (exit 3: still running, run it again)
+           (exit 3: still running, run it again; 4: REVIEW NOW)
   --again  run again a slow step that failed on this commit
   --plan   print what it would run and run nothing"""
 
