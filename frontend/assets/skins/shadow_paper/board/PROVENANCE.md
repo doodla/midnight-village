@@ -3,7 +3,7 @@
 Two kinds of picture stand here. The painted ones were made with openai/gpt-image-2 from
 our own drawings as references, composed by our own script. No other source.
 
-- `dusk_*`, `night_*`: the whole board in one light, for three phone shapes,
+- `dusk_*`, `night_*`, `day_*`, `sunset_*`: the whole board in one light, for three phone shapes,
   at two pixels a point: one clean painting of the board, lit by our script with
   each hour's own light, so nothing but the light differs between them.
 - `roofs_*`: the strip of roofs cut out of the same picture, which the moon
