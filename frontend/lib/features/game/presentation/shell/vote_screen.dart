@@ -19,7 +19,6 @@ import '../../../../design_system/primitives/square_foot.dart';
 import '../../../../design_system/primitives/clock_banner.dart';
 import '../../../../design_system/skin/dress.dart';
 import '../../../../design_system/skin/ground.dart';
-import '../../../../design_system/teach/beckon.dart';
 import '../../../../design_system/teach/learned_store.dart';
 import '../../../../design_system/teach/teach_once.dart';
 import '../../data/stage_requests.dart';
@@ -126,10 +125,9 @@ class _VoteScreenState extends ConsumerState<VoteScreen> with SentTap, LaneTap {
 /// picked until a tap; the pick slides out over amber paper, the button's own,
 /// with no mark (a tick read as a vote given), a tap on another moves it. On
 /// the cobbles the one plaque: "Pick a name" in the kit's locked form while
-/// there is no pick (a tap nudges the slips), then "Vote for {name}" in amber,
-/// which beckons if it is left alone ([Beckon]), and again as this phone
-/// becomes the last to vote. In a phone's first two votes a line under the
-/// question and one on No one say who dies ([rule]). Given, the row turns
+/// there is no pick (a tap nudges the slips), then "Vote for {name}" in amber.
+/// In a phone's first two votes a line under the question and one on No one say
+/// who dies ([rule]). Given, the row turns
 /// dried-blood red with a seal stamped on its sigil (owner, 22 November 2026:
 /// "red row and seal") and the plaque rests as a check and how many have voted
 /// (the count is under the plaque's words in every other state). A player still
@@ -378,19 +376,7 @@ class _VoteViewState extends State<VoteView> {
                       ),
                     ),
                   ),
-            action: Beckon(
-              on:
-                  given == null &&
-                  pick != null &&
-                  widget.tap == ButtonTap.rest &&
-                  !widget.notSent,
-              // Asked again as this phone becomes the last to vote.
-              ask: (
-                pick,
-                progress != null && progress.done == progress.needed - 1,
-              ),
-              child: _plaque(count, others, pick, given),
-            ),
+            action: _plaque(count, others, pick, given),
           ),
         ),
         body: Column(

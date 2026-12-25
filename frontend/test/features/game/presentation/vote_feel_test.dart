@@ -20,7 +20,6 @@ import 'package:midnight_village/design_system/skin/dress.dart';
 import 'package:midnight_village/design_system/skin/dress_style.dart';
 import 'package:midnight_village/design_system/skin/ground.dart';
 import 'package:midnight_village/design_system/skin/skin.dart';
-import 'package:midnight_village/design_system/teach/beckon.dart';
 import 'package:midnight_village/design_system/teach/learned_store.dart';
 import 'package:midnight_village/features/game/domain/game_me.dart';
 import 'package:midnight_village/features/game/presentation/shell/vote_screen.dart';
@@ -202,7 +201,7 @@ Rect _sealBox(WidgetTester tester) {
 }
 
 void main() {
-  testWidgets('only a pick not given yet makes the button beckon', (
+  testWidgets('a pick lies out over amber until the server has the vote', (
     tester,
   ) async {
     final s = await ShellSetup.pump(
@@ -211,29 +210,20 @@ void main() {
       learned: Cue.values.toSet(),
     );
     await s.settle(tester);
-    bool beckons() => tester.widget<Beckon>(find.byType(Beckon)).on;
-    expect(beckons(), isFalse);
     double left() => tester.getTopLeft(_paper(sheet.cleo.name)).dx;
     final rest = left();
     s.answerPost('/vote/', 'game/vote_repicked');
     await pressLikeAFinger(tester, voteRow(sheet.cleo.name));
     await s.settle(tester);
-    expect(beckons(), isTrue);
     expect(left(), rest + 8, reason: 'slid out over the amber');
     expect(find.byKey(VoteSlip.under), findsOneWidget);
     s.answerPost('/vote/', 'game/vote_locked');
     await pressLikeAFinger(tester, find.byType(PrimaryButton).last);
     await tester.pump();
-    expect(beckons(), isFalse, reason: 'on its way');
     expect(left(), rest + 8, reason: 'out until the server has it');
     await s.settle(tester);
     expect(left(), rest, reason: 'given');
     expect(find.byKey(VoteSlip.under), findsNothing);
-    expect(beckons(), isFalse, reason: 'given');
-    // Another name tapped by accident: the vote stands, nobody is asked.
-    await pressLikeAFinger(tester, voteRow('Ben'));
-    await s.settle(tester);
-    expect(beckons(), isFalse, reason: 'a change');
     await s.close(tester);
   });
 

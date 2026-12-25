@@ -47,8 +47,8 @@ like is its picture (`just look <state>`, `just screens`); what it says is the c
      same whichever seat, role or night is yours (`talk_opens_sealed_run.dart`).
    - The count is always drawn with them (`CommonCopy.progress`, `VoteCopy.progress`): on the button, in
      words. When the server does not say who is pending, the tags are plain and the count says it alone.
-   - A tag that turns settles once, in place (`Motion.settle`; at once with reduce motion); but for 09's
-     button (`Beckon`) nothing else on 08 or 09 moves, idles or vibrates. Places depend on the names and the room, never on who is done. A tag is not a button. A
+   - A tag that turns settles once, in place (`Motion.settle`; at once with reduce motion); nothing else on 08 or 09
+     moves, idles or vibrates. Places depend on the names and the room, never on who is done. A tag is not a button. A
      screen reader hears `SpokenCopy.stillToGo` with the name, and `NightCopy.you` with your own.
    - **Ready stays pressed (04, 08):** the same amber paper, sunk and darker, a check before its words, the count
      under them; words and count never move. On 08 a tap takes it back; on 04 the title turns to
@@ -338,8 +338,7 @@ The faces: `frontend/lib/design_system/faces/face_content.dart`.
 **09 Vote**
 - Pick a name. Your own name is never listed; `VoteCopy.noOne` last, a choice like any other: a name's paper and ink,
   a rope on the sigil's dark disc, a little more air over it, no hourglass. The night's ground, never the day's.
-- **A pick is not a vote**: no tick on it. Its slip slides a little out over amber, the button's paper; left alone,
-  the button beckons twice (`Beckon`), and again as this phone becomes the last to vote.
+- **A pick is not a vote**: no tick on it. Its slip slides a little out over amber, the button's paper.
 - **Who dies** (`VoteCopy.rule` under the question, `VoteCopy.noOneRule` on No one): a phone's first two votes,
   the whole vote long, then never. Never at a name's cost: where they do not fit whole they are left out, the
   question's first.
