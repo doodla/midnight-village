@@ -41,6 +41,7 @@ MEASURES = ("queries", "lock_span", "sends", "redis_trips", "publishes", "own_vi
 # One per person by design (each player's own view as a stage opens): held by its
 # own rule below, not by "nothing grows with the table".
 PER_PERSON = ("own_views",)
+LESS_WITHOUT_A_LOCK = ("queries", "lock_span")
 SHRANK = "A missing lock looks the same as a gain, so check that first.\n"
 RERECORD = "Re-record with `just tap-budget` and review the diff of tap_budget.json."
 
@@ -150,8 +151,9 @@ def test_every_request_costs_what_its_budget_says(
                 if has != had:
                     word = "GREW" if has > had else "shrank (write the gain down)"
                     problems.append(f"{label}: {name} {word}: {had} -> {has}")
+    less = any(f"{name} shrank" in p for p in problems for name in LESS_WITHOUT_A_LOCK)
     assert not problems, (
         "What a request costs the server changed:\n"
         + "\n".join(problems)
-        + f"\n{SHRANK if any('queries shrank' in p for p in problems) else ''}{RERECORD}"
+        + f"\n{SHRANK if less else ''}{RERECORD}"
     )
