@@ -1,8 +1,11 @@
+import 'dart:collection' show HashSet;
 import 'dart:math' as math;
 import 'dart:ui';
 
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/widgets.dart' show StringCharacters;
 
+part 'end_bold_heights.dart';
 part 'end_bold_row.dart';
 
 /// The width of [text] drawn at [size]. The reader's text scale is in the
@@ -38,7 +41,7 @@ abstract final class BoldMetrics {
   static const smallest = 12.0;
 
   static const nameLeft = 4.0, nameRight = 8.0, nameUpDown = 7.0;
-  static const arrowLeft = 9.0, arrowRight = 17.0;
+  static const arrowLeft = 9.0, arrowRight = 17.0, arrowUpDown = 5.2;
   static const between = 5.0;
 
   static double nameSign(double nameSize) => nameSize + 4;
@@ -48,22 +51,23 @@ abstract final class BoldMetrics {
 
   static double bow(double nameSize) => (nameSize + 9) * .7927;
 
-  static double arrowHeight(double nameSize) => nameSize + 8;
+  /// Two lines of [smallest] need more than a small phone's arrow has.
+  static double arrowHeight(double nameSize, int lines) => lines == 1
+      ? nameSize + 8
+      : math.max(nameSize + 8, 2 * smallest * arrowLine + arrowUpDown);
 
   static double arrowText(double nameSize) => math.max(13, nameSize * .88);
 
   static double arrowSign(double nameSize) =>
       (arrowText(nameSize) + 3).roundToDouble();
 
-  /// The size of an arrow's name on two lines; none where they would be too
-  /// small to read.
-  static double? arrowTwoLines(double nameSize) {
-    final size = (arrowHeight(nameSize) - 5.2) / (2 * arrowLine);
-    return size < smallest ? null : size;
-  }
+  static double arrowTwoLines(double nameSize) => math.max(
+    smallest,
+    (arrowHeight(nameSize, 2) - arrowUpDown) / (2 * arrowLine),
+  );
 
-  /// From the lower edge of a name's paper up to its arrow's top.
-  static double arrowTop(double nameSize) => nameSize + 9.5;
+  /// From the lower edge of a name's paper up to its arrow's.
+  static const arrowRest = 1.5;
 }
 
 /// The board's own places, all in its pixels.
@@ -116,12 +120,16 @@ class BoldSeat {
   /// Null: did not vote, and has no arrow.
   final BoldVote? vote;
 
-  /// How many times hanged this evening: a bow each, from three on one bow
-  /// and the number.
+  /// How many times hanged this evening.
   final int hangings;
 }
 
-enum BoldSays { signAndName, nameOnTwoLines, signAlone }
+/// What an arrow has room for; a vote for nobody never has a sign.
+enum BoldSays { signAndName, nameAlone, nameOnTwoLines }
+
+/// How a paper shows the evenings its friend hanged: a bow [each] for one or
+/// two, one bow and the number ([counted]), or [leftOut] for want of room.
+enum BoldBows { none, each, counted, leftOut }
 
 class BoldArrow {
   const BoldArrow({
@@ -134,10 +142,8 @@ class BoldArrow {
 
   final Rect box;
 
-  /// The one it points to hanged.
+  /// It killed: the one it points to hanged, or was shot by this Hunter.
   final bool red;
-
-  /// A vote for nobody has its sign only where it stands alone.
   final BoldSays says;
   final List<String> lines;
   final double textSize;
@@ -147,12 +153,18 @@ class BoldPlace {
   const BoldPlace({
     required this.paper,
     required this.lines,
+    required this.dead,
+    required this.bows,
     required this.roleUp,
     this.arrow,
   });
 
   final Rect paper;
   final List<String> lines;
+
+  /// Hanged, or shot by a Hunter: the paper is red.
+  final bool dead;
+  final BoldBows bows;
 
   /// From the card's lower edge up to its role word, so that nothing covers
   /// the word. On a small phone it can be more than the card has.
@@ -167,41 +179,43 @@ class BoldPlace {
 ///
 /// 1. names slide, as little as they can;
 /// 2. names over [BoldMetrics.longName] letters go on two lines;
-/// 3. arrows shrink, the widest first: name on two lines, then the sign alone;
-/// 4. it lies over the edge of a card that stands up into the row;
-/// 5. the shorter names go on two lines too;
-/// 6. as few names as can go a paper's height up their cards (or down, where a
-///    middle card's role word is in the way), and each height is a row again.
+/// 3. the widest arrow gives up its sign, then its name goes on two lines;
+/// 4. two bows become one with the number;
+/// 5. it lies over the edge of a card that stands up into the row;
+/// 6. the shorter names go on two lines too;
+/// 7. as few names as can go up their cards (or down, where a middle card's
+///    role word is in the way), and each height is a row again;
+/// 8. where a word would still be covered or off its card, bows are left out;
+/// 9. then an arrow stands under its name's paper.
+///
+/// [shots] has each Hunter who shot, and the seat shot.
 List<BoldPlace> placeBoldVotes(
   BoldBoard board,
   List<BoldSeat> seats, {
   required Set<int> hanged,
   required MeasureText measure,
+  Map<int, int> shots = const {},
 }) {
   final pieces = [
     for (var i = 0; i < seats.length; i++)
       _Piece(board, seats, i, measure: measure),
   ];
-  final crowded = [
-    for (final row in _rowsOf(pieces))
-      if (!_layRow(board, row, pieces)) row,
-  ];
-  double settle(Iterable<List<_Piece>> rows) {
-    final settled = [
-      for (final p in pieces)
-        if (!crowded.any((row) => row.contains(p))) p,
-    ];
-    var cost = 0.0;
-    for (final row in rows) {
-      cost += _layOnHeights(board, row, settled);
-      settled.addAll(row);
-    }
-    return cost;
+  _layAll(board, pieces);
+  bool red(int seat, BoldVote? vote) {
+    final target = vote?.seat;
+    if (target == null) return false;
+    return hanged.contains(target) || shots[seat] == target;
   }
 
-  final down = settle(crowded);
-  if (down > 0 && settle(crowded.reversed) >= down) settle(crowded);
-  return [for (final p in pieces) p.place(hanged, _roleUp(board, p, pieces))];
+  final boxes = [for (final p in pieces) ...p.boxes];
+  return [
+    for (final (i, p) in pieces.indexed)
+      p.place(
+        dead: hanged.contains(i) || shots.containsValue(i),
+        red: red(i, seats[i].vote),
+        roleUp: _roleUp(p, boxes),
+      ),
+  ];
 }
 
 /// [name] on two lines: at the space or hyphen nearest its middle, else in

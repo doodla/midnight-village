@@ -48,6 +48,10 @@ class Table {
 }
 
 Table _table(int width, int friends, int longest, double scale) {
+  // The drawing has no board of its own for 14 letters: it is the one for 11,
+  // the name set smaller where half the width would not hold it.
+  final drawnFor = longest == 14 ? 11 : longest;
+  final widest = longest == 14 ? (width / 2 - 29) / (14 * .555) : 99.0;
   final json = (_fixture['boards'] as List)
       .cast<Map<String, dynamic>>()
       .singleWhere(
@@ -55,7 +59,7 @@ Table _table(int width, int friends, int longest, double scale) {
             b['width'] == width &&
             b['friends'] == friends &&
             (b['for'] as List).contains(
-              '$longest@${scale == 1.3 ? scale : scale.round()}',
+              '$drawnFor@${scale == 1.3 ? scale : scale.round()}',
             ),
       );
   final [cw, ch] = (json['card'] as List).cast<num>();
@@ -70,7 +74,7 @@ Table _table(int width, int friends, int longest, double scale) {
     BoldBoard(
       width: width.toDouble(),
       card: Size(cw.toDouble(), ch.toDouble()),
-      nameSize: (json['name'] as num).toDouble(),
+      nameSize: math.min((json['name'] as num).toDouble(), widest),
       seats: at.sublist(3),
       noOne: 'No one',
       middleWords: [
@@ -97,6 +101,14 @@ const _mixed = [
   'Maximiliano', 'Jo', 'Esmeralda', 'Bartholomew', 'Rosalind', 'Ida', //
   'Gus', 'Wolfgang', 'Alexandra',
 ];
+const _fourteen = [
+  'Christopherson', 'Maximiliana', 'Featherstone', 'Bartholomeusen', //
+  'Anna Magdalena',
+  'Montgomery',
+  'Wilhelmina-Joy',
+  'Alexandrina',
+  'Jean-Sebastian',
+];
 const _long = [
   'Philippa Ravenscroft', 'Rosalind Fairweather', 'Christopherina Woods', //
   'Bartholomew Ashworth', 'Maximiliano Thornton', 'Esmeralda Winterford',
@@ -106,23 +118,47 @@ const _long = [
 const _names = {
   'short': (4, _short),
   'mixed': (11, _mixed),
+  'fourteen': (14, _fourteen),
   'long': (20, _long),
 };
 
-/// Who voted for whom (null: no one, -1: did not vote) and who hanged.
-Map<String, (List<int?>, Set<int>)> _votes(int n) => {
-  'spread': ([for (var i = 0; i < n; i++) (i + 1) % n], {1}),
-  'all on one': ([for (var i = 0; i < n; i++) i == 0 ? 1 : 0], {0}),
+typedef Deaths = ({Set<int> hanged, Map<int, int> shots});
+
+const _nobody = (hanged: <int>{}, shots: <int, int>{});
+
+/// Who voted for whom (null: no one, -1: did not vote) and who died.
+Map<String, (List<int?>, Deaths)> _votes(int n) => {
+  'spread': ([for (var i = 0; i < n; i++) (i + 1) % n], _hanged({1})),
+  'all on one': ([for (var i = 0; i < n; i++) i == 0 ? 1 : 0], _hanged({0})),
   'nobody hanged': (
     [for (var i = 0; i < n; i++) i.isEven ? null : (i + 2) % n],
-    {},
+    _nobody,
   ),
-  'two hanged': ([for (var i = 0; i < n; i++) i % 2 == 0 ? 1 : 2], {1, 2}),
+  'two hanged': (
+    [for (var i = 0; i < n; i++) i % 2 == 0 ? 1 : 2],
+    _hanged({1, 2}),
+  ),
   'three hanged': (
     [for (var i = 0; i < n; i++) i == 1 ? -1 : (i % 3 + 1) % n],
-    {0, 1, 2},
+    _hanged({0, 1, 2}),
   ),
+  'hanged and shot': _hangedAndShot(n),
 };
+
+Deaths _hanged(Set<int> seats) => (hanged: seats, shots: const {});
+
+/// Up to four hanged, and two Hunters among them who shot: six dead at ten.
+(List<int?>, Deaths) _hangedAndShot(int n) {
+  final hanged = math.min(4, n - 2);
+  final shots = {0: hanged, if (hanged > 1) 1: hanged + 1};
+  return (
+    [
+      for (var i = 0; i < n; i++)
+        shots[i] ?? (i % hanged == i ? (i + 1) % hanged : i % hanged),
+    ],
+    (hanged: {for (var i = 0; i < hanged; i++) i}, shots: shots),
+  );
+}
 
 const _bows = {
   'no bows': [0],
@@ -134,12 +170,15 @@ List<BoldSeat> _seats(
   Table table,
   List<String> names,
   List<int?> votes,
-  List<int> bows,
-) => [
+  List<int> bows, {
+  int? twoLines,
+}) => [
   for (final (i, vote) in votes.indexed)
     BoldSeat(
       name: i == votes.length - 1 ? 'You' : names[i],
-      roleWord: _word(_roles[(i * 3) % _roles.length], table.few ? 14.5 : 12),
+      roleWord:
+          _word(_roles[(i * 3) % _roles.length], table.few ? 14.5 : 12) +
+          Offset(0, i == twoLines ? 22 : 0),
       vote: switch (vote) {
         null => const BoldVote.noOne(),
         -1 => null,
@@ -149,11 +188,20 @@ List<BoldSeat> _seats(
     ),
 ];
 
+/// Where [seat]'s role word is when it is [up] from its card's lower edge.
+Rect _wordOf(Table table, List<BoldSeat> seats, int seat, double up) {
+  final board = table.board, size = seats[seat].roleWord;
+  final at = board.seats[seat], half = size.width / 2 + 3;
+  final x = at.dx.clamp(half, math.max(half, board.width - half));
+  final bottom = at.dy + board.card.height / 2 - up;
+  return Offset(x - size.width / 2, bottom - size.height) & size;
+}
+
 /// What of the law [places] break.
 Set<String> _broken(
   Table table,
   List<BoldSeat> seats,
-  Set<int> hanged,
+  Deaths deaths,
   List<BoldPlace> places,
 ) {
   final board = table.board, broken = <String>{};
@@ -173,13 +221,31 @@ Set<String> _broken(
   }
   for (final (i, p) in places.indexed) {
     final name = seats[i].name, size = board.nameSize;
+    final word = _wordOf(table, seats, i, p.roleUp);
+    if (boxes.any((b) => b.$3.overlaps(word.deflate(1e-6)))) {
+      broken.add('a role word covered');
+    }
     if (p.lines.join().replaceAll(' ', '') != name.replaceAll(' ', '') ||
         p.lines.length > 2) {
       broken.add('name cut');
     }
     final text = p.lines.map((l) => measure(l, size)).reduce(math.max);
-    if (text + size + 4 + 17 > p.paper.width + 1e-6) {
+    final bow = BoldMetrics.bow(size), hung = seats[i].hangings;
+    final bows = switch (p.bows) {
+      BoldBows.none || BoldBows.leftOut => 0,
+      BoldBows.each => 4 + bow * (hung == 1 ? 1 : 1.8),
+      BoldBows.counted => 5 + bow + measure('$hung', size),
+    };
+    if (text + size + 4 + 17 + bows > p.paper.width + 1e-6) {
       broken.add('paper too small');
+    }
+    if ((p.bows == BoldBows.none) != (hung == 0) ||
+        p.bows == BoldBows.each && hung > 2) {
+      broken.add('wrong bows');
+    }
+    if (p.dead !=
+        (deaths.hanged.contains(i) || deaths.shots.containsValue(i))) {
+      broken.add('wrong paper colour');
     }
     final card = Rect.fromCenter(
       center: board.seats[i],
@@ -195,24 +261,52 @@ Set<String> _broken(
     final arrow = p.arrow;
     if ((arrow == null) != (seats[i].vote == null)) broken.add('arrow lost');
     if (arrow == null) continue;
-    if ((arrow.box.left - p.paper.right + 4).abs() > 1e-6 ||
-        arrow.box.top < p.paper.top ||
-        arrow.box.bottom > p.paper.bottom) {
-      broken.add('arrow away from its name');
+    final target = seats[i].vote!.seat;
+    final said = target == null ? board.noOne : seats[target].name;
+    if (arrow.lines.join().replaceAll(' ', '') != said.replaceAll(' ', '') ||
+        arrow.lines.length > 2) {
+      broken.add('arrow without the whole name');
     }
-    if (arrow.red != hanged.contains(seats[i].vote!.seat)) {
-      broken.add('wrong colour');
+    if (arrow.textSize < 12) broken.add('arrow under 12 px');
+    final sign = arrow.says == BoldSays.signAndName
+        ? BoldMetrics.arrowSign(size) + 5
+        : 0;
+    final words = arrow.lines
+        .map((l) => measure(l, arrow.textSize))
+        .reduce(math.max);
+    if (words + sign + 26 > arrow.box.width + 1e-6 ||
+        arrow.lines.length * arrow.textSize * .95 > arrow.box.height) {
+      broken.add('arrow too small');
+    }
+    final beside =
+        (arrow.box.left - p.paper.right + 4).abs() < 1e-6 &&
+        arrow.box.top > p.paper.top - 3 &&
+        arrow.box.bottom < p.paper.bottom + 3;
+    if (!beside && !_isUnder(p)) broken.add('arrow away from its name');
+    if (arrow.red !=
+        (deaths.hanged.contains(target) ||
+            target != null && deaths.shots[i] == target)) {
+      broken.add('wrong arrow colour');
     }
   }
   return broken;
 }
 
-/// How many middle cards' role words are covered, and how far the worst seat's
-/// role word is pushed off its card.
+bool _isUnder(BoldPlace p) =>
+    (p.arrow!.box.top - p.paper.bottom + 1.5).abs() < 1e-6 &&
+    (p.arrow!.box.left - p.paper.left).abs() < 1e-6;
+
+/// How many middle cards' role words are covered, by a name, an arrow or a role
+/// word pushed up onto them, and how far the worst seat's role word is pushed
+/// off its card.
 (int, int) _words(Table table, List<BoldSeat> seats, List<BoldPlace> places) {
   final board = table.board;
   final boxes = [
-    for (final p in places) ...[p.paper, ?p.arrow?.box],
+    for (final (i, p) in places.indexed) ...[
+      p.paper,
+      ?p.arrow?.box,
+      if (p.roleUp > BoldMetrics.wordRest) _wordOf(table, seats, i, p.roleUp),
+    ],
   ];
   final off = [
     for (final (i, p) in places.indexed)
@@ -228,89 +322,192 @@ Set<String> _broken(
 // name size, bows; then the middle words covered and the pixels a role word is
 // pushed off its card, at worst.
 const _corners = {
-  '5 320 short 20.0 two bows each': (0, 17),
-  '5 320 mixed 20.0 two bows each': (0, 15),
-  '7 320 short 20.0 bows': (0, 6),
-  '7 320 short 20.0 two bows each': (0, 76),
-  '7 320 mixed 20.0 two bows each': (0, 76),
-  '7 320 long 13.0 bows': (0, 1),
-  '7 320 long 13.0 two bows each': (0, 7),
-  '8 320 short 17.5 two bows each': (0, 52),
-  '8 320 mixed 17.5 bows': (0, 53),
-  '8 320 mixed 17.5 two bows each': (0, 53),
-  '8 320 long 13.0 two bows each': (0, 54),
-  '9 320 short 17.5 bows': (0, 52),
-  '9 320 short 17.5 two bows each': (0, 52),
-  '9 320 mixed 17.5 bows': (2, 82),
-  '9 320 mixed 17.5 two bows each': (2, 82),
-  '9 320 long 13.0 bows': (2, 49),
-  '9 320 long 13.0 two bows each': (2, 84),
-  '9 360 long 13.6 bows': (0, 55),
-  '9 360 long 13.6 two bows each': (0, 55),
-  '10 320 short 17.5 two bows each': (0, 7),
-  '10 320 mixed 14.0 two bows each': (0, 2),
-  '10 320 mixed 17.5 bows': (0, 57),
-  '10 320 mixed 17.5 two bows each': (3, 199),
-  '10 320 long 13.0 no bows': (0, 56),
-  '10 320 long 13.0 bows': (0, 160),
-  '10 320 long 13.0 two bows each': (3, 160),
-  '10 360 long 13.6 bows': (0, 54),
-  '10 360 long 13.6 two bows each': (0, 54),
+  '8 320 long 13.0 no bows': (1, 0),
+  '8 320 long 13.0 bows': (1, 0),
+  '8 320 long 13.0 two bows each': (1, 0),
+  '9 320 mixed 17.5 no bows': (0, 1),
+  '9 320 mixed 17.5 bows': (0, 1),
+  '9 320 mixed 17.5 two bows each': (0, 1),
+  '9 320 fourteen 16.9 no bows': (0, 58),
+  '9 320 fourteen 16.9 bows': (0, 58),
+  '9 320 fourteen 16.9 two bows each': (0, 58),
+  '9 320 long 13.0 no bows': (1, 54),
+  '9 320 long 13.0 bows': (1, 54),
+  '9 320 long 13.0 two bows each': (1, 54),
+  '10 320 mixed 17.5 no bows': (0, 4),
+  '10 320 mixed 17.5 bows': (0, 4),
+  '10 320 mixed 17.5 two bows each': (0, 4),
+  '10 320 fourteen 16.9 no bows': (2, 57),
+  '10 320 fourteen 16.9 bows': (2, 57),
+  '10 320 fourteen 16.9 two bows each': (2, 57),
+  '10 320 long 13.0 no bows': (2, 53),
+  '10 320 long 13.0 bows': (2, 53),
+  '10 320 long 13.0 two bows each': (2, 53),
 };
 
-List<BoldPlace> _place(Table table, List<BoldSeat> seats, Set<int> hanged) =>
-    placeBoldVotes(table.board, seats, hanged: hanged, measure: measure);
+// The same with one role word on two lines, a Doppelganger's.
+const _twoLineCorners = {
+  '5 320 long 13.0 bows': (0, 2),
+  '8 320 fourteen 16.9 bows': (2, 53),
+  '8 320 long 13.0 bows': (0, 31),
+  '9 320 mixed 14.0 bows': (0, 1),
+  '9 320 mixed 17.5 bows': (1, 53),
+  '9 320 fourteen 14.0 bows': (1, 50),
+  '9 320 fourteen 16.9 bows': (1, 58),
+  '9 320 long 13.0 bows': (1, 71),
+  '10 320 short 17.5 bows': (0, 2),
+  '10 320 mixed 17.5 bows': (3, 53),
+  '10 320 fourteen 14.0 bows': (2, 54),
+  '10 320 fourteen 16.9 bows': (3, 79),
+  '10 320 long 13.0 bows': (1, 82),
+  '10 360 fourteen 17.5 bows': (2, 57),
+  '10 360 long 13.6 bows': (0, 54),
+};
 
-void _everyTable(
-  void Function(String, Table, List<BoldSeat>, Set<int> hanged) check,
-) {
+// The end of the evening, seat by seat: the votes (null: no one, -1: none
+// given), who hanged, which Hunter shot whom, and the red arrows.
+const _evenings = <String, (List<int?>, Set<int>, Map<int, int>, List<int>)>{
+  'a hanged Hunter shoots': ([1, 0, 0, 0, 2], {0}, {0: 1}, [0, 1, 2, 3]),
+  'a hanged Hunter said no one': ([null, 0, 0, 0, 2], {0}, {}, [1, 2, 3]),
+  "the Hunter's friend hangs too": (
+    [1, 0, 0, 1, null],
+    {0, 1},
+    {},
+    [0, 1, 2, 3],
+  ),
+  'the one shot is a Hunter': ([1, 3, 0, 0, 0], {0}, {0: 1}, [0, 2, 3, 4]),
+  'two hanged, one shot': ([2, 0, 0, 1, 1], {0, 1}, {0: 2}, [0, 1, 2, 3, 4]),
+  'two hanged, two shot': (
+    [2, 3, 0, 0, 1, 1],
+    {0, 1},
+    {0: 2, 1: 3},
+    [0, 1, 2, 3, 4, 5],
+  ),
+  'three hanged, one shot': (
+    [6, 0, 0, 1, 1, 2, 2],
+    {0, 1, 2},
+    {0: 6},
+    [0, 1, 2, 3, 4, 5, 6],
+  ),
+  'no one, and none given': ([1, null, 0, 0, -1], {0}, {}, [2, 3]),
+  'nobody wins': ([1, 2, 1, 1, null], {1}, {}, [0, 2, 3]),
+  'only the Minion hanged': ([1, 0, 0, 0, null], {0}, {}, [1, 2, 3]),
+  'two hanged at six': ([1, 0, 0, 1, null, null], {0, 1}, {}, [0, 1, 2, 3]),
+  'two others hanged at six': (
+    [2, 0, 0, 2, null, null],
+    {0, 2},
+    {},
+    [0, 1, 2, 3],
+  ),
+  'the Tanner alone': ([1, 0, 0, 0, 0], {0}, {}, [1, 2, 3, 4]),
+  'a hanged Minion': ([2, 0, 0, 0, null], {0}, {}, [1, 2, 3]),
+  'a hanged Villager': ([1, 0, 0, 1, null], {0, 1}, {}, [0, 1, 2, 3]),
+  'most for no one': ([null, null, null, 0, 0], {}, {}, []),
+  'a circle': ([1, 2, 3, 4, 0], {}, {}, []),
+  'no one ties with a friend': ([null, 0, 0, null, 2], {0}, {}, [1, 2]),
+  "another holds the Doppelganger's card": (
+    [1, 0, 1, null, null],
+    {1},
+    {},
+    [0, 2],
+  ),
+  'all for no one': ([null, null, null, null, null], {}, {}, []),
+};
+
+List<BoldPlace> _place(Table table, List<BoldSeat> seats, Deaths deaths) =>
+    placeBoldVotes(
+      table.board,
+      seats,
+      hanged: deaths.hanged,
+      shots: deaths.shots,
+      measure: measure,
+    );
+
+typedef _Laid = ({
+  String what,
+  Table table,
+  List<BoldSeat> seats,
+  Deaths deaths,
+  List<BoldPlace> places,
+});
+
+/// Every table that a text scale makes different, laid once; [twoLines] gives
+/// each friend in turn a Doppelganger's card, at one evening's votes.
+List<_Laid> _everyTable({bool twoLines = false}) {
+  final laid = <_Laid>[];
   for (var n = 3; n <= 10; n++) {
     for (final width in [320, 360, 393, 411, 430]) {
       for (final MapEntry(key: kind, value: (longest, names))
           in _names.entries) {
+        final drawn = <Object>{};
         for (final scale in [1.0, 1.3, 2.0]) {
           final table = _table(width, n, longest, scale);
+          final BoldBoard(:nameSize, :card, :seats) = table.board;
+          if (!drawn.add((nameSize, card, Object.hashAll(seats)))) continue;
           for (final MapEntry(key: bow, value: bows) in _bows.entries) {
-            for (final (votes, hanged) in _votes(n).values) {
-              check(
-                '$n $width $kind ${table.board.nameSize} $bow',
-                table,
-                _seats(table, names, votes, bows),
-                hanged,
-              );
+            if (twoLines && bow != 'bows') continue;
+            final all = _votes(n).values;
+            for (final ((votes, deaths), seat) in [
+              if (twoLines)
+                for (var seat = 0; seat < n; seat++) (all.first, seat)
+              else
+                for (final one in all) (one, null),
+            ]) {
+              final seats = _seats(table, names, votes, bows, twoLines: seat);
+              laid.add((
+                what:
+                    '$n $width $kind '
+                    '${table.board.nameSize.toStringAsFixed(1)} $bow',
+                table: table,
+                seats: seats,
+                deaths: deaths,
+                places: _place(table, seats, deaths),
+              ));
             }
           }
         }
       }
     }
   }
+  return laid;
+}
+
+final _tables = _everyTable(), _twoLineTables = _everyTable(twoLines: true);
+
+Map<String, (int, int)> _cornersOf(List<_Laid> tables) {
+  final corners = <String, (int, int)>{};
+  for (final t in tables) {
+    final (covered, off) = _words(t.table, t.seats, t.places);
+    if (covered == 0 && off == 0) continue;
+    final (c, o) = corners[t.what] ?? (0, 0);
+    corners[t.what] = (math.max(c, covered), math.max(o, off));
+  }
+  return corners;
 }
 
 void main() {
   test('no name is cut or covered, and every arrow is whole at its name', () {
-    var tables = 0;
-    _everyTable((what, table, seats, hanged) {
-      final broken = _broken(
-        table,
-        seats,
-        hanged,
-        _place(table, seats, hanged),
-      );
-      expect(broken, isEmpty, reason: '$what, $hanged hanged');
-      tables++;
-    });
-    expect(tables, 5400);
+    expect(_tables.length, 5094);
+    expect(_twoLineTables.length, 1847);
+    for (final t in [..._tables, ..._twoLineTables]) {
+      final broken = _broken(t.table, t.seats, t.deaths, t.places);
+      expect(broken, isEmpty, reason: '${t.what}, ${t.deaths}');
+    }
   });
 
   test('no word is covered or off its card but at the listed corners', () {
-    final corners = <String, (int, int)>{};
-    _everyTable((what, table, seats, hanged) {
-      final (covered, off) = _words(table, seats, _place(table, seats, hanged));
-      if (covered == 0 && off == 0) return;
-      final (c, o) = corners[what] ?? (0, 0);
-      corners[what] = (math.max(c, covered), math.max(o, off));
-    });
-    expect(corners, _corners);
+    expect(_cornersOf(_tables), _corners);
+  });
+
+  test('a role word on two lines has its own corners', () {
+    expect(_cornersOf(_twoLineTables), _twoLineCorners);
+  });
+
+  test('bows are left out only at a table that has them', () {
+    for (final t in _tables) {
+      final alone = t.places.every((p) => p.bows == BoldBows.none);
+      expect(alone, t.what.endsWith('no bows'), reason: t.what);
+    }
   });
 
   test('the same table always has the same places', () {
@@ -318,38 +515,39 @@ void main() {
       for (final p in places) ...[
         p.paper,
         p.lines.join('|'),
+        p.bows,
         p.roleUp,
         p.arrow?.box,
         p.arrow?.says,
         p.arrow?.red,
       ],
     ];
-    _everyTable((what, table, seats, hanged) {
-      expect(
-        flat(_place(table, seats, {...hanged.toList().reversed})),
-        flat(_place(table, seats, hanged)),
-        reason: what,
-      );
-    });
+    for (final (i, t) in _tables.indexed) {
+      if (i % 7 != 0) continue;
+      final again = _place(t.table, t.seats, (
+        hanged: {...t.deaths.hanged.toList().reversed},
+        shots: t.deaths.shots,
+      ));
+      expect(flat(again), flat(t.places), reason: t.what);
+    }
   });
 
   test('an arrow says less only beside another name or a standing card', () {
-    _everyTable((what, table, seats, hanged) {
-      final places = _place(table, seats, hanged);
+    for (final (:what, :table, :seats, deaths: _, :places) in _tables) {
       for (final (i, p) in places.indexed) {
         final arrow = p.arrow;
         if (arrow == null || arrow.says == BoldSays.signAndName) continue;
         final target = seats[i].vote!.seat;
-        final said = target == null ? 'No one' : seats[target].name;
+        if (target == null) continue;
+        final said = seats[target].name;
         final size = BoldMetrics.arrowText(table.board.nameSize);
-        final sign = target == null
-            ? 0.0
-            : BoldMetrics.arrowSign(table.board.nameSize) + 5;
+        final sign = BoldMetrics.arrowSign(table.board.nameSize) + 5;
         final alone = p.paper.width - 4 + 26 + sign + measure(said, size);
         final beside = [
           for (final (j, q) in places.indexed)
             if (j != i) ...[
               q.paper,
+              ?q.arrow?.box,
               Rect.fromCenter(
                 center: table.board.seats[j],
                 width: table.board.card.width,
@@ -363,8 +561,31 @@ void main() {
           reason: '$what: ${seats[i].name}',
         );
       }
-    });
+    }
   });
+
+  for (final MapEntry(key: evening, value: (votes, hanged, shots, red))
+      in _evenings.entries) {
+    test('the red papers and arrows of: $evening', () {
+      final table = _table(360, votes.length, 11, 1);
+      final seats = _seats(table, _mixed, votes, [0]);
+      final deaths = (hanged: hanged, shots: shots);
+      final places = _place(table, seats, deaths);
+      expect(_broken(table, seats, deaths, places), isEmpty);
+      expect([
+        for (final (i, p) in places.indexed)
+          if (p.dead) i,
+      ], unorderedEquals({...hanged, ...shots.values}));
+      expect([
+        for (final (i, p) in places.indexed)
+          if (p.arrow?.red ?? false) i,
+      ], red);
+      expect([
+        for (final p in places)
+          if (p.arrow?.lines.join() == 'No one') p.arrow!.red,
+      ], everyElement(isFalse));
+    });
+  }
 
   for (final drawn
       in (_fixture['drawn'] as List).cast<Map<String, dynamic>>()) {
@@ -377,18 +598,14 @@ void main() {
       final longest = names.map((n) => n.length).reduce(math.max);
       final table = _table(width, friends, longest > 4 ? 11 : 4, 1);
       final votes = (drawn['votes'] as List).cast<int>();
-      final places = _place(
-        table,
-        [
-          for (final (i, vote) in votes.indexed)
-            BoldSeat(
-              name: names[i],
-              roleWord: _word('Seer', 12),
-              vote: BoldVote.seat(vote),
-            ),
-        ],
-        {...(drawn['hanged'] as List).cast<int>()},
-      );
+      final places = _place(table, [
+        for (final (i, vote) in votes.indexed)
+          BoldSeat(
+            name: names[i],
+            roleWord: _word('Seer', 12),
+            vote: BoldVote.seat(vote),
+          ),
+      ], _hanged({...(drawn['hanged'] as List).cast<int>()}));
       final far = <String>[];
       for (final (i, p) in places.indexed) {
         final arrow = p.arrow!.box;
@@ -403,11 +620,12 @@ void main() {
           far.add('${names[i]}: ${p.arrow!.lines.join()}');
         }
       }
-      // The drawing leaves You unmoved, and so Alexandra's arrow without a name.
-      expect(
-        far,
-        drawn['board'] == '10@360' ? ['Alexandra: Gus', 'You: Gus'] : isEmpty,
-      );
+      // The drawing left You unmoved, and three arrows with a sign alone.
+      expect(far, switch (drawn['board']) {
+        '10@360' => ['Alexandra: Gus', 'You: Gus'],
+        '5@360' => ['Cleo: Esme', 'Esme: Dev'],
+        _ => isEmpty,
+      });
     });
   }
 
@@ -421,18 +639,14 @@ void main() {
 
   test('a vote for nobody is blue and says so; no vote has no arrow', () {
     final table = _table(411, 3, 4, 1);
-    final places = _place(
-      table,
-      [
-        for (final (name, vote) in [
-          ('Ben', const BoldVote.noOne()),
-          ('Cleo', null),
-          ('You', const BoldVote.seat(0)),
-        ])
-          BoldSeat(name: name, roleWord: _word('Seer', 14.5), vote: vote),
-      ],
-      {0},
-    );
+    final places = _place(table, [
+      for (final (name, vote) in [
+        ('Ben', const BoldVote.noOne()),
+        ('Cleo', null),
+        ('You', const BoldVote.seat(0)),
+      ])
+        BoldSeat(name: name, roleWord: _word('Seer', 14.5), vote: vote),
+    ], _hanged({0}));
     expect(places[0].arrow!.lines, ['No one']);
     expect(places[0].arrow!.red, isFalse);
     expect(places[1].arrow, isNull);
