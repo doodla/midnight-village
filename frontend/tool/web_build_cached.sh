@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
-# A web build, built once: the tools that measure the built app (phone
-# timing, tap and hold) each ran `flutter build web` again, about a minute, for a
-# build that had not changed.
+# A web build, built once: the tap/hold check ran `flutter build web` again, about
+# a minute, for a build that had not changed.
 #
 #   out=$(tool/web_build_cached.sh --release -t lib/main.dart)
 #

@@ -2,8 +2,8 @@ import 'dress_style.dart';
 
 /// Every shared component of the design system and what it looks like in each
 /// dress: the table `dress_inventory_test.dart` holds the code to (every
-/// primitive file is here or in [notAComponent]; every entry has a sample on
-/// the parts page, `test_screens/paper_parts_test.dart`) and
+/// primitive file is here or in [notAComponent]; every entry has a sample in
+/// `partsCatalogue`) and
 /// `paper_strokes_test.dart` paints in paper dress, failing on
 /// any stroke, outline or border outside a `Drawn`.
 ///
