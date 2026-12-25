@@ -16,7 +16,6 @@ Its files are `index.html` and the pictures in its `img` folder.
 - **Built**: big pictures of what merged.
 - **In progress**: what is being built now, one line each.
 - **Done**: what is finished, one line each; old ones come off after a week or so.
-- **This week**: the week's numbers (below).
 
 Few words, big pictures. No issue numbers in titles.
 
@@ -29,17 +28,3 @@ Few words, big pictures. No issue numbers in titles.
 
 The owner's comments on the page wake the lead. The owner's "no"s after a build are added
 by the lead on the private board, never in the repo.
-
-## This week
-
-`just week-numbers` prints the week's numbers from GitHub (`--end YYYY-MM-DD` ends the week
-on another date, `--json` is for pasting). It reads only GitHub and takes about 2 minutes.
-Each number has its plain line in the output; in short:
-
-- hours from a pull request being opened to its merge, each and the median;
-- rounds of fixes: GitHub records no review, so this counts pushes of new code that came
-  after a push whose checks had all passed;
-- false alarms: a check that failed, then passed on the same commit with no new code;
-- check minutes: job time of every workflow run on a merged pull request's commits.
-
-The lead pastes them under "This week" once a week.
