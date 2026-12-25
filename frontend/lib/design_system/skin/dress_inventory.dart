@@ -551,6 +551,8 @@ const notAComponent = <String, String>{
       'part of screen_frame.dart: how the screen lays its body out',
   'primitives/art_picture.dart': 'draws a picture of the art set',
   'primitives/art_precache.dart': 'decodes art ahead; draws nothing',
+  'primitives/asked_again.dart':
+      'asks again for a picture that did not load; its caller draws it',
   'primitives/card_back_paper.dart':
       'part of the FaceDownCard row: the card back and a role face on layered paper',
   'primitives/cut_paper.dart': 'the plain decoration helpers',
