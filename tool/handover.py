@@ -30,10 +30,11 @@ from facts, not from a summary.
 3. Runs the fast steps (the ones that only read and lint: tool/piece_check.py's
    `is_fast`) now and stops at the first failure, naming the step, its first failing line
    and how to run it alone. They hold the builder at most tool/foreground.py's bound.
-   Open the pull request first, as a DRAFT: then the slow tests GitHub runs on exactly
-   this commit are waited for, not run here too (tool/handover_github.py: only its
-   success passes, its red fails the hand-over at once; no pull request, no answer, or a
-   change to the checks themselves: they run here). Take it out of draft when READY.
+   Open the pull request as a draft; once it is read and played, mark it READY: then the
+   slow tests GitHub runs on exactly this commit are waited for, not run here too
+   (tool/handover_github.py: only its success passes, its red fails the hand-over at
+   once; no pull request, a draft, no answer, or a change to the checks themselves: they
+   run here).
 4. Starts the other slow steps ONCE for this commit, in the background through the heavy queue
    (tool/handover_run.py), and returns at once saying what still runs and where. The file
    is rewritten as each step ends; its first line says READY only when every step passed

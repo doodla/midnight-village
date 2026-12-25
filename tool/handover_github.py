@@ -5,7 +5,8 @@ the steps only this machine can do run).
 - **A pass is one thing only**: the required check named in `CHECKS` completed with success,
   in this repository's own pull_request run, on exactly the tip's commit, read through
   tool/live_proof.py's `Proof` as a release reads it. Skipped, cancelled, neutral, missing,
-  another commit's: not a pass, and the step runs here.
+  another commit's, a draft's (it runs only the fast checks): not a pass, and the step runs
+  here.
 - **A red one fails the hand-over at once**, with its name and the address of its log.
 - **The wait ends**: no run or no answer for `SILENT` seconds, or no result after `LONG`:
   the step runs here, and the file says why.
@@ -78,7 +79,7 @@ def proof() -> Proof:
 
 
 def pull_request(branch: str, base: str, head: str, get=api) -> int:
-    """The one open pull request of this branch, draft or not, into `base`. GitHub tests a
+    """The one open pull request of this branch, marked ready, into `base`. GitHub tests a
     commit merged into its pull request's base and does not test again when the base
     changes: one that ever had another base, or a commit of two, proves nothing."""
     owner = REPO.split("/")[0]
@@ -88,12 +89,16 @@ def pull_request(branch: str, base: str, head: str, get=api) -> int:
     pulls = [p for p in every if p["state"] == "open"]
     if not pulls:
         raise Doubt(
-            "no open pull request for this branch (open it first, as a draft:"
+            "no open pull request for this branch (open it and mark it ready first:"
             " GitHub then runs the slow tests, not this machine)"
         )
     if len(pulls) > 1 or pulls[0]["base"]["ref"] != base:
         raise Doubt(f"this branch's pull request is not one, into {base}")
     number = pulls[0]["number"]
+    if pulls[0]["draft"]:
+        raise Doubt(
+            f"#{number} is a draft: GitHub runs its slow tests once it is ready"
+        )
     if any(p["head"]["sha"] == head and p["number"] != number for p in every):
         raise Doubt(f"another pull request than #{number} had this commit too")
     events = get(f"issues/{number}/events?per_page=100")
@@ -142,6 +147,7 @@ def read(proved: Proof, commit: str, branch: str, names: set[str]) -> dict:
         if not wanted:
             continue
         mine = proved.own(runs, path, commit, EVENT, branch)
+        mine = [r for r in mine if not proved.of_a_draft(r)]
         if not mine:
             said |= dict.fromkeys(wanted, ("waiting", False))
             continue
@@ -214,7 +220,7 @@ class Asking:
         else:
             no = next((more for what, more in answers if what == "no"), None)
             if not no and now - self.heard >= SILENT:
-                no = why or f"GitHub has no run on this commit after {SILENT} s"
+                no = why or f"GitHub has no full run on this commit after {SILENT} s"
             if not no and now - self.began >= LONG:
                 no = f"GitHub was not done after {LONG // 60} minutes"
             if not no:

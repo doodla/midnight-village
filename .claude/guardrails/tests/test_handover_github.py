@@ -17,12 +17,14 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(REPO / "tool"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import github_checks  # noqa: E402
 import handover_file  # noqa: E402
 import handover_github as github  # noqa: E402
 import handover_run  # noqa: E402
 import piece_check  # noqa: E402
 import promote_live  # noqa: E402
 from live_proof import Doubt, Proof  # noqa: E402
+from release_repo import UNFILLED  # noqa: E402
 from test_handover_run import PY, Tip  # noqa: E402
 
 HEAD = subprocess.run(
@@ -60,7 +62,7 @@ def run(number, path, **other):
 def pull(number, state="open", base="main", head=HEAD):
     return {
         "number": number,
-        "draft": True,
+        "draft": False,
         "state": state,
         "base": {"ref": base},
         "head": {"sha": head},
@@ -194,7 +196,7 @@ class OnlyAGreenPasses(Asked):
                 step = self.step()
                 self.assertFalse(self.ask(self.state))
                 self.assertTrue(self.later(github.SILENT))
-                self.runs_here(step, "no run on this commit")
+                self.runs_here(step, "no full run on this commit")
 
     def test_a_newer_run_still_going_is_waited_for_not_the_older_green(self):
         self.hub.runs.append(run(3, BACKEND, status="in_progress", conclusion=None))
@@ -202,6 +204,20 @@ class OnlyAGreenPasses(Asked):
         step = self.step()
         self.assertFalse(self.ask(self.state))
         self.assertIn("github", step)
+
+    def test_a_drafts_run_is_no_answer_and_the_full_one_after_it_is(self):
+        sum_ = job("Backend Checks", conclusion="failure")
+        sum_["steps"] = [{"name": github_checks.DRAFT_STEP, "conclusion": "failure"}]
+        left_out = job(f"Backend tests{UNFILLED}", conclusion="skipped")
+        self.hub.runs[0].update(conclusion="failure", run_attempt=1)
+        self.hub.jobs[1] = [left_out, job("Backend privacy cases"), sum_]
+        step = self.step()
+        self.assertFalse(self.ask(self.state))
+        self.assertIn("github", step)
+        self.hub.runs.append(run(3, BACKEND))
+        self.hub.jobs[3] = [job("Backend Checks")]
+        self.assertTrue(self.later())
+        self.assertEqual(step["status"], handover_file.PASSED)
 
     def test_a_second_pull_request_opened_while_waiting_takes_the_pass_away(self):
         self.hub.pulls = [pull(7), pull(8, base="spec/x")]
@@ -257,7 +273,7 @@ class TheWaitEnds(Asked):
         self.assertFalse(self.ask(self.state))
         self.assertFalse(self.later(github.SILENT - 1))
         self.assertTrue(self.later())
-        self.runs_here(step, "no run on this commit")
+        self.runs_here(step, "no full run on this commit")
 
     def test_no_answer_runs_here_and_one_lost_answer_does_not(self):
         self.hub.down = True
@@ -349,6 +365,7 @@ class WhichSteps(unittest.TestCase):
             [pull(7), pull(8)],
             [pull(7), pull(6, state="closed", base="spec/x")],
             [pull(7, state="closed")],
+            [pull(7) | {"draft": True}],
             {"message": "no"},
         ):
             with self.subTest(pulls):
