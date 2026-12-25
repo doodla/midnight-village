@@ -41,7 +41,8 @@ MAX_TIMER_SECONDS = 3600
 # Per-setting ceilings that are lower than MAX_TIMER_SECONDS. The disconnect
 # grace period is how long the game waits for a dropped phone; 0 turns it off.
 # host_handover_seconds is how long the host's phone may be away before the
-# host role passes on (0 turns it off).
+# host role passes on (0 turns it off). While the host moves the game on, 0 is
+# the default for both (``as_played``).
 TIMER_SETTING_MAX_SECONDS: dict[str, int] = {
     # How long window 2 stays open after its shown clock has run out, while somebody
     # present still has a choice (0 = it closes at zero).
@@ -100,18 +101,18 @@ def host_moves_on(settings: object) -> bool:
     return isinstance(settings, dict) and settings.get("host_moves_on") is True
 
 
-def as_played(settings: object, key: str, seconds: int) -> int:
+def as_played(settings: object, key: str, seconds: int, default: int) -> int:
     """The length ``key``, stored as ``seconds``, as a table with ``settings`` plays
     it. Only while the host moves the game on does it differ: no extra night time
-    (nothing ends, so nothing is lengthened), and a phone that is gone, the host's
-    too, is let go after a second at least (no clock would do it instead). Every use
-    of a length passes here; what the table stored is never rewritten."""
+    (nothing ends, so nothing is lengthened), and a grace period or a handover of 0
+    (never) is the key's ``default``, as no clock would let a lost phone go instead.
+    Every use of a length passes here; what the table stored is never rewritten."""
     if not host_moves_on(settings):
         return seconds
     if key == "night_extra_seconds":
         return 0
     if key in (GRACE_KEY, "host_handover_seconds"):
-        return max(1, seconds)
+        return seconds or default
     return seconds
 
 
@@ -330,9 +331,10 @@ def clamp_night_timing(settings: dict, *, allow_untimed: bool = True) -> dict:
 def running_lengths(settings: object) -> dict[str, int]:
     """The lengths a game dealt with ``settings`` (already clamped) runs with: the
     declared ones as they are played (``as_played``), the minimum window cut to the
-    window as the night cuts it."""
+    window as the night cuts it. A handover of 0 stays 0 here: its default is
+    ``core.host``'s (``deal.lengths``)."""
     now = {
-        key: as_played(settings, key, seconds)
+        key: as_played(settings, key, seconds, LENGTH_DEFAULTS.get(key, seconds))
         for key, seconds in declared_lengths(settings).items()
     }
     wave = now.get("night_wave_seconds", 0)

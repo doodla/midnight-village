@@ -9,7 +9,8 @@ the acting host if set, else the owner. Every host-only check goes through
 Shared by every game: what only a game knows (its socket group, who is connected
 to it, when its players were noticed gone) comes through ``apps.core.games``.
 
-Rules (setting ``host_handover_seconds``, default 60, 0 to 600, 0 = off):
+Rules (setting ``host_handover_seconds``, default 60, 0 to 600, 0 = off
+unless the game gives the default for it: ``GameHooks.handover_seconds``):
 
 * When the effective host has had no open socket (lobby OR the lobby's newest
   game) for that long, the next lobby member in join order who is connected

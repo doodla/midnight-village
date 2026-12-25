@@ -67,8 +67,9 @@ commit.
     it count. A stage ends when everyone present is done, as ever (window 2 not before its minimum), or when the
     host moves on (`advance-wave`, `end-discussion`, `reveal-votes`), which does all a deadline does.
   - Window 1 always waits for the host, also with the Doppelganger done, gone or in the center; nobody is told which.
-  - `lengths` and `/me/` show what is played: `night_extra_seconds` 0, `disconnect_grace_seconds` and
-    `host_handover_seconds` at least 1, so a lost phone never holds the table for good. What the table stored stays.
+  - `lengths` and `/me/` show what is played: `night_extra_seconds` 0. "Never" (0) for
+    `disconnect_grace_seconds` or `host_handover_seconds` means that key's default length (25 s, 60 s), so a lost
+    phone never holds the table for good; 1 or more is played as stored. What the table stored stays.
 - **Tokens** come from a permutation seeded by the table code, kept across play again.
 
 ## 3. The deal
@@ -232,7 +233,8 @@ before the server's clock starts (a slow upload or start).
 
 - Who taps at night: only a phone with a choice sends a `choose` or a `pick` (product owner, 20 November 2026: a friendly game).
   It shows who had something to choose, never what.
-- Window 2 still open after its deadline: somebody still has a choice, never who or what.
+- Window 2 still open after its deadline: somebody still has a choice, or with `host_moves_on` is at "Who's with
+  you?" or the host has not moved on; never who or what.
 - Only an armed Doppelganger's phone sends a second choose in window 1, and reads `/me/` after her look.
 - A choose's answer and a `me` carry the caller's own results, so their size varies with what they learned; the
   `Server-Timing` does not (`backend/tests/perf/test_header_hides_play.py`). Everyone gets a view at the same moments.

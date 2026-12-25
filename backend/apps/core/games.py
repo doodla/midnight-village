@@ -100,8 +100,8 @@ class GameHooks:
 
     def handover_seconds(self, lobby, seconds: int) -> int:
         """How long the host may be away before the role passes on (0: for good), from
-        the ``seconds`` the table set. A game whose stages wait for the host asks for
-        1 at least."""
+        the ``seconds`` the table set. A game whose stages wait for the host gives
+        the default for 0."""
         return seconds
 
     def member_game(self, lobby, user_id: int) -> dict[str, Any] | None:

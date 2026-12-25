@@ -57,7 +57,8 @@ The engine (`engine/`) is pure Python with no Django; `backend/apps/onuw/engine/
   the table's switch `host_moves_on`. `clock_zero` and `stage_ends_at` are then None, as for a stage
   with no clock, so nothing sets or rebuilds a timer; the stage jobs ask too (`services._end_stage`),
   for a timer another build set. Window 1 then waits for the host (`night_window.closes_when_done`).
-  Lengths are read as played (`validation.as_played`). Never test the setting itself anywhere else.
+  Lengths are read as played (`validation.as_played`: a grace or handover of 0 is then the default).
+  Never test the setting itself anywhere else.
 - **"Gone" starts at the last sign of a phone, and the first one is the deal.** The deal stamps
   every person as away (`readiness.deal_stamp`); opening the game's socket clears it. Someone who
   has not opened the game is gone like a dropped phone: after
@@ -70,7 +71,8 @@ The engine (`engine/`) is pure Python with no Django; `backend/apps/onuw/engine/
   ahead (written at most once a beat), and its grace period starts there; `PlayerRole.asked["read"]` holds that
   stamp, which tells it from a drop. A night choice is no such sign: only some cards have one, and the
   table is told who is gone. Nor, in window 1, is a read while that stamp still runs: only the Doppelganger's phone
-  reads after its choice. So a tool whose players open no socket sets the grace period to 0. The
+  reads after its choice. So a tool whose players open no socket sets the grace period to 0 (with
+  `host_moves_on` that means the default length, not never). The
   lobby's socket is asked at the deal only: every phone closes it when the game starts.
 - **A tapped card counts at the close, and nobody can tell before it.** `night_picks.count_at_close` is the
   one reader of a stored pick, and writes every row whoever tapped. A pick sets no `has_acted`, sends

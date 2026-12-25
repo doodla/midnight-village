@@ -8,6 +8,7 @@ from typing import Any
 from django.conf import settings as django_settings
 
 from apps.core.games import EndBoard, GameHooks
+from apps.core.host import DEFAULT_HOST_HANDOVER_SECONDS
 
 from . import deal, groups, presence, readiness
 from .basics import DEFAULT_DISCONNECT_GRACE_SECONDS
@@ -102,11 +103,21 @@ class OnuwHooks(GameHooks):
             else None
         )
         if isinstance(stored, int) and not isinstance(stored, bool) and stored >= 0:
-            return as_played(lobby.settings, "disconnect_grace_seconds", stored)
+            return as_played(
+                lobby.settings,
+                "disconnect_grace_seconds",
+                stored,
+                DEFAULT_DISCONNECT_GRACE_SECONDS,
+            )
         return DEFAULT_DISCONNECT_GRACE_SECONDS
 
     def handover_seconds(self, lobby, seconds: int) -> int:
-        return as_played(lobby.settings, "host_handover_seconds", seconds)
+        return as_played(
+            lobby.settings,
+            "host_handover_seconds",
+            seconds,
+            DEFAULT_HOST_HANDOVER_SECONDS,
+        )
 
     def member_game(self, lobby, user_id: int) -> dict[str, Any] | None:
         game = _newest_game(lobby)

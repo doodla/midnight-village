@@ -125,7 +125,7 @@ quote in this section that repeats a key's words. Words with no key (a pass line
 - **Drops and missed closes.** A lost socket puts out that phone's lantern; no other phone changes or
   names it; a stage waits the grace period only for a phone that still owes it something. Back in the same
   window: the same screen, picks kept. Back after a close: the current phase (08 sealed; the end board settled).
-  A phone fetches 2 s after its local deadline, then every 5 s until the stage changes.
+  A phone fetches 2 s after its local deadline, then every 5 s until the stage changes; with `host_moves_on` only once.
 
 **How the server reads a `choose`** (and, at the close, an unconfirmed `pick`). It takes the first valid action in tap order. `NightCopy.you` is never a valid target.
 
@@ -258,7 +258,7 @@ The faces: `frontend/lib/design_system/faces/face_content.dart`.
   low (a small phone, a big table) into the button's and the tags' room as far as reading needs: one height whatever
   the role. While the card is held, the button and every tag are out of sight and take no press, on every phone; let
   go, they are back at once, and nothing on the page has moved.
-- The host has no "Don't wait": the backstop covers it.
+- The host has no "Don't wait": the backstop covers it, but not with `host_moves_on`.
 - Clock: the look stage's time left, in every state (owner, 24 November 2026: some stages showed no timer though
   the server runs one: a stage the server times is a stage the phone counts down). A table with no
   look length has no look stage.

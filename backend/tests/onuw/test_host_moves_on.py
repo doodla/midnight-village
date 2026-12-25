@@ -20,7 +20,7 @@ import pytest
 from rest_framework.test import APIClient
 
 from apps.core import host, timers
-from apps.core.models import Lobby, ScheduledTimer
+from apps.core.models import Lobby, LobbyMember, ScheduledTimer
 from apps.onuw import recovery
 from apps.onuw.engine.validation import host_moves_on, running_lengths
 from apps.onuw.models import Game, Phase, PlayerRole, SocketPresence
@@ -132,6 +132,11 @@ def stage_timers(night: Night) -> list[tuple[str, float]]:
     return [(key, delay) for key, delay, _ in night.scheduled if key in ends]
 
 
+def runs_for(delays: list[float], seconds: int) -> bool:
+    """One timer was set, for ``seconds`` less the moment the test itself took."""
+    return len(delays) == 1 and seconds - 4 < delays[0] <= seconds
+
+
 def fires(night: Night, stage: str, **params: Any) -> None:
     """The timer job of ``stage`` runs, as any build may have set it."""
     _, job, given = JOBS[stage]
@@ -232,6 +237,21 @@ class TestTheSetting:
     def test_absent_or_spoiled_it_is_off(self, stored: Any) -> None:
         assert host_moves_on(stored) is False
 
+    @pytest.mark.parametrize("spoiled", ["yes", 1, None])
+    def test_a_table_that_stored_it_spoiled_is_dealt_with_it_off(
+        self, spoiled: Any
+    ) -> None:
+        client, lobby = _table({"deck": "custom", "roles": WHOLE, KEY: spoiled})
+        assert client.get(f"/api/lobbies/{lobby.code}/").data["deal"]["ok"] is True
+
+        url = f"/api/onuw/lobbies/{lobby.code}/start/"
+        dealt = client.post(url, {}, format="json")
+
+        assert dealt.status_code == 201, dealt.data
+        game = Game.objects.get(id=dealt.data["game_id"])
+        assert KEY not in game.settings
+        assert client.get(f"/api/onuw/games/{game.id}/me/").data[KEY] is False
+
     @pytest.mark.parametrize("settings", [{KEY: True}, {KEY: False}, {}])
     def test_every_phone_reads_it_in_every_stage(
         self, make_night, settings: dict[str, bool]
@@ -275,8 +295,8 @@ class TestTheLengthsItChanges:
         on = client.get(path).data
         assert {key: on["lengths"][key] for key in stored} == {
             EXTRA_KEY: 0,
-            "disconnect_grace_seconds": 1,
-            "host_handover_seconds": 1,
+            "disconnect_grace_seconds": 25,
+            "host_handover_seconds": 60,
         }
         assert {key: on["settings"][key] for key in stored} == stored
 
@@ -428,7 +448,7 @@ class TestEverybodyDone:
         night.scheduled.clear()
         everyone_done(night, "w2")
         assert stage_of(night) == "w2"
-        assert [round(delay) for _, delay in stage_timers(night)] == [8]
+        assert runs_for([delay for _, delay in stage_timers(night)], 8)
 
         fires(night, "w2", deferred=True)
 
@@ -623,13 +643,15 @@ class TestPhonesThatAreAway:
             night.choose("seer")
         assert stage_of(night) == AFTER[stage]
 
+    @pytest.mark.parametrize("away", [2, 30], ids=["a blip", "past the default"])
     @pytest.mark.parametrize("stage", ["look", "w2", "talk", "vote"])
-    def test_with_a_grace_period_stored_as_0_a_dead_phone_is_let_go(
-        self, make_night, stage: str
+    def test_a_grace_period_stored_as_0_is_the_default_one(
+        self, make_night, stage: str, away: int
     ) -> None:
+        """A phone away for a moment keeps its choice, a dead one is let go."""
         night = at(make_night, stage, True, disconnect_grace_seconds=0)
         zero(night, 1)
-        drop(night, "seer", seconds_ago=2)
+        drop(night, "seer", seconds_ago=away)
         for name in ROLES:
             if name == "seer" or stage_of(night) != stage:
                 continue
@@ -640,8 +662,24 @@ class TestPhonesThatAreAway:
                 vote(night, name, "robber" if name == "wolf" else "wolf")
             else:
                 ready(night, name)
-        assert stage_of(night) == AFTER[stage]
+        assert stage_of(night) == (stage if away == 2 else AFTER[stage])
         assert night.game.settings["disconnect_grace_seconds"] == 0
+
+    @on_and_off
+    @pytest.mark.parametrize(
+        ("stored", "away", "shown_on", "shown_off"),
+        [(0, 10, True, False), (0, 40, False, False), (5, 10, False, False)],
+    )
+    def test_the_table_shows_a_phone_as_here_for_the_grace_period_it_plays(
+        self, db, stored: int, away: int, shown_on: bool, shown_off: bool, on: bool
+    ) -> None:
+        client, lobby = _table({"disconnect_grace_seconds": stored, KEY: on})
+        gone = LobbyMember.objects.get(lobby=lobby, user__username="cc_b")
+        gone.disconnected_at = timezone.now() - timedelta(seconds=away)
+        gone.save()
+        players = client.get(f"/api/lobbies/{lobby.code}/").data["players"]
+        [shown] = [p["connected"] for p in players if p["user"]["id"] == gone.user_id]
+        assert shown is (shown_on if on else shown_off)
 
     def test_off_a_grace_period_of_0_waits_for_the_dead_phone(self, make_night) -> None:
         night = at(make_night, "w2", False, disconnect_grace_seconds=0)
@@ -712,8 +750,8 @@ class TestPhonesThatAreAway:
         SocketPresence.objects.filter(channel_name__startswith="here-").delete()
         zero(night)
 
-        game_socket_closes(night, "wolf", seconds_ago=2)
-        assert [round(delay) for delay, _ in handover_timers(night)] == [1]
+        game_socket_closes(night, "wolf", seconds_ago=70)
+        assert runs_for([delay for delay, _ in handover_timers(night)], 60)
         fire_handover(night)
 
         assert acting(night) == night.users["dop"].id
@@ -724,8 +762,8 @@ class TestPhonesThatAreAway:
         assert lobby.settings["host_handover_seconds"] == 0
 
     @on_and_off
-    @pytest.mark.parametrize(("stored", "used"), [(0, 1), (1, 1), (60, 60)])
-    def test_the_handover_period_is_a_second_at_least_only_while_on(
+    @pytest.mark.parametrize(("stored", "used"), [(0, 60), (1, 1), (90, 90)])
+    def test_a_handover_period_of_0_is_the_default_one_only_while_on(
         self, db, stored: int, used: int, on: bool
     ) -> None:
         _, lobby = _table({"host_handover_seconds": stored, KEY: on})
@@ -774,7 +812,7 @@ class TestWhosWithYou:
 
     def test_off_it_holds_only_to_the_visible_zero(self, make_night) -> None:
         night = self.asked(make_night, False)
-        assert [round(delay) for _, delay in stage_timers(night)] == [30]
+        assert runs_for([delay for _, delay in stage_timers(night)], 30)
         zero(night, 0)
         fires(night, "w2", deferred=True)
         assert stage_of(night) == "talk"

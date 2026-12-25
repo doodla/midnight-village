@@ -58,7 +58,8 @@ DEFAULT_NIGHT_EXTRA_SECONDS = LENGTH_DEFAULTS["night_extra_seconds"]
 
 
 # How long a player's phone may be disconnected before the game stops waiting
-# for them at night and in the vote (0 turns the feature off).
+# for them at night and in the vote (0 turns the feature off, or is this default
+# while the host moves the game on: ``as_played``).
 DEFAULT_DISCONNECT_GRACE_SECONDS = LENGTH_DEFAULTS["disconnect_grace_seconds"]
 
 
@@ -88,7 +89,7 @@ def get_timer_value(settings: Any, key: str, default: int) -> int:
     table plays it (``as_played``)."""
     stored = settings.get(key, default) if isinstance(settings, dict) else default
     valid = is_valid_timer_value(stored, max_seconds_for(key))
-    return as_played(settings, key, stored if valid else default)
+    return as_played(settings, key, stored if valid else default, default)
 
 
 def night_extra_seconds(game: Game) -> int:
