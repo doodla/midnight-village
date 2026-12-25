@@ -232,6 +232,60 @@ class AWaitThatGaveUp(unittest.TestCase):
             self.assertIn("04 Ready", marked[0])
 
 
+class Card(page_probe.Page):
+    """A card lifted by a screen reader's tap; `taps` is what each later tap does to it
+    ("down", or "up" when the page lifts it again), and `blur` whether losing focus
+    puts it down."""
+
+    def __init__(self, clock, taps, blur=True, up=True):
+        self.clock, self.taps, self.up, self.touched = clock, list(taps), up, 0
+        card = self
+
+        class Inner:
+            async def evaluate(self, js, arg=None):
+                if js == page_probe.LEAVE:
+                    card.up = card.up and not blur
+                    return None
+                assert js == page_probe.FIND, js
+                return None if card.up else {"x": 0}
+
+        self.page = Inner()
+
+    async def touch(self, x, y, hold=0.07):
+        self.touched += 1
+        self.up = self.taps.pop(0) == "up"
+
+
+class ACardPutDown(unittest.TestCase):
+    """The map pass took the picture of "Ready" with the card still up over it, and all
+    three games after it were lost at a step they had played right (24 December 2026)."""
+
+    def put(self, **card):
+        clock = Clock()
+        phone = Card(clock, **card)
+        box = {"x": 0, "y": 0, "w": 10, "h": 10}
+        with (
+            mock.patch.object(page_probe.time, "monotonic", clock.monotonic),
+            mock.patch.object(page_probe.asyncio, "sleep", clock.sleep),
+        ):
+            asyncio.run(phone.put_down("Your card, hidden", box))
+        return phone
+
+    def test_one_tap_puts_it_down(self):
+        self.assertEqual(self.put(taps=["down"]).touched, 1)
+
+    def test_a_card_that_never_went_up_is_not_touched(self):
+        self.assertEqual(self.put(taps=[], up=False).touched, 0)
+
+    def test_a_tap_that_did_not_put_it_down_is_followed_by_another_way(self):
+        phone = self.put(taps=["up", "up"])
+        self.assertFalse(phone.up)
+
+    def test_a_card_that_stays_up_stops_the_map(self):
+        with self.assertRaisesRegex(LookupError, "still up"):
+            self.put(taps=["up", "up"], blur=False)
+
+
 class Requests(unittest.TestCase):
     def test_every_request_under_way_is_known_until_it_ends(self):
         page, heard = mock.Mock(), {}

@@ -203,6 +203,11 @@ speed-verdict *args:
 tap-hold *args:
     tool/jobs.py front tap-hold -- tool/heavy.py -- tool/tap_hold/run.sh {{args}}
 
+# How the app feels in Chrome on a phone, moment by moment, the worst first: whole games at five and at ten players (WebAssembly, 411 wide, CPU 4x), each moment's longest gap between pictures, touch and pictures on time, median and range, and hill.json; holds every slot of the heavy queue for each table. Exit 0 every game counted, 3 fewer, 2 none. Usage: just hill [--tables five,ten,openings] [--games 5] [--out folder] | --again <folder> (prints it again)
+[positional-arguments]
+hill *args:
+    tool/jobs.py front hill -- tool/heavy.py --alone --name hill -- uv run --quiet --no-project tool/phone_frames/hill.py "$@"
+
 # The live server's round trips and socket events, with three throwaway guests at one throwaway table (read-mostly, no load)
 phone-frames-live *args:
     uv run --quiet tool/phone_frames/live_rtt.py {{args}}

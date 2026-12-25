@@ -31,6 +31,13 @@ pixels), the processor slowed 1, 2, 4 or 6 times, the network slowed (150 ms add
   `--map <build>/main.dart.js.map` (made with `--source-maps`) and `--wasm-symbols <build>/canvaskit/chromium/canvaskit.js.symbols`.
   The raw file's `mem` has a traced run's memory once a second: ms, script heap, drawing library (CanvasKit's or skwasm's), in bytes.
   A traced run is slower: take names and shares from it, times from an untraced run.
+- **The feel, worst moment first**: `just hill` plays whole games at five and at ten players, the same game every time, each
+  friend's socket open as a phone's is, and gives each of eight moments its longest gap between pictures, touch to first
+  change and share of pictures on time while something moves: median and range, in words and in a JSON file (hill.json).
+  Which steps are in which moment, and what moving means: `tool/phone_frames/hill_score.py`. A longest gap is told apart
+  into the page's own work, the drawing and waiting. A game whose page is not cross-origin isolated is no number.
+  One more game a table counts the layers, strokes, clips and pictures of the heaviest frame, and the bytes of
+  textures uploaded during a move (its times are not used; what shapes upload is not counted).
 - **Opening the app**: `just phone-frames --openings` (`tool/chrome_bench/openings.py`: first and repeat visits, cold and by a
   table's link, bytes, processor time, long tasks; `--trace <folder>`). An app already served, the live one too: `tool/chrome_bench/start.py`.
 - **A change against main**: `PHONE_FRAMES_FRONTEND=<checkout>/frontend just phone-frames ...` measures another checkout the same way.

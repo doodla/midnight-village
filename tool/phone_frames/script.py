@@ -37,6 +37,7 @@ import re
 from types import SimpleNamespace
 
 from app_words import keys_only, ready_shows, say, starts, whole
+from set_up import set_up
 from tables import (  # noqa: F401
     GUEST,
     HOST_BOT,
@@ -197,28 +198,8 @@ async def host_leg(run, t, table, games):
                 f"02 {n} joins (socket)", lambda n=n: t.join(n), [joined.get(n, "~")]
             )
     await run.rest(f"02 table, {WORDS[table.seats]} seated")
-    # The deck panel is one button; its "Edit" is at the top right.
-    await run.tap(
-        "Edit -> 03 set-up",
-        starts("TableCopy.editDeck") + "\\s",
-        [say("DeckCopy.chips[1]")],
-        at=(0.92, 0.15),
-        screen=True,
-    )
-    await run.rest("03 set-up")
-    take_out = say("SpokenCopy.takeOut", role="Minion")
-    await run.tap("03 add a Minion", "^Minion$", [take_out])
-    await run.tap(
-        "03 take it out",
-        starts("SpokenCopy.takeOut", role="Minion"),
-        ["!" + take_out],
-    )
-    await run.tap(
-        "Done -> 02",
-        starts("DeckCopy.done"),
-        [say("TableCopy.start"), say("TableCopy.needMore")],
-        screen=True,
-    )
+    if table.setup:
+        await set_up(run)
     # The table's own lengths and deck, set once the set-up page is closed.
     await t.settings({"deck": "custom", "roles": table.deck, **LENGTHS})
     for g, (mine, theirs, centre) in enumerate(table.games[:games], 1):

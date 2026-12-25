@@ -148,8 +148,11 @@ class Pages(unittest.TestCase):
         for there, touches in ((None, 1), ({"x": 0}, 0)):
             with self.subTest(there=there):
                 page = page_probe.Page.__new__(page_probe.Page)
-                page.page, page.touch = mock.AsyncMock(), mock.AsyncMock()
-                page.page.evaluate.return_value = there
+                page.page = mock.AsyncMock()
+                page.touch = touch = mock.AsyncMock()
+                page.page.evaluate.side_effect = lambda *_, there=there, touch=touch: (
+                    there or touch.await_count or None
+                )
                 box = {"x": 10, "y": 20, "w": 100, "h": 40}
                 asyncio.run(page.put_down("hidden", box))
                 self.assertEqual(page.touch.await_count, touches)

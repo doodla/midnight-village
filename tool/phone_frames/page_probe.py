@@ -155,6 +155,8 @@ FIND = r"""([re, nth]) => {
 }"""
 
 
+LEAVE = "() => document.activeElement?.blur()"
+
 NODES = r"""() => Array.from(document.querySelectorAll('flt-semantics, input')).map(e => {
   const r = e.getBoundingClientRect();
   const label = (e.getAttribute('aria-label') || '') || (e.childElementCount ? '' : (e.innerText || ''));
@@ -362,9 +364,29 @@ class Page:
 
     async def put_down(self, pattern, box, at=(0.5, 0.5)):
         """A screen reader's tap leaves the card up, what is under it faded: a second
-        one puts it down, as a hold's end does. Nothing when `pattern` is still there."""
-        if not await self.page.evaluate(FIND, [pattern, 0]):
-            await self.touch(box["x"] + box["w"] * at[0], box["y"] + box["h"] * at[1])
+        one puts it down, as a hold's end does, or losing the focus. Nothing when
+        `pattern` is still there. LookupError when it stays up: the answer's picture
+        would be of the card over it, and every measured game lost there."""
+        for way in ("", "tap", "tap", "blur"):
+            if way == "tap":
+                await self.touch(
+                    box["x"] + box["w"] * at[0], box["y"] + box["h"] * at[1]
+                )
+            elif way:
+                await self.page.evaluate(LEAVE)
+            if await self._stays(pattern):
+                return
+        raise LookupError(f"{pattern}: the card is still up after two taps and a blur")
+
+    async def _stays(self, pattern, most=1.5):
+        """Is `pattern` on the screen at two looks in a row, within `most` s?"""
+        end, there = time.monotonic() + most, False
+        while time.monotonic() < end:
+            was, there = there, bool(await self.page.evaluate(FIND, [pattern, 0]))
+            if was and there:
+                return True
+            await asyncio.sleep(0.25)
+        return False
 
     async def press(self, x, y):
         """A finger down that stays down (`lift` takes it away)."""

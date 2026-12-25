@@ -9,17 +9,27 @@ at night, read from the server's own registry, is the phone's in some game here.
 NAMES = ["Bea", "Cal", "Dan", "Eve", "Fay", "Gus", "Hal", "Ivy", "Jon"]
 HOST_BOT = "Ada"
 GUEST = "Zoe"
-WORDS = {4: "four", 5: "five", 6: "six", 7: "seven", 8: "eight"}
+WORDS = {
+    4: "four",
+    5: "five",
+    6: "six",
+    7: "seven",
+    8: "eight",
+    9: "nine",
+    10: "ten",
+}
 
 
 class Table:
     """A table: `games` are (the phone's role, the bots' roles in their order, the
     centre) with the phone as host; `guest` the same with the phone as a guest (the
     host bot first). `counted`: set for its number of seats, so 02 counts each join
-    in words the tool can see ("5 of 6")."""
+    in words the tool can see ("5 of 6"). `setup` false: the phone never opens 03."""
 
-    def __init__(self, about, seats, deck, games, guest=None, counted=False):
-        self.about, self.seats, self.deck = about, seats, deck
+    def __init__(
+        self, about, seats, deck, games, guest=None, counted=False, setup=True
+    ):
+        self.about, self.seats, self.deck, self.setup = about, seats, deck, setup
         self.games, self.guest, self.counted = games, guest, counted
         for mine, theirs, centre in games + ([guest] if guest else []):
             dealt = [mine, *theirs, *centre]
@@ -202,5 +212,62 @@ TABLES = {
             ),
         ],
         counted=True,
+    ),
+    # The two tables `just hill` measures (hill.py): one game each, the same every time.
+    "five": Table(
+        "5 seats: the phone and four bots, as `just hill` measures",
+        5,
+        {
+            "Werewolf": 2,
+            "Seer": 1,
+            "Robber": 1,
+            "Troublemaker": 1,
+            "Drunk": 1,
+            "Insomniac": 1,
+            "Villager": 1,
+        },
+        [
+            (
+                "Troublemaker",
+                ["Werewolf", "Seer", "Robber", "Villager"],
+                ["Werewolf", "Drunk", "Insomniac"],
+            ),
+        ],
+        counted=True,
+        setup=False,
+    ),
+    "ten": Table(
+        "10 seats, the most: the phone and nine bots, as `just hill` measures",
+        10,
+        {
+            "Werewolf": 2,
+            "Seer": 1,
+            "Robber": 1,
+            "Troublemaker": 1,
+            "Drunk": 1,
+            "Insomniac": 1,
+            "Minion": 1,
+            "Mason": 2,
+            "Villager": 3,
+        },
+        [
+            (
+                "Troublemaker",
+                [
+                    "Werewolf",
+                    "Seer",
+                    "Robber",
+                    "Werewolf",
+                    "Drunk",
+                    "Insomniac",
+                    "Minion",
+                    "Mason",
+                    "Mason",
+                ],
+                ["Villager", "Villager", "Villager"],
+            ),
+        ],
+        counted=True,
+        setup=False,
     ),
 }

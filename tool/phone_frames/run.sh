@@ -12,6 +12,7 @@
 # PHONE_FRAMES_FRONTEND=<a frontend folder> measures another checkout's app, and
 # PHONE_FRAMES_BACKEND=<a checkout> serves another checkout's server
 # (`just speed-verdict` uses both: one checkout per side).
+# PHONE_FRAMES_DRIVER=<a file here> plays it instead of phone_frames.py (hill_game.py).
 # PHONE_FRAMES_DEFINES="NAME=value ..." adds --dart-define's. Defines and flags are in the
 # build's stamp, and name its folder when they are not the default's
 # (frontend/build/phone_frames_<hash>/, beside the plain one); headers are not: they do
@@ -146,6 +147,6 @@ if [ -n "$openings" ]; then
     ${chrome:+--chrome "$chrome"} "$@"
   exit
 fi
-PHONE_FRAMES_FRONTEND=$front uv run --quiet --no-project "${with[@]}" --with httpx==0.29.0 python tool/phone_frames/phone_frames.py \
+PHONE_FRAMES_FRONTEND=$front uv run --quiet --no-project "${with[@]}" --with httpx==0.29.0 --with websockets==17.4 python "${PHONE_FRAMES_DRIVER:-tool/phone_frames/phone_frames.py}" \
   --build "$build" --thread "$thread" --api "http://127.0.0.1:$api_port" --app "http://127.0.0.1:$app_port" \
   ${chrome:+--chrome "$chrome"} "$@"
