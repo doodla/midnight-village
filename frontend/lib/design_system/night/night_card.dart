@@ -28,6 +28,7 @@ class NightCard {
     this.place,
     this.opened,
     this.fills = false,
+    this.waits = false,
   });
 
   final FaceContent face;
@@ -36,6 +37,10 @@ class NightCard {
 
   /// It fills its [place]: a sleeper's is as tall whoever looks.
   final bool fills;
+
+  /// News nobody pressed anything for (the Insomniac's look): whoever it is
+  /// for may not be looking, so it lies there until the first touch anywhere.
+  final bool waits;
 }
 
 /// The night board's open card, as it is taken over by the talk: where it is
@@ -59,7 +64,8 @@ class NightCardLink {
 /// it). Once
 /// the talk stands and it has been up for its reading time
 /// ([FaceContent.readingTime], from when it opened), it goes into the
-/// envelope by itself; the lift of a finger on it, or Back, does it at once.
+/// envelope by itself, unless it [NightCard.waits] for the first touch
+/// anywhere; the lift of a finger on it, or Back, does it at once.
 /// A finger resting on it keeps it, and so does a screen reader. A touch that
 /// comes down before the talk has stood for [firstMoment] was meant for the
 /// screen before and does nothing to it. Everything beside it takes its own
@@ -202,7 +208,7 @@ class _NightCardOverState extends State<NightCardOver>
       if (!mounted || _card == null) return;
       setState(() {});
       _first = Timer(NightCardOver.firstMoment, () => _answers = true);
-      if (MediaQuery.accessibleNavigationOf(context)) return;
+      if (_card!.waits || MediaQuery.accessibleNavigationOf(context)) return;
       final left =
           _card!.face.readingTime(MediaQuery.textScalerOf(context)) -
           widget.now().difference(_opened);
@@ -275,6 +281,16 @@ class _NightCardOverState extends State<NightCardOver>
     if (event.pointer != _finger) return;
     _finger = null;
     if (event is PointerUpEvent || _due) _tuck();
+  }
+
+  /// A finger lifted beside a card that waits: the touch does its own thing
+  /// first (Ready is Ready, the envelope calls the card in), then the card
+  /// goes.
+  void _beside(PointerUpEvent event) {
+    if (!_answers || _card?.waits != true) return;
+    scheduleMicrotask(() {
+      if (mounted) _tuck();
+    });
   }
 
   /// [whole]: its own box, whatever is done to it.
@@ -417,7 +433,7 @@ class _NightCardOverState extends State<NightCardOver>
           child: Stack(
             fit: StackFit.expand,
             children: [
-              widget.child,
+              Listener(onPointerUp: _beside, child: widget.child),
               // Beside the screen, not round it: a new layout of the card is
               // none of the screen's.
               Positioned(

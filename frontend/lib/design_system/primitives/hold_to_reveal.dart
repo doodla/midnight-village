@@ -319,7 +319,7 @@ class _HoldToRevealState extends State<HoldToReveal>
 
   /// [tap]: the lift says it was no hold after all (the timer took it first).
   void _release({bool tap = false}) {
-    if (_shown != _Shown.held || _letGo) return;
+    if (!mounted || _shown != _Shown.held || _letGo) return;
     if (_lasted > Duration.zero &&
         _lasted < HoldToReveal.slowTap &&
         (widget.onSlowTap?.call() ?? false)) {
@@ -544,8 +544,7 @@ class _HoldToRevealState extends State<HoldToReveal>
   /// The face, in the overlay, above the touch point, as tall as its words
   /// and portrait need and the room there allows (below it, clear of the
   /// thumb, when there is more room below). Placed at layout, from where the
-  /// held card is in that frame, and never past the screen's edges: the face
-  /// is always whole on screen.
+  /// held card is in that frame: always whole on screen.
   Widget _face(BuildContext context, OverlayChildLayoutInfo info) {
     if (!_visible) return const SizedBox.shrink();
     final screen = info.overlaySize;
@@ -568,13 +567,14 @@ class _HoldToRevealState extends State<HoldToReveal>
     final aboveEnds = math.min(touch.dy - HoldToReveal.gap, bottom);
     final belowStarts = math.max(touch.dy + HoldToReveal.thumb, top);
     // No finger is on a card that opened by itself: short of room above the
-    // held card it reaches down over it, as far as its lower edge.
+    // held card it reaches down over it, a hair short of its lower edge (the
+    // talk's button begins there at the largest text).
     final reaches = widget.clearOf == null || _shown == _Shown.held
         ? aboveEnds
         : math.min(
             MatrixUtils.transformPoint(
               info.childPaintTransform,
-              Offset(0, info.childSize.height),
+              Offset(0, info.childSize.height - Space.xs),
             ).dy,
             math.max(aboveEnds, top + width * HeldFace.openShape),
           );

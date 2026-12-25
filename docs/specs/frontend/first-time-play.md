@@ -288,8 +288,9 @@ The faces: `frontend/lib/design_system/faces/face_content.dart`.
 - **What the night action told (24 December 2026: 31 of 31 such cards stood at 0 s and held up the table):** the card
   the night has open, by itself or by a tap, stays over 08 as the day comes, and goes into My night by itself once 08 stands and it was up for
   its reading time (`ReadingTime`); a touch on it does it at once, a resting finger or a screen reader
-  keeps it. News the night's end brings (the Insomniac's look, the last one to choose) opens as the day begins
-  to come, the sunrise behind it, and goes the same way. While the card goes, its place takes late taps. Ready answers
+  keeps it. It leaves the clock and Ready free. News the night's end brings opens as the day begins to come, the sunrise
+  behind it. The last one to choose pressed for it, so it goes the same way; what nobody pressed for (the Insomniac's
+  look) stays until the first touch anywhere, which still does its own thing. While the card goes, its place takes late taps. Ready answers
   all the while. A phone that slept or was offline as 08 opened plays no card.
 - **My night** is one picture, the same shape on every phone. It shows on the board only while held or tapped open, in one place
   (owner, 23 November 2026: it floated, showing in a different spot

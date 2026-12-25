@@ -312,9 +312,9 @@ mixin _NightBoardPieces on ConsumerState<NightBoard> {
     final hold = TeachingHold(
       target: NightCopy.you,
       face: widget.face,
-      clearOf: widget.became || widget.face.pages.first.told != null
-          ? _clock
-          : null,
+      // Under the clock and in one place, whoever looks: the talk draws it
+      // there too, under its own.
+      clearOf: _clock,
       open: _opened || _peeked,
       asked: _peeked,
       onSlowTap: _slowTap,

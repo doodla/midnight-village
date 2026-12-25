@@ -6,6 +6,7 @@ import 'package:midnight_village/design_system/layout/space.dart';
 import 'package:midnight_village/design_system/models/role.dart';
 import 'package:midnight_village/design_system/night/night_board.dart';
 import 'package:midnight_village/design_system/night/night_card.dart';
+import 'package:midnight_village/design_system/primitives/clock_banner.dart';
 import 'package:midnight_village/design_system/primitives/role_sheet_body.dart';
 import 'package:midnight_village/design_system/primitives/deck_pile.dart';
 import 'package:midnight_village/design_system/primitives/sky_stage.dart';
@@ -536,11 +537,6 @@ void main() {
       await s.settle(tester);
       expect(find.byType(NightBoard), findsNothing);
       expect(_letter, findsOneWidget);
-      s.answerPost('/ready/', 'game/ready_talk');
-      await pressLikeAFinger(tester, find.byType(PrimaryButton).last);
-      await tester.pump();
-      expect(s.posts('/ready/'), 1);
-      expect(_letter, findsOneWidget);
       await tester.pump(NightCardOver.firstMoment);
       await pressLikeAFinger(tester, _letter);
       await s.settle(tester);
@@ -780,6 +776,66 @@ void main() {
       await end(tester, s, () => expect(_letter, findsOneWidget));
     });
   }
+
+  group('news nobody pressed for', () {
+    Future<ShellSetup> news(WidgetTester tester, {bool still = false}) async {
+      final s = await ShellSetup.pump(
+        tester,
+        recordedMe('me_choose_prompt_insomniac'),
+        learned: Cue.values.toSet(),
+        disableAnimations: still,
+      );
+      await s.settle(tester);
+      s
+        ..answerPost('/night-results/seen/', 'game/night_results_seen')
+        ..answerPost('/ready/', 'game/ready_talk');
+      _dawn(s, recordedMe('me_discussion_choose_insomniac'));
+      await _wait(tester, s);
+      return s;
+    }
+
+    for (final still in [false, true]) {
+      final how = still ? ', with reduce motion' : '';
+      testWidgets('waits for a minute untouched, then goes at the first touch '
+          'anywhere$how', (tester) async {
+        final s = await news(tester, still: still);
+        for (var i = 0; i < 60; i++) {
+          await tester.pump(const Duration(seconds: 1));
+        }
+        expect(_letter, findsOneWidget);
+        await pressLikeAFinger(tester, find.byType(ClockBanner));
+        await _wait(tester, s);
+        await end(tester, s, () {
+          expect(_letter, findsNothing);
+          expect(s.posts('/ready/'), 0);
+        });
+      });
+
+      testWidgets('a touch on Ready is Ready, and the card goes$how', (
+        tester,
+      ) async {
+        final s = await news(tester, still: still);
+        await pressLikeAFinger(tester, find.byType(PrimaryButton).last);
+        await _wait(tester, s);
+        await end(tester, s, () {
+          expect(s.posts('/ready/'), 1);
+          expect(_letter, findsNothing);
+        });
+      });
+
+      testWidgets('a tap on the envelope puts it in and opens nothing$how', (
+        tester,
+      ) async {
+        final s = await news(tester, still: still);
+        await pressLikeAFinger(tester, find.byType(SealedNote));
+        await _wait(tester, s);
+        await end(tester, s, () {
+          expect(_letter, findsNothing);
+          expect(find.byType(MyNightPanel), findsNothing);
+        });
+      });
+    }
+  });
 
   testWidgets('a tap on the envelope puts the card in, and opens nothing '
       'under it; the vote takes a card away', (tester) async {

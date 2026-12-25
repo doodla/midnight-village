@@ -50,6 +50,15 @@ Future<void> pumpTalkCardDoppelgangerSeer(WidgetTester tester) =>
       pick: null,
     ));
 
+/// A Minion who tapped "Who's with you?" as the night ended: the card goes on
+/// from where it lay, the lowest one.
+Future<void> pumpTalkCardMinion(WidgetTester tester) => _cardAtDawn(tester, (
+  night: 'me_choose_prompt_minion',
+  talk: 'me_discussion_choose_minion',
+  answer: 'game/choose_submitted_villager',
+  pick: null,
+), looks: true);
+
 typedef _Turn = ({String night, String talk, String answer, String? pick});
 
 final _Turn _robber = (
@@ -64,6 +73,7 @@ Future<void> _cardAtDawn(
   _Turn turn, {
   bool disableAnimations = false,
   bool answered = false,
+  bool looks = false,
 }) async {
   final setup = await ShellSetup.pump(
     tester,
@@ -80,6 +90,10 @@ Future<void> _cardAtDawn(
     method: 'POST',
     path: '/onuw/games/${setup.gameId}/action/',
   );
+  if (looks) {
+    await pressLikeAFinger(tester, find.byType(PrimaryButton).last);
+    await tester.pump();
+  }
   if (turn.pick case final pick?) {
     await pressLikeAFinger(tester, find.text(pick).last);
     await tester.pump();

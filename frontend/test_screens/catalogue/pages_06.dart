@@ -179,6 +179,7 @@ final _pages06 = <ScreenEntry>[
     '-moment-left': pumpMomentLeft,
     '-moment-left-one-of-two': pumpMomentLeftOneOfTwo,
     '-moment-left-picked': pumpMomentLeftPicked,
+    '-moment-left-sleeper': pumpMomentLeftSleeper,
     '-moment-left-10-long': pumpMomentLeftTenLong,
     '-moment-left-10-long-x2': const _AtText(2, pumpMomentLeftTenLong),
   }),

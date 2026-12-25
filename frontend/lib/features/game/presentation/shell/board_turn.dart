@@ -101,6 +101,7 @@ class BoardTurn {
     final news = report.opensAfter((_keptBoard ?? board).report, turn);
     final open = keeps.shows;
     if (!news && !open) return;
+    final asked = keeps == BoardKeep.coming || keeps == BoardKeep.looksComing;
     // The next game's board has its own.
     final taken = link;
     link = NightCardLink();
@@ -111,6 +112,7 @@ class BoardTurn {
         place: news ? null : taken.place,
         opened: news ? null : _openedAt,
         fills: keeps != BoardKeep.open,
+        waits: news && !asked,
       ),
     );
     SchedulerBinding.instance.addPostFrameCallback(

@@ -58,6 +58,7 @@ final _pages08 = <ScreenEntry>[
     '-card-still': pumpTalkCardRobberStill,
     '-card-drunk': pumpTalkCardDrunk,
     '-card-insomniac': pumpTalkCardInsomniac,
+    '-card-minion': pumpTalkCardMinion,
     '-card-doppelganger-seer': pumpTalkCardDoppelgangerSeer,
     '-card-doppelganger-seer-x1.6': const _AtText(
       1.6,
