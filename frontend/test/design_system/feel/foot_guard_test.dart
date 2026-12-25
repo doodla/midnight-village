@@ -5,6 +5,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:midnight_village/design_system/feel/double_press.dart';
+import 'package:midnight_village/design_system/feel/foot_guard.dart';
 import 'package:midnight_village/design_system/feel/phase_change.dart';
 import 'package:midnight_village/design_system/feel/press.dart';
 import 'package:midnight_village/design_system/layout/space.dart';
@@ -363,6 +364,71 @@ void main() {
       expect(table.presses, ['next']);
     });
   }
+
+  group('a browser that draws behind the app', () {
+    /// The browser tells that frame [number] and the one after it are there,
+    /// the second only now, [apart] after the first.
+    void tells(WidgetTester tester, int number, {int apart = 0}) =>
+        tester.binding.platformDispatcher.onReportTimings!([
+          for (final (i, there) in [1000000 - apart * 1000, 1000000].indexed)
+            ui.FrameTiming(
+              vsyncStart: 0,
+              buildStart: 0,
+              buildFinish: 0,
+              rasterStart: 0,
+              rasterFinish: there,
+              rasterFinishWallTime: there,
+              frameNumber: number + i,
+            ),
+        ]);
+
+    setUp(() {
+      FootGuard.drawsBehind = true;
+      addTearDown(() => FootGuard.drawsBehind = false);
+    });
+
+    for (final still in [false, true]) {
+      final how = still ? ', reduce motion' : '';
+
+      testWidgets('the half second starts at the first picture it did draw, '
+          'the one before left out$how', (tester) async {
+        final table = await _played(tester, still: still);
+        final shows = tester.binding.platformDispatcher.frameData.frameNumber;
+        final button = tester.getCenter(table.button);
+        for (var waited = 0; waited < 1300; waited += 100) {
+          await tester.pump(_ms * 100);
+        }
+        await _finger(tester, button, landed: await _now(tester));
+        expect(table.presses, isEmpty, reason: 'nothing on the glass yet');
+        tells(tester, shows - 2);
+        await _finger(tester, button, landed: await _now(tester));
+        expect(table.presses, isEmpty, reason: 'the last screen only');
+
+        tells(tester, shows + 3, apart: 100);
+        await tester.pump(_ms * 380);
+        await _finger(tester, button, landed: await _now(tester));
+        expect(table.presses, isEmpty);
+        await tester.pump(_ms * 20);
+        await _finger(tester, button, landed: await _now(tester));
+        expect(table.presses, ['next']);
+      });
+    }
+
+    testWidgets('one that never tells does not hold the button for good', (
+      tester,
+    ) async {
+      final table = await _played(tester);
+      for (var waited = 0; waited < 5200; waited += 100) {
+        await tester.pump(_ms * 100);
+      }
+      await _finger(
+        tester,
+        tester.getCenter(table.button),
+        landed: await _now(tester),
+      );
+      expect(table.presses, ['next']);
+    });
+  });
 
   testWidgets('fingers stamped by a clock that runs behind are not late', (
     tester,
