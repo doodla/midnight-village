@@ -169,8 +169,6 @@ class _Stand {
 
   final _Piece piece;
 
-  /// Its place in [_Row.boxes].
-  int id = -1;
   final int name, arrow, bow;
   final double left, width;
   final bool bare, stacked;

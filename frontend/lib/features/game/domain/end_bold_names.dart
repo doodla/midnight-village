@@ -51,9 +51,12 @@ class BoldNames {
   final MeasureText _measure;
   final _known = <String, _Said>{};
 
+  final _work = _Work();
+
   /// How many times a row was laid, and one way to lay a row was held against a
   /// way to lay the row above it: nearly all the work there is.
-  int laid = 0, looked = 0;
+  int get laid => _work.laid;
+  int get looked => _work.looked;
 
   _Said _of(String text) => _known[text] ??= _Said(text, _measure);
 
@@ -68,39 +71,49 @@ class BoldNames {
   }
 }
 
-/// Places a made-up table, so that the phone has the code ready when the votes
-/// come: the first time costs it several times as much.
-void rehearseBoldVotes() {
-  const word = Size(106, 16.4);
-  const names = ['Christopherson', 'Maximiliana', 'Featherstone', 'You'];
+/// How many made-up tables [rehearseBoldVotes] has.
+const boldRehearsals = 16;
+
+/// Places the made-up table [step] of [boldRehearsals], so that the phone has
+/// the code ready when the votes come: cold, it is several times slower. One to
+/// a frame: the tables grow as the code gets faster.
+void rehearseBoldVotes(int step) {
+  const names = [
+    'Christopherson', 'Maximiliana', 'Featherstone', 'Bartholomeusen', //
+    'Anna Magdalena', 'Montgomery', 'Wilhelmina-Joy', 'Alexandrina',
+    'Jean-Sebastian', 'You',
+  ];
+  final friends = math.min(names.length, 4 + step ~/ 2), left = friends ~/ 2;
   placeBoldVotes(
-    const BoldBoard(
+    BoldBoard(
       width: 320,
-      card: Size(63, 82.9),
-      nameSize: 16.9,
+      card: const Size(47.5, 47.5),
+      nameSize: step.isEven ? 16.9 : 14,
       seats: [
-        Offset(45.5, 167.4),
-        Offset(45.5, 349.9),
-        Offset(276.5, 167.4),
-        Offset(160, 421.6),
+        for (var i = 0; i < friends - 1; i++)
+          Offset(
+            i < left ? 37.75 : 284.25,
+            441.75 - 73 * (left - 1 - i % left),
+          ),
+        const Offset(160, 441.75),
       ],
-      middleWords: [
-        Rect.fromLTRB(30.7, 343.5, 184.7, 359.9),
-        Rect.fromLTRB(101, 311.3, 219, 327.7),
-        Rect.fromLTRB(159.3, 343.5, 265.3, 359.9),
+      middleWords: const [
+        Rect.fromLTRB(70.9, 361.6, 153.6, 378),
+        Rect.fromLTRB(127.6, 351.4, 192.4, 367.8),
+        Rect.fromLTRB(177.1, 361.6, 238.4, 378),
       ],
       noOne: '',
     ),
     [
-      for (final (i, name) in names.indexed)
+      for (var i = 0; i < friends; i++)
         BoldSeat(
-          name: name,
-          roleWord: word,
-          hangings: 2,
-          vote: BoldVote.seat((i + 1) % names.length),
+          name: names[names.length - friends + i],
+          roleWord: const Size(62, 16.4),
+          hangings: (i + step) % 3,
+          vote: BoldVote.seat((i + 1 + step) % friends),
         ),
     ],
     hanged: const {1},
-    names: BoldNames((text, size) => text.length * size / 2),
+    names: BoldNames((text, size) => text.length * size * .55),
   );
 }

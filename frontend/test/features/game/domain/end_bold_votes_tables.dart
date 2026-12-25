@@ -46,18 +46,18 @@ Table _table(int width, int friends, int longest, double scale) {
   // the name set smaller where half the width would not hold it.
   final drawnFor = longest == 14 ? 11 : longest;
   final widest = longest == 14 ? (width / 2 - 29) / (14 * .555) : 99.0;
-  final json = (_fixture['boards'] as List)
+  final json = (_fixture['boards'] as List<dynamic>)
       .cast<Map<String, dynamic>>()
       .singleWhere(
         (b) =>
             b['width'] == width &&
             b['friends'] == friends &&
-            (b['for'] as List).contains(
+            (b['for'] as List<dynamic>).contains(
               '$drawnFor@${scale == 1.3 ? scale : scale.round()}',
             ),
       );
-  final [cw, ch] = (json['card'] as List).cast<num>();
-  final flat = (json['places'] as List).cast<num>();
+  final [cw, ch] = (json['card'] as List<dynamic>).cast<num>();
+  final flat = (json['places'] as List<dynamic>).cast<num>();
   final at = [
     for (var i = 0; i < flat.length; i += 2)
       Offset(flat[i].toDouble(), flat[i + 1].toDouble()),

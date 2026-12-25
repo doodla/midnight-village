@@ -7,6 +7,7 @@ import 'package:flutter/widgets.dart' show StringCharacters;
 part 'end_bold_heights.dart';
 part 'end_bold_names.dart';
 part 'end_bold_row.dart';
+part 'end_bold_search.dart';
 part 'end_bold_sizes.dart';
 part 'end_bold_ways.dart';
 
@@ -106,8 +107,8 @@ class BoldBoard {
     width: width,
     card: card,
     nameSize: size,
-    seats: seats,
-    middleWords: middleWords,
+    seats: [...seats],
+    middleWords: [...middleWords],
     noOne: noOne,
   );
 }
@@ -218,7 +219,10 @@ List<BoldPlace> placeBoldVotes(
   required BoldNames names,
   Map<int, int> shots = const {},
 }) {
-  final stands = _keepWordsWhole(board, seats, names);
+  // The phone readies its code for one kind of list: a constant one, in the
+  // rehearsal or here, would have it do the work again.
+  final its = board._withNames(board.nameSize);
+  final stands = _keepWordsWhole(its, [...seats], names);
   bool red(int seat, BoldVote? vote) {
     final target = vote?.seat;
     if (target == null) return false;

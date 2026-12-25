@@ -58,8 +58,12 @@ class _Level {
 
 /// A spot for each name of a row.
 class _Spots {
-  _Spots(this.moved, List<_Spot> each)
-    : levels = [
+  _Spots(this.moved, this.id, List<_Spot> each)
+    : rare =
+          each.length > 2 &&
+          (each.any((s) => s.height < 0 || s.stacked && !s.lifted) ||
+              each.any((s) => s.height == 2) && each.any((s) => s.stacked)),
+      levels = [
         for (final height in const [0, 1, 2, -1])
           if (each.any((s) => s.height == height)) _Level(each, height),
       ] {
@@ -68,7 +72,12 @@ class _Spots {
     }
   }
 
-  final int moved;
+  /// [id]: its place among all for as many names.
+  final int moved, id;
+
+  /// Of the board tests' tables none is laid so: only tried where nothing else
+  /// keeps the names and arrows off each other.
+  final bool rare;
 
   /// The row's own height first.
   final List<_Level> levels;
@@ -78,6 +87,15 @@ class _Spots {
 
   /// Every way to lay a row of [count] names, the least moved first.
   static List<_Spots> of(int count) => _known[count] ??= _all(count);
+
+  static final _usual = <int, List<_Spots>>{}, _rare = <int, List<_Spots>>{};
+
+  /// Those [of] a row of [count] names that are [rare], or the others.
+  static List<_Spots> some(int count, {required bool rare}) =>
+      (rare ? _rare : _usual)[count] ??= [
+        for (final spots in of(count))
+          if (spots.rare == rare) spots,
+      ];
 
   static List<_Spots> _all(int count) {
     const middleFirst = [
@@ -97,16 +115,20 @@ class _Spots {
     ];
     for (final way in ways) {
       var moved = 0;
-      var stays = false;
+      var stays = false, raised = false, twice = false;
       for (final spot in way) {
         moved += spot.moved;
         stays = stays || spot.height == 0;
+        raised = raised || spot.height == 1;
+        twice = twice || spot.height == 2;
       }
-      if (stays) byMoved[moved].add(way);
+      // With no name one height up, two up is the same place.
+      if (stays && (raised || !twice)) byMoved[moved].add(way);
     }
+    var id = 0;
     return [
       for (final (moved, ways) in byMoved.indexed)
-        for (final way in ways) _Spots(1 + moved * 4, way),
+        for (final way in ways) _Spots(1 + moved * 4, id++, way),
     ];
   }
 }
@@ -133,6 +155,9 @@ class _Row {
           names.first.oneLine {
     for (final (i, p) in names.indexed) {
       if (p.canBreak) canBreak |= 1 << i;
+      if (p.canBreak && p.said.letters > BoldMetrics.longName) {
+        longOnes |= 1 << i;
+      }
       if (p.seat.hangings > 0) hasBows |= 1 << i;
       if (p.arrows.isEmpty) noArrow |= 1 << i;
       canTouch =
@@ -158,24 +183,7 @@ class _Row {
   final double floor;
 
   /// A bit for each name, by its place in the row.
-  int canBreak = 0, hasBows = 0, noArrow = 0;
-
-  /// Every place its names were given, by [_Stand.id]; and those of each name.
-  final boxes = <_Stand>[];
-  late final _boxesOf = [for (final _ in names) <_Stand>[]];
-
-  void number(List<_Stand> stands) {
-    for (var i = 0; i < stands.length; i++) {
-      final s = stands[i], known = _boxesOf[i];
-      for (var k = 0; k < known.length && s.id < 0; k++) {
-        if (known[k].sameBoxes(s)) s.id = known[k].id;
-      }
-      if (s.id >= 0) continue;
-      s.id = boxes.length;
-      boxes.add(s);
-      known.add(s);
-    }
-  }
+  int canBreak = 0, longOnes = 0, hasBows = 0, noArrow = 0;
 
   /// Whether a role word can come up to a middle card's; else the higher it
   /// goes, the more it costs.
@@ -216,8 +224,8 @@ class _Row {
 /// are on.
 class _Packs {
   _Packs(this.row, this.bare)
-    : _raised = List.filled(2 * _power(5, row.names.length), null),
-      _own = List.filled(2 * _power(7, row.names.length), null);
+    : _raised = List.filled(_power(5, row.names.length), null),
+      _own = List.filled(_power(7, row.names.length), null);
 
   final _Row row;
   final int bare;
@@ -233,6 +241,23 @@ class _Packs {
     return power;
   }
 
+  /// The names on two lines when [spots] are laid with [broken]: the long ones
+  /// only on a height that has no room for them whole.
+  int broken(_Spots spots, int broken) {
+    if (broken != _longOnes) return broken;
+    var set = 0;
+    for (final level in spots.levels) {
+      if (level.set & row.longOnes == 0) continue;
+      final whole = _pack5(level, 0);
+      var gave = whole.isEmpty;
+      for (var i = 0; i < whole.length && !gave; i++) {
+        gave = whole[i].arrow > 0 || whole[i].bow > 0;
+      }
+      if (gave) set |= level.set & row.longOnes;
+    }
+    return set;
+  }
+
   /// The names at [level] packed as a row of its own, by their place in it; a
   /// stack stands lifted.
   List<_Stand> _pack5(_Level level, int broken) {
@@ -241,9 +266,8 @@ class _Packs {
       key *= 5;
       if (level.set >> i & 1 == 0) continue;
       key += 1 + (level.stacked >> i & 1) * 2;
-      if (broken > 0) key += broken >> i & 1;
+      key += broken >> i & 1;
     }
-    key = key * 2 + (broken == _longOnes ? 1 : 0);
     return _raised[key] ??= _packed(level, broken);
   }
 
@@ -254,11 +278,11 @@ class _Packs {
       final p = row.names[i]
         ..reset()
         ..stacked = level.stacked >> i & 1 == 1;
-      if (broken > 0) p.name = broken >> i & 1;
+      p.name = broken >> i & 1;
       names.add(p);
     }
     final hi = row.board.width - BoldMetrics.edge;
-    if (!_pack(names, BoldMetrics.edge, hi, breakLong: broken == _longOnes)) {
+    if (!_pack(names, BoldMetrics.edge, hi, breakLong: false)) {
       return _noRoom;
     }
     final stands = [for (final p in names) _Stand(p)];
@@ -276,16 +300,15 @@ class _Packs {
       key *= 7;
       if (level.set >> i & 1 == 0) continue;
       key += 1 + (level.stacked >> i & 1) + (level.lifted >> i & 1);
-      if (broken > 0) key += (broken >> i & 1) * 3;
+      key += (broken >> i & 1) * 3;
     }
-    key = key * 2 + (broken == _longOnes ? 1 : 0);
     return _own[key] ??= _staying(level, broken);
   }
 
   List<_Stand> _staying(_Level level, int broken) {
     final packed = _pack5(level, broken);
     if (packed.isEmpty) return _noRoom;
-    final stands = List.filled(row.names.length, packed.first);
+    final stands = List.filled(row.names.length, packed.first, growable: true);
     for (final (k, i) in level.places.indexed) {
       final s = stands[i] = packed[k].copy();
       if (s.stacked && level.lifted >> i & 1 == 0) s.moveTo(0);
@@ -399,13 +422,12 @@ class _Way {
   /// From each card's lower edge up to its role word.
   final _ups = <double>[];
 
-  /// The cheapest way down to this one, and what it costs; [tied]: another
-  /// costs the same.
+  /// The cheapest way down to this one, and what it costs.
   _Way? above;
   double total = 0;
-  bool tied = false;
 
-  bool get isTied => tied || (above?.isTied ?? false);
+  /// How many of its row were found before it.
+  int order = 0;
 
   /// The next with the same key in [_Found].
   _Way? like;
@@ -491,40 +513,26 @@ class _Way {
     return false;
   }
 
+  /// How many of its boxes lie on one of [other].
+  int meets(_Way other) {
+    if (other.lowest <= top) return 0;
+    var met = 0;
+    for (var i = 0; i < stands.length; i++) {
+      final s = stands[i];
+      if (s.paperTop >= other.lowest && s.arrowTop >= other.lowest) continue;
+      var on = 0;
+      for (var j = 0; j < other.stands.length; j++) {
+        on |= s.boxesOn(other.stands[j]);
+      }
+      met += (on & 1) + (on >> 1);
+    }
+    return met;
+  }
+
   bool sameAs(_Way other) {
     for (var i = 0; i < stands.length; i++) {
       if (!stands[i].sameBoxes(other.stands[i])) return false;
     }
     return true;
-  }
-}
-
-/// How the places of one row lie on the ways of the row [above] it, each looked
-/// at only once: most ways share their places.
-class _Meets {
-  _Meets(int boxes, this.above) : _known = List.filled(boxes, null);
-
-  final List<_Way> above;
-  final List<Uint8List?> _known;
-
-  /// How many boxes of [stand] lie on one of each way [above].
-  Uint8List of(_Stand stand) => _known[stand.id] ??= _look(stand);
-
-  Uint8List _look(_Stand stand) {
-    final boxes = above.first.row.boxes;
-    final on = Uint8List(boxes.length);
-    for (var i = 0; i < on.length; i++) {
-      on[i] = stand.boxesOn(boxes[i]);
-    }
-    final meets = Uint8List(above.length);
-    for (var i = 0; i < meets.length; i++) {
-      final stands = above[i].stands;
-      var any = 0;
-      for (var k = 0; k < stands.length; k++) {
-        any |= on[stands[k].id];
-      }
-      meets[i] = (any & 1) + (any >> 1);
-    }
-    return meets;
   }
 }
