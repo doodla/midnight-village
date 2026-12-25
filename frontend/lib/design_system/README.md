@@ -32,6 +32,13 @@ its line out.
 - A face of several pages shows them all at once, stacked: two dots and a second hold were found by nobody.
 - A role's art is never cropped: on a held face its window takes the art's own shape (`HeldFace`); a team's cards are the end board's, the art cut round the face, as wide as the card up to 1.8 to 1.
 
+## The painted board (`board/`, only with `--dart-define=BOLD_BOARD=true`)
+
+- `NightScreen.bold` is the one place that reads the switch; no workflow, script or deploy file sets it.
+- The app loads its papers and draws none: `frontend/tool/board_papers.py` cuts them.
+- No picture may go up to the graphics side inside a movement: `frontend/tool/board_moment.py --check` counts them, by hand, not on GitHub.
+  What a movement will need is taken in while the board stands still (`TakenIn`), without a word or a role said.
+
 ## The skin: one look, values from the skin
 
 - Copy a screen from the component sheet, which rebuilds each mock from the kit, not from a mock's pixels.
