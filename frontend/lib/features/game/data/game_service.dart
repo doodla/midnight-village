@@ -46,8 +46,7 @@ class GameService {
   Future<GameMe> fetchMe(String gameId) async =>
       (await fetchMeTimed(gameId)).me;
 
-  /// [fetchMe] with the server's clock at the answer (its `Date` header),
-  /// when the response lets the app read it.
+  /// [fetchMe] with the server's time the answer carries ([serverTimeOf]).
   Future<FetchedMe> fetchMeTimed(String gameId) async {
     try {
       final response = await _client.get<Map<String, dynamic>>(
@@ -55,7 +54,7 @@ class GameService {
       );
       return FetchedMe(
         GameMe.fromJson(response.data!),
-        serverDate: parseHttpDate(response.headers.value('date')),
+        serverTime: serverTimeOf(response.headers),
       );
     } on DioException catch (e) {
       throw mapDioException(e);
@@ -163,14 +162,41 @@ class GameService {
       (await _stage(door, path, {'stage': stage})).answer;
 }
 
-/// A `/me/` and the server's clock when it answered (null: not readable,
-/// e.g. a browser that is not shown the `Date` header).
+/// A `/me/` and the server's time its answer carries: the server's clock had
+/// reached it (null: not readable, e.g. a browser not shown the headers).
 @immutable
 class FetchedMe {
-  const FetchedMe(this.me, {this.serverDate});
+  const FetchedMe(this.me, {this.serverTime});
 
   final GameMe me;
-  final DateTime? serverDate;
+  final DateTime? serverTime;
+}
+
+/// The latest time an answer says the server's clock had reached: its
+/// `Server-Now` or its `Date`, whichever knows more. `Server-Now` is taken as
+/// the request arrives, so after slow work a fresh `Date` is later; a `Date`
+/// the live host held is seconds old. An answer the game's own code did not
+/// make, or an older server's, has the `Date` alone.
+DateTime? serverTimeOf(Headers headers) {
+  String? only(String name) => switch (headers[name]) {
+    [final value] => value,
+    _ => null,
+  };
+  final now = parseServerNow(only('server-now'));
+  final date = parseHttpDate(only('date'));
+  if (now == null || date == null) return now ?? date;
+  return now.isAfter(date) ? now : date;
+}
+
+final _serverNow = RegExp(r'^(\d{10})\.(\d)$');
+
+/// A `Server-Now` (`1709844600.3`: unix seconds, always one decimal), or null
+/// when there is none or it has any other form.
+DateTime? parseServerNow(String? value) {
+  final match = _serverNow.firstMatch(value ?? '');
+  if (match == null) return null;
+  final tenths = int.parse('${match.group(1)}${match.group(2)}');
+  return DateTime.fromMillisecondsSinceEpoch(tenths * 100, isUtc: true);
 }
 
 const _months = [

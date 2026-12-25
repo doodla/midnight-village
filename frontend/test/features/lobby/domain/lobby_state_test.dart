@@ -19,7 +19,7 @@ void main() {
 
       expect(player.id, user['id']);
       expect(player.displayName, user['display_name']);
-      expect(player.joinedAt, DateTime.parse(json['joined_at'] as String));
+      expect(player.joinedAt, json['joined_at']);
     });
 
     test('copyWith and equality', () {
@@ -46,7 +46,10 @@ void main() {
       expect(lobby.maxPlayers, 10);
       expect(lobby.players, hasLength(6));
       expect(lobby.players[0].displayName, 'Ana');
-      expect(lobby.players[0].joinedAt, DateTime.utc(2024, 3, 7, 20, 51));
+      expect(
+        lobby.players[0].joinedAt,
+        ((sampleJson['players'] as List).first as Map)['joined_at'],
+      );
     });
 
     test('fromJson extracts role config from nested settings', () {

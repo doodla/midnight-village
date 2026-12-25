@@ -1,8 +1,8 @@
 part of 'face_content.dart';
 
-/// The team a role is told when it wakes (#341), as the held face draws it:
-/// the team's word over one end-board card each, the viewer's own first where
-/// she is one of them; a word more when there is nobody else.
+/// The team a role is told when it wakes (#341): one named card each in the
+/// picture on the held role's card ([steps]); when there is nobody, the words
+/// say so.
 @immutable
 class FaceTeam {
   const FaceTeam._(this.role, this.label, this.names, {required this.withYou});
@@ -28,44 +28,62 @@ class FaceTeam {
   final List<String> names;
   final bool withYou;
 
-  /// The line over the cards on "You": the team's word, or "No Werewolves"
-  /// for a Minion with none.
-  Words get heading =>
-      withYou || names.isNotEmpty ? label : NightCopy.noWerewolves;
-
-  /// What stands in the cards' place when there are none: "Only you" for a
-  /// role alone, "No one" under a copied Minion's text.
+  /// What the card says first under "Tonight" when there are none.
   String? get alone => names.isNotEmpty
       ? null
       : withYou
       ? NightCopy.onlyYou
-      : NightCopy.noOne;
+      : NightCopy.noWerewolves;
 
-  /// The page that tells it on "You", [dealt] the viewer's role: her own name
-  /// for it only where the team's word does not say it.
-  FacePage pageFor(RoleId dealt) => FacePage(
-    portrait: RoleFacePortrait(dealt),
-    told: this,
-    tag: withYou ? null : NightCopy.you,
-    name: withYou ? null : dealt.displayName,
-    lines: const [],
-  );
+  /// The words under "Tonight" once the picture names the others.
+  String get _short => switch (names.length) {
+    _ when !withYou => RoleCopy.minionUnseen,
+    1 when role == RoleId.mason => RoleCopy.otherMason,
+    1 => RoleCopy.otherWerewolf,
+    _ when role == RoleId.mason => RoleCopy.otherMasons,
+    _ => RoleCopy.otherWerewolves,
+  };
 
-  /// What a screen reader says of it on "You": as drawn there.
-  String get spokenOnYou => heading == label ? spoken : heading;
-
-  /// What a screen reader says of it: "Werewolves: You, Ida."
-  String get spoken => SpokenCopy.team.fill({
-    'team': label,
-    'names': nameList([
-      if (alone case final word?)
-        word
-      else ...[
-        if (withYou) NightCopy.you,
-        ...names,
+  /// The card of [text]'s role with this team told on it. A lone Werewolf has
+  /// the three cards she may look at pictured ([center]), and once she has
+  /// looked, what she [saw] in place of the words that let her.
+  RoleSteps steps(
+    RoleText text, {
+    String? over,
+    CenterPiece center = const CenterPiece(),
+    List<String>? saw,
+  }) {
+    if (alone case final nobody?) {
+      return RoleSteps(
+        saw == null ? text.answered(nobody) : text.tonight([nobody, ...saw]),
+        over: over,
+        act: [
+          if (withYou && role == RoleId.werewolf) ...[
+            const LookPiece(),
+            center,
+          ],
+        ],
+      );
+    }
+    return RoleSteps(
+      text.tonight([_short]),
+      over: over,
+      told: spoken,
+      act: [
+        const LookPiece(),
+        for (final name in names) CardPiece(role, label: name),
       ],
-    ]),
-  });
+    );
+  }
+
+  /// What a screen reader says of it: "Werewolves: You, Ida.", or "No
+  /// Werewolves".
+  String get spoken => names.isEmpty && !withYou
+      ? NightCopy.noWerewolves
+      : SpokenCopy.team.fill({
+          'team': label,
+          'names': alone ?? nameList([if (withYou) NightCopy.you, ...names]),
+        });
 
   @override
   bool operator ==(Object other) =>
