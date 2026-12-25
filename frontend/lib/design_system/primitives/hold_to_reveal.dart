@@ -382,6 +382,8 @@ class _HoldToRevealState extends State<HoldToReveal>
   void _fingerOff(PointerEvent event) {
     if (event.pointer != _finger) return;
     _finger = null;
+    // Its card can leave the screen under a finger, which lifts after.
+    if (!mounted) return;
     if (_gaveUp) setState(() => _gaveUp = false);
     final held = fingerTime(_landed, event.timeStamp);
     _release(tap: held > Duration.zero && held < HoldToReveal.holdDelay);
