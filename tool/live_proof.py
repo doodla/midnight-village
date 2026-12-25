@@ -47,7 +47,6 @@ WORKFLOWS = ".github/workflows"
 RELEASE = "release/"
 LIVE_CHECK = "deployed-check.yml"
 LIVE_JOB = "Live game works after the merge"  # the job of it that tries the live game
-MOVE_STEP = "Move the live branches"  # the step of its other job that puts main live
 DUE_AFTER = 10  # changes on main since the last try, and the next is due
 AT_MOST = 20  # changes without one; then a release waits for it
 ROUND_DUE_AFTER = 25  # changes on main since its last full round: this one runs in full
