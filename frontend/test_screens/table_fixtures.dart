@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/core/healing/healing.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/models/role.dart';
+import 'package:midnight_village/design_system/primitives/broken_part.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/design_system/primitives/role_card.dart';
 import 'package:midnight_village/features/auth/domain/auth_state.dart';
@@ -17,6 +18,7 @@ import 'package:midnight_village/features/lobby/presentation/scan/code_scanner.d
 import '../test/helpers/contract/contract_samples.dart';
 import '../test/helpers/fake_code_scanner.dart';
 import '../test/helpers/mock_http_client.dart';
+import '../test/helpers/pump_skinned.dart';
 import '../test/helpers/table_setup.dart';
 
 // 01 Join, 02 Table, 03 Deck and 03b through the app's real routes and
@@ -75,6 +77,11 @@ Future<void> pumpHomeUnanswered(WidgetTester tester) => TableSetup.pump(
   tester,
   authState: const AuthState.initial(unanswered: true),
 );
+
+/// A screen whose build threw, as a release build shows it: the night's ground,
+/// the lantern out and "Try again".
+Future<void> pumpBroken(WidgetTester tester) =>
+    pumpSkinned(tester, BrokenPart(startOver: () {}));
 
 /// The opening in its first frame: the village and the title, and not yet a
 /// sign (an answer that comes now shows none, so nothing flashes).

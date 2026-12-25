@@ -21,6 +21,8 @@ final _pages01 = <ScreenEntry>[
     frames: 1,
     sweep: SweepPlan.noMainAction(_opening),
   ),
+  // Any screen that broke.
+  ..._rebuilt('01-broken', null, {'': pumpBroken}),
   // What 01's taps look like while they are on their way and when they fail.
   ..._rebuilt('01-join', null, {
     '-starting': const _NoMain(_onItsWay, pumpJoinStarting),

@@ -33,7 +33,8 @@ const mostSummaryChars = 7000;
 const coldBootOver = 700.0;
 const coldConnectOver = 250.0;
 
-/// The summary as JSON, or null when nothing was tapped or asked for.
+/// The summary as JSON, or null when nothing was tapped or asked for and
+/// nothing broke.
 /// [environment] stands in for the recorder's own (the quiet mode reads it
 /// only when a first summary is made, never at the app's start).
 String? fieldSummaryJson(
@@ -73,7 +74,7 @@ Map<String, Object?>? fieldSummary(
 }) {
   final done = r.taps.where((t) => t.done).toList();
   final asked = r.requests.where((q) => q.doneAt != null).toList();
-  if (done.isEmpty && asked.isEmpty) return null;
+  if (done.isEmpty && asked.isEmpty && r.errors.byScreen.isEmpty) return null;
 
   Map<String, Object?> legs(int n, Map<String, Iterable<double?>> named) => {
     'n': n,
@@ -175,6 +176,12 @@ Map<String, Object?>? fieldSummary(
                 when n > 0)
               'server_error': n,
           },
+      },
+    if (r.errors.byScreen.isNotEmpty)
+      'errors': {
+        for (final MapEntry(key: screen, value: kinds)
+            in r.errors.byScreen.entries)
+          screen: {...kinds},
       },
     if (lost.lost.isNotEmpty || lost.landed.isNotEmpty)
       'lost_taps': {
