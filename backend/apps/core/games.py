@@ -89,6 +89,12 @@ class GameHooks:
         ``shows_table_extras``)."""
         return {}
 
+    def apply_offer(self, lobby, offer: dict[str, Any]) -> dict[str, Any] | None:
+        """The settings keys that taking up ``offer`` changes, with their new values, or
+        None when it is not what the game offers this table now (its ``lobby_extras``
+        show the offer). Stores nothing. The caller holds the Lobby row lock."""
+        return None
+
     def seat_limit(self, lobby) -> int | None:
         """The most members the table takes now, below ``max_players`` (None: no
         lower limit). A join past it is refused as ``lobby_full``."""

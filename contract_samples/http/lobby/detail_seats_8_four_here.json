@@ -80,7 +80,15 @@
     "ok": false,
     "need": 11,
     "have": 11,
-    "seats": 8
+    "seats": 8,
+    "offer": {
+      "seats": 4,
+      "out": {
+        "Villager": 3,
+        "Drunk": 1
+      },
+      "in": {}
+    }
   },
   "seats_range": [
     4,

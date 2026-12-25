@@ -303,7 +303,13 @@ class TestConnected:
         body = t.body()
 
         assert body["deck_preview"] is None
-        assert body["deal"] == {"ok": False, "need": 7, "have": 8, "seats": None}
+        assert body["deal"] == {
+            "ok": False,
+            "need": 7,
+            "have": 8,
+            "seats": None,
+            "offer": {"seats": None, "out": {"Villager": 1}, "in": {}},
+        }
         assert connected(body)[t.users["p1"].id] is True
 
 
@@ -380,6 +386,7 @@ class TestDealOk:
             "need": players + 3,
             "have": expected_have,
             "seats": None,
+            "offer": deal["offer"],
         }
         assert deal["ok"] is (reply.status_code == status.HTTP_201_CREATED), reply.data
 

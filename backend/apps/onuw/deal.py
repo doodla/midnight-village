@@ -1,7 +1,7 @@
 """Whether a table can be dealt, and what it would be dealt: the ONE rule.
 
 ``GameStartView._deal`` refuses a deal with ``deal_refusal`` and the lobby body's
-``deal`` (``{"ok", "need", "have", "seats"}``) is computed from the same function,
+``deal`` (``{"ok", "need", "have", "seats", "offer"}``) is computed from the same function,
 so the phone never holds a "players + 3" rule and the button can never disagree
 with the server. The deck is for the table's size (``table_size``: the number it is
 set for, else the players here): ``deck_cards`` (every role it would deal, face up
@@ -24,6 +24,7 @@ from apps.core.models import Lobby, LobbyMember
 
 from . import basics
 from .engine.decks import MIN_AUTO_PLAYERS, auto_deck
+from .engine.offer import offer_for
 from .engine.validation import (
     cards_in,
     clamp_night_timing,
@@ -56,6 +57,12 @@ def dealt_settings(settings: Any) -> dict[str, Any]:
     return out
 
 
+def players_here(members: list[LobbyMember]) -> int:
+    """How many the table would be dealt for: everyone with a seat, practice players and
+    phones that are away included. Start, the lobby body and the offer all count here."""
+    return len(members)
+
+
 def deal_refusal(lobby: Lobby, members: list[LobbyMember]) -> Any | None:
     """Why the table cannot be dealt now (the 400 body's ``detail``), or None.
 
@@ -69,7 +76,7 @@ def deal_refusal(lobby: Lobby, members: list[LobbyMember]) -> Any | None:
         return ["Settings must be an object."]
     errors = validate_onuw_settings(
         dealt_settings(lobby.settings),
-        len(members),
+        players_here(members),
         allow_untimed=_allow_untimed(),
     )
     return errors or None
@@ -143,6 +150,18 @@ def _dealt_deck(lobby: Lobby) -> dict[str, int] | None:
     return cards_in(roles)
 
 
+def offer_now(lobby: Lobby, members: list[LobbyMember]) -> dict[str, Any] | None:
+    """The cards the game offers the host to take out or put in (``engine.offer``), while
+    the table waits."""
+    if lobby.status != Lobby.Status.WAITING:
+        return None
+    return offer_for(
+        dealt_settings(lobby.settings),
+        players_here(members),
+        allow_untimed=_allow_untimed(),
+    )
+
+
 def lobby_extras(lobby: Lobby) -> dict[str, Any]:
     """The lobby body's ONUW keys:
 
@@ -153,13 +172,14 @@ def lobby_extras(lobby: Lobby) -> dict[str, Any]:
       the table is set for (null: open); ``need`` the cards the deal needs,
       ``seats`` + 3, or the players here + 3 at an open table; ``have`` the cards
       in the deck. A table set for a number never changes ``need`` when people
-      join or leave;
+      join or leave; ``offer`` (``offer_now``);
     - ``seats_range``: ``[least, most]`` the number may be set to now;
     - ``lengths`` and ``length_ranges``: every length as it would run, and the
       range a change of each takes now (the rule table's own ranges).
     """
     members = list(lobby.players.all())
-    size = table_size(lobby.settings, len(members))
+    here = players_here(members)
+    size = table_size(lobby.settings, here)
     dealt = _dealt_deck(lobby)
     cards = deck_cards(lobby.settings, size) if dealt is None else dealt
     have = _deck_size(lobby.settings, size) if dealt is None else sum(dealt.values())
@@ -171,8 +191,9 @@ def lobby_extras(lobby: Lobby) -> dict[str, Any]:
             "need": size + 3,
             "have": have,
             "seats": seats_of(lobby.settings),
+            "offer": offer_now(lobby, members),
         },
-        "seats_range": seats_range(len(members), lobby.max_players),
+        "seats_range": seats_range(here, lobby.max_players),
         "lengths": lengths(lobby.settings),
         # From what the deal would run with, so every length sits in its range.
         "length_ranges": length_ranges(

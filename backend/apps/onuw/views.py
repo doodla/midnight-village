@@ -29,7 +29,7 @@ from apps.core.models import Lobby
 from apps.core.seed import BadSeedError, debug_seed, seeded_id
 
 from . import look_stage, me, presence
-from .deal import NOT_WAITING, deal_refusal, dealt_settings
+from .deal import NOT_WAITING, deal_refusal, dealt_settings, players_here
 from .debug import ForcedAssignmentError, parse_forced_assignment
 from .engine.assignment import assign_roles
 from .engine.decks import auto_deck
@@ -94,7 +94,7 @@ class GameStartView(APIView):
 
         # All players, in join order (their seat order).
         members = list(presence.with_at_the_table(lobby.players.select_related("user")))
-        player_count = len(members)
+        player_count = players_here(members)
 
         # Waiting, valid settings for this many players: the one rule the lobby
         # body's `deal.ok` reports too.

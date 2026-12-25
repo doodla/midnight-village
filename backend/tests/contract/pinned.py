@@ -48,6 +48,9 @@ LOBBY_CODES = (
     # table (rename_scenarios, last) is given N2RA5C by the generator, and the
     # second one of that story P3SB6D.
     "P3SB6D",
+    # The run.table() slot (never a lobby's code) of the table that is offered cards
+    # (offer_scenarios, last), which the generator gives this one or an earlier one.
+    "Q5TC7E",
 )
 # Stand-ins for the game ids, in the order the games are dealt.
 GAME_IDS = (

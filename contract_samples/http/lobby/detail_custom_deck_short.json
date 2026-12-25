@@ -113,7 +113,14 @@
     "ok": false,
     "need": 11,
     "have": 10,
-    "seats": null
+    "seats": null,
+    "offer": {
+      "seats": null,
+      "out": {},
+      "in": {
+        "Hunter": 1
+      }
+    }
   },
   "seats_range": [
     8,

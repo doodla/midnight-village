@@ -83,6 +83,11 @@ def _in_the_lobby(t: Table, names: list[str]) -> None:
     t.call("PATCH", names[0], TABLE, {"settings": {"seats": 4}})
     for name in names[1:]:
         t.call("POST", name, "/lobbies/{code}/join/")  # the last takes a practice seat
+    own_set = {"deck": "custom", "roles": {"Werewolf": 2, "Seer": 1, "Villager": 3}}
+    t.call("PATCH", names[0], TABLE, {"settings": own_set})
+    one_more = {"seats": None, "out": {}, "in": {"Insomniac": 1}}
+    t.call("POST", names[0], "/lobbies/{code}/use-offer/", {"offer": one_more})
+    t.call("PATCH", names[0], TABLE, {"settings": {"deck": "auto"}})
     for name in names:
         t.connect_lobby(name)
     t.disconnect_lobby(names[0])

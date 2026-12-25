@@ -345,6 +345,14 @@
       "publishes": 0,
       "own_views": 0
     },
+    "POST /lobbies/{code}/use-offer/ [waiting]": {
+      "queries": 14,
+      "lock_span": 12,
+      "sends": 1,
+      "redis_trips": 2,
+      "publishes": 0,
+      "own_views": 0
+    },
     "POST /onuw/games/{game_id}/action/ [w1] (Doppelganger hand)": {
       "queries": 20,
       "lock_span": 15,

@@ -197,6 +197,7 @@ class TestLobbyPatch:
             "need": 6,
             "have": 4,
             "seats": None,
+            "offer": {"seats": None, "out": {}, "in": {"Villager": 2}},
         }
 
     def test_patch_with_odd_mason_count_returns_400(self, api_client, db):

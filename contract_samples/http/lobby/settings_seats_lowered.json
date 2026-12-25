@@ -107,7 +107,14 @@
     "ok": false,
     "need": 10,
     "have": 11,
-    "seats": 7
+    "seats": 7,
+    "offer": {
+      "seats": null,
+      "out": {
+        "Villager": 1
+      },
+      "in": {}
+    }
   },
   "seats_range": [
     7,

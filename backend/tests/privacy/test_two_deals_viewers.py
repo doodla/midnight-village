@@ -241,6 +241,7 @@ NO_CARD = {
     "GET api/onuw/games/<str:game_id>/debug-state/": "DEBUG only: 403 on the live server",
     "POST api/onuw/games/<str:game_id>/debug-fire-timer/": "DEBUG only: 403 live",
     "POST api/lobbies/<code:code>/practice/": "refused once dealt; before, no card is",
+    "POST api/lobbies/<code:code>/use-offer/": "refused once dealt; before, no card is",
     # sent when the host's phone drops, which no game here plays (core/host._announce)
     "lobby.host_changed": "who hosts now: an id, a name, why, from the lobby's seats",
     "game.host_changed": "who hosts now: an id, a name, why, from the lobby's seats",
