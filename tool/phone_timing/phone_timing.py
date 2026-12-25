@@ -139,13 +139,9 @@ async def run(args):
             "() => document.querySelector('flt-semantics-placeholder').click()"
         )
         await page.wait_for_timeout(1000)
-        field = page.get_by_label("Your name").last
-        box = await field.bounding_box()
-        await page.mouse.click(
-            box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
-        )
-        await page.keyboard.type("Bea", delay=50)
-        await page.get_by_role("button", name="Join").click()
+        # A phone the game does not know is asked by the page itself (web/index.html).
+        await page.locator("#mv-name input").press_sequentially("Bea", delay=50)
+        await page.locator("#mv-name [type=submit]").click()
         await page.wait_for_timeout(5000)
 
         def event_after(kind, since):

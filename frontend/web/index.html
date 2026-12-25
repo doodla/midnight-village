@@ -137,7 +137,7 @@
         <button type="submit"><span>Join</span></button>
         <button type="button" class="notes">We keep notes on your games for 30 days. No names.</button>
       </form>
-      <dialog id="mv-notes" aria-label="In the notes" tabindex="-1" autofocus>
+      <dialog id="mv-notes" aria-label="In the notes">
         <h2>In the notes</h2>
         <p>The roles and times you set. How long each part took, except the night. Who hosted, and who wanted another game. Whose phone was away. Who took long. You are a letter, not a name. New letters every evening.</p>
         <h3>Never in them</h3>
@@ -180,14 +180,14 @@
       function fit() {
         field.style.fontSize = '';
         var full = parseFloat(getComputedStyle(field).fontSize), size = full;
-        while (field.scrollWidth > field.clientWidth && size > full / 3) field.style.fontSize = --size + 'px';
+        while (field.scrollWidth > field.clientWidth && size > 12) field.style.fontSize = --size + 'px';
       }
       window.addEventListener('resize', fit);
+      if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', fit);
       field.addEventListener('input', typed);
       field.addEventListener('compositionend', function () { typed(); });
-      var give, asked = false;
-      form.addEventListener('submit', function (event) {
-        event.preventDefault();
+      var give, asked = false, sent;
+      function join() {
         var name = clean(field.value).trim();
         if (asked) return;
         if (!name) {
@@ -198,10 +198,15 @@
           return;
         }
         waits(true);
+        sent = name;
         field.blur();
         give(name);
         // The app did not come while the name was typed.
         if (window.mvAgain) window.mvAgain();
+      }
+      form.addEventListener('submit', function (event) {
+        event.preventDefault();
+        join();
       });
       // What is in the notes: a slip over the page. A tap anywhere or Back puts it away.
       var slip = page.querySelector('#mv-notes');
@@ -230,10 +235,11 @@
           this.name = named();
           waits(false);
         },
-        // The phone is back on a line: what Join was tapped for goes on by itself.
+        // The phone is back on a line: what Join was tapped for goes on by itself. A name
+        // being changed waits for its own tap.
         again: function () {
-          if (!said.textContent || !clean(field.value).trim()) return false;
-          form.requestSubmit();
+          if (!said.textContent || document.activeElement === field || clean(field.value).trim() !== sent) return false;
+          join();
           return true;
         },
         close: function () {

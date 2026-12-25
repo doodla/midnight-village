@@ -32,9 +32,17 @@ async function rows({ browser, url, check }) {
   const seen = await lost.evaluate(() => ['.said', 'button span'].map((at) => document.querySelector(`#mv-name ${at}`).textContent));
   check(says && seen.join() === 'Not connected,Try again', `the app that never comes is said on the page (${seen.join(', ')})`);
   check(await lost.inputValue('#mv-name input') === 'Dora', 'the name is kept');
-  await lost.click('#mv-name button');
+  check(await lost.evaluate(() => {
+    document.querySelector('#mv-name button').click();
+    return document.querySelector('#mv-name .said').textContent === '';
+  }), '"Try again" tries');
   await lost.waitForTimeout(500);
   check(await soon(lost, () => document.querySelector('#mv-name .said').textContent !== ''), 'tried again with no line it says so again');
+  await lost.fill('#mv-name input', 'An');
+  await lost.evaluate(() => window.dispatchEvent(new Event('online')));
+  await lost.waitForTimeout(800);
+  check(await lost.evaluate(() => !document.querySelector('#mv-name input').readOnly), 'the line is back: a name being typed is not sent by itself');
+  await lost.fill('#mv-name input', 'Anna');
   up = true;
   await lost.click('#mv-name button');
   check(await soon(lost, UP) && await soon(lost, GONE), '"Try again" brings the app, with nothing loaded anew');
