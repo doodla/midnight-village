@@ -1,3 +1,4 @@
+import 'package:clock/clock.dart' show Clock, withClock;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/feel/phase_change.dart';
@@ -85,9 +86,21 @@ const _beats = [
   ),
 ];
 
+const _landsLate = PhaseChange(
+  'late',
+  beats: [
+    Beat.leave(length: Duration(milliseconds: 100)),
+    Beat.land(
+      at: Duration(milliseconds: 200),
+      length: Duration(milliseconds: 100),
+    ),
+  ],
+);
+
 PhaseChange _between(String from, String to) => switch ((from, to)) {
   ('table', 'night') || ('wait', 'night') => _nightfall,
   ('night', 'talk') => _dawn,
+  (_, 'late') => _landsLate,
   _ => PhaseChange.crossfade,
 };
 
@@ -96,6 +109,7 @@ Widget _app(
   Map<String, int> taps, {
   bool still = false,
   bool held = false,
+  Duration late = Duration.zero,
   Widget Function(String stage)? build,
   PhaseChange? Function(PhaseChange? played, String to)? landed,
 }) => MaterialApp(
@@ -108,6 +122,7 @@ Widget _app(
   home: SceneSwitcher<String>(
     stage: stage,
     held: held,
+    late: late,
     landed: landed,
     changeBetween: _between,
     child: build?.call(stage) ?? _Screen(stage, taps),
@@ -441,5 +456,135 @@ void main() {
     await tester.pump();
     expect(find.byKey(const Key('button-wait')), findsNothing);
     expect(find.byKey(const Key('button-night')), findsOneWidget);
+  });
+
+  group('a slow frame that brings a screen eats none of the change', () {
+    const slow = Duration(milliseconds: 300);
+    const step = Duration(milliseconds: 20);
+
+    /// A screen that takes [slow] of the phone's time the first time it is
+    /// built.
+    Widget heavy(WidgetTester tester, String stage, List<String> built) =>
+        Builder(
+          key: Key('screen-$stage'),
+          builder: (context) {
+            if (!built.contains(stage)) {
+              built.add(stage);
+              if (stage != 'table') {
+                (tester.binding as AutomatedTestWidgetsFlutterBinding)
+                    .elapseBlocking(slow);
+              }
+            }
+            return const SizedBox.expand();
+          },
+        );
+
+    Duration clock(WidgetTester tester, String stage) {
+      final scope = ChangeScope.maybeOf(
+        tester.element(find.byKey(Key('screen-$stage'))),
+      )!;
+      return scope.change!.length * scope.clock.value;
+    }
+
+    Future<void> slowly(
+      WidgetTester tester,
+      String to, {
+      bool still = false,
+      Duration late = Duration.zero,
+    }) async {
+      final built = <String>[];
+      Widget build(String stage) => heavy(tester, stage, built);
+      await tester.pumpWidget(_app('table', {}, still: still, build: build));
+      await tester.pumpWidget(
+        _app(to, {}, still: still, late: late, build: build),
+      );
+    }
+
+    for (final (to, change) in [
+      ('night', _nightfall),
+      ('wait', PhaseChange.crossfade),
+    ]) {
+      testWidgets('table to $to: every step of it is drawn, from its '
+          'start, and it lasts as long as ever', (tester) async {
+        await slowly(tester, to);
+        expect(clock(tester, to), Duration.zero);
+        for (var at = step; at < change.length; at += step) {
+          await tester.pump(step);
+          expect(
+            clock(tester, to).inMilliseconds,
+            closeTo(at.inMilliseconds, 1),
+          );
+          expect(find.byKey(const Key('screen-table')), findsOneWidget);
+        }
+        await tester.pump(step * 2);
+        await tester.pump();
+        expect(find.byKey(const Key('screen-table')), findsNothing);
+        expect(tester.hasRunningAnimations, isFalse);
+      });
+    }
+
+    testWidgets('a phone that comes late sees the whole landing', (
+      tester,
+    ) async {
+      await slowly(tester, 'late', late: step);
+      final lands = _landsLate.landsAt.inMilliseconds;
+      expect(clock(tester, 'late').inMilliseconds, closeTo(lands, 1));
+      await tester.pump(step);
+      expect(clock(tester, 'late').inMilliseconds, closeTo(lands + 20, 1));
+    });
+
+    for (final (frame, screen) in [('night', 'night'), ('wait', 'talk')]) {
+      testWidgets('$screen landing slowly in the held frame of $frame, the '
+          'change goes on from where it was', (tester) async {
+        final built = <String>[];
+        Widget wait(String stage) => SizedBox.expand(key: Key('wait-$stage'));
+        Widget build(String stage) => heavy(tester, stage, built);
+        await tester.pumpWidget(_app('table', {}, build: build));
+        await tester.pumpWidget(_app(frame, {}, held: true, build: wait));
+        await tester.pump(step * 3);
+        await tester.pumpWidget(_app(screen, {}, build: build));
+        expect(clock(tester, screen).inMilliseconds, closeTo(60, 1));
+        for (final at in [80, 100, 120]) {
+          await tester.pump(step);
+          expect(clock(tester, screen).inMilliseconds, closeTo(at, 1));
+        }
+        expect(find.byKey(const Key('screen-table')), findsOneWidget);
+      });
+    }
+
+    testWidgets('the phone\'s time of day set back in it holds nothing up', (
+      tester,
+    ) async {
+      var day = DateTime(2026, 12, 24, 21);
+      await withClock(Clock(() => day), () async {
+        await slowly(tester, 'night');
+        day = day.subtract(const Duration(hours: 1));
+        for (final at in [20, 40, 60]) {
+          await tester.pump(step);
+          expect(clock(tester, 'night').inMilliseconds, closeTo(at, 1));
+        }
+      });
+    });
+
+    testWidgets('refused, it runs back from where it is with nothing '
+        'skipped or waited for', (tester) async {
+      final built = <String>[];
+      Widget build(String stage) => heavy(tester, stage, built);
+      await tester.pumpWidget(_app('table', {}, build: build));
+      await tester.pumpWidget(_app('night', {}, build: build));
+      await tester.pump(step * 5);
+      await tester.pumpWidget(_app('table', {}, build: build));
+      await tester.pump(step * 2);
+      expect(clock(tester, 'night').inMilliseconds, closeTo(60, 1));
+      await tester.pump(step * 4);
+      await tester.pump();
+      expect(find.byKey(const Key('screen-night')), findsNothing);
+    });
+
+    testWidgets('with reduce motion it is still a cut', (tester) async {
+      await slowly(tester, 'night', still: true);
+      expect(find.byKey(const Key('screen-table')), findsNothing);
+      expect(tester.hasRunningAnimations, isFalse);
+    });
   });
 }
