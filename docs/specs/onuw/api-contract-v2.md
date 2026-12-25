@@ -108,8 +108,8 @@ nothing stored), equal a new choose, higher `400`.
 server what is tapped, before the `choose`: `200 {"status": "picked", "picks"}`; `[]` takes it back. The newest by
 `asked` is kept, unread, and the close reads it as the choose it would have been (a phone gone too; in window 1 a
 tapped look is copied and its follow-up is the default). Incomplete, it is a timeout. A `choose` replaces it, whatever
-its `asked`; a pick after it is `409 already_chosen`. Until the close it is no choose: no event, no count, no sign of
-life, no earlier close.
+its `asked` (its second copy, section 9: only one not newer); a pick after it is `409 already_chosen`. Until the
+close it is no choose: no event, no count, no sign of life, no earlier close.
 
 **Closing.** Window 2 closes when every present phone WITH a choice has chosen (one inside its grace holds it),
 never before the minimum, else when the table's extra night time (`night_extra_seconds`: 0 to 60, default 10) after
@@ -210,6 +210,18 @@ reason), never with its own clock and never between two people. An older one cha
 `newest`, always the caller's own number, also when it repeats the vote that stands. An equal one is the same tap and
 gets the same answer. The app sends it with every `vote` and `ready`. A phone whose NEWEST tap is answered stale may
 send it again above `newest` (the app does, once), as a player's second phone with a clock behind must.
+
+**A second copy, as a plain request.** A browser may hang every request on a dead line, so three routes, `vote`,
+`ready` and the night `action`, also take the same tap as a "simple" cross-origin POST, which gets a line of its own:
+`Content-Type: text/plain`, no `Authorization` header, body `{"key": "<access key>", "body": {<the tap's own body>}}`,
+512 bytes at most. The key is judged as the header is, with the same `401`s; a cookie counts for nothing. The answer
+is the tap's own: a copy of a tap already taken is a resend (above). `asked` is required, for a `choose` too
+(`400` without), and is the first copy's own number. An older copy never wins: `409 stale_request`, a `choose` older
+than the newest `pick` for its prompt included. `413`: too large, not read. With an `Authorization` header it is no
+second copy, and gets what `text/plain` gets everywhere (`415`). The answer carries
+`Access-Control-Allow-Credentials: true` for an origin in `CORS_ALLOWED_ORIGINS`, but an unhandled `500` does not, nor
+does a server open to every origin (development, the harness). The server setting `SECOND_COPY` is off by default: no
+key is read then, `401`. Code: `backend/apps/core/second_copy.py`; tests: `backend/tests/onuw/test_second_copy_*.py`.
 
 **A request every phone has given up on.** The app waits 20 s in a browser, 10 s on Android; the server's number
 follows the longest: 18.5 s since the request arrived (`backend/tests/core/test_too_late.py` ties them). Only

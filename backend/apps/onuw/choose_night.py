@@ -101,6 +101,7 @@ def submit_choose(
     answered: int,
     *,
     answer: bool = True,
+    asked: int | None = None,
 ) -> tuple[list[str], dict[str, Any]]:
     """A phone's ``choose``. Returns the list of errors (empty = success: stored, or
     a resend of a choose already taken) and, on success, what the answer carries
@@ -116,6 +117,10 @@ def submit_choose(
     nothing stored; it gets the answer the first one did. Equal = a new choose.
     Higher = 400.
 
+    ``asked`` is given only for a second copy (``apps.core.second_copy``): a card tapped
+    after it (a ``pick`` with a greater ``asked`` for the same prompt) stands, and the
+    copy raises ``StaleRequestError``. Without it a choose replaces any pick.
+
     The choose is ONE transaction (``_take_choose``), Game lock then the player's
     row. The answer is read AFTER it commits, outside the lock (other phones are not
     kept waiting for it), and can never undo a choose: if it cannot be built the
@@ -123,7 +128,7 @@ def submit_choose(
     phone then reads ``GET /me/``). The caller is known to play in this game (the
     view checked).
     """
-    errors = _take_choose(game, user_id, raw_picks, stage, answered)
+    errors = _take_choose(game, user_id, raw_picks, stage, answered, asked)
     if errors or not answer:
         return errors, {}
     try:
@@ -138,7 +143,12 @@ def submit_choose(
 
 
 def _take_choose(
-    game: Game, user_id: int, raw_picks: object, stage: str, answered: int
+    game: Game,
+    user_id: int,
+    raw_picks: object,
+    stage: str,
+    answered: int,
+    asked: int | None,
 ) -> list[str]:
     """The locked, all-or-nothing part of a choose: check the stage, the count, the
     shape of the picks (against the table), read what the picks mean for the
@@ -170,6 +180,9 @@ def _take_choose(
         )
         if picks is None:
             return [CHOOSE_BAD_PICKS]
+        newest = ask.newer(pr.asked, "pick", [stage, chosen], asked)
+        if newest is not None:
+            raise ask.StaleRequestError(newest)
 
         reading = night_picks.read(state, pr, window, picks)
         acting, reads = reading.acting, reading.reads

@@ -19,6 +19,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.core import asked as ask
+from apps.core.second_copy import TakesSecondCopy
 
 from .basics import AlreadyActedError
 from .choose_night import CHOOSE_ERROR_CODES, submit_choose, submit_pick
@@ -47,7 +48,7 @@ from .voting import (
 logger = logging.getLogger(__name__)
 
 
-class NightActionView(APIView):
+class NightActionView(TakesSecondCopy):
     """A phone's ``pick`` and ``choose`` for the open night window."""
 
     permission_classes = [IsAuthenticated]
@@ -85,7 +86,10 @@ class NightActionView(APIView):
         # can always be told from a new choose.
         if type(answered) is not int or answered < 0:
             return _bad_request("chosen is required (the prompt's chosen).")
-        asked, refusal = ask.read(body) if action == "pick" else (None, None)
+        # A choose is ordered by ``chosen`` and its ``asked`` is not read, but for a
+        # second copy's, which may come after a card tapped later.
+        judged = action == "pick" or self.door is not None
+        asked, refusal = ask.read(body) if judged else (None, None)
         if refusal is not None:
             return refusal
         if action == "pick" and asked is None:
@@ -100,11 +104,11 @@ class NightActionView(APIView):
             )
         taps = (game, request.user.id, body["picks"], stage, answered)
         try:
-            if asked is not None:
+            if action == "pick" and asked is not None:
                 errors = submit_pick(*taps, asked)
                 answer = {"status": "picked", "picks": body["picks"]}
             else:
-                errors, more = submit_choose(*taps)
+                errors, more = submit_choose(*taps, asked=asked)
                 answer = {"status": "submitted", **more}
         except WrongStageError:
             return _wrong_stage()
@@ -257,7 +261,7 @@ class EndDiscussionView(APIView):
         return Response({"status": "voting_started"})
 
 
-class VoteView(APIView):
+class VoteView(TakesSecondCopy):
     """Submit a vote during the voting phase."""
 
     permission_classes = [IsAuthenticated]
@@ -345,7 +349,7 @@ class VoteView(APIView):
         return Response({"status": "picked", "target_player_id": target_player_id})
 
 
-class ReadyView(APIView):
+class ReadyView(TakesSecondCopy):
     """Tap "ready" at the stage that asks for it: ``{"ready": true | false}``.
 
     In the talk it toggles "ready to vote"; when every present player is ready the
