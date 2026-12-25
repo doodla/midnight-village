@@ -14,6 +14,7 @@ import '../../../core/storage/tab_storage_provider.dart';
 import '../../lobby/domain/lobby_state.dart' show TableCards;
 import '../../lobby/presentation/join_flow.dart' show joinDraftProvider;
 import '../../lobby/presentation/lobby_notifier.dart';
+import '../../lobby/presentation/name_page_join.dart';
 import '../../lobby/presentation/scan/scan_session.dart';
 import '../../lobby/presentation/table_sendings.dart';
 import '../../lobby/presentation/where_am_i_provider.dart';
@@ -139,6 +140,7 @@ bool tapsOnTheWay(Ref ref) {
 /// scanner open (a reload would close it). A name that is only the account's
 /// own, shown in its field, is not typed.
 bool _halfDone(Ref ref) =>
+    ref.read(namePageJoinProvider) ||
     ref.read(joinDraftProvider).isTyped ||
     ref.read(scanSessionProvider).open ||
     textIsBeingTyped();
