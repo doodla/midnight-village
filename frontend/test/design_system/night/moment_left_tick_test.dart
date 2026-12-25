@@ -20,6 +20,7 @@ import '../../helpers/still_screen.dart';
 // those who still owe a choice, and the board under it is not touched.
 
 const _line = 'A moment left. Choose a card.';
+const _two = 'A moment left. Choose 2 cards.';
 
 void main() {
   testWidgets('the clock reaching 0 turns the title by itself: the number, '
@@ -169,7 +170,7 @@ void main() {
         expect(ended, running, reason: role);
 
         final banner = tester.getRect(find.byType(ClockBanner));
-        for (final words in [_line, '0 s']) {
+        for (final words in [role == 'troublemaker' ? _two : _line, '0 s']) {
           final shown = find.descendant(
             of: find.byType(ClockBanner),
             matching: find.text(words),

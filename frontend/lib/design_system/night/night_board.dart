@@ -54,8 +54,8 @@ part 'night_board_pieces.dart';
 ///   does not select. "You" alone (do nothing) is always a choice. The picks
 ///   are always that, one of the rule's shapes or the start of one, so a
 ///   slip cannot waste the turn.
-/// - The button: "Choose a card" and "Choose 1 more" are locked (a tap
-///   replays the wave over the cards), then "Choose {cards}", or "Keep my
+/// - The button: "Choose a card" (or "Choose 2 cards") and "Choose 1 more" are
+///   locked (a tap replays the wave over the cards), then "Choose {cards}", or "Keep my
 ///   card" for "You" alone; pressed, it stays down under those words, the
 ///   picks lifted, and is "Chosen" once the server has them.
 /// - A board with nothing to choose ([ChoosePrompt.sleeps]) asks nothing: no
@@ -350,16 +350,21 @@ class _NightBoardState extends ConsumerState<NightBoard>
     if (widget.prompt.rule.fits(_picks)) return NightCopy.momentLeft;
     return [
       NightCopy.momentLeft,
-      _picks.isEmpty ? NightCopy.momentNone : NightCopy.momentMore,
+      _picks.isEmpty ? _asked.line : NightCopy.momentMore,
     ].join(' ');
   }
+
+  /// What the button and the line at 0 ask for with nothing picked.
+  ({Words button, Words line}) get _asked => widget.prompt.rule.takesTwo
+      ? (button: NightCopy.chooseTwo, line: NightCopy.momentTwo)
+      : (button: NightCopy.chooseNone, line: NightCopy.momentNone);
 
   /// What Choose says it does with the picks.
   Words get _asks {
     final kind = widget.prompt.kind;
     return _picks.isEmpty
         // A board built with its choose already on its way.
-        ? NightCopy.chooseNone
+        ? _asked.button
         : _picks.length == 1 && _picks.single is SelfPick
         ? kind.pass
         : kind.go.fill({'cards': _picks.map(_caption).join(', ')});
@@ -389,7 +394,7 @@ class _NightBoardState extends ConsumerState<NightBoard>
     final tap = _sentTap;
     if (!_onItsWay && !widget.prompt.rule.fits(_picks)) {
       return PrimaryButton.locked(
-        label: _picks.isEmpty ? NightCopy.chooseNone : NightCopy.chooseMore,
+        label: _picks.isEmpty ? _asked.button : NightCopy.chooseMore,
         onLockedTap: _replay.replay,
         slot: true,
         againNames: true,

@@ -80,6 +80,16 @@ void main() {
     expect(_taps(rule, [PlayerPick(ben.id), _left]), [_left]);
   });
 
+  test('only a prompt whose every shape is two cards takes two', () {
+    for (final sample in _prompts) {
+      expect(
+        _rule(sample).takesTwo,
+        sample.contains('troublemaker'),
+        reason: sample,
+      );
+    }
+  });
+
   test('a tap keeps the picks "You", a shape or its start', () {
     final seer = _rule('me_choose_prompt_seer');
     expect(_taps(seer, [_left, _right]), [_left, _right]);

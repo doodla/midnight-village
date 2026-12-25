@@ -24,6 +24,7 @@ import '../../../helpers/shell_setup.dart';
 
 const _alone = 'A moment left.';
 const _card = 'A moment left. Choose a card.';
+const _two = 'A moment left. Choose 2 cards.';
 const _more = 'A moment left. Choose 1 more.';
 
 /// The shell on the phone of [sample], [left] before its turn's deadline, at
@@ -133,19 +134,20 @@ Future<void> _sleepsAndWakes(
 
 void main() {
   group('the second turn at 0, a choice still owed', () {
-    for (final role in [
-      'seer',
-      'robber',
-      'troublemaker',
-      'drunk',
-      'werewolf_lone',
+    for (final (role, line, asks) in [
+      ('seer', _card, NightCopy.chooseNone),
+      ('robber', _card, NightCopy.chooseNone),
+      ('troublemaker', _two, NightCopy.chooseTwo),
+      ('drunk', _card, NightCopy.chooseNone),
+      ('werewolf_lone', _card, NightCopy.chooseNone),
     ]) {
-      testWidgets('$role: the title asks for a card, the same line for every '
-          'role', (tester) async {
+      testWidgets('$role: the title asks for what the button does', (
+        tester,
+      ) async {
         final s = await _night(tester, 'me_choose_prompt_$role');
-        expect(_title(_card), findsOneWidget);
+        expect(_title(line), findsOneWidget);
         expect(_seconds(tester), 0);
-        expect(_button(tester).label, NightCopy.chooseNone);
+        expect(_button(tester).label, asks);
         await s.close(tester);
       });
     }

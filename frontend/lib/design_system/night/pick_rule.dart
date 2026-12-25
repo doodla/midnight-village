@@ -92,6 +92,11 @@ class PickRule {
   /// The center cards (0 Left, 1 Middle, 2 Right) the prompt allows.
   final Set<int> centers;
 
+  /// Every pick it takes is two cards. Read from the shapes, never a role's
+  /// name, so a role a Doppelganger copied is right too; false for a Seer, who
+  /// may take one player's card.
+  bool get takesTwo => shapes.every((shape) => shape.size == 2);
+
   bool _allowed(NightPick pick) => switch (pick) {
     SelfPick() => false,
     PlayerPick(:final playerId) => players.contains(playerId),

@@ -135,6 +135,37 @@ void main() {
     });
   });
 
+  testWidgets('with nothing picked the button says how many, by the prompt\'s '
+      'shapes, and a screen reader hears the same', (tester) async {
+    for (final (viewer, words) in [
+      (Viewer.troublemaker, 'Choose 2 cards'),
+      (Viewer.seer, 'Choose a card'),
+      (Viewer.doppelgangerFollowUp, 'Choose a card'),
+      (Viewer.robber, 'Choose a card'),
+      (Viewer.drunk, 'Choose a card'),
+      (Viewer.loneWerewolf, 'Choose a card'),
+      (Viewer.doppelganger, 'Choose a card'),
+    ]) {
+      await BoardHarness.of(viewer).pump(tester);
+      expect(button(tester), (words, ButtonPhase.locked), reason: viewer.name);
+      expect(
+        tester.getSemantics(find.byType(PrimaryButton)).label,
+        words,
+        reason: viewer.name,
+      );
+    }
+  });
+
+  testWidgets('a copied role\'s follow-up says its own count: the shapes '
+      'decide, not the name', (tester) async {
+    final me = Viewer.doppelgangerFollowUp.nightMe;
+    (me['action_prompt'] as Map)['shapes'] = [
+      {'players': 2},
+    ];
+    await BoardHarness(me).pump(tester);
+    expect(button(tester), (NightCopy.chooseTwo, ButtonPhase.locked));
+  });
+
   testWidgets('the button follows the picks: "Choose a card", "Choose 1 '
       'more", then what it will send', (tester) async {
     await BoardHarness.of(Viewer.seer).pump(tester);
