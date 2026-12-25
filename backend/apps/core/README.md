@@ -12,6 +12,7 @@ durable timers: the parts any game uses. What each request and event carries:
 | `games.py` | how a game plugs in: `GameHooks` per `Lobby.game_type`, registered from `AppConfig.ready` (ONUW: `backend/apps/onuw/hooks.py`) |
 | `lobbies.py` | joins, play again, where am I (`current_table`), the lobby's number (`told_body`, `bump_rev`) |
 | `rename.py` | a player's own new name at a waiting table |
+| `leaving.py` | a member goes: their own Leave or the host's take-off, one shared body; a take-off then closes the friend's own sockets (4010) |
 | `host.py` | host handover and the owner leaving |
 | `again.py` | the end board's "Play again" marks and leaves, told on the finished game's socket (`GameHooks.end_board`) |
 | `consumers.py`, `middleware.py` | the lobby's socket (a phone that says it still waits, `at=waiting`, is told of a running game as it opens), and what the game's socket shares with it (`TolerantJsonWebsocketConsumer`); who a socket is, and what its address says |
@@ -30,7 +31,8 @@ durable timers: the parts any game uses. What each request and event carries:
 - **Lock order**: Game, PlayerRole, Lobby, LobbyMember; a join and a rename take the User row (`no_key`) before
   Lobby. Host code takes Lobby then LobbyMember, never a Game or PlayerRole lock while holding
   them, and runs after the game's presence transaction commits. Only a table that
-  closes locks its games after the Lobby: they are all over.
+  closes locks its games after the Lobby, and a take-off deletes the friend's game socket rows
+  under it: the games are all over.
 - **Every host-only check calls `Lobby.is_host(user_id)`** (the effective host: `acting_host`,
   else the owner `host`, who never changes).
 - **Telling is the bump**: a lobby body told to anyone because of a change is built by

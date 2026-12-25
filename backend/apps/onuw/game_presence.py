@@ -357,6 +357,12 @@ def unregister_connection(
         return True
 
 
+def forget_connection(channel_name: str) -> None:
+    """The socket of a player taken off the table closed: no drop to stamp or tell. Its
+    row went with the take-off, unless a beat wrote it again meanwhile."""
+    SocketPresence.objects.filter(channel_name=channel_name).delete()
+
+
 def refresh_connection(game_id: Any, user_id: int, channel_name: str) -> bool:
     """Heartbeat of a game socket: bump ``last_seen`` and make sure a presence
     check is pending. A socket whose row was already removed (a long pause let

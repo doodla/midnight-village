@@ -1978,6 +1978,14 @@
       "description": "A player joins the table."
     },
     {
+      "name": "http/lobby/leave_another_stay",
+      "kind": "http",
+      "method": "POST",
+      "path": "/lobbies/{code}/leave/",
+      "status": 400,
+      "description": "A leave held up on the way, by a player who has sat down again since: nothing changes."
+    },
+    {
       "name": "http/lobby/leave_game_dealt",
       "kind": "http",
       "method": "POST",
@@ -2352,6 +2360,38 @@
       "path": "/lobbies/{code}/",
       "status": 200,
       "description": "The host sets the deck."
+    },
+    {
+      "name": "http/lobby/take_off_in_game",
+      "kind": "http",
+      "method": "POST",
+      "path": "/lobbies/{code}/take-off/",
+      "status": 409,
+      "description": "A take-off while a game is on: nothing changes."
+    },
+    {
+      "name": "http/lobby/take_off_not_host",
+      "kind": "http",
+      "method": "POST",
+      "path": "/lobbies/{code}/take-off/",
+      "status": 403,
+      "description": "A take-off by someone who is not the host: nothing changes."
+    },
+    {
+      "name": "http/lobby/take_off_yourself",
+      "kind": "http",
+      "method": "POST",
+      "path": "/lobbies/{code}/take-off/",
+      "status": 400,
+      "description": "The host tries to take themself off (a practice player and a body with no proper `user_id` and `joined_at` are refused with the same code)."
+    },
+    {
+      "name": "http/lobby/taken_off",
+      "kind": "http",
+      "method": "POST",
+      "path": "/lobbies/{code}/take-off/",
+      "status": 200,
+      "description": "The host takes a friend off: the table's body without them, which every phone there hears as `lobby_update`, the friend's too. That stay again: the same answer, and nothing changes."
     },
     {
       "name": "http/observe/report",

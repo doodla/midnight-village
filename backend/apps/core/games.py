@@ -126,6 +126,11 @@ class GameHooks:
         of the table is running."""
         return self.played_user_ids(lobby, username_prefix)
 
+    def forget_sockets(self, lobby, user_id: int) -> None:
+        """The user was taken off the table: forget their sockets on its games, quietly,
+        so that those closing next are no drop. The caller holds the Lobby row and no
+        game of the table is running."""
+
     def in_running_game(self, user_id: int, since: datetime) -> bool:
         """Whether the user was dealt into a game that still runs, at any table active
         since ``since``, and whether or not they have left that table."""

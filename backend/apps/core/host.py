@@ -496,10 +496,17 @@ def member_presence_changed(lobby_id: int, user_id: int, connected: bool) -> Non
             _on_disconnected(lobby, user_id)
 
 
+def _forget_sockets(lobby: Lobby, user_id: int) -> None:
+    """Whoever left has no lobby socket here any more, and no presence check."""
+    LobbySocket.objects.filter(lobby=lobby, user_id=user_id).delete()
+    after_commit(lambda: timers.cancel(presence_check_key(lobby.pk, user_id)))
+
+
 def member_leaving(lobby: Lobby, user_id: int) -> None:
     """A non-owner is leaving (their membership is deleted by the caller, who
     holds the Lobby lock). If they hold the acting role, pass it to the next
     connected member, or to nobody (the role is back with the owner)."""
+    _forget_sockets(lobby, user_id)
     if lobby.acting_host_id != user_id:
         return
     presence = _Presence(lobby)
@@ -531,8 +538,7 @@ def transfer_ownership(lobby: Lobby, leaver_id: int) -> int | None:
     new_owner: int = presence.next_connected({leaver_id}) or others[0]
 
     LobbyMember.objects.filter(lobby=lobby, user_id=leaver_id).delete()
-    LobbySocket.objects.filter(lobby=lobby, user_id=leaver_id).delete()
-    after_commit(lambda: timers.cancel(presence_check_key(lobby.pk, leaver_id)))
+    _forget_sockets(lobby, leaver_id)
     lobby.host = User.objects.get(pk=new_owner)
     lobby.acting_host = None
     lobby.save(update_fields=["host", "acting_host", "updated_at"])

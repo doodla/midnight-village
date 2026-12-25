@@ -2835,6 +2835,7 @@ def record_all(run: Recording) -> None:
         rename_scenarios,
         story_scenarios,
         stream_scenarios,
+        takeoff_scenarios,
     )
 
     story_scenarios.story_tables(run)
@@ -2844,3 +2845,4 @@ def record_all(run: Recording) -> None:
     no_one_scenarios.no_one_table(run)
     moved_scenarios.moved_table(run)
     rename_scenarios.rename_table(run)
+    takeoff_scenarios.takeoff_table(run)
