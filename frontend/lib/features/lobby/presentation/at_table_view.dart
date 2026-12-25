@@ -130,11 +130,7 @@ class AtTableView extends StatelessWidget {
               if (seats != null)
                 Padding(
                   padding: const EdgeInsets.only(top: Space.sm),
-                  child: SeatsLine(
-                    present: present,
-                    seats: seats,
-                    dots: SeatDots.empty,
-                  ),
+                  child: SeatsLine(present: present, seats: seats),
                 ),
               _Rows(
                 names: [for (final p in lobby.players) p.displayName],
@@ -320,19 +316,7 @@ class _Rows extends StatelessWidget {
     final style = PlayerRowSize.lobby
         .nameStyle(context.skin.typography)
         .copyWith(fontSize: size);
-    final scaler = MediaQuery.textScalerOf(context);
-    var widest = 0.0;
-    for (final word in names.expand((n) => n.split(' '))) {
-      final painter = TextPainter(
-        text: TextSpan(text: word, style: style),
-        textScaler: scaler,
-        maxLines: 1,
-        textDirection: TextDirection.ltr,
-      )..layout();
-      if (painter.width > widest) widest = painter.width;
-      painter.dispose();
-    }
-    return widest;
+    return SetWords.widestOf(context, names.expand((n) => n.split(' ')), style);
   }
 
   @override

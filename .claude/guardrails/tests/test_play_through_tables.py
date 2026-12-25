@@ -225,10 +225,9 @@ class EachTable(unittest.TestCase):
                         " TURNS or a lone Werewolf.",
                     )
 
-    def test_the_phones_last_choice_ends_the_night_and_a_touch_puts_its_result_away(
-        self,
-    ):
+    def test_the_phones_last_choice_ends_the_night_and_the_talk_comes_by_itself(self):
         self.assertEqual(script.LENGTHS["night_min_window_seconds"], 0)
+        talk = keyed(script.say, "TalkCopy.readyToVote")
         for name, at in script.TABLES.items():
             for film in (False, True):
                 log = played_nights(at, film)
@@ -237,10 +236,7 @@ class EachTable(unittest.TestCase):
                     for e in log
                     if e[0] == "rest" and ": night " in e[1]
                 }:
-                    away = [e for e in log if e[1:2] == (f"{tag}: {script.AWAY}",)]
                     if mine not in TURNS or mine in script.FIRST_WINDOW:
-                        with self.subTest(table=name, film=film, game=tag):
-                            self.assertEqual(away, [])
                         continue
                     last = f"{tag}: night {TURNS[mine][-1][0]}"
                     at_tap = next(i for i, e in enumerate(log) if e[1:2] == (last,))
@@ -250,23 +246,8 @@ class EachTable(unittest.TestCase):
                             i for i, e in enumerate(before) if e == ("bots start",)
                         )
                         self.assertIn(("bots",), before[started:])
-                        self.assertEqual(
-                            log[at_tap][2:4],
-                            (("=" + keyed(script.say, script.RESULT),), True),
-                        )
-                        self.assertEqual(
-                            log[at_tap + 1],
-                            (
-                                "tap",
-                                f"{tag}: {script.AWAY}",
-                                (keyed(script.say, "TalkCopy.readyToVote"),),
-                                True,
-                                keyed(script.whole, script.RESULT),
-                            ),
-                        )
-
-    def test_the_touch_that_puts_a_result_away_has_the_owners_words(self):
-        self.assertIn(script.AWAY, script.PLAIN)
+                        self.assertEqual(log[at_tap][2:4], ((talk,), True))
+                        self.assertNotEqual(log[at_tap + 1][0], "tap")
 
     def test_phone_frames_plays_four_as_before_and_a_film_adds_the_guest(self):
         self.assertEqual(script.legs("four", False), {"join", "host"})

@@ -14,6 +14,7 @@ import '../../../core/storage/tab_storage_provider.dart';
 import '../../lobby/domain/lobby_state.dart' show TableCards;
 import '../../lobby/presentation/join_flow.dart' show joinDraftProvider;
 import '../../lobby/presentation/lobby_notifier.dart';
+import '../../lobby/presentation/name_page_join.dart';
 import '../../lobby/presentation/scan/scan_session.dart';
 import '../../lobby/presentation/table_sendings.dart';
 import '../../lobby/presentation/where_am_i_provider.dart';
@@ -65,12 +66,14 @@ NewBuild? newBuild(Ref ref) {
     reload: ref.read(pageReloadProvider),
     reloadedFor: () async => storage.read(reloadedForKey),
     rememberReload: (build) async => storage.write(reloadedForKey, build),
-    safe: (place, moment) => mayReloadNow(
-      place: place,
-      moment: moment,
-      busy: _tapsOnTheWay(ref),
-      halfTyped: _halfDone(ref),
-    ),
+    safe: (place, moment) =>
+        !storageRefused &&
+        mayReloadNow(
+          place: place,
+          moment: moment,
+          busy: tapsOnTheWay(ref),
+          halfTyped: _halfDone(ref),
+        ),
     now: ref.read(newBuildClockProvider),
   );
   // The tab hidden and coming back (the web reports it as the app's
@@ -112,7 +115,7 @@ NewBuild? newBuild(Ref ref) {
 /// Something this phone has asked for that is not settled: a request out, a
 /// game tap not sent or not answered, a host's change at the table still on
 /// its way. Reads only what is held: nothing is created to ask.
-bool _tapsOnTheWay(Ref ref) {
+bool tapsOnTheWay(Ref ref) {
   if (playerRequestsOut.value > 0) return true;
   if (ref.read(tableSendingsProvider) != null) return true;
   final table = ref.read(myTableProvider.exists)
@@ -137,6 +140,7 @@ bool _tapsOnTheWay(Ref ref) {
 /// scanner open (a reload would close it). A name that is only the account's
 /// own, shown in its field, is not typed.
 bool _halfDone(Ref ref) =>
+    ref.read(namePageJoinProvider) ||
     ref.read(joinDraftProvider).isTyped ||
     ref.read(scanSessionProvider).open ||
     textIsBeingTyped();
