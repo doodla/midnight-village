@@ -27,7 +27,8 @@ imports only the ones before it (`backend/tests/onuw/test_module_directions.py`)
 | `repair.py`, `beat.py` | the lazy repair (a lost practice move, lost timers, the sweep), run by `GET /me/` and by the socket's heartbeat; the heartbeat's one statement (row, election, the table's token) |
 | `me.py` | one player's own read, every step of `GET /me/` (who may, the repair, the body): for the endpoint, and for a socket that opens behind the table |
 | `own_view.py`, `groups.py` | each player's own view as a stage opens; the socket group names (the table's, a player's own) |
-| `choose_night.py`, `settled.py` | the night's requests (a choice, the prompt); early results |
+| `choose_night.py`, `settled.py` | the night's requests (a tapped card, a choice, the prompt); early results |
+| `night_picks.py` | cards tapped and not confirmed: how picks are read and kept, and counted at the close |
 | `views.py` | HTTP: dealing a game, a player's own page (`GET /me/`), the timer sweep |
 | `views_play.py` | HTTP: what a player sends during a game (night choice, vote, ready, a knock, ...) |
 | `views_read.py` | HTTP: pages that only read (players, current and recent games, results) |
@@ -65,6 +66,10 @@ The engine (`engine/`) is pure Python with no Django; `backend/apps/onuw/engine/
   table is told who is gone. Nor, in window 1, is a read while that stamp still runs: only the Doppelganger's phone
   reads after its choice. So a tool whose players open no socket sets the grace period to 0. The
   lobby's socket is asked at the deal only: every phone closes it when the game starts.
+- **A tapped card counts at the close, and nobody can tell before it.** `night_picks.count_at_close` is the
+  one reader of a stored pick, and writes every row whoever tapped. A pick sets no `has_acted`, sends
+  nothing, logs nothing and is no sign of life. One stored for an earlier `chosen` is never read: a build
+  without picks takes a choose and leaves the pick in the row.
 - **Nothing per player goes on the game's group.** A window opens with one group event; each
   player's own view goes on their own group only (`own_view.py`, `groups.py`). A vote pick sends
   no event (from a player who was gone, the count: they are back); a lock sends the count and who is
