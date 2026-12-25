@@ -103,6 +103,16 @@ def uses(text: str, name: str) -> bool:
     )
 
 
+def named_in(words: str, files_of: dict[str, list[str]]) -> dict[str, str]:
+    """{change: a file of its that these words name}."""
+    return {
+        number: name
+        for number, files in files_of.items()
+        for name in reversed(files)
+        if re.search(rf"(?<![\w./-]){re.escape(name)}(?![\w/-])", words)
+    }
+
+
 def steps_out(
     numbers: list[str],
     files_of: dict[str, list[str]],

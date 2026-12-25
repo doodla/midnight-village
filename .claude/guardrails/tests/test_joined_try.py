@@ -86,6 +86,16 @@ class Tries(unittest.TestCase):
         with self.assertRaises(joined_try.NotJudged):
             joined_try.what_breaks(self.root, self.base, self.commit(uses="x"))
 
+    def test_a_gate_that_takes_longer_than_allowed_is_ended_and_judges_nothing(self):
+        self.gate(f"timeout 60 sh -c 'echo $$ > \"{self.root}/alive\"; sleep 60'")
+        merged, began = self.commit(uses="x"), time.monotonic()
+        with self.assertRaises(joined_try.NotJudged):
+            joined_try.what_breaks(self.root, self.base, merged, 1)
+        self.assertLess(time.monotonic() - began, 20)
+        with self.assertRaises(ProcessLookupError):
+            os.kill(int((self.root / "alive").read_text()), 0)
+        self.assertEqual(len(self.sh("worktree", "list").splitlines()), 1)
+
     def test_the_gate_judges_with_nothing_of_the_callers_own_commit(self):
         self.gate('env | grep -E "^(GATE|GIT)_"; git diff --cached --name-only; exit 2')
         merged = self.commit(uses="x")

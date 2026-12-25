@@ -42,7 +42,9 @@ class Groups(ReleaseRepo):
         self.addCleanup(breaks.stop)
         self.broken = ""
 
-    def quick_checks(self, repo: Path, main: str, merged: str) -> str:
+    def quick_checks(
+        self, repo: Path, main: str, merged: str, within: float | None = None
+    ) -> str:
         """The gate's place: test_joined_try.py has the real calls."""
         self.tried.append(merged)
         return self.broken
@@ -80,6 +82,27 @@ class Groups(ReleaseRepo):
         proof = live_proof.Proof(promote_live.git, self.github, NAME, self.required)
         how = proof.prove(main, self.first, self.first, self.first)
         self.assertIn(branch, how)
+
+    def test_a_group_that_breaks_when_joined_names_who_before_github_answers(self):
+        self.broken = "BLOCKED: too long\nbackend/apps/a.py grew to 601 lines"
+        with self.assertRaises(release.Refused) as raised:
+            self.two()
+        said = str(raised.exception)
+        self.assertIn("#1 changed backend/apps/a.py", said)
+        self.assertNotIn("#2", said)
+        self.assertIn("601 lines", said)
+        # GitHub judges it all the same: its run was begun first
+        self.assertEqual(self.tried, list(self.branches().values()))
+        self.assertEqual(self.main(), self.first)
+
+    def test_quick_checks_that_do_not_finish_hold_no_group(self):
+        late = mock.Mock(side_effect=joined_try.NotJudged("no answer within 180 s"))
+        with mock.patch.object(joined_try, "what_breaks", late):
+            self.two()
+        self.assertEqual(late.call_args.args[-1], joined_try.GROUP_LIMIT)
+        self.assertIn("no answer within 180 s", " ".join(self.said))
+        release.finish(["1", "2"], say=self.said.append)
+        self.assertNotEqual(self.main(), self.first)
 
     def test_five_or_the_same_twice_is_no_group(self):
         self.refuses("one to 4", "1", "2", "3", "4", "5")
@@ -319,43 +342,29 @@ class Groups(ReleaseRepo):
         run.update(status="completed", conclusion="failure")
         release.finish(["1"], say=self.said.append)  # one that may mend a red main
 
-    def test_a_release_waits_for_the_live_check_only_after_too_many_without_one(self):
-        most = mock.patch.object(release, "AT_MOST", 2)
-        most.start()
-        self.addCleanup(most.stop)
-        for number in (1, 2):
-            self.pull(number, {"backend/apps/b.py": f"{number}\n"})
-            self.moving(self.running(3, "deployed-check.yml"), "completed")
-            release.finish([str(number)], say=self.said.append)
-            self.assertEqual(self.github.pulls[-1]["state"], "closed")
-            self.github.check(self.main(), "push", "main")
-            self.github.live_check(self.main(), tried="skipped")
-        self.pull(3, {"backend/apps/b.py": "3\n"})
-        self.refuses("deployed-check.yml of", "3", step=release.finish)
-
-    def moving(self, run: dict, status: str) -> None:
-        step = {"name": live_proof.MOVE_STEP, "status": status}
-        self.github.jobs[run["id"]][0]["steps"] = [step]
-
-    def test_nobody_cuts_off_the_release_while_it_moves_the_live_branches(self):
+    def test_nobody_cuts_off_a_release_before_its_run_has_ended(self):
+        """Not once the branches moved: Vercel still builds, and a due try would be lost."""
         self.pull(1, {"backend/apps/a.py": "2\n"})
         run = self.running(3, "deployed-check.yml")
-        self.refuses("deployed-check.yml of", "1", step=release.finish)  # not begun
-        self.moving(run, "in_progress")
+        done = {"name": "Move the live branches", "status": "completed"}
+        self.github.jobs[run["id"]][0]["steps"] = [done]
         self.refuses("deployed-check.yml of", "1", step=release.finish)
-        self.moving(run, "completed")
+        run.update(status="completed", conclusion="success")
         release.finish(["1"], say=self.said.append)
         self.assertEqual(self.github.pulls[0]["state"], "closed")
 
-    def test_the_try_after_a_failed_one_or_in_doubt_is_not_cut_off(self):
-        self.pull(1, {"backend/apps/a.py": "2\n"})
-        last = self.github.live_check(self.first, "failure", tried="failure")
-        run = self.running(3, "deployed-check.yml")
-        self.moving(run, "completed")
-        self.refuses("deployed-check.yml of", "1", step=release.finish)
-        last.update(conclusion="success")
-        self.github.jobs[last["id"]] = []  # nobody can say how that try ended
-        self.refuses("deployed-check.yml of", "1", step=release.finish)
+    def test_a_release_that_failed_or_hung_holds_nobody(self):
+        """A hung run is ended by GitHub, at the job's own limit (test_workflows.py)."""
+        for number, ended in enumerate(("failure", "timed_out", "cancelled"), 1):
+            with self.subTest(ended):
+                pull = self.pull(number, {f"docs/{number}.md": "1\n"})
+                run = self.running(3, "deployed-check.yml")
+                self.refuses("deployed-check.yml of", str(number), step=release.finish)
+                run.update(status="completed", conclusion=ended)
+                release.finish([str(number)], say=self.said.append)
+                self.assertEqual(pull["state"], "closed")
+                self.github.check(self.main(), "push", "main")
+                self.github.live_check(self.main())
 
     def test_a_run_that_has_just_begun_or_is_about_to_is_waited_for(self):
         self.pull(1, {"backend/apps/a.py": "2\n"})
