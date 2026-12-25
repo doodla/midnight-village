@@ -11,6 +11,8 @@ It opens the app too, as often: first and second visit (tool/chrome_bench/openin
 One more game a table is played with every drawing call counted: its times are not used.
 A lost game is played once more, said, never replaced for its number; the first two both
 lost stop the table.
+`--tables eight` is a table of its own with one moment more, "set-up": ten quick taps on
+roles before its game, and from each tap to the next picture (quick_taps.py).
 `--moments "card,night pick"` ends each game after the last of them and scores only them.
 `--sides <checkout A> <checkout B>` plays two builds in turns (A B B A ...), each on its
 own app and server, and says of each moment whether B is better, worse or no different
@@ -51,7 +53,8 @@ def options(argv):
     a.add_argument(
         "--tables",
         default="five,ten,openings",
-        help="what to play: five, ten, openings (the app opened, first and second visit)",
+        help="what to play: five, ten, openings (the app opened, first and second visit),"
+        " eight (only when named: the set-up's ten quick taps, then a game of eight)",
     )
     a.add_argument("--cpu", default="4", help="processor slowdown (4)")
     a.add_argument("--out", default="", help="folder (frontend/build/hill)")
@@ -73,7 +76,9 @@ def options(argv):
     )
     args = a.parse_args(argv)
     try:
-        hill.wanted(args.moments)
+        for table in args.tables.split(","):
+            if table and table != "openings":
+                hill.wanted(args.moments, table)
     except LookupError as e:
         a.error(str(e))
     for place in args.sides or []:
@@ -205,7 +210,7 @@ def counted(file):
         return None
     page, played = (raw["runs"][0][k] for k in ("rec", "moments"))
     out = {}
-    for name in hill.wanted(raw.get("moments", "")):
+    for name in hill.wanted(raw.get("moments", ""), raw.get("table")):
         steps = [s for s in played if hill.place(s["name"]) == name]
         heavy = hill.heaviest(raw["drawn"], steps)
         ups = raw["uploads"]
@@ -334,7 +339,11 @@ def main(argv):
                 play_openings(out, args)
             else:
                 play_table(out, table, args)
-    got = {t: read(out, t) for t in ("five", "ten") if any(out.glob(f"{t}-g*.json"))}
+    got = {
+        t: read(out, t)
+        for t in ("five", "ten", "eight")
+        if any(out.glob(f"{t}-g*.json"))
+    }
     opened = load(out / "openings.json")
     lines = [said(t, g) for t, g in got.items()]
     whole = dict(got)

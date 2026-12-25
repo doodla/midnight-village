@@ -39,6 +39,8 @@ pixels), the processor slowed 1, 2, 4 or 6 times, the network slowed (150 ms add
   One more game a table counts the layers, strokes, clips and pictures of the heaviest frame, and the bytes of
   textures uploaded during a move (its times are not used; what shapes upload is not counted).
   `--moments "card,night pick"` ends each game after the last of them.
+  `--tables eight` (only when named) has a moment more, "set-up": before its game the host taps five roles in and the same
+  five out, ten taps 150 ms apart by the clock; also from each tap to the next picture, whatever that picture shows.
 - **Two builds, which is better**: `just hill --sides <checkout A> <checkout B>` plays their games in turns and says of
   each moment whether B is better, worse or no different (`tool/phone_frames/hill_sides.py`: what decides, what is only
   told because this machine draws without a graphics chip). One checkout given twice shows the noise.

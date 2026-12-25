@@ -72,7 +72,7 @@ class EveryStepHasItsMoment(unittest.TestCase):
         found = script.names(1, "five", played={"host"})
         self.assertEqual(
             {hill.place(m["name"]) for m in found} - {None},
-            {n for n, _, _ in hill.MOMENTS},
+            set(hill.wanted("", "five")),
         )
 
     def test_the_two_tables_seat_five_and_ten(self):
@@ -214,7 +214,12 @@ class AWholeGame(unittest.TestCase):
     def game(self, steps):
         ran = {"build": "wasm", "own_thread": True, "isolated": True}
         rec = page(moving(1000, [1050, 1067, 1084]))
-        return {"ran": ran, "lost": None, "runs": [{"rec": rec, "moments": steps}]}
+        return {
+            "ran": ran,
+            "lost": None,
+            "table": "five",
+            "runs": [{"rec": rec, "moments": steps}],
+        }
 
     def steps(self):
         found = script.names(1, "five", played={"host"})
@@ -223,7 +228,7 @@ class AWholeGame(unittest.TestCase):
 
     def test_its_file_becomes_every_moments_figures(self):
         got = hill.game_of(self.game(self.steps()))
-        names = {n for n, _, _ in hill.MOMENTS} | {"friends sit down"}
+        names = {*hill.wanted("", "five")} | {"friends sit down"}
         self.assertEqual(set(got), names)
         self.assertEqual(sum(m["repaints"] for m in got.values()), 3)
         table = hill.table_of([got, got])

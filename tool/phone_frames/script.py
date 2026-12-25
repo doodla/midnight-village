@@ -37,7 +37,7 @@ import re
 from types import SimpleNamespace
 
 from app_words import keys_only, ready_shows, say, starts, whole
-from set_up import set_up
+from set_up import quick_set_up, set_up
 from tables import (  # noqa: F401
     GUEST,
     HOST_BOT,
@@ -200,8 +200,13 @@ async def host_leg(run, t, table, games):
     await run.rest(f"02 table, {WORDS[table.seats]} seated")
     if table.setup:
         await set_up(run)
+    deck = {"deck": "custom", "roles": table.deck, **LENGTHS}
+    if table.quick:
+        await t.settings(deck)
+        await run.quiet()
+        await quick_set_up(run, t, table)
     # The table's own lengths and deck, set once the set-up page is closed.
-    await t.settings({"deck": "custom", "roles": table.deck, **LENGTHS})
+    await t.settings(deck)
     for g, (mine, theirs, centre) in enumerate(table.games[:games], 1):
         t.force(mine, dict(zip(bots, theirs, strict=False)), centre)
         await game(run, t, f"g{g} {mine}", mine, table)
@@ -430,6 +435,12 @@ class _Names:
     async def tap(self, name, *_a, **_k):
         self._note(name, "tap")
 
+    async def quick(self, name, *_a, **_k):
+        self._note(name, "tap")
+
+    async def quiet(self, *_a, **_k):
+        return None
+
     async def event(self, name, *_a, **_k):
         self._note(name, "event")
 
@@ -518,6 +529,7 @@ PLAIN = {
     "Edit -> 03 set-up": "opening the set-up",
     "03 add a Minion": "adding a role",
     "03 take it out": "taking a role out",
+    "03 ten quick taps": "ten quick taps on roles",
     "Done -> 02": "Done on the set-up",
     "Start the game -> deal -> 04": "Start the game",
     "the host deals -> 04": "the deal arriving",

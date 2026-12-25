@@ -60,7 +60,7 @@ class Friends(pf.Table):
             await line.close()
 
 
-async def play(args, measuring, boxes):
+async def play(args, measuring, boxes, last):
     api = args.api.rstrip("/") + "/api"
     args.seeded = Seeded(args.seed, args.dump)
     bots, at = pf.Bots(api, args.seeded), script.TABLES[args.table]
@@ -85,7 +85,7 @@ async def play(args, measuring, boxes):
             if args.count:
                 await P.page.add_init_script(COUNTS)
                 P.page.on("worker", lambda w: patched.append(count_uploads(w)))
-        run = Run(args, P, bots, boxes, measuring, Plan(last=last_step(args)))
+        run = Run(args, P, bots, boxes, measuring, Plan(last=last))
         seen, me, tokens = {}, {}, {}
         pf.watched(P.page, me, seen, tokens)
         table = Friends(
@@ -130,7 +130,7 @@ async def play(args, measuring, boxes):
 
 def last_step(args):
     """The step a game ends after: the last of the moments asked for (None: played out)."""
-    asked = hill.wanted(args.moments)
+    asked = hill.wanted(args.moments, args.table)
     if asked[-1] == hill.MOMENTS[-1][0]:
         return None
     steps = script.names(1, args.table, played={"host"})
@@ -160,18 +160,18 @@ def main():
     a.add_argument("--count", action="store_true", help="count what each frame draws")
     args = a.parse_args()
     args.width = args.width or pf.FILM_WIDTH
-    boxes = {}
+    boxes, last = {}, last_step(args)
     try:
         if os.path.exists(args.boxes):
             with open(args.boxes) as f:
                 boxes = json.load(f)
         else:
             print("[hill] map pass: where each control is")
-            asyncio.run(play(args, False, boxes))
+            asyncio.run(play(args, False, boxes, last))
             save(args.boxes, boxes)
         if args.map_only:
             return 0
-        got = asyncio.run(play(args, True, boxes))
+        got = asyncio.run(play(args, True, boxes, last))
     except (LookupError, RuntimeError) as e:
         print(f"[hill] the game could not be played: {e}", file=sys.stderr)
         return 2

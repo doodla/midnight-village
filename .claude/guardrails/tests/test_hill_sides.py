@@ -104,16 +104,41 @@ class TheRule(unittest.TestCase):
 
 class OnlySomeMoments(unittest.TestCase):
     def test_a_word_that_names_no_moment_is_refused(self):
-        self.assertEqual(hill.wanted("night pick, card"), ["card", "night pick"])
-        self.assertEqual(len(hill.wanted("")), len(hill.MOMENTS))
+        self.assertEqual(
+            hill.wanted("night pick, card", "five"), ["card", "night pick"]
+        )
+        self.assertEqual(len(hill.wanted("", "eight")), len(hill.MOMENTS))
         with self.assertRaisesRegex(LookupError, "moonlight"):
-            hill.wanted("moonlight")
+            hill.wanted("moonlight", "five")
 
-    def test_a_game_ends_after_the_last_step_of_its_last_moment(self):
+    def game_module(self):
+        """hill_game.py without a browser."""
         missing = {n: mock.MagicMock() for n in ("websockets", "playwright", "httpx",
                                                  "playwright.async_api")}  # fmt: skip
         with mock.patch.dict(sys.modules, missing):
             import hill_game
+        return hill_game
+
+    def test_the_last_step_is_known_before_the_game_begins(self):
+        # Asked for inside the game it cannot be told: the script is walked by a loop
+        # of its own.
+        hill_game, ends = self.game_module(), []
+
+        async def play(_args, _measuring, _boxes, last):
+            ends.append(last)
+
+        argv = ["hill_game.py", "--map-only", "--table", "ten", "--moments", "card"]
+        with (
+            mock.patch.object(hill_game, "play", play),
+            mock.patch.object(hill_game, "save"),
+            mock.patch.object(sys, "argv", argv),
+            contextlib.redirect_stdout(io.StringIO()),
+        ):
+            self.assertEqual(hill_game.main(), 0)
+        self.assertEqual(ends, ["g1 Troublemaker: 04 Ready"])
+
+    def test_a_game_ends_after_the_last_step_of_its_last_moment(self):
+        hill_game = self.game_module()
 
         def last(moments):
             return hill_game.last_step(SimpleNamespace(moments=moments, table="ten"))

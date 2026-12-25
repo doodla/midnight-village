@@ -29,6 +29,8 @@ JUDGED = {
 TOLD = {
     "work_each_ms": ("page's own work a picture ms", SHARE),
     "handed_ms": ("touch to picture handed over ms", SHARE),
+    "tap_ms": ("quick tap to the next picture, median of ten ms", "no"),
+    "tap_worst_ms": ("quick tap to the next picture, worst of ten ms", "no"),
     "repaints": ("pictures shown", "no"),
     "gap_ms": ("longest gap ms", "no"),
     "touch_ms": ("touch to first change ms", "no"),

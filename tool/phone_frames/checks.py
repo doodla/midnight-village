@@ -44,6 +44,15 @@ HOLD_CHECKED = 0.3  # holds at least this long (s) are checked so
 # The map pass waits at most this long (s) for a step's answer to be drawn and still.
 ANSWER_DRAWN_MOST = 10.0
 
+
+class Lost(Exception):
+    """The measured pass did not do what the map pass did at this step."""
+
+    def __init__(self, name, why):
+        super().__init__(f"{name}: {why}")
+        self.name, self.why = name, why
+
+
 _UUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
 _CODE = re.compile(r"/[A-Z0-9]{6}(?=/|$)")
 _NUMBER = re.compile(r"/\d+(?=/|$)")

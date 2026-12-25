@@ -24,13 +24,23 @@ class Table:
     """A table: `games` are (the phone's role, the bots' roles in their order, the
     centre) with the phone as host; `guest` the same with the phone as a guest (the
     host bot first). `counted`: set for its number of seats, so 02 counts each join
-    in words the tool can see ("5 of 6"). `setup` false: the phone never opens 03."""
+    in words the tool can see ("5 of 6"). `setup` false: the phone never opens 03.
+    `quick`: five roles put in and taken out there in ten quick taps (quick_taps.py)."""
 
     def __init__(
-        self, about, seats, deck, games, guest=None, counted=False, setup=True
+        self,
+        about,
+        seats,
+        deck,
+        games,
+        guest=None,
+        counted=False,
+        setup=True,
+        quick=(),
     ):
         self.about, self.seats, self.deck, self.setup = about, seats, deck, setup
         self.games, self.guest, self.counted = games, guest, counted
+        self.quick = quick
         for mine, theirs, centre in games + ([guest] if guest else []):
             dealt = [mine, *theirs, *centre]
             if len(theirs) != seats - 1 or sorted(dealt) != sorted(self.cards()):
@@ -235,6 +245,40 @@ TABLES = {
         ],
         counted=True,
         setup=False,
+    ),
+    # `just hill --tables eight`: ten quick taps on roles before its game. A table of its
+    # own, so that the games at five and ten stay as they are. Eleven cards leave out five
+    # roles only with the Doppelganger in: she lies in the middle, so nobody waits for her.
+    "eight": Table(
+        "8 seats: the phone and seven bots, ten quick taps at the set-up",
+        8,
+        {
+            "Werewolf": 2,
+            "Mason": 2,
+            "Seer": 1,
+            "Troublemaker": 1,
+            "Tanner": 1,
+            "Doppelganger": 1,
+            "Villager": 3,
+        },
+        [
+            (
+                "Troublemaker",
+                [
+                    "Werewolf",
+                    "Seer",
+                    "Mason",
+                    "Werewolf",
+                    "Mason",
+                    "Tanner",
+                    "Villager",
+                ],
+                ["Doppelganger", "Villager", "Villager"],
+            ),
+        ],
+        counted=True,
+        setup=False,
+        quick=("Minion", "Robber", "Drunk", "Insomniac", "Hunter"),
     ),
     "ten": Table(
         "10 seats, the most: the phone and nine bots, as `just hill` measures",

@@ -25,8 +25,10 @@ import time
 
 import build_ran
 import checks
+import quick_taps
 import stillness
 from app_words import starts
+from checks import Lost
 from clock_box import clock_box
 from page_probe import (
     FIELDS,
@@ -52,14 +54,6 @@ def named(words, name):
     `--moments` takes them) name this moment?"""
     parts = [w.strip().lower() for w in (words or "").split(",") if w.strip()]
     return any(w in name.lower() for w in parts)
-
-
-class Lost(Exception):
-    """The measured pass did not do what the map pass did at this step."""
-
-    def __init__(self, name, why):
-        super().__init__(f"{name}: {why}")
-        self.name, self.why = name, why
 
 
 class Enough(Exception):
@@ -485,6 +479,9 @@ class Run:
                 }
             )
         self._done(name)
+
+    async def quick(self, name, presses, same):
+        await quick_taps.quick(self, name, presses, same)
 
     async def type_name(self, name, fresh=False):
         """`fresh`: a field that took the keyboard as its screen opened (a table's

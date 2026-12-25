@@ -1,6 +1,6 @@
 """A game's feel in the hill's words (`just hill`): the arithmetic, no browser.
 
-The score's eight moments and the bench's steps in each (`MOMENTS`), and what is said of
+The score's moments and the bench's steps in each (`MOMENTS`), and what is said of
 one: pictures on time, the longest gap between two, a touch to its first change.
 
 What moves. The app moves from the moment it asks the browser for a frame while it stood
@@ -24,6 +24,7 @@ MOTION = 3  # pictures
 # (the score's moment, in words, the parts of the bench's step names in it)
 MOMENTS = [
     ("arrive", "the table opens", ["Start a table -> 02", "02 table, alone"]),
+    ("set-up", "ten quick taps on roles", ["03 ten quick taps"]),
     ("card", "dealt, held, Ready", ["Start the game -> deal", ": 04 your card", ": 04 hold", ": 04 Ready"]),
     ("night pick", "night opens, two picks, Swap", [": 04 -> night", ": night Troublemaker", ": night pick", ": night Swap"]),
     ("dawn", "night to talk", ["touch the result away", ": night -> talk"]),
@@ -33,11 +34,15 @@ MOMENTS = [
     ("end", "the end board, Play again", [": 12 end board", "Play again -> 02", "02 table again"]),
 ]  # fmt: skip
 # Played, and shown beside: opening the app (its own figure) and friends sitting down.
-BESIDE = ["first screen", " seated", " joins (socket)", "number of seats"]
+BESIDE = ["first screen", " seated", " joins (socket)", "number of seats",
+          "03 set-up", "Done -> 02"]  # fmt: skip
+# A moment only one table has; the others are played and scored without it.
+ONLY_AT = {"set-up": "eight"}
 
 MEASURES = ("on_time", "gap_ms", "touch_ms")
 BESIDES = ("gap_work", "gap_drawing", "gap_waiting", "handed_ms", "work_ms",
-           "longest_ms", "repaints", "decoded", "decoded_mb")  # fmt: skip
+           "longest_ms", "repaints", "decoded", "decoded_mb", "tap_ms",
+           "tap_worst_ms")  # fmt: skip
 
 
 class NoNumber(Exception):
@@ -116,6 +121,13 @@ def longest(page, t0, t1):
     return max(((d, t) for t, d in pieces if t < t1 and t + d > t0), default=(0, t0))
 
 
+def next_pictures(drawn, downs):
+    """From each finger to the first picture after it, whatever it shows (ms); None when
+    a finger has none."""
+    waits = [min((d - t for d in drawn if d > t), default=None) for t in downs]
+    return None if None in waits else waits
+
+
 def moment_of(page, steps):
     """One of the score's moments: the figures of its steps together."""
     H, own, moves = page["hill"], busy(page), stretches(page)
@@ -123,7 +135,8 @@ def moment_of(page, steps):
     got = {"shown": 0, "missed": 0, "gap_ms": None, "gap_at": None, "repaints": 0,
            "work_ms": 0, "longest_ms": 0, "touch_ms": None, "touch_at": None,
            "handed_ms": None, "decoded": 0, "decoded_mb": 0.0,
-           "gap_work": None, "gap_drawing": None, "gap_waiting": None}  # fmt: skip
+           "gap_work": None, "gap_drawing": None, "gap_waiting": None,
+           "tap_ms": None, "tap_worst_ms": None, "decks_off": None}  # fmt: skip
     for step in steps:
         t0, t1 = step["t0"], step["t1"]
         got["repaints"] += sum(t0 < d <= t1 for _, d in pictures)
@@ -149,6 +162,11 @@ def moment_of(page, steps):
                     got.update({f"gap_{k}": v for k, v in parts.items()})
                     got.update(gap_ms=gap, gap_at=step["name"])
                 last = d
+        if step.get("downs"):
+            waits = next_pictures([d for _, d in pictures], step["downs"])
+            if waits:
+                got.update(tap_ms=statistics.median(waits), tap_worst_ms=max(waits))
+            got["decks_off"] = int(not step["same_deck"])
         tap = step.get("tap")
         if tap:
             first = tap["first_ms"]
@@ -161,14 +179,17 @@ def moment_of(page, steps):
     return {k: round(v, 1) if isinstance(v, float) else v for k, v in got.items()}
 
 
-def wanted(said):
-    """The score's moments named in `said` ("card,night pick"; "" all of them); a word
-    that names none is a LookupError."""
-    every = [name for name, _, _ in MOMENTS]
+def wanted(said, table):
+    """The score's moments at `table` named in `said` ("card,night pick"; "" all of
+    them); a word that names none is a LookupError."""
+    every = [n for n, _, _ in MOMENTS if ONLY_AT.get(n, table) == table]
     words = [w.strip() for w in said.split(",") if w.strip()]
     for w in words:
         if w not in every:
-            raise LookupError(f"no moment is named {w!r}: {', '.join(every)}")
+            only = f" ({w}: only at --tables {ONLY_AT[w]})" if w in ONLY_AT else ""
+            raise LookupError(
+                f"no moment at {table} is named {w!r}{only}: {', '.join(every)}"
+            )
     return [n for n in every if n in words or not words]
 
 
@@ -193,7 +214,7 @@ def game_of(game):
     steps = {}
     for step in game["runs"][0]["moments"]:
         steps.setdefault(place(step["name"]), []).append(step)
-    asked = wanted(game.get("moments", ""))
+    asked = wanted(game.get("moments", ""), game.get("table"))
     missing = [name for name in asked if name not in steps]
     if missing:
         raise NoNumber(f"not played: {', '.join(missing)}")
@@ -216,8 +237,14 @@ def table_of(games):
     return {
         name: {k: spread([g[name][k] for g in games]) for k in MEASURES + BESIDES}
         | {at: most_often(g[name][at] for g in games) for at in ("gap_at", "touch_at")}
+        | {"decks_off": total(g[name]["decks_off"] for g in games)}
         for name in games[0]
     }
+
+
+def total(counts):
+    known = [n for n in counts if n is not None]
+    return sum(known) if known else None
 
 
 def most_often(names):
@@ -287,6 +314,14 @@ def text(size, table, games):
              cell(t["longest_ms"]), cell(t["repaints"]), cell(t["decoded"])]
         )  # fmt: skip
     lines = ["| " + " | ".join(r) + " |" for r in rows]
+    for name, t in table.items():
+        if t["decks_off"] is not None:
+            lines.append(
+                f"{name}: tap to the next picture, the median of a game's ten"
+                f" {cell(t['tap_ms'], ' ms')}, the worst {cell(t['tap_worst_ms'], ' ms')};"
+                f" the deck did not end as it began in {t['decks_off']} of"
+                f" {games} games"
+            )
     worst = worst_first(scored)[0]
     return "\n".join(
         [f"{size}: {games} games, the median (lowest-highest), the worst moment first",
