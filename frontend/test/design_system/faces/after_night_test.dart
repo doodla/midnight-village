@@ -252,6 +252,86 @@ void main() {
     expect(_slip(mason).first, _steps(mason).text.night.lines.join(' '));
   });
 
+  test('with the smallest deck a night can have, card and slip name and draw '
+      'only roles in it, and no example', () {
+    final nights = {
+      for (final MapEntry(:key, :value) in _nights.entries) key: value(),
+      ..._toldNothing(),
+      for (final role in RoleId.values)
+        for (final night in ['robber', copiedNights[RoleId.robber]!])
+          '$night, took ${role.name}': _took(night, role),
+    };
+    for (final MapEntry(key: night, value: me) in nights.entries) {
+      final before = NightReport.fromMe(me);
+      final story = NightStory.of(before);
+      // What this phone was shown, by its own record.
+      final shown = {
+        before.dealt,
+        for (final row in story.rows)
+          for (final card in row) ...{?card.role, ?card.face},
+      };
+      for (final (extra, deck) in [
+        ('nothing else', shown),
+        (
+          'a Seer game',
+          {...shown, RoleId.seer, RoleId.werewolf, RoleId.villager},
+        ),
+      ]) {
+        final reason = '$night, with $extra';
+        final small = {
+          ...me,
+          'roles_in_game': [
+            for (final role in deck) {'role': role.displayName, 'count': 1},
+          ],
+        };
+        final report = NightReport.fromMe(small);
+        for (final past in [true, false]) {
+          final card = _steps(small, past: past);
+          expect(card.text.inGame, deck, reason: reason);
+          expect(card.text.became, report.became, reason: reason);
+          final words = [
+            ...card.spoken,
+            ...card.text.lines,
+            if (past) ...[..._slip(small), NightStory.of(report).spoken],
+          ];
+          for (final line in words) {
+            for (final role in RoleId.values) {
+              // The team's name always stays, but where a card "may be" one.
+              if (deck.contains(role) ||
+                  role == RoleId.werewolf &&
+                      (!line.contains('It may be') ||
+                          deck.contains(RoleId.minion))) {
+                continue;
+              }
+              expect(
+                line,
+                isNot(matches('\\b${role.displayName}')),
+                reason: '$reason, past $past',
+              );
+            }
+          }
+          if (!past) continue;
+          for (final piece in card.act) {
+            final roles = switch (piece) {
+              CardPiece(:final role) => [role],
+              CenterPiece(:final cards) => cards,
+              _ => const <RoleId?>[],
+            };
+            expect(shown, containsAll(roles.nonNulls.toSet()), reason: reason);
+          }
+          final win = card.winCard;
+          // The rule itself: a Werewolf who dies, or whom the Minion spares.
+          final rule =
+              win.role == RoleId.werewolf &&
+              (win.dead || card.role == RoleId.minion);
+          if (!rule) {
+            expect(win.role, anyOf(isNull, card.role), reason: reason);
+          }
+        }
+      }
+    }
+  });
+
   test('only the card after the night is in the past', () {
     for (final MapEntry(key: night, value: talk) in _nights.entries) {
       final text = _steps(talk(), past: false).text;

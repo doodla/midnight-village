@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/router/back_policy.dart';
 import '../copy/copy.dart';
 import '../faces/face_content.dart';
+import '../faces/held_face.dart';
 import '../faces/reading_time.dart';
 import '../feel/phase_change.dart';
 import '../feel/press.dart';
@@ -16,6 +17,7 @@ import '../layout/space.dart';
 import '../primitives/clock_banner.dart';
 import '../primitives/face_down_card.dart';
 import '../primitives/fit_line.dart';
+import '../primitives/hold_press.dart';
 import '../primitives/sent_tap.dart';
 import '../primitives/paper_card.dart';
 import '../primitives/paper_mark.dart';
@@ -127,7 +129,7 @@ class NightBoard extends ConsumerStatefulWidget {
   /// turns true on the same turn (the answer to Choose brought it, or the
   /// view the board is kept on at the window's close), the face opens by
   /// itself, once, as a held one shows; the first touch anywhere (or Back)
-  /// puts it away. Held again, "You" shows it as before. A board built with
+  /// puts it away, but for a finger that slides one taller than its room. Held again, "You" shows it as before. A board built with
   /// the result already there never opens it.
   final bool told;
 
@@ -234,7 +236,6 @@ class _NightBoardState extends ConsumerState<NightBoard>
 
   /// Runs while a touch is still meant for the card that covered itself.
   Timer? _late;
-  var _resting = false;
 
   /// The card shows, in whatever way.
   @override
@@ -264,6 +265,11 @@ class _NightBoardState extends ConsumerState<NightBoard>
   void _peek() {
     if (_late?.isActive ?? false) return;
     setState(() => _peeked = _looked = true);
+    _coverLater();
+  }
+
+  @override
+  void _coverLater() {
     _covers?.cancel();
     if (MediaQuery.accessibleNavigationOf(context)) return;
     _covers = Timer(
@@ -275,10 +281,6 @@ class _NightBoardState extends ConsumerState<NightBoard>
       },
     );
   }
-
-  /// A finger came down on the result while it was up: the board keeps until
-  /// it lifts, so the dawn comes after the touch, not under the finger.
-  var _lifting = false;
 
   /// The last layout and what it was worked out from: the board is rebuilt
   /// every second (the countdown) and on every tap, and measures its names
@@ -374,19 +376,6 @@ class _NightBoardState extends ConsumerState<NightBoard>
     }
   }
 
-  void _fingerDown() {
-    if (_opened) _lifting = true;
-    if (_peeked) _resting = true;
-  }
-
-  void _fingerUp() {
-    if (_lifting && mounted) setState(() => _lifting = false);
-    if (_resting) {
-      _resting = false;
-      _putAway();
-    }
-  }
-
   @override
   void dispose() {
     widget.link?.taken.removeListener(_putAway);
@@ -440,9 +429,10 @@ class _NightBoardState extends ConsumerState<NightBoard>
       child: Builder(builder: _screen),
     );
     return Listener(
-      onPointerDown: (_) => _fingerDown(),
-      onPointerUp: (_) => _fingerUp(),
-      onPointerCancel: (_) => _fingerUp(),
+      onPointerDown: _fingerDown,
+      onPointerMove: _fingerMove,
+      onPointerUp: _fingerUp,
+      onPointerCancel: _fingerUp,
       child: _withResult(board),
     );
   }

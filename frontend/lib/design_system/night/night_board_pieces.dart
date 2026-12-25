@@ -17,8 +17,63 @@ mixin _NightBoardPieces on ConsumerState<NightBoard> {
   void _shows(bool shown);
   GlobalKey get _clock;
   void _putAway();
+  void _coverLater();
   void _tap(NightPick pick);
   Widget _fidget(NightPick pick, Widget card);
+
+  /// A finger came down on the result while it was up: the board keeps until
+  /// it lifts, so the dawn comes after the touch, not under the finger.
+  var _lifting = false;
+
+  /// One is on the card its player looks at after a tap.
+  var _resting = false;
+
+  /// Where the open card is, with no talk to take it over.
+  final _ownFace = GlobalKey();
+  GlobalKey get _face => widget.link?.face ?? _ownFace;
+
+  /// The finger on an open card taller than its room, where it came down,
+  /// and what it slides.
+  int? _slider;
+  var _from = 0.0;
+  HoldSlide? _slide;
+
+  void _fingerDown(PointerDownEvent event) {
+    if (_opened) _lifting = true;
+    if (_peeked) _resting = true;
+    if (_slider != null || !(_opened || _peeked)) return;
+    final box = _face.currentContext?.findRenderObject();
+    if (box is! RenderBox || !box.hasSize) return;
+    if (!box.size.contains(box.globalToLocal(event.position))) return;
+    if (_face.currentWidget case HeldFace(
+      slide: final HoldSlide slide,
+    ) when slide.slides) {
+      _slider = event.pointer;
+      _from = event.position.dy;
+      _slide = slide..start();
+    }
+  }
+
+  void _fingerMove(PointerMoveEvent event) {
+    if (event.pointer != _slider || !(_opened || _peeked)) return;
+    _slide?.follow(event.position.dy - _from);
+  }
+
+  void _fingerUp(PointerEvent event) {
+    if (_slider != null && event.pointer != _slider) return;
+    final slider = _slider != null;
+    _slider = null;
+    if (!mounted) return;
+    if (_lifting) setState(() => _lifting = false);
+    final rested = _resting;
+    _resting = false;
+    // Slid, it stays as it was left, until the next touch.
+    if (slider && _slide!.slid) {
+      if (_peeked) _coverLater();
+      return;
+    }
+    if (slider || rested) _putAway();
+  }
 
   /// The board with, over it while a result is up by itself, the layer that
   /// takes the first touch (and Back) and puts it away. The board keeps its
@@ -40,9 +95,10 @@ mixin _NightBoardPieces on ConsumerState<NightBoard> {
                 child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
                   excludeFromSemantics: true,
-                  // Looked at on a tap, a finger resting on it keeps it.
+                  // Looked at on a tap, or with more to slide to, a finger
+                  // resting on it keeps it.
                   onTapDown: (_) {
-                    if (_opened) _putAway();
+                    if (_opened && _slider == null) _putAway();
                   },
                 ),
               ),
@@ -319,7 +375,7 @@ mixin _NightBoardPieces on ConsumerState<NightBoard> {
       asked: _peeked,
       onSlowTap: _slowTap,
       onRevealed: _looks,
-      faceKey: widget.link?.face,
+      faceKey: _face,
       onRevealChanged: _shows,
       // The place presses under a finger on it; on the card, the card alone.
       cover: (teaching) => Pressable(

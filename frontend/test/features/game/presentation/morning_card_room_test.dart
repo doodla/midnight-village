@@ -12,12 +12,15 @@ import 'package:midnight_village/design_system/faces/night_report.dart';
 import 'package:midnight_village/design_system/night/choose_prompt.dart';
 import 'package:midnight_village/design_system/night/night_card.dart';
 import 'package:midnight_village/design_system/feel/double_press.dart';
+import 'package:midnight_village/design_system/primitives/clock_banner.dart';
+import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/design_system/primitives/sealed_note.dart';
 import 'package:midnight_village/design_system/teach/learned_store.dart';
 import 'package:midnight_village/features/game/domain/game_me.dart';
 import 'package:midnight_village/features/game/presentation/shell/talk_screen.dart';
 
 import '../../../helpers/component_sheet.dart' show holdDown, learnedOverrides;
+import '../../../helpers/finger.dart';
 import '../../../helpers/pump_skinned.dart';
 import '../../../helpers/sheet/story_samples.dart';
 
@@ -30,6 +33,8 @@ Future<void> _morning(
   Size size, {
   double scale = 1,
   bool card = true,
+  bool waits = true,
+  VoidCallback? onReady,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -44,13 +49,13 @@ Future<void> _morning(
       child: TalkView(
         me: GameMe.fromJson(night),
         clock: null,
-        onReady: () {},
+        onReady: onReady ?? () {},
         card: card
             ? NightCard(
                 face: NightReport.fromMe(
                   me,
                 ).you(ChoosePrompt.fromMe(me), talk: true),
-                waits: true,
+                waits: waits,
               )
             : null,
       ),
@@ -85,11 +90,12 @@ void main() {
     });
 
     testWidgets('$night: at twice the text a finger slides the morning card '
-        'to its last line, and the lift puts it in', (tester) async {
+        'to its last line, where the lift leaves it; a touch puts it in', (
+      tester,
+    ) async {
       await _morning(tester, me(), const Size(360, 640), scale: 2);
-      final finger = await tester.startGesture(
-        tester.getCenter(find.byType(HeldFace)),
-      );
+      final spot = tester.getCenter(find.byType(HeldFace));
+      final finger = await tester.startGesture(spot);
       await tester.pump(const Duration(seconds: 1));
       final more = _more(tester);
       for (var i = 0; i < 20; i++) {
@@ -100,7 +106,64 @@ void main() {
       expect(find.byType(HeldFace), findsOneWidget);
       await finger.up();
       await tester.pumpAndSettle();
+      if (more > 0) {
+        expect(find.byType(HeldFace), findsOneWidget);
+        expect(_more(tester), 0, reason: 'it stays where it was slid to');
+        await pressAtLikeAFinger(tester, spot);
+        await tester.pumpAndSettle();
+      }
       expect(find.byType(HeldFace), findsNothing);
+    });
+  }
+
+  testWidgets('a flick slides it too and leaves it; one that waits for nobody '
+      'has its reading time over again, then goes in', (tester) async {
+    await _morning(
+      tester,
+      _nights['robber']!(),
+      const Size(360, 640),
+      scale: 2,
+      waits: false,
+    );
+    final before = _more(tester);
+    expect(before, greaterThan(0));
+    await tester.flingFrom(
+      tester.getCenter(find.byType(HeldFace)),
+      const Offset(0, -60),
+      2000,
+    );
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(HeldFace), findsOneWidget);
+    expect(_more(tester), lessThan(before));
+    await tester.pump(const Duration(minutes: 1));
+    await tester.pumpAndSettle();
+    expect(find.byType(HeldFace), findsNothing);
+  });
+
+  for (final scale in [1.0, 2.0]) {
+    testWidgets('at 360x640, text x$scale, the clock and "Ready to vote" are '
+        'free while the card lies over the envelope', (tester) async {
+      for (final MapEntry(key: night, value: me) in _nights.entries) {
+        var ready = 0;
+        await tester.pumpWidget(const SizedBox());
+        await _morning(
+          tester,
+          me(),
+          const Size(360, 640),
+          scale: scale,
+          onReady: () => ready++,
+        );
+        final card = tester.getRect(find.byType(HeldFace));
+        final clock = find.byType(ClockBanner);
+        final button = find.byType(PrimaryButton).last;
+        expect(card.overlaps(tester.getRect(clock)), isFalse, reason: night);
+        expect(card.overlaps(tester.getRect(button)), isFalse, reason: night);
+        expect(clock.hitTestable(), findsOneWidget, reason: night);
+        await pressLikeAFinger(tester, button);
+        await tester.pump();
+        expect(ready, 1, reason: night);
+        await tester.pumpAndSettle();
+      }
     });
   }
 

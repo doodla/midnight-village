@@ -179,7 +179,16 @@ sees, dealt and center, never who was dealt what. Each line says in itself which
 - a card no other card in it can swap (`RoleText.maySwap`) says `RoleCopy.nobodySwaps`, and never that someone may;
 - the Robber and the Drunk speak of ending a Werewolf only with a Werewolf or a Minion in it (else `RoleCopy.robberWinsNoWerewolf`, `RoleCopy.drunkWinsNoWerewolf`).
 
-03b from the deck page, where the host is still choosing, says the whole text. The Werewolf team's name always stays.
+03b at the table and from the deck page goes by the deck as it is chosen at that moment, with the role held added when it is not in
+it. The Werewolf team's name always stays, but in the Robber's and the Drunk's "It may be ...", which
+names only what the deck holds.
+**Only roles in the game are drawn** too: an example card (the Seer's three, the Robber's, the Insomniac's, the Doppelganger's)
+is another role in the deck, the same on every phone, but never a Werewolf, a Minion or a Tanner: on a `RoleCopy.player` card that reads
+as a hint. A card back where none is left; the Seer's player is filled before the center. A copied
+card never shows the Doppelganger: its holder is the only one. A picture that is the rule itself
+(`RoleCopy.winsIf`, the Werewolves' and the Minion's partners) keeps its Werewolf.
+The win row shows the act's own example (`examplesFor`). My night's slip and the card after the night go by the same set, and
+show no example but what the player saw.
 **Tag** (owner, 24 November 2026: a double label was seen): a team's tag never repeats the role's name.
 
 **Where the team shows** (#341): the other Werewolves, the Minion's Werewolves and the other Mason are told when the
@@ -318,7 +327,10 @@ The faces: `frontend/lib/design_system/faces/face_content.dart`.
 - **What the night action told (24 December 2026: 31 of 31 such cards stood at 0 s and held up the table):** the card
   the night has open, by itself or by a tap, stays over 08 as the day comes, and goes into My night by itself once 08 stands and it was up for
   its reading time (`ReadingTime`); a touch on it does it at once, a resting finger or a screen reader
-  keeps it. Over 08 it is the card after the night (`NightReport.you`, `talk`): how you win now, `RoleCopy.lastNight`, and whether
+  keeps it. A finger that slides one taller than its room leaves it where it was slid to;
+  the next touch puts it away (over 06 too).
+  Over 08 it is the card after the night (`NightReport.you`, `talk`):
+  how you win now, `RoleCopy.lastNight`, and whether
   the card may have moved since. It leaves the clock and Ready free. News the night's end brings opens as the day begins to come, the sunrise
   behind it. The last one to choose pressed for it, so it goes the same way; what nobody pressed for (the Insomniac's
   look) stays until the first touch anywhere, which still does its own thing. While the card goes, its place takes late taps. Ready answers

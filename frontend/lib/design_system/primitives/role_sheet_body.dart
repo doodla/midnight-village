@@ -10,12 +10,12 @@ import '../models/role.dart';
 /// sheet's own paper, saying "At night" where no night is being played. In the
 /// sheet's [room] it is whole; only large text makes it slide.
 class RoleSheetBody extends StatelessWidget {
-  const RoleSheetBody(this.role, {super.key, this.inGame, this.room});
+  const RoleSheetBody(this.role, {super.key, required this.inGame, this.room});
 
   final RoleId role;
 
-  /// The roles in the game the sheet is opened in, the only ones it names;
-  /// null while the deck is still being chosen: any role.
+  /// The roles in the deck the sheet is opened over, the only ones it names
+  /// and draws; null where there is no deck: any role.
   final Set<RoleId>? inGame;
 
   /// The height the sheet has for it (`SheetScaffold.sized`).

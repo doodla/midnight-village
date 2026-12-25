@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 
 import '../layout/space.dart';
@@ -22,14 +23,26 @@ class HoldPress extends InheritedWidget {
 /// slides it from wherever it turns back.
 class HoldSlide extends ScrollController {
   var _down = 0.0;
+  var _slid = false;
+
+  /// The face on screen has more than its room shows.
+  bool get slides => hasClients && position.maxScrollExtent > 0;
+
+  /// The finger went far enough to be sliding the face, not touching it: its
+  /// lift is the end of that and no more. Never where nothing [slides].
+  bool get slid => _slid;
 
   /// The finger that has just opened the face is where it came down.
-  void start() => _down = 0;
+  void start() {
+    _down = 0;
+    _slid = false;
+  }
 
   /// The finger is now this far [down] from there.
   void follow(double down) {
     final by = down - _down;
     _down = down;
+    if (slides && down.abs() > kTouchSlop) _slid = true;
     if (hasClients) {
       jumpTo((offset - by).clamp(0, position.maxScrollExtent));
     }

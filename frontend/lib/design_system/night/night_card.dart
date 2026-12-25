@@ -64,9 +64,9 @@ class NightCardLink {
 /// ([FaceContent.readingTime], from when it opened), it goes into the
 /// envelope by itself, unless it [NightCard.waits] for the first touch
 /// anywhere; the lift of a finger on it, or Back, does it at once.
-/// A finger resting on it keeps it, and slides one taller than its room; a
-/// screen reader keeps it too. A touch that
-/// comes down before the talk has stood for [firstMoment] was meant for the
+/// A finger resting on it keeps it, and slides one taller than its room,
+/// whose lift then leaves it where it was slid to; a screen reader keeps it
+/// too. A touch that comes down before the talk has stood for [firstMoment] was meant for the
 /// screen before and does nothing to it. Everything beside it takes its own
 /// touches all the while: nothing waits for it. While it goes ([goesIn]) the
 /// place it lay on takes the touch still meant for it: nothing under it opens.
@@ -221,14 +221,10 @@ class _NightCardOverState extends State<NightCardOver>
       if (!mounted || _card == null) return;
       setState(() {});
       _first = Timer(NightCardOver.firstMoment, () => _answers = true);
-      if (_card!.waits || MediaQuery.accessibleNavigationOf(context)) return;
-      final left =
-          _card!.face.readingTime(MediaQuery.textScalerOf(context)) -
-          widget.now().difference(_opened);
-      _read = Timer(left.isNegative ? Duration.zero : left, () {
-        _due = true;
-        if (_finger == null) _tuck();
-      });
+      _goesAfter(
+        _card!.face.readingTime(MediaQuery.textScalerOf(context)) -
+            widget.now().difference(_opened),
+      );
     });
     SchedulerBinding.instance.scheduleFrame();
   }
@@ -303,7 +299,24 @@ class _NightCardOverState extends State<NightCardOver>
   void _up(PointerEvent event) {
     if (event.pointer != _finger) return;
     _finger = null;
+    if (_slide.slid) return _readOn();
     if (event is PointerUpEvent || _due) _tuck();
+  }
+
+  /// Slid, it stays as it was left, with its reading time over again.
+  void _readOn() {
+    _due = false;
+    _goesAfter(_card?.face.readingTime(MediaQuery.textScalerOf(context)));
+  }
+
+  void _goesAfter(Duration? left) {
+    _read?.cancel();
+    if (left == null || _card!.waits) return;
+    if (MediaQuery.accessibleNavigationOf(context)) return;
+    _read = Timer(left.isNegative ? Duration.zero : left, () {
+      _due = true;
+      if (_finger == null) _tuck();
+    });
   }
 
   void _downBeside(PointerDownEvent event) {

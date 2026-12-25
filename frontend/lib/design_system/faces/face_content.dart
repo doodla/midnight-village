@@ -495,7 +495,7 @@ class FaceContent {
       ).steps(text, over: over),
       null => RoleSteps(
         text,
-        act: RoleSteps.actOf(look.role, live: true),
+        act: RoleSteps.actOf(text, live: true),
         over: over,
       ),
     };
@@ -531,7 +531,7 @@ class FaceContent {
     final after = text.after(since);
     return RoleSteps(
       copy == null ? after : after.tonight(const [NightCopy.slept]),
-      act: RoleSteps.actOf(played),
+      act: RoleSteps.actOf(text),
       over: copy == null ? null : SawCopy.youCopied.fill({'name': copy.name}),
     );
   }
