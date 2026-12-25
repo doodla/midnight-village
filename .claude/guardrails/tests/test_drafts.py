@@ -51,6 +51,9 @@ NOT_A_DRAFT = "!github.event.pull_request.draft && "
 UNDER_A_CONDITION = {
     "Generate golden diff report": "failure() && steps.golden-tests.outcome == 'failure'"
 }
+# How a step of the wall calls a recipe, and the only thing it may tell pytest beside it.
+ONE_RECIPE = r"\Ajust [\w-]+( (\w+|\$\{\{ matrix\.\w+ \}\}))*\Z"
+ADDOPTS = "PYTEST_ADDOPTS: --junitxml=build/junit.xml"
 
 
 def required() -> set[str]:
@@ -189,8 +192,6 @@ class OffADraft(unittest.TestCase):
                 if job_id == "proof":  # its trouble costs main a full round, no more
                     continue
                 self.assertNotIn("continue-on-error", text, f"{workflow}: {job_id}")
-                runs = re.findall(r"(?m)^ *(?:run: )?(just .*)$", text)
-                self.assertFalse([r for r in runs if re.search("[|;&]", r)], job_id)
                 for step in gh.steps_of(text):
                     asked = re.findall(r"(?m)^ *[\"']?if[\"']?:(.*)$", step)
                     always = re.sub(r"(?m)^ *[\"']?if[\"']?:.*$", "", step)
@@ -208,6 +209,22 @@ class OffADraft(unittest.TestCase):
                             f"{workflow}: {job_id}: this step's check can be left out",
                         )
         self.assertEqual(seen, set(UNDER_A_CONDITION))
+
+    def test_a_step_that_checks_is_one_line_the_recipe_and_nothing_else(self):
+        """Nothing beside a recipe can skip it, forgive its red or run less of it."""
+        for workflow in PULLS:
+            code = code_of(workflow)
+            self.assertNotRegex(code, r"\bshell[\"']?:", workflow)
+            for line in code.splitlines():
+                if "PYTEST_ADDOPTS" in line:
+                    self.assertEqual(line.strip(), ADDOPTS, workflow)
+            for text in gh.jobs_of(code).values():
+                for step in gh.steps_of(text):
+                    key = r"(?ms)^ *[\"']?run[\"']?:\s(.*?)(?=^ {8}\S|\Z)"
+                    ran = "".join(re.findall(key, step)).rstrip("\n")
+                    named = re.findall(r"\bjust\s+(\S+)", ran)
+                    if not all(gh.SETUP.match(recipe) for recipe in named):
+                        self.assertRegex(ran, ONE_RECIPE, workflow)
 
     def test_marking_ready_starts_the_round_and_back_to_draft_stops_it(self):
         for workflow in PULLS:
