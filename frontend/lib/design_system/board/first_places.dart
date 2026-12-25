@@ -13,7 +13,8 @@ class FirstPlaces {
     required double foot,
     double textScale = 1,
 
-    /// A line under the name says how the last game went.
+    /// A line under the name says how the last game went; not where something
+    /// went wrong and the board is low.
     bool told = false,
 
     /// Something went wrong, said between the name and the ways.
@@ -24,9 +25,12 @@ class FirstPlaces {
     final down = size.height / shape.size.height;
     left = (big ? 46.0 : 39.0) * across;
     right = size.width - (big ? 36.0 : 33.0) * across;
-    bottom = math.min(shape.bottom * down, size.height - foot);
+    final floor = math.min(shape.bottom * down, size.height - foot);
+    bottom = floor - (text > 1 ? 70 : 48);
+    notes = Rect.fromLTRB(left, bottom, right, floor);
     final top = (shape.top + (big ? 76 : (low ? 20 : 38))) * down;
-    final said = told ? (big ? 20.0 : 16.0) * text : 0.0;
+    this.told = told && !(notice && low);
+    final said = this.told ? (big ? 20.0 : 16.0) * text : 0.0;
     name = Rect.fromLTRB(left, top, right, top + nameHeight * text + said);
     final next = name.bottom + gap;
     final strip = Rect.fromLTRB(left, next, right, next + noticeHeight * text);
@@ -45,9 +49,13 @@ class FirstPlaces {
 
   /// How far the reader's larger text enlarges these papers.
   final double text;
+  late final bool told;
   late final double left;
   late final double right;
+
+  /// Where the papers end: the board's foot is the notes line's.
   late final double bottom;
+  late final Rect notes;
   late final Rect name;
 
   /// Something that went wrong, right under the name.

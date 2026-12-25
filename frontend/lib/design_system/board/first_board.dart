@@ -62,6 +62,7 @@ class FirstBoard extends StatelessWidget {
     this.onScan,
     this.onType,
     this.join,
+    required this.notes,
     required this.foot,
     this.onStill,
   });
@@ -96,6 +97,9 @@ class FirstBoard extends StatelessWidget {
 
   /// "Join", once there is a code to join with, over the keyboard.
   final Widget? join;
+
+  /// That notes are kept: along the board's foot at every step.
+  final Widget notes;
   final Widget foot;
   final VoidCallback? onStill;
 
@@ -163,6 +167,13 @@ class FirstBoard extends StatelessWidget {
             ),
           ),
         ),
+        Positioned.fromRect(
+          rect: places.notes,
+          child: MediaQuery.withClampedTextScaling(
+            maxScaleFactor: places.text,
+            child: Center(child: notes),
+          ),
+        ),
         AnimatedPositioned(
           duration: MediaQuery.disableAnimationsOf(context)
               ? Duration.zero
@@ -181,7 +192,11 @@ class FirstBoard extends StatelessWidget {
                   child: Stack(
                     fit: StackFit.expand,
                     children: [
-                      _NamePaper(board: this, places: places, won: won),
+                      _NamePaper(
+                        board: this,
+                        places: places,
+                        won: places.told ? won : null,
+                      ),
                       const Nails(wide: true),
                     ],
                   ),

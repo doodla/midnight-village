@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:midnight_village/design_system/board/first_places.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
+import 'package:midnight_village/features/lobby/presentation/notes_line.dart';
 
 import '../../helpers/finger.dart';
 import 'first_harness.dart';
@@ -44,6 +45,34 @@ void main() {
             lessThan(places.name.top),
             reason: why,
           );
+        }
+      }
+    }
+  });
+
+  testWidgets('every step says that notes are kept, whole, over the foot', (
+    tester,
+  ) async {
+    for (final size in _sizes) {
+      for (final text in [1.0, 2.0]) {
+        for (final page in [
+          FirstHarness(textScale: text),
+          FirstHarness(name: 'Maya', openCode: true, textScale: text),
+          FirstHarness(name: 'Maya', code: 'W3XF7K', textScale: text),
+        ]) {
+          final why = '$size, text $text';
+          await page.pump(tester, size: size);
+          final line = tester.getRect(find.byType(NotesLine));
+          expect(line.height, greaterThanOrEqualTo(48), reason: why);
+          final words = tester.getRect(find.text(NotesCopy.line));
+          expect(line.expandToInclude(words), line, reason: why);
+          for (final paper in [ScanCopy.scan, JoinCopy.startTable]) {
+            for (final other in find.text(paper).hitTestable().evaluate()) {
+              final at = tester.getRect(find.byWidget(other.widget));
+              expect(at.overlaps(line), isFalse, reason: '$why, $paper');
+            }
+          }
+          await tester.pumpWidget(const SizedBox.shrink());
         }
       }
     }

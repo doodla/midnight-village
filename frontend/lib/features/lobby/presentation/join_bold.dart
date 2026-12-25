@@ -64,6 +64,7 @@ extension _JoinOnBoard on _JoinViewState {
           ? () => _open(true)
           : _needName,
       join: keyboard ? join : null,
+      notes: const NotesLine(),
       foot: BoldFoot(
         settings: Sounds.available ? const TableSoundSwitch() : null,
         words: const [JoinCopy.startTable, JoinCopy.join],
