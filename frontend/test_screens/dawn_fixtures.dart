@@ -50,7 +50,7 @@ Future<void> pumpTalkCardDoppelgangerSeer(WidgetTester tester) =>
       pick: null,
     ));
 
-/// A Minion who tapped "Who's with you?" as the night ended: the card goes on
+/// A Minion who tapped "My night" as the night ended: the card goes on
 /// from where it lay, the lowest one.
 Future<void> pumpTalkCardMinion(WidgetTester tester) =>
     pumpTalkCardLooked(tester, 'minion');
