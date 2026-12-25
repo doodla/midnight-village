@@ -8,6 +8,7 @@ not an error: it reads as "nothing", and the role gets its timeout default (a Dr
 is swapped by the server, the Doppelganger's look is made by the server at once, a
 lone Werewolf still sees that it is alone, a Seer / Robber / Troublemaker is
 skipped, team views and the Insomniac still happen). The phone is never told which.
+Cards tapped and not confirmed are read the same way as the window closes.
 
 The reading table (``docs/specs/frontend/first-time-play.md``, "How the server reads
 a ``choose``"). The first valid action in tap order wins; "You" is never a target:

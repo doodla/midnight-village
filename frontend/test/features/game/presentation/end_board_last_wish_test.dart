@@ -35,7 +35,7 @@ const _orders = <_Order>[
   (last: .mark, lost: false, news: .beforeAnswer, shows: .table),
   (last: .mark, lost: false, news: .afterAnswer, shows: .table),
   (last: .mark, lost: true, news: .beforeAnswer, shows: .table),
-  // Told lost, the server without the mark: "Try again" is on show.
+  // Told lost, and the server is without the mark.
   (last: .mark, lost: true, news: .afterAnswer, shows: .end),
   // Too late to take back (409): as a tap after the news.
   (last: .takeBack, lost: false, news: .beforeAnswer, shows: .table),
@@ -180,6 +180,11 @@ void main() {
       }
       if (!late) await _news(tester, s);
       expect(s.screenOn(tester), shows);
+      expect(
+        find.text(BannerCopy.tryAgain),
+        lost && last == _Tap.leave ? findsOneWidget : findsNothing,
+        reason: 'a mark has nothing left to try',
+      );
       await _done(tester, s);
     });
   }

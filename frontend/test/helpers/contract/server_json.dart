@@ -311,6 +311,15 @@ Map<String, dynamic> serverMyTable({
   });
 }
 
+/// `POST /lobbies/<code>/join/`'s answer at [table] (a lobby body): its host
+/// and its first two members.
+Map<String, dynamic> serverJoined(Map<String, dynamic> table) =>
+    withValues(ContractSamples.map('http/lobby/joined'), {
+      'code': table['code'],
+      'host': table['host'],
+      'players': (table['players'] as List).sublist(0, 2),
+    });
+
 /// One finished game in `GET /onuw/me/recent-games/`.
 typedef RecentGame = ({
   String gameId,
