@@ -79,19 +79,21 @@ def test_at_every_stage_each_phone_is_sent_its_own_view(table: Any) -> None:
             _act(t, name, me)
             views = [(to, m) for to, m in heard[read:] if m["type"] == "own.view"]
             read = len(heard)
+            sent_to = []
             for to, message in views:
                 pid = int(to.rpartition("_player_")[2])
                 assert pid in ids, f"a view for a seat with no phone: {to}"
+                sent_to.append(pid)
                 mine = json.loads(json.dumps(t.me(ids[pid]), default=str))
                 assert _own(message["me"]) == _own(mine), ids[pid]
             if views:
-                assert len(views) == len(PEOPLE), "one view for each phone"
+                assert sorted(sent_to) == sorted(ids), "one view for each phone"
                 now = views[0][1]["me"]
                 opened.append((now["phase"], now["current_wave"]))
-    assert [stage for stage, _ in opened] == [
-        "night",
-        "night",
-        "discussion",
-        "voting",
-        "results",
+    assert opened == [
+        ("night", 1),
+        ("night", 2),
+        ("discussion", 0),
+        ("voting", 0),
+        ("results", 0),
     ]
