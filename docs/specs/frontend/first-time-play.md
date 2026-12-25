@@ -22,7 +22,8 @@ like is its picture (`just look <state>`, `just screens`); what it says is the c
    screen states facts ("Nobody got 2 or more votes.").
 6. **Gestures are never explained in text.** The one exception is the cue "Hold".
 7. **Reading floor.** 14 px for anything read to act (buttons 15, names 16; owner, 23 November 2026: sizes stay tight, and
-   the serif names stay); 12 px for captions, tags, badges. Contrast 4.5:1; a line that says something
+   the serif names stay); 12 px for captions, tags, badges. On the painted night board one long word in a name may go
+   down to 12, nothing else there under 14. Contrast 4.5:1; a line that says something
    true or is read to follow the game is in full ink (playtest, 21 November 2026: the small pale lines were missed). Counts a step
    larger (15, bold). No uppercase letter-spaced micro-labels. `just screens 390 strict` fails a breach.
 8. **Who is pending, never what.** Progress is "{d} of {n}", and at the look, the talk and the vote the names say who
