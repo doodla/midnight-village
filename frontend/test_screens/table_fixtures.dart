@@ -630,6 +630,41 @@ Future<void> pumpTableOffered(WidgetTester tester, Map<String, int>? out) {
   return TableSetup.pump(tester, lobby: lobby, viewer: 'Tia');
 }
 
+/// The next game's cards, three kinds of the last one's taken out and one of
+/// two Werewolves with them.
+Future<void> pumpTableGone(WidgetTester tester, {String viewer = 'Ben'}) {
+  final lobby = v2Lobby('use_offer');
+  final cards = lobby['deck_cards'] as Map<String, dynamic>;
+  lobby['settings'] = {
+    ...lobby['settings'] as Map<String, dynamic>,
+    'dealt': {
+      ...cards,
+      'Werewolf': (cards['Werewolf'] as int) + 1,
+      'Drunk': 1,
+      'Hunter': 1,
+      'Tanner': 1,
+    },
+  };
+  return TableSetup.pump(tester, lobby: lobby, viewer: viewer);
+}
+
+Future<void> pumpTableGoneHost(WidgetTester tester) =>
+    pumpTableGone(tester, viewer: 'Ana');
+
+/// "Play with 5" tapped over the app's own cards: those that go are lifted.
+Future<void> pumpTableOwnLifted(WidgetTester tester) async {
+  final setup = await TableSetup.pump(
+    tester,
+    lobby: v2Lobby('offer_automatic'),
+    viewer: 'Ana',
+  );
+  final play = find.text(TableCopy.playWith.fill({'n': 5}));
+  await tester.ensureVisible(play);
+  await tester.pumpAndSettle();
+  await pressLikeAFinger(tester, play);
+  await setup.settle(tester);
+}
+
 /// The same blocked table on a guest's phone (set for seven, the host's deck
 /// of eleven one over): the same places and cards, no button to fix it.
 Future<void> pumpTableLoweredGuest(WidgetTester tester) => TableSetup.pump(

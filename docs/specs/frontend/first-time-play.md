@@ -243,9 +243,11 @@ The faces: `frontend/lib/design_system/faces/face_content.dart`.
   players before the deck. The phone holds no deck-size rule.
 - **The deck is always face up** (owner, 21 November 2026: everybody sees which characters
   are selected), for host and guests; a deck that does not fit is said once, by the main button.
-- When friends go or come, a deck of the host's own changes only by the host's tap: the server offers the cards
-  (`deal.offer`), they stand lifted out of the deck, and one tap on them or the button uses them. No offer: the button
-  opens 03.
+- No card leaves the table unseen. When friends go or come the server offers the cards (`deal.offer`): they stand
+  lifted out of the deck, the app's own set too once "Play with 6" is tapped, and one tap on them or the button uses
+  them. No offer: the button opens 03. At "Any" the app's own cards change with who is here, and are seen to fly.
+- Over the deck, on every phone: the last game's cards that are missing (`settings.dealt`, `cardsGone`), from the very
+  cards the row shows. Nothing of Villagers while one stays, nothing past four kinds.
 - Guest: waiting is said by the shape, not a sentence.
 - A dropped member's token dims, with no words; a host handover changes that phone's layout, with no words.
 - A tap on your own name opens the sheet you change it on (issue #34), until a game starts; nothing on the screen

@@ -386,6 +386,7 @@ final screens = <String, Screen>{
       // ("Take out a Villager") and does it; "Edit" stays.
       for (final (fix, cards) in <(Object, Object)>[
         for (final cards in <Object>[
+          DeckCopy.theOf,
           DeckCopy.aOf,
           DeckCopy.anOf,
           DeckCopy.manyOf,
@@ -401,6 +402,20 @@ final screens = <String, Screen>{
           button(TableCopy.editDeck),
           button(fix),
           text(cards),
+          button(CommonCopy.leave),
+        ],
+      // The last game's cards that are not in this one, over the deck.
+      for (final gone in <Object>[TableCopy.none, TableCopy.only])
+        'host, cards gone: $gone': [
+          headline(TableCopy.scan),
+          text(JoinCopy.codeHint),
+          text(TableCopy.seated),
+          text(DeckCopy.talk),
+          text(DeckCopy.minutes),
+          text(gone),
+          text(TableCopy.thisTime),
+          button(TableCopy.editDeck),
+          button(TableCopy.start),
           button(CommonCopy.leave),
         ],
       // The host's "Leave" asks first, in a sheet over the table.
