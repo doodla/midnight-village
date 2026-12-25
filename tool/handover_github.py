@@ -108,7 +108,7 @@ def pull_request(branch: str, base: str, head: str, get=api) -> int:
     every, pulls = pull_requests(branch, get)
     if not pulls:
         raise Doubt(
-            "no open pull request for this branch (open it and mark it ready first:"
+            "no open pull request for this branch (open it as a draft first:"
             " GitHub then runs the slow tests, not this machine)"
         )
     if len(pulls) > 1 or pulls[0]["base"]["ref"] != base:

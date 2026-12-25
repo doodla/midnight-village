@@ -30,13 +30,14 @@ from facts, not from a summary.
 3. Runs the fast steps (the ones that only read and lint: tool/piece_check.py's
    `is_fast`) now and stops at the first failure, naming the step, its first failing line
    and how to run it alone. They hold the builder at most tool/foreground.py's bound.
-   Open the pull request as a draft; once it is read and played, mark it READY: then the
-   slow tests GitHub runs on exactly this commit are waited for, not run here too
+   The order: push once, when you think it is done; open the pull request as a draft; hand
+   over; once it is read and played, mend it in one push and mark it ready: GitHub then
+   runs the full round, and its green on that commit is the answer. On a ready one the slow
+   tests GitHub runs on exactly this commit are waited for, not run here too
    (tool/handover_github.py: only its success passes, its red fails the hand-over at
    once; no pull request, no answer, or a change to the checks themselves: they run here).
    While it is a draft those tests start nowhere: the other steps run, then this says to
-   read it and mark it ready. Called again after that, it keeps what passed and waits only
-   for GitHub.
+   read it and mark it ready.
 4. Starts the other slow steps ONCE for this commit, in the background through the heavy queue
    (tool/handover_run.py), and returns at once saying what still runs and where. The file
    is rewritten as each step ends; its first line says READY only when every step passed
@@ -46,9 +47,9 @@ from facts, not from a summary.
    needs, the words that changed, and whether a spec file was touched.
 
 Exit 0 only when READY, 1 when FAILED or STOPPED (a draft ends so), 3 while the slow steps
-still run in the background (hand back; a reviewer starts from the file once it says READY,
-or from `just handover --wait <file>`, which answers within the bound: run it again on
-exit 3).
+still run in the background (hand back; a reviewer starts from the file once it says READY
+or names the draft, or from `just handover --wait <file>`, which answers within the bound:
+run it again on exit 3).
 """
 
 import contextlib
