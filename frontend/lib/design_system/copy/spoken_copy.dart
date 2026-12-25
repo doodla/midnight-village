@@ -26,6 +26,9 @@ abstract final class SpokenCopy {
   /// hourglass, said.
   static const stillToGo = Words._('Still to go');
 
+  /// The hourglass in the button's place on 06, while the Doppelganger looks.
+  static const wait = Words._('Wait');
+
   /// After the name on the row your vote is given to (09).
   static const yourVote = Words._('Your vote');
 
