@@ -80,7 +80,7 @@ for someone who does not play in it.
 talk, the vote, the results) and happens once. Of two views the later (`phase`, `current_wave`) is newer; at the
 same stage a read made after it opened is as new or newer. The phone keeps the newest; an older one changes
 nothing. The socket's `me` is the same body (one builder, `own_view.me_body`); the one a phone coming back is sent
-(section 8, `at`) also goes through the same look-up and the same refusals (`me.read_me`).
+(section 8, `at`) also goes through the same look-up and the same refusals (`me.read`).
 
 ## 5. The night
 
@@ -160,8 +160,8 @@ socket alone, and is a message it knows already.
 
 **At the end** `game_results` follows that `me` and comes before the first beat: `data.results` is the body of
 `GET .../results/` now, from the same read as the `me`, for whoever that endpoint would answer (one test,
-`results.refusal`). `results.0` brings neither, so a phone that has its `me` of the results but not yet the results
-says `none` or an earlier stage. They can come twice, from `at` and as the game ends: the second changes
+`results.refusal`). `results.0` brings neither: a phone that has its `me` of the results but not yet the results must
+say `none` or an earlier stage to be sent them (today's app says `results.0`, and reads them). They can come twice, from `at` and as the game ends: the second changes
 nothing. Results that cannot be built are left out, and the phone reads them (`test_game_socket_at_results.py`).
 
 This `game_started` comes whatever stage that game is in, the talk or the vote too: a phone must not take it for the
