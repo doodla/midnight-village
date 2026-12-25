@@ -42,10 +42,9 @@ from apps.onuw.protocol import stage_token
 from apps.onuw.routing import websocket_urlpatterns as onuw_sockets
 from tests.observe.summaries import summary
 from tests.onuw.seating import seat_game
-from tests.sockets import (  # noqa: F401  (no_session_left: a fixture)
+from tests.sockets import (
     dialled,
     heard,
-    no_session_left,
     signed,
     up_to_the_beat,
 )
@@ -457,7 +456,7 @@ SOCKETS = [f"/{socket.pattern}" for socket in [*core_sockets, *onuw_sockets]]
 
 
 @pytest.fixture
-def table(transactional_db: None, no_session_left: None) -> Asked:  # noqa: F811
+def table(transactional_db: None) -> Asked:
     return Asked(Phase.NIGHT)
 
 

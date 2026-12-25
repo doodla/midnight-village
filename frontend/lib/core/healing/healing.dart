@@ -58,6 +58,7 @@ class HealTiming {
 
   /// A Start or a Play again with no answer is sent again by itself for at
   /// most this long after the tap: later, the table is not the one tapped on.
+  /// Nor is a Leave that knew of no game taken for the one just finished.
   final Duration repeatFor;
 
   /// At a waiting table (02) or a finished game (10, 11), where only an
@@ -69,7 +70,8 @@ class HealTiming {
 
   /// A friend who came while the game runs (`DoorWatch`): how often the table
   /// is asked, slower from [doorSlowAfter] on, and not at all after
-  /// [doorStopsAfter] with the page left open (one tap asks again).
+  /// [doorStopsAfter] with the page left open (one tap asks again). A Leave
+  /// with no answer stops going by itself then too (`TableSendings`).
   final Duration doorPoll;
   final Duration doorSlowAfter;
   final Duration doorSlowPoll;
