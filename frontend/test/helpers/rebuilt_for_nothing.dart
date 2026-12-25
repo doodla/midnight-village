@@ -3,8 +3,9 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
 /// Counts the widgets built again, and those of them that came out exactly as
-/// they were: the same words, picture, paint, size and place in everything
-/// under them.
+/// they were: the same words, pictures, paint, size and place in everything
+/// under them. What a render object of the app's own draws is not compared,
+/// so a part that changes nothing but that counts as built for nothing.
 ///
 /// A rebuild belongs to the widget that asked for it itself (its state, a
 /// provider, an inherited value), whoever was handed a new widget by it: that
@@ -18,7 +19,7 @@ class RebuiltForNothing {
   final askedBy = <String, int>{};
 
   final _last = Expando<Widget>();
-  final _before = <Element, List<(RenderObject, List<Object?>)>>{};
+  final _before = <Element, List<_Shown>>{};
   final _rebuilt = <Element>[];
   final _asked = <Element>{};
   var _waits = false;
@@ -33,30 +34,34 @@ class RebuiltForNothing {
   }
 
   void _onBuild(Element element, bool _) {
+    if (element is! ComponentElement) return;
     final last = _last[element];
     _last[element] = element.widget;
     if (last == null) return;
     // The same widget again asked by itself; a new one was handed down.
     if (identical(last, element.widget)) _asked.add(element);
     _rebuilt.add(element);
-    if (!_before.containsKey(element)) _keep(element, const []);
+    if (!_before.containsKey(element)) _keep(element, last, const []);
     if (_waits) return;
     _waits = true;
     SchedulerBinding.instance.addPostFrameCallback((_) => _compare());
   }
 
-  /// What everything under [element] shows, before any of it is built.
-  void _keep(Element element, List<List<(RenderObject, List<Object?>)>> above) {
-    if (element case RenderObjectElement(:final renderObject)) {
-      final shown = (renderObject, _shown(renderObject));
+  /// What everything under [element] shows, before any of it is built; its
+  /// own [widget] may be the new one already.
+  void _keep(Element element, Widget widget, List<List<_Shown>> above) {
+    if (_shownBy(element, widget) case final shown?) {
       for (final list in above) {
         list.add(shown);
       }
     }
     final into = element is ComponentElement
-        ? [...above, _before[element] = []]
+        ? [
+            ...above,
+            _before[element] = [?_shownBy(element, widget)],
+          ]
         : above;
-    element.visitChildren((child) => _keep(child, into));
+    element.visitChildren((child) => _keep(child, child.widget, into));
   }
 
   void _compare() {
@@ -84,17 +89,16 @@ class RebuiltForNothing {
 
   bool _same(Element element) {
     final before = _before[element]!;
-    final now = <RenderObject>[];
+    final now = <_Shown>[];
     void walk(Element at) {
-      if (at is RenderObjectElement) now.add(at.renderObject);
+      if (_shownBy(at, at.widget) case final shown?) now.add(shown);
       at.visitChildren(walk);
     }
 
     walk(element);
     if (now.length != before.length) return false;
-    for (final (i, object) in now.indexed) {
-      final (was, shown) = before[i];
-      if (!identical(object, was) || !_alike(shown, _shown(object))) {
+    for (final (i, (whose, shown)) in now.indexed) {
+      if (!identical(whose, before[i].$1) || !_alike(before[i].$2, shown)) {
         return false;
       }
     }
@@ -115,6 +119,19 @@ class RebuiltForNothing {
     }
     return true;
   }
+
+  static _Shown? _shownBy(Element element, Widget widget) => switch (widget) {
+    Image(:final image) => (element, [image]),
+    ColoredBox(:final color) => (
+      element,
+      [color, ..._shown((element as RenderObjectElement).renderObject)],
+    ),
+    _ when element is RenderObjectElement => (
+      element.renderObject,
+      _shown(element.renderObject),
+    ),
+    _ => null,
+  };
 
   /// What [object] draws by itself, and where.
   static List<Object?> _shown(RenderObject object) => [
@@ -143,3 +160,6 @@ class RebuiltForNothing {
     return way;
   }
 }
+
+/// Whose, and what it shows by itself.
+typedef _Shown = (Object, List<Object?>);
