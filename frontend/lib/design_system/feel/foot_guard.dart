@@ -62,7 +62,8 @@ class FootGuard with WidgetsBindingObserver {
   void dispose() {
     _arrivals++;
     _turns++;
-    _asks?.cancel();
+    _screen.forget();
+    _turn.forget();
     SchedulerBinding.instance.removeTimingsCallback(_drawn);
     WidgetsBinding.instance.removeObserver(this);
   }
@@ -75,25 +76,16 @@ class FootGuard with WidgetsBindingObserver {
 
   Stopwatch? _acted;
   Stopwatch? _lifted;
-  Stopwatch? _seen;
   Duration? _sleeps;
 
-  /// The first frame that shows the arriving screen, and how long after it was
-  /// built the phone had it on the glass; null, it was not told of it yet.
-  int? _frame;
-  Duration? _glass;
+  /// The arriving screen's first picture, and that of the turn that opened.
+  final _screen = _Picture();
+  final _turn = _Picture();
 
   /// A browser draws behind the app, seconds behind on a slow phone, and says
   /// of each picture when it is there: until it does, nobody has seen it.
   @visibleForTesting
   static var drawsBehind = kIsWeb;
-
-  /// Longer than this no browser is waited for, though it told of others.
-  static const _noWord = Duration(seconds: 2);
-
-  /// The word of a browser that keeps up is here by then: it tells of its
-  /// pictures ten times a second.
-  static const _soon = Duration(milliseconds: 200);
 
   /// Whether this browser has told of any picture: one that never does is not
   /// waited for.
@@ -151,10 +143,8 @@ class FootGuard with WidgetsBindingObserver {
     final acted = _acted?.elapsed;
     final lifted = _lifted?.elapsed;
     _acted = null;
-    _asks?.cancel();
-    _seen = null;
-    _frame = _turnFrame = null;
-    _glass = _turnGlass = null;
+    _screen.forget();
+    _turn.forget();
     final own = byHand ?? (acted != null && acted < _answers);
     _sleeps = switch (own) {
       false => Motion.footWakes,
@@ -174,112 +164,37 @@ class FootGuard with WidgetsBindingObserver {
 
   void _shown(int arrival) {
     if (arrival != _arrivals) return;
-    _seen = _start();
-    _turn = Duration.zero;
-    _frame = _turnFrame = PlatformDispatcher.instance.frameData.frameNumber;
-    _askForWord();
+    _screen.shown();
+    _turn.shown();
   }
 
-  /// The turns opened here, when on [_seen] the last was first shown (null:
-  /// not yet), and that frame's way to the glass, as [_frame] and [_glass].
+  /// The turns opened here.
   var _turns = 0;
-  Duration? _turn;
-  int? _turnFrame;
-  Duration? _turnGlass;
 
   /// The board shows another turn from the frame being built.
   void turned() {
     final turn = ++_turns;
-    _turn = null;
-    _turnFrame = null;
-    _turnGlass = null;
+    _turn.forget();
     SchedulerBinding.instance.addPostFrameCallback((_) {
       // With a screen on its way in, it is seen when that is ([_shown]).
-      if (turn != _turns || (_seen == null && _sleeps != null)) return;
-      _turn = (_seen ??= _start()).elapsed;
-      _turnFrame = PlatformDispatcher.instance.frameData.frameNumber;
-      _askForWord();
+      if (turn != _turns || (_sleeps != null && !_screen.isShown)) return;
+      _turn.shown();
     });
   }
 
   /// Whether a finger landing now was on its way before the turn was there.
-  bool get turning {
-    final turn = _turn;
-    final seen = _seen;
-    if (_turns == 0) return false;
-    if (turn == null || seen == null) return true;
-    final landed = seen.elapsed - turn - _Fingers.late;
-    if (_noWordYet(_turnGlass, landed)) return true;
-    return landed - (_turnGlass ?? Duration.zero) < Motion.turnWakes;
-  }
-
-  /// Whether a finger that [landed] so long after a picture was worked out may
-  /// have come before it was there: the browser has not told of it.
-  static bool _noWordYet(Duration? glass, Duration landed) =>
-      glass == null && drawsBehind && tells && landed < _noWord;
-
-  /// The browser tells of its pictures in batches, and a batch goes out only
-  /// with a later one.
-  Timer? _asks;
-
-  void _askForWord() {
-    if (!drawsBehind) return;
-    _asks?.cancel();
-    _asks = Timer.periodic(
-      const Duration(milliseconds: 50),
-      (asks) =>
-          _waits(_frame, _glass, Duration.zero) ||
-              _waits(_turnFrame, _turnGlass, _turn)
-          ? SchedulerBinding.instance.scheduleFrame()
-          : asks.cancel(),
-    );
-  }
-
-  bool _waits(int? frame, Duration? glass, Duration? shown) {
-    final seen = _seen;
-    return frame != null &&
-        glass == null &&
-        seen != null &&
-        shown != null &&
-        seen.elapsed - shown <= _noWord;
-  }
+  bool get turning => _turns > 0 && _turn.early(Motion.turnWakes);
 
   void _drawn(List<FrameTiming> frames) {
     tells = true;
-    _glass ??= _toGlass(frames, _frame, Duration.zero);
-    _turnGlass ??= _toGlass(frames, _turnFrame, _turn);
-  }
-
-  /// How long after [shown], on [_seen], the phone had frame [wanted] on the
-  /// glass; null while [frames] do not say.
-  Duration? _toGlass(List<FrameTiming> frames, int? wanted, Duration? shown) {
-    final seen = _seen;
-    if (wanted == null || seen == null || shown == null) return null;
-    for (final frame in frames) {
-      if (frame.frameNumber < wanted) continue;
-      // A browser that is behind leaves pictures out, and never tells of them:
-      // the next one it draws is the first to show the screen. Nor does it
-      // tell how long one waited for its turn: only when it was there.
-      return drawsBehind
-          ? seen.elapsed - shown - frames.last.after(frame)
-          : frame.toGlass;
-    }
-    return null;
+    _screen.told(frames);
+    _turn.told(frames);
   }
 
   bool get asleep {
     final sleeps = _sleeps;
     if (sleeps == null) return false;
-    final seen = _seen;
-    if (seen == null) return true;
-    // What counts is when the finger landed on a picture that was there.
-    final landed = seen.elapsed - _Fingers.late;
-    final glass = _glass;
-    if (_noWordYet(glass, landed)) {
-      // After the player's own tap a browser that keeps up is not waited for.
-      return landed < sleeps || landed >= _soon || sleeps == Motion.footWakes;
-    }
-    return landed - (glass ?? Duration.zero) < sleeps;
+    return _screen.early(sleeps, answers: sleeps != Motion.footWakes);
   }
 
   void drop(PointerDownEvent event) => _dropped = event.pointer;
@@ -287,6 +202,85 @@ class FootGuard with WidgetsBindingObserver {
   /// Whether a foot let [event]'s press go: whoever hears every touch on the
   /// screen asks this first (the foot hears it before they do).
   static bool dropped(PointerDownEvent event) => event.pointer == _dropped;
+}
+
+/// The first picture of something new, and when it was on the glass.
+class _Picture {
+  /// Longer than this no browser is waited for, though it told of others.
+  static const _noWord = Duration(seconds: 2);
+
+  /// The word of a browser that keeps up is here by then: it tells of its
+  /// pictures ten times a second.
+  static const _soon = Duration(milliseconds: 200);
+
+  Stopwatch? _seen;
+
+  /// The first frame that shows it, and how long after it was built the phone
+  /// had it on the glass; null, it was not told of it yet.
+  int? _frame;
+  Duration? _glass;
+
+  /// The browser tells of its pictures in batches, and a batch goes out only
+  /// with a later one.
+  Timer? _asks;
+
+  bool get isShown => _seen != null;
+
+  /// Another is being built.
+  void forget() {
+    _asks?.cancel();
+    _seen = null;
+    _frame = null;
+    _glass = null;
+  }
+
+  /// The frame that shows it has been built.
+  void shown() {
+    forget();
+    final seen = _seen = FootGuard._start();
+    _frame = PlatformDispatcher.instance.frameData.frameNumber;
+    if (!FootGuard.drawsBehind) return;
+    _asks = Timer.periodic(
+      const Duration(milliseconds: 50),
+      (asks) => _glass != null || seen.elapsed > _noWord
+          ? asks.cancel()
+          : SchedulerBinding.instance.scheduleFrame(),
+    );
+  }
+
+  void told(List<FrameTiming> frames) {
+    final wanted = _frame;
+    final seen = _seen;
+    if (wanted == null || seen == null || _glass != null) return;
+    for (final frame in frames) {
+      if (frame.frameNumber < wanted) continue;
+      // A browser that is behind leaves pictures out, and never tells of them:
+      // the next one it draws is the first to show it. Nor does it tell how
+      // long one waited for its turn: only when it was there.
+      _glass = FootGuard.drawsBehind
+          ? seen.elapsed - frames.last.after(frame)
+          : frame.toGlass;
+      return;
+    }
+  }
+
+  /// Whether a finger landing now does so within [wakes] of it. [answers]: it
+  /// is there by the player's own tap.
+  bool early(Duration wakes, {bool answers = false}) {
+    final seen = _seen;
+    if (seen == null) return true;
+    // What counts is when the finger landed on a picture that was there.
+    final landed = seen.elapsed - _Fingers.late;
+    final glass = _glass;
+    if (glass == null &&
+        FootGuard.drawsBehind &&
+        FootGuard.tells &&
+        landed < _noWord) {
+      // After the player's own tap a browser that keeps up is not waited for.
+      return landed < wakes || landed >= _soon || !answers;
+    }
+    return landed - (glass ?? Duration.zero) < wakes;
+  }
 }
 
 extension on FrameTiming {
@@ -445,7 +439,9 @@ class _RenderButtonMark extends RenderProxyBox {
     } else if (event is PointerUpEvent || event is PointerCancelEvent) {
       final landed = _landed.remove(event.pointer);
       // The lift is heard here before any tap: this one's is taken.
-      if (takes && landed != null && landed != guard!._turns) _nothing.take();
+      if (takes && landed != null && landed != guard!._turns) {
+        _nothing.take(event.pointer);
+      }
     }
   }
 
@@ -460,5 +456,7 @@ class _RenderButtonMark extends RenderProxyBox {
 class _Nothing extends TapGestureRecognizer {
   _Nothing({super.debugOwner});
 
-  void take() => resolve(GestureDisposition.accepted);
+  /// Only [pointer]'s: another finger here may be holding or scrolling.
+  void take(int pointer) =>
+      resolvePointer(pointer, GestureDisposition.accepted);
 }

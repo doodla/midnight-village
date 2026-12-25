@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/faces/held_face.dart';
+import 'package:midnight_village/design_system/feel/foot_guard.dart';
 import 'package:midnight_village/design_system/layout/space.dart';
 import 'package:midnight_village/design_system/night/night_board.dart';
 import 'package:midnight_village/design_system/night/own_night_card.dart';
@@ -115,6 +116,29 @@ Future<void> _opens(
   expect(_there, isTrue);
   // In motion the first frame still shows the last screen alone.
   await frame(_ms, shows: find.byType(YourCardScreen).evaluate().isNotEmpty);
+}
+
+/// The app runs in a browser, which has told of its pictures before or not.
+void _browser({required bool told}) {
+  FootGuard.drawsBehind = true;
+  FootGuard.tells = told;
+  addTearDown(() => FootGuard.drawsBehind = FootGuard.tells = false);
+}
+
+/// It tells that the newest picture is on the glass now.
+void _tells(WidgetTester tester) {
+  final phone = tester.binding.platformDispatcher;
+  phone.onReportTimings!([
+    FrameTiming(
+      vsyncStart: 0,
+      buildStart: 0,
+      buildFinish: 0,
+      rasterStart: 0,
+      rasterFinish: 0,
+      rasterFinishWallTime: 0,
+      frameNumber: phone.frameData.frameNumber,
+    ),
+  ]);
 }
 
 Finder _card(String name) =>
@@ -237,6 +261,40 @@ void main() {
         await s.close(tester);
       });
 
+      for (final (how, told, waits) in const [
+        ('never told of a picture has the 0.3 s only', false, 300),
+        ('told before, then is silent is waited for two seconds', true, 2000),
+      ]) {
+        testWidgets('a browser that $how', (tester) async {
+          final s = await _on(tester, from);
+          _browser(told: told);
+          await _opens(tester, s);
+          await _frames(tester, _ms * (waits - 100));
+          await _press(tester, tester.getCenter(_card('Ana')), _tap);
+          _nothing(tester, s, '0.1 s before the end');
+          await _frames(tester, _ms * 100);
+          await _press(tester, tester.getCenter(_card('Ana')), _tap);
+          expect(_lifted(tester), ['Ana']);
+          await s.close(tester);
+        });
+      }
+
+      testWidgets('a browser that draws 1.3 s behind: the time starts once '
+          'the turn is there', (tester) async {
+        final s = await _on(tester, from);
+        _browser(told: true);
+        await _opens(tester, s);
+        await _frames(tester, _ms * 1300);
+        _tells(tester);
+        await tester.pump(_ms * 200);
+        await _press(tester, tester.getCenter(_card('Ana')), _tap);
+        _nothing(tester, s, '0.2 s after it was there');
+        await tester.pump(_ms * 350 - _ms * 200 - fingerFrame * 5);
+        await _press(tester, tester.getCenter(_card('Ana')), _tap);
+        expect(_lifted(tester), ['Ana']);
+        await s.close(tester);
+      });
+
       testWidgets('a hold on the own card shows it at once, a tap on it '
           'ticks nothing', (tester) async {
         final s = await _on(tester, from);
@@ -306,6 +364,83 @@ void main() {
     await finger.up();
     await s.close(tester);
   });
+
+  testWidgets('each turn asks the browser for its own picture, until it is '
+      'told or two seconds are over', (tester) async {
+    _browser(told: true);
+    final guard = FootGuard();
+    addTearDown(guard.dispose);
+    await tester.pumpWidget(const SizedBox());
+    Future<bool> asks() async {
+      var drew = false;
+      tester.binding.addPostFrameCallback((_) => drew = true);
+      await tester.pump(_ms * 50);
+      return drew;
+    }
+
+    Future<void> opens() async {
+      guard.turned();
+      tester.binding.scheduleFrame();
+      await tester.pump();
+    }
+
+    await opens();
+    expect(await asks(), isTrue);
+    _tells(tester);
+    await asks();
+    expect(await asks(), isFalse, reason: 'told');
+    await opens();
+    expect(await asks(), isTrue, reason: 'the second turn');
+    for (var waited = 0; waited < 2000; waited += 50) {
+      await asks();
+    }
+    expect(await asks(), isFalse, reason: 'two seconds are over');
+    expect(guard.turning, isFalse);
+  });
+
+  for (final (what, moves) in [
+    ("the other's hold", false),
+    ("the other's scroll", true),
+  ]) {
+    testWidgets('two fingers on a card as a turn opens: one lifting ticks '
+        'nothing and leaves $what', (tester) async {
+      final guard = FootGuard();
+      addTearDown(guard.dispose);
+      final heard = <String>[];
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: GestureDetector(
+            onLongPress: moves ? null : () => heard.add('hold'),
+            onVerticalDragStart: moves ? (_) => heard.add('scroll') : null,
+            child: ButtonMark(
+              guard: guard,
+              takes: true,
+              turn: true,
+              child: GestureDetector(
+                onTap: () => heard.add('tick'),
+                behavior: HitTestBehavior.opaque,
+              ),
+            ),
+          ),
+        ),
+      );
+      final stays = await tester.startGesture(const Offset(200, 200));
+      final lifts = await tester.startGesture(const Offset(300, 200));
+      guard.turned();
+      tester.binding.scheduleFrame();
+      await tester.pump(fingerFrame);
+      await lifts.up();
+      await tester.pump();
+      expect(heard, isEmpty);
+      if (moves) await stays.moveBy(const Offset(0, 60));
+      await tester.pump(const Duration(seconds: 1));
+      expect(heard, [moves ? 'scroll' : 'hold']);
+      await stays.up();
+      await tester.pump();
+      expect(heard, hasLength(1));
+    });
+  }
 
   testWidgets("the Doppelganger's next turn on the same board takes her tap "
       'at once: it follows from her own Choose', (tester) async {
