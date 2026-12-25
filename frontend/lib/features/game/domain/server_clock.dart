@@ -12,9 +12,10 @@
 /// knows more only moves it forward. The phone's clock gives only the time
 /// since (it keeps counting while the phone sleeps); its own reading counts
 /// only once an answer came with no readable stamp and none has had one (a
-/// browser not shown the headers), as one more floor. Until an answer came, a
-/// view's `stage_started_at` stands alone: too much time left for a moment,
-/// then right. Never too little: a clock on screen does not count back up.
+/// browser not shown the headers), as one more floor. A view's
+/// `stage_started_at` alone tells the time only to a phone that was there as
+/// the stage opened, and nothing says whether this one was: until an answer
+/// came ([answered]) the time left is not known, and none is drawn.
 ///
 /// The phone's clock can be set while the app is open (automatic time sync,
 /// a hand in the settings). So beside it runs a stopwatch, which only counts:
@@ -77,7 +78,8 @@ class ServerClock {
 
   /// An answer's [stamp] (null: none readable) or a view's
   /// `stage_started_at`: the server's clock had reached it by now. True when
-  /// the clock moved by more than [by] (the clocks on screen read again).
+  /// the clocks on screen are to read again: the clock moved by more than
+  /// [by], or this is the first answer, whether it moved the clock or not.
   bool heard(
     DateTime? atLeast, {
     bool stamp = false,
@@ -86,6 +88,7 @@ class ServerClock {
     if (atLeast == null && !stamp) return false;
     final phone = _read();
     final before = _effective;
+    final first = stamp && !answered;
     if (atLeast != null) {
       final offset = atLeast.difference(phone);
       if (_offset == null || offset > _offset!) _offset = offset;
@@ -93,7 +96,8 @@ class ServerClock {
     if (stamp && atLeast != null) _stamped = true;
     if (stamp && atLeast == null) _unstamped = true;
     final after = _effective;
-    return after != before && (before == null || (after! - before).abs() > by);
+    return first ||
+        after != before && (before == null || (after! - before).abs() > by);
   }
 
   Duration? get _effective {

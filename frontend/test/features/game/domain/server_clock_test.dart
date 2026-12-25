@@ -67,6 +67,15 @@ void main() {
     expect(clock.now(), start.add(const Duration(seconds: 2)));
   });
 
+  test('the first answer tells the clocks to read again, moved or not; the '
+      'same answer again does not', () {
+    clock.heard(phone);
+    expect(clock.answered, isFalse);
+    expect(clock.heard(phone, stamp: true), isTrue);
+    expect(clock.answered, isTrue);
+    expect(clock.heard(phone, stamp: true), isFalse);
+  });
+
   test("a phone whose own clock is minutes off reads the server's", () {
     phone = start.add(const Duration(minutes: 7));
     clock.heard(start, stamp: true);

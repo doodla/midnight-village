@@ -409,12 +409,12 @@ class LiveGameNotifier extends _$LiveGameNotifier
       stamp: true,
       by: Countdown.movedBy,
     );
-    if (_clockFromView(fetched.me) || dated) clockMoved.value++;
+    if (_clockFromView(fetched.me) || dated) _tellClocks();
   }
 
   /// A view says when its stage opened, not what time it is: a timed stage
-  /// this phone came into halfway shows too much time left until a `/me/`
-  /// answers, so it is read until one does.
+  /// shows no number until a `/me/` answers ([untilServer]), so it is read
+  /// until one does.
   @override
   void _readForClock() {
     if (_serverClock.answered || _loop != null && _again) return;
@@ -427,10 +427,17 @@ class LiveGameNotifier extends _$LiveGameNotifier
   bool _clockFromView(GameMe me) =>
       _serverClock.heard(me.stageStartedAt, by: Countdown.movedBy);
 
-  /// Tells the clocks on screen that the server's clock moved: they read
-  /// again now, not at their next tick.
-  @override
+  /// Tells the clocks on screen that the server's clock was first read, or
+  /// moved: they read again now, not at their next tick.
   final clockMoved = ValueNotifier<int>(0);
+
+  /// The read after the deadline is timed by the same clock, so it is timed
+  /// again too: the answer that moved the clock may change nothing else.
+  @override
+  void _tellClocks() {
+    clockMoved.value++;
+    if (state.value case final held?) _armHealing(held.server);
+  }
 
   /// How long until [time] on the server's clock ([ServerClock]: the highest
   /// floor any answer or view gave it, never moved back by one that knows
@@ -438,8 +445,10 @@ class LiveGameNotifier extends _$LiveGameNotifier
   Duration _untilServer(DateTime time) => _serverClock.until(time);
 
   /// How long until [time] on the server's clock, as the stage's countdown
-  /// reads it (the same clock the deadline fetch is timed by).
-  Duration untilServer(DateTime time) => _untilServer(time);
+  /// reads it (the same clock the deadline fetch is timed by); null until a
+  /// `/me/` of this game has answered: not known, so no number is drawn.
+  Duration? untilServer(DateTime time) =>
+      _serverClock.answered ? _untilServer(time) : null;
 
   /// One fetch after the stage's deadline; while a fetch past it still
   /// shows the same stage, one every [HealTiming.poll] until it changes. A
