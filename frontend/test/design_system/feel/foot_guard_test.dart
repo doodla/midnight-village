@@ -359,6 +359,34 @@ void main() {
     expect(table.presses, ['next']);
   });
 
+  testWidgets('fingers whose clock stood still while the phone slept are not '
+      'late', (tester) async {
+    const slept = Duration(seconds: 5);
+    final table = _Table(tester, change: TableChanges.dawn);
+    await table.show('last');
+    const nowhere = Offset(100, 100);
+    await _finger(tester, nowhere, landed: await _now(tester));
+    for (final state in [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ]) {
+      tester.binding.handleAppLifecycleStateChanged(state);
+    }
+    await tester.pump(slept);
+    await _finger(tester, nowhere, landed: await _now(tester) - slept);
+    await table.show('next');
+    table.presses.clear();
+    await tester.pump(_ms * 520);
+    await _finger(
+      tester,
+      tester.getCenter(table.button),
+      landed: await _now(tester) - slept,
+    );
+    expect(table.presses, ['next']);
+  });
+
   testWidgets('a clock gone wrong never holds the button for good', (
     tester,
   ) async {

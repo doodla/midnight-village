@@ -42,7 +42,13 @@ class FootGuard {
     SchedulerBinding.instance.addTimingsCallback(_drawn);
   }
 
-  void dispose() => SchedulerBinding.instance.removeTimingsCallback(_drawn);
+  void dispose() {
+    SchedulerBinding.instance.removeTimingsCallback(_drawn);
+    _wakeUp.dispose();
+  }
+
+  /// A phone that slept may come back with its clocks apart.
+  final _wakeUp = AppLifecycleListener(onResume: _Fingers.forget);
 
   Stopwatch? _acted;
   Stopwatch? _lifted;
@@ -142,9 +148,13 @@ abstract final class _Fingers {
 
   static void Function(PointerDataPacket)? _next;
 
-  static void listen() {
+  static void forget() {
     _clock = FootGuard._start();
     _ahead = null;
+  }
+
+  static void listen() {
+    forget();
     final phone = PlatformDispatcher.instance;
     final hears = phone.onPointerDataPacket;
     if (hears == null || hears == _hears) return;
