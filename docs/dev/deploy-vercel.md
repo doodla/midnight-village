@@ -58,9 +58,9 @@ game (`PROTECTED` in the script: workflows, tools, justfiles, hooks, libraries, 
 * **Daily cap**: 100 deployments created per day on Hobby, preview or production, per project;
   builds cancelled by an Ignored Build Step still count, which is why this uses
   `git.deploymentEnabled`, not `ignoreCommand`.
-* **Nobody pushes to `live-server` or `live-app` by hand**: the Bash guard refuses it
-  (`.claude/hooks/push_rules.py`) and GitHub's rulesets (`docs/dev/rulesets/`) let only the
-  release job's key move them.
+* **Nobody pushes to `live-server` or `live-app` by hand**: only the release job
+  moves them. Our own guard (`.claude/hooks/push_rules.py`) refuses such a push; GitHub does not
+  yet, until the owner has imported `docs/dev/rulesets/` (#593).
 * **A one-off preview**: `vercel deploy` from a linked checkout. It counts toward the cap, and the
   server needs the new address in `ALLOWED_HOSTS`.
 
