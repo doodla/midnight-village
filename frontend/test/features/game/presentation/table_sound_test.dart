@@ -34,50 +34,77 @@ const _tune = SoundSet(
   },
 );
 
-Future<FakeAudioBackend> _sound(WidgetTester tester) async {
+Future<FakeAudioBackend> _sound(
+  WidgetTester tester, {
+  SoundSet set = _tune,
+}) async {
   imageCache.clear();
   final backend = FakeAudioBackend()..activated = false;
   // ignore: invalid_use_of_visible_for_testing_member
   SharedPreferences.setMockInitialValues({});
   Sounds.reset();
   addTearDown(Sounds.reset);
-  await Sounds.startWith(_tune, () => backend, watchLifecycle: false);
+  await Sounds.startWith(set, () => backend, watchLifecycle: false);
   return backend;
 }
 
-class _Stage extends Notifier<AppScreen?> {
+class _Stage extends Notifier<TableScreen> {
   @override
-  AppScreen? build() => AppScreen.table;
+  TableScreen build() => const TableScreen(AppScreen.table);
 
-  void at(AppScreen? screen) => state = screen;
+  void at(AppScreen screen, {bool known = true}) =>
+      state = TableScreen(screen, stageKnown: known);
 }
 
-final _stage = NotifierProvider<_Stage, AppScreen?>(_Stage.new);
+final _stage = NotifierProvider<_Stage, TableScreen>(_Stage.new);
 
 /// [TableSound] alone, on a phone the server puts at [_stage].
 Future<_Stage> _pumpStage(
   WidgetTester tester, {
   Future<MyTable?> Function()? table,
+  bool opened = true,
 }) async {
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
         myTableProvider.overrideWith((ref) => table?.call()),
-        tableScreenProvider.overrideWith(
-          (ref) => switch (ref.watch(_stage)) {
-            final screen? => AsyncData(TableScreen(screen)),
-            null => const AsyncLoading(),
-          },
-        ),
+        tableScreenProvider.overrideWith((ref) => AsyncData(ref.watch(_stage))),
       ],
       child: const TableSound(child: SizedBox.expand()),
     ),
   );
-  Sounds.opened('K7QX4M');
+  if (opened) Sounds.opened('K7QX4M');
   final element = tester.element(find.byType(SizedBox));
   // The table's code comes from its own read (none here): said by hand.
   final container = ProviderScope.containerOf(element);
   return container.read(_stage.notifier);
+}
+
+const _file = 'assets/sounds/n.ogg';
+
+/// [_pumpStage] with the game's own tune, at a table this phone [opened].
+Future<(FakeAudioBackend, _Stage)> _playing(
+  WidgetTester tester, {
+  bool opened = true,
+  bool touched = true,
+}) async {
+  final backend = await _sound(tester, set: Sounds.catalogue);
+  final stage = await _pumpStage(
+    tester,
+    opened: opened,
+    table: () async =>
+        MyTable.parse(ContractSamples.map('http/lobby/my_table_waiting')),
+  );
+  if (touched) backend.touch();
+  await tester.pump();
+  await tester.pump(TableSound.quiet);
+  await tester.pump(TableSound.quiet);
+  addTearDown(() => tester.pumpWidget(const SizedBox()));
+  return (backend, stage);
+}
+
+extension on FakeAudioBackend {
+  List<ThemeVariant> get variants => [for (final l in loops) l.variant];
 }
 
 void main() {
@@ -163,7 +190,6 @@ void main() {
       expect(Sounds.wanted, switch (screen) {
         AppScreen.table || AppScreen.deck => ThemeVariant.table,
         AppScreen.yourCard || AppScreen.nightBoard => ThemeVariant.night,
-        AppScreen.talk => ThemeVariant.dawn,
         _ => null,
       }, reason: '$screen');
     }
@@ -172,28 +198,67 @@ void main() {
 
   testWidgets('the night is one piece through every window; the talk brings '
       'the light back, then has its quiet', (tester) async {
-    await _sound(tester);
-    final stage = await _pumpStage(tester);
-    await tester.pump(TableSound.quiet);
-    stage.at(AppScreen.yourCard);
-    await tester.pump();
-    expect(Sounds.wanted, ThemeVariant.night, reason: 'with the light');
+    final (backend, stage) = await _playing(tester);
+    expect(backend.variants, [ThemeVariant.table]);
     for (final screen in [
+      AppScreen.yourCard,
       AppScreen.nightBoard,
       AppScreen.yourCard,
       AppScreen.nightBoard,
     ]) {
       stage.at(screen);
       await tester.pump();
-      expect(Sounds.wanted, ThemeVariant.night);
+      expect(backend.variants, [ThemeVariant.table, ThemeVariant.night]);
     }
     stage.at(AppScreen.talk);
     await tester.pump();
-    expect(Sounds.wanted, ThemeVariant.dawn);
-    await tester.pump(TableSound.dawn);
-    expect(Sounds.wanted, isNull);
-    await tester.pump(TableSound.dawn);
-    expect(Sounds.wanted, isNull);
+    expect(backend.variants.last, ThemeVariant.dawn);
+    expect(backend.loops.last.fadedAt, isNull);
+    await tester.pump(Sounds.dawn);
+    expect(backend.loops.last.fadedAt, isNotNull);
+    await tester.pump(Sounds.dawn);
+    expect(backend.loops, hasLength(3));
+  });
+
+  testWidgets('a stage nobody has named yet changes nothing', (tester) async {
+    final (backend, stage) = await _playing(tester);
+    stage.at(AppScreen.nightBoard, known: false);
+    await tester.pump();
+    stage.at(AppScreen.talk);
+    await tester.pump();
+    expect(backend.variants, [ThemeVariant.table]);
+    expect(backend.loops.single.fadedAt, isNotNull);
+  });
+
+  testWidgets('a phone that does not play the tune never does, with its '
+      'soundboard open in any stage', (tester) async {
+    final (backend, stage) = await _playing(tester, opened: false);
+    for (final screen in [AppScreen.nightBoard, ...AppScreen.values]) {
+      stage.at(screen);
+      await tester.pump();
+      Sounds.openBoard();
+      await tester.pump();
+      expect(Sounds.on.value, isFalse);
+      expect(backend.fetches, isNot(contains(_file)), reason: '$screen');
+      expect(backend.loops, isEmpty, reason: '$screen');
+    }
+    Sounds.leaveBoard();
+    await tester.pump(const Duration(seconds: 10));
+  });
+
+  testWidgets('a deal heard before the page is touched: the touch starts the '
+      'night, not the table', (tester) async {
+    final (backend, stage) = await _playing(tester, touched: false);
+    // A browser that does not say whether the page was touched.
+    backend.activated = null;
+    expect(Sounds.wanted, ThemeVariant.table);
+    stage.at(AppScreen.yourCard);
+    await tester.pump();
+    await tester.tapAt(const Offset(50, 50));
+    backend.touch();
+    await tester.pump(TableSound.quiet);
+    await tester.pump(TableSound.quiet);
+    expect(backend.variants, [ThemeVariant.night]);
   });
 
   testWidgets('a phone opened in the talk hears nothing; put away at the dawn, '

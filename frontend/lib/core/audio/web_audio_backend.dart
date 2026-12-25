@@ -236,6 +236,9 @@ class WebAudioBackend implements AudioBackend {
     final context = _context!;
     final gain = context.createGain();
     gain.gain
+      // What a fade out starts from where a browser does not tell a ramp's
+      // value.
+      ..value = tone.level
       ..setValueAtTime(0, at)
       ..linearRampToValueAtTime(tone.level, at + fadeIn);
     gain.connect(_master!);

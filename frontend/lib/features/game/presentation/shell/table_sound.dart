@@ -16,7 +16,7 @@ import '../table_screen.dart';
 ///
 /// The tune plays at the table (02, 03), sinks to its low strings for the
 /// whole night (the same through every window, whoever acts), and at the dawn
-/// comes back to light for [dawn], then leaves the talk its quiet. It is first
+/// comes back to light for [Sounds.dawn], then leaves the talk its quiet. It is first
 /// asked for at a quiet moment: no picture on its way and nothing
 /// touched for [quiet], so it is never opened, fetched or decoded beside a tap
 /// or a change of screen. Nothing waits for it.
@@ -29,9 +29,6 @@ class TableSound extends ConsumerStatefulWidget {
   final Widget child;
 
   static const quiet = Duration(seconds: 1);
-
-  /// How long the tune stays once the talk has begun.
-  static const dawn = Duration(seconds: 6);
 
   @override
   ConsumerState<TableSound> createState() => _TableSoundState();
@@ -63,10 +60,10 @@ class _TableSoundState extends ConsumerState<TableSound>
         (_, table) => scheduleMicrotask(() => _theme.at(table)),
         fireImmediately: true,
       )
-      ..listenManual(tableScreenProvider.select((at) => at.value?.screen), (
-        _,
-        screen,
-      ) {
+      ..listenManual(tableScreenProvider.select((at) => at.value), (_, at) {
+        // No stage named yet: what plays goes on until one is.
+        if (at != null && !at.stageKnown) return;
+        final screen = at?.screen;
         _stage(screen);
         // The soundboard is the talk's: the old screen stands a moment more.
         if (screen != AppScreen.talk) scheduleMicrotask(Sounds.leaveBoard);
@@ -87,13 +84,20 @@ class _TableSoundState extends ConsumerState<TableSound>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.inactive) return;
     _away = state != AppLifecycleState.resumed;
-    _stage(ref.read(tableScreenProvider).value?.screen);
+    _stage(_named);
   }
+
+  /// The stage the server names; null: none, or none yet.
+  AppScreen? get _named => switch (ref.read(tableScreenProvider).value) {
+    final at? when at.stageKnown => at.screen,
+    _ => null,
+  };
 
   /// Whether the server is being asked where this phone is, or did not say.
   bool get _unsure {
     final table = ref.read(myTableProvider);
-    return table.isLoading || table.hasError;
+    final at = ref.read(tableScreenProvider).value;
+    return table.isLoading || table.hasError || !(at?.stageKnown ?? true);
   }
 
   void _stage(AppScreen? screen) {
@@ -108,6 +112,9 @@ class _TableSoundState extends ConsumerState<TableSound>
     } else if (_quiet == null) {
       GestureBinding.instance.pointerRouter.addGlobalRoute(_touched);
       _arm();
+    } else if (_plays != null && _plays != piece) {
+      // It waits for the page's first touch still, with the last stage's.
+      _hush();
     }
   }
 
@@ -126,9 +133,9 @@ class _TableSoundState extends ConsumerState<TableSound>
   /// any other way hears nothing.
   void _talk() {
     if (_dawn != null) return;
-    if (_plays != ThemeVariant.night) return _hush();
+    if (_theme.playing != ThemeVariant.night) return _hush();
     _play(ThemeVariant.dawn);
-    _dawn = Timer(TableSound.dawn, _hush);
+    _dawn = Timer(Sounds.dawn, _hush);
   }
 
   void _touched(PointerEvent event) {
@@ -145,7 +152,7 @@ class _TableSoundState extends ConsumerState<TableSound>
     _quiet = Timer(TableSound.quiet, () {
       final drawing = PaintingBinding.instance.imageCache.pendingImageCount > 0;
       if (drawing || _down.isNotEmpty || _unsure) return _arm();
-      final piece = _pieceOf(ref.read(tableScreenProvider).value?.screen);
+      final piece = _pieceOf(_named);
       if (piece == null) return _rest();
       _play(piece);
       // Not touched since the page was opened: the quiet after a touch.

@@ -68,6 +68,9 @@ abstract final class Sounds {
     },
   );
 
+  /// How long the tune stays once the talk has begun, before it leaves.
+  static const dawn = Duration(seconds: 6);
+
   /// The one tune, for every stage.
   static SoundFile _tune(Tone tone) => SoundFile(
     const ['assets/sounds/n.ogg', 'assets/sounds/n.m4a'],
@@ -132,7 +135,7 @@ abstract final class Sounds {
       _engine = engine;
       engine
         ..start()
-        ..theme(_wanted);
+        ..theme(_tuneHere);
       if (watchLifecycle) {
         _lifecycle = AppLifecycleListener(
           onHide: () => engine.visible(false),
@@ -200,9 +203,14 @@ abstract final class Sounds {
   @visibleForTesting
   static ThemeVariant? get wanted => _wanted;
 
+  /// The piece this phone plays: none where it does not play the tune, though
+  /// its soundboard sounds.
+  static ThemeVariant? get _tuneHere =>
+      settings.value.soundsAt(_table) ? _wanted : null;
+
   static void _theme(ThemeVariant? variant) {
     _wanted = variant;
-    _engineDo('theme $variant', (engine) => engine.theme(variant));
+    _engineDo('theme $variant', (engine) => engine.theme(_tuneHere));
   }
 
   /// This phone opened [table]: it is the one that plays there (unless it was
@@ -227,6 +235,7 @@ abstract final class Sounds {
       'settings',
       (engine) => engine
         ..setMuted(_mutedAt(level))
+        ..theme(_tuneHere)
         ..setVolume(level.volume),
     );
   }
@@ -266,6 +275,9 @@ final class ThemeDriver {
   void set(ThemeVariant? variant) {
     if (_drives) Sounds._theme(variant);
   }
+
+  /// The piece this phone sounds now, if any.
+  ThemeVariant? get playing => _drives ? Sounds._engine?.playing : null;
 
   /// A moment at rest: what [set] asked for may be opened, fetched and
   /// decoded now. False while it still waits for the page's first touch.

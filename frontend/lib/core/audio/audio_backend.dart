@@ -160,8 +160,7 @@ abstract interface class AudioBackend {
 
   /// Ramps [voice] to silence over [seconds] from audio time [at] (now when
   /// null), then stops and releases it, and calls [ended] once it has
-  /// stopped. A crossfade gives both ramps the same [at], so the two gains
-  /// always sum to one. A later call on the same voice replaces an earlier
+  /// stopped. A crossfade gives both ramps the same [at]. A later call on the same voice replaces an earlier
   /// one (the last `stop()` wins, as in Web Audio).
   void fadeOut(
     Voice voice,

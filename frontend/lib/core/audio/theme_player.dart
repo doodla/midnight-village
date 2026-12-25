@@ -132,7 +132,8 @@ class ThemePlayer {
       points: file.loop,
       tone: file.tone,
     );
-    if (old != null) _fadeOut(old, fade, at: at);
+    if (old == null) return;
+    _audible() ? _fadeOut(old, fade, at: at) : _backend.fadeOut(old, 0);
   }
 
   /// Muted: out over [fade] seconds, and what was decoded let go of.
