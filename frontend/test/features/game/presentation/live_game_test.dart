@@ -429,7 +429,6 @@ void main() {
       expect(saw, isA<SeerPlayerResult>());
       expect((saw! as SeerPlayerResult).role, RoleId.werewolf);
       expect(setup.game.me.nightResultCount, 1);
-      // On "You"'s held face.
       final you = setup.game.me.report.you(setup.game.me.prompt!);
       expect(you.pages.single.lines, containsAll(saw.page.lines));
     });
