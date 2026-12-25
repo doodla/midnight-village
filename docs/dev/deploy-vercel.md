@@ -87,6 +87,7 @@ game (`PROTECTED` in the script: workflows, tools, justfiles, hooks, libraries, 
 | `ONUW_TIMER_QUEUE_TOPIC` | optional, default `onuw-timers` |
 | `CRON_SECRET` | the timer sweep's secret (`Authorization: Bearer ...`); unset = the sweep refuses everything |
 | `FIELD_REPORT_KEY` | optional: the owner's key to the phones' speed report (`GET /api/observe/report/`, header `X-Field-Report-Key`, sent by `just field-report` from the same variable on the owner's machine); unset = the report answers 404 to everyone (the summaries are still kept) |
+| `SECOND_COPY` | optional: `on` = a vote, a Ready and a night choice are also taken as a plain request with the access key in its body (`docs/specs/onuw/api-contract-v2.md`, section 9); unset or anything else = off, those requests get `401`. Applies from the next build. |
 
 No server secret lives in the repo. `DEBUG` is off (`backend/config/settings/vercel.py`), so the
 harness endpoints answer 403.

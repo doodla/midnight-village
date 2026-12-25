@@ -207,6 +207,10 @@ LOGGING = {
 # answers 404 to everyone (closed by default; the summaries are still kept).
 FIELD_REPORT_KEY = os.environ.get("FIELD_REPORT_KEY", "")
 
+# Whether a vote, a Ready and a night choice are also taken as a plain request with the
+# access key in its body (apps/core/second_copy.py). Anything but "on" is off.
+SECOND_COPY = os.environ.get("SECOND_COPY", "") == "on"
+
 # Server-Timing detail (apps/core/server_timing.py): round trips, socket and timer
 # messages and each part's time. OFF here and on the live server: those counts can
 # depend on other players' hidden moves. On in development, the harness and tests.

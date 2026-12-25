@@ -18,6 +18,7 @@ Environment (no secrets in the repo):
 * ``CORS_ALLOWED_ORIGINS``     comma-separated origins of the app
 * ``CSRF_TRUSTED_ORIGINS``     comma-separated origins (admin only)
 * ``DB_CONN_MAX_AGE``          optional, default 0
+* ``SECOND_COPY``              optional, ``on`` or off (``apps/core/second_copy.py``)
 """
 
 import os
