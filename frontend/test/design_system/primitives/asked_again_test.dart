@@ -79,6 +79,42 @@ void main() {
     });
   }
 
+  testWidgets('another picture in its place starts its waits afresh', (
+    tester,
+  ) async {
+    final line = _BadLine(3);
+    final [first, second] = [
+      for (final back in CardBack.values.take(2)) skin.art.cardBack(back),
+    ];
+    Future<void> show(ArtImage art) => pumpSkinned(
+      tester,
+      DefaultAssetBundle(
+        bundle: line,
+        child: SizedBox(width: 200, height: 280, child: ArtPicture(art)),
+      ),
+    );
+    Future<void> lost(int asks) => untilReal(
+      tester,
+      () =>
+          line.asked.values.lastOrNull == asks &&
+          find.byType(RawImage).evaluate().isEmpty,
+      what: 'request $asks to be lost',
+    );
+    await show(first);
+    for (final (asks, wait) in const [(1, 1), (2, 2)]) {
+      await lost(asks);
+      await tester.pump(Duration(seconds: wait));
+    }
+    await lost(3);
+
+    await show(second);
+    await lost(1);
+    await tester.pump(const Duration(seconds: 1));
+    await lost(2);
+    expect(line.asked.values, [3, 2]);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('a screen that goes stops asking', (tester) async {
     final line = _BadLine(1000);
     await pumpSkinned(

@@ -49,6 +49,16 @@ class _AskedAgainState extends State<AskedAgain> {
   }
 
   @override
+  void didUpdateWidget(AskedAgain old) {
+    super.didUpdateWidget(old);
+    if (widget.path == old.path) return;
+    // Another picture: it does not wait for the lost one's turn.
+    _again?.cancel();
+    _again = null;
+    _asked = 0;
+  }
+
+  @override
   void dispose() {
     _again?.cancel();
     super.dispose();
