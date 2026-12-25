@@ -174,7 +174,7 @@ class RoleSteps {
       };
 
   static List<RoleId?> _examples(RoleText text) =>
-      examplesFor(text.role, text.inGame);
+      examplesFor(text.role, text.inGame, became: text.became);
 
   static const _werewolf = CardPiece(RoleId.werewolf, label: RoleCopy.player);
 

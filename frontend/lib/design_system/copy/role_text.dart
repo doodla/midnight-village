@@ -26,6 +26,7 @@ class RoleText {
     required this.morning,
     this.inGame,
     this.vote,
+    this.became = false,
   });
 
   /// The text for [role]: the one table every screen reads. [inGame]: the
@@ -78,14 +79,16 @@ class RoleText {
       RoleId.insomniac => RoleCopy.copiedInsomniacMorning,
       _ => null,
     };
-    if (morning == null) return text;
     return RoleText._(
       role,
+      became: true,
       inGame: inGame,
       night: text.night,
       vote: text.vote,
       wins: text.wins,
-      morning: RolePart(text.morning.label, [morning]),
+      morning: morning == null
+          ? text.morning
+          : RolePart(text.morning.label, [morning]),
     );
   }
 
@@ -109,6 +112,7 @@ class RoleText {
 
   RoleText _nightAs(RolePart night) => RoleText._(
     role,
+    became: became,
     inGame: inGame,
     night: night,
     vote: vote,
@@ -178,6 +182,9 @@ class RoleText {
 
   /// The set the text was made for; null: none known.
   final Set<RoleId>? inGame;
+
+  /// Whether a Doppelganger holds it ([RoleText.copied]).
+  final bool became;
 
   /// "Tonight" ("At night" on the sheet).
   final RolePart night;

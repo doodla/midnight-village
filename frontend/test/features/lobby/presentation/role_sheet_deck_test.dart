@@ -6,6 +6,7 @@ import 'package:midnight_village/design_system/models/role.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/design_system/primitives/role_card.dart';
 
+import '../../../helpers/contract/contract_samples.dart';
 import '../../../helpers/finger.dart';
 import '../../../helpers/table_setup.dart';
 
@@ -32,15 +33,19 @@ const _deck = {
   RoleId.villager: 2,
 };
 
-Future<TableSetup> _pump(WidgetTester tester, String viewer) {
+/// The table's lobby body with [deck] chosen.
+Map<String, dynamic> _lobby(Map<RoleId, int> deck) {
   final lobby = v2Lobby('detail_custom_deck');
   final roles = {
-    for (final MapEntry(:key, :value) in _deck.entries) key.displayName: value,
+    for (final MapEntry(:key, :value) in deck.entries) key.displayName: value,
   };
   (lobby['settings'] as Map)['roles'] = roles;
   lobby['deck_cards'] = roles;
-  return TableSetup.pump(tester, lobby: lobby, viewer: viewer);
+  return lobby;
 }
+
+Future<TableSetup> _pump(WidgetTester tester, String viewer) =>
+    TableSetup.pump(tester, lobby: _lobby(_deck), viewer: viewer);
 
 void main() {
   testWidgets('02: every card in the table\'s deck reads as it will be dealt', (
@@ -54,6 +59,31 @@ void main() {
         reason: role.name,
       );
     }
+    await setup.close(tester);
+  });
+
+  testWidgets('02: a guest\'s held card follows a deck the host changed', (
+    tester,
+  ) async {
+    final setup = await _pump(tester, 'Ben');
+    final before = await _read(tester, RoleId.seer);
+    expect(before, RoleSteps.sheet(RoleId.seer, inGame: _deck.keys.toSet()));
+
+    const changed = {
+      RoleId.werewolf: 2,
+      RoleId.seer: 1,
+      RoleId.hunter: 1,
+      RoleId.villager: 3,
+    };
+    setup.event({
+      ...ContractSamples.map('ws/lobby/lobby_update_joined'),
+      'data': _lobby(changed),
+    });
+    await setup.settle(tester);
+
+    final after = await _read(tester, RoleId.seer);
+    expect(after, RoleSteps.sheet(RoleId.seer, inGame: changed.keys.toSet()));
+    expect(after, isNot(before));
     await setup.close(tester);
   });
 

@@ -125,11 +125,10 @@ void main() {
       'shows the act\'s own example', () {
     for (final set in _everySet) {
       for (final holder in _withExamples.keys) {
-        final shown = examplesFor(holder, set);
-        for (final steps in [
-          RoleSteps.of(holder, inGame: set),
-          RoleSteps.sheet(holder, inGame: set),
-          _copied(holder, set),
+        for (final (steps, shown) in [
+          (RoleSteps.of(holder, inGame: set), examplesFor(holder, set)),
+          (RoleSteps.sheet(holder, inGame: set), examplesFor(holder, set)),
+          (_copied(holder, set), examplesFor(holder, set, became: true)),
         ]) {
           expect(_faces(steps.act), shown);
           if (holder case RoleId.robber || RoleId.doppelganger) {
@@ -141,6 +140,33 @@ void main() {
         }
       }
     }
+  });
+
+  test('a copied card never shows the Doppelganger, who holds it: it is drawn '
+      'as in the same set without her', () {
+    for (final set in _everySet) {
+      for (final holder in _withExamples.keys) {
+        if (holder == RoleId.doppelganger) continue;
+        final steps = _copied(holder, set);
+        final others = set.difference({RoleId.doppelganger});
+        final reason = '${holder.name} in ${set.map((r) => r.name)}';
+        expect(_faces(steps.act), examplesFor(holder, others), reason: reason);
+        expect(steps.winCard.role, isNot(RoleId.doppelganger), reason: reason);
+        final told = RoleSteps.actOf(steps.text.tonight(['Told.']));
+        expect(told, steps.act, reason: reason);
+      }
+    }
+    expect(
+      _faces(
+        _copied(RoleId.seer, const {
+          RoleId.doppelganger,
+          RoleId.seer,
+          RoleId.villager,
+          RoleId.werewolf,
+        }).act,
+      ),
+      [RoleId.villager, null, null],
+    );
   });
 
   test('what the act truly shows does not change with the set', () {

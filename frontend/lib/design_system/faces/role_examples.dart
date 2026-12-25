@@ -10,12 +10,22 @@ import '../models/role.dart';
 ///
 /// The same set gives the same cards on every phone. The set is what every
 /// player sees, so the drawing tells nothing about who was dealt what.
-List<RoleId?> examplesFor(RoleId holder, Set<RoleId>? inGame) {
+///
+/// [became]: a Doppelganger holds the card. She is the only one, so no other
+/// card may show her.
+List<RoleId?> examplesFor(
+  RoleId holder,
+  Set<RoleId>? inGame, {
+  bool became = false,
+}) {
   final drawn = _drawn[holder] ?? const <RoleId>[];
   if (inGame == null) return drawn;
   final left = [
     for (final role in _plainestFirst)
-      if (role != holder && inGame.contains(role)) role,
+      if (role != holder &&
+          inGame.contains(role) &&
+          !(became && role == RoleId.doppelganger))
+        role,
   ];
   RoleId? standIn() =>
       left.where((role) => !drawn.contains(role)).firstOrNull ??
