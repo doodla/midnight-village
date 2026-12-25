@@ -1,3 +1,11 @@
+import 'dart:ui'
+    show
+        FramePhase,
+        FrameTiming,
+        PlatformDispatcher,
+        PointerChange,
+        PointerDataPacket;
+
 import 'package:flutter/gestures.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
@@ -11,16 +19,17 @@ import '../layout/space.dart';
 ///
 /// When a screen changed by itself (the clock, the server, a friend), the
 /// arriving one's foot (`ScreenPart.foot`) takes no press that lands within
-/// [Motion.footWakes] of its first drawn frame. After the player's own tap
-/// it answers at once, but for the second half of a double tap. A press let
-/// go does nothing at all: it shows no press and does not settle the change.
+/// [Motion.footWakes] of its first drawn frame, however late a busy phone
+/// hears of it. After the player's own tap it answers at once, but for the
+/// second half of a double tap. A press let go does nothing at all: it shows
+/// no press and does not settle the change.
 /// Everything else on the screen answers from the first frame, and so does
 /// the foot after a screen that had none, once a half second begun is over.
 ///
 /// Told of a new screen by `SceneSwitcher`, asked by the foot itself where a
 /// finger lands: nothing is rebuilt or drawn for it. A screen reader and the
 /// keyboard aim at a named button, never at a place: they are not held back.
-class FootGuard {
+class FootGuard with WidgetsBindingObserver {
   /// How soon a change follows the tap that made it, at the most: the tap's
   /// own way to the server and back.
   static const _answers = Duration(seconds: 2);
@@ -28,10 +37,32 @@ class FootGuard {
   /// The feet on the screen now.
   var feet = 0;
 
+  FootGuard() {
+    _Fingers.listen();
+    SchedulerBinding.instance.addTimingsCallback(_drawn);
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  void dispose() {
+    SchedulerBinding.instance.removeTimingsCallback(_drawn);
+    WidgetsBinding.instance.removeObserver(this);
+  }
+
+  /// A phone that slept may come back with its clocks apart.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _Fingers.forget();
+  }
+
   Stopwatch? _acted;
   Stopwatch? _lifted;
   Stopwatch? _seen;
   Duration? _sleeps;
+
+  /// The arriving screen's first frame, and how long after it was built the
+  /// phone had it on the glass.
+  int? _frame;
+  var _glass = Duration.zero;
   var _arrivals = 0;
   static int? _dropped;
 
@@ -59,6 +90,8 @@ class FootGuard {
     final lifted = _lifted?.elapsed;
     _acted = null;
     _seen = null;
+    _frame = PlatformDispatcher.instance.frameData.frameNumber;
+    _glass = Duration.zero;
     final own = byHand ?? (acted != null && acted < _answers);
     _sleeps = switch (own) {
       false => Motion.footWakes,
@@ -73,13 +106,18 @@ class FootGuard {
     });
   }
 
+  void _drawn(List<FrameTiming> frames) {
+    for (final frame in frames) {
+      if (frame.frameNumber == _frame) _glass = frame.toGlass;
+    }
+  }
+
   bool get asleep {
     final sleeps = _sleeps;
     if (sleeps == null) return false;
     final seen = _seen;
-    if (seen == null || seen.elapsed < sleeps) return true;
-    _sleeps = null;
-    return false;
+    // What counts is when the finger landed on a picture that was there.
+    return seen == null || seen.elapsed - _glass - _Fingers.late < sleeps;
   }
 
   void drop(PointerDownEvent event) => _dropped = event.pointer;
@@ -87,6 +125,59 @@ class FootGuard {
   /// Whether a foot let [event]'s press go: whoever hears every touch on the
   /// screen asks this first (the foot hears it before they do).
   static bool dropped(PointerDownEvent event) => event.pointer == _dropped;
+}
+
+extension on FrameTiming {
+  Duration get toGlass => Duration(
+    microseconds:
+        timestampInMicroseconds(FramePhase.rasterFinish) -
+        timestampInMicroseconds(FramePhase.buildFinish),
+  );
+}
+
+/// How late the finger being handed over is: a phone busy drawing hands it
+/// over when it is done. Read before its hit test, which is not told of it.
+abstract final class _Fingers {
+  /// Later than this is no finger but a clock gone wrong: the button answers.
+  /// (A stuck phone has handed one over four seconds late.)
+  static const _latest = Duration(seconds: 10);
+
+  static var late = Duration.zero;
+
+  static var _clock = FootGuard._start();
+
+  /// What the clock that stamps fingers is ahead of [_clock]. A stamp is never
+  /// later than the moment it is heard: the furthest came the soonest.
+  static Duration? _ahead;
+
+  static void Function(PointerDataPacket)? _next;
+
+  static void forget() {
+    _clock = FootGuard._start();
+    _ahead = null;
+  }
+
+  static void listen() {
+    forget();
+    final phone = PlatformDispatcher.instance;
+    final hears = phone.onPointerDataPacket;
+    if (hears == null || hears == _hears) return;
+    _next = hears;
+    phone.onPointerDataPacket = _hears;
+  }
+
+  static void _hears(PointerDataPacket packet) {
+    for (final finger in packet.data) {
+      final ahead = finger.timeStamp - _clock.elapsed;
+      final most = _ahead;
+      if (most == null || most < ahead) _ahead = ahead;
+      if (finger.change != PointerChange.down) continue;
+      final behind = _ahead! - ahead;
+      late = behind < _latest ? behind : Duration.zero;
+    }
+    _next?.call(packet);
+    late = Duration.zero;
+  }
 }
 
 /// Hands a screen's [guard] to its foot and the button in it.
