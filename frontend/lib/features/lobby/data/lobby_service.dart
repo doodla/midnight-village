@@ -3,6 +3,7 @@ import 'package:dio/dio.dart';
 import '../../../core/api/api_exception.dart';
 import '../../../core/api/authenticated_client.dart';
 import '../../../core/requests/player_request.dart';
+import '../domain/card_offer.dart';
 import '../domain/lobby_state.dart';
 import '../domain/meant_for.dart';
 import '../domain/where_am_i.dart';
@@ -105,6 +106,23 @@ class LobbyService {
         door,
         '/lobbies/$code/practice/',
         data: {'on': ?on, 'count': ?count},
+      );
+      return _parseLobbyResponse(response);
+    } on DioException catch (e) {
+      throw mapDioException(e);
+    }
+  }
+
+  /// Uses the cards the server offered (host, waiting table):
+  /// POST /lobbies/<code>/use-offer/ with the offer as it was shown. All of
+  /// it or nothing: 409 `offer_moved` when the table has moved since. Answers
+  /// the whole lobby.
+  Future<LobbyState> useOffer(Door door, String code, CardOffer offer) async {
+    try {
+      final response = await _client.post<Map<String, dynamic>>(
+        door,
+        '/lobbies/$code/use-offer/',
+        data: {'offer': offer.toJson()},
       );
       return _parseLobbyResponse(response);
     } on DioException catch (e) {

@@ -452,7 +452,7 @@ void main() {
         'opens 03, and "Edit" is hidden (one way in)', (tester) async {
       final setup = await TableSetup.pump(
         tester,
-        lobby: v2Lobby('detail_custom_deck_short'),
+        lobby: v2Lobby('detail_custom_deck_short', offer: false),
         viewer: 'Kai',
       );
 
@@ -489,7 +489,7 @@ void main() {
     });
 
     testWidgets('a player joining tips the deal: "Start the game" becomes '
-        '"Add 1 card" as the socket brings the eighth', (tester) async {
+        '"Add a Hunter" as the socket brings the eighth', (tester) async {
       final setup = await TableSetup.pump(
         tester,
         lobby: v2Lobby('detail_custom_deck_ok', asRecorded: true),
@@ -502,7 +502,7 @@ void main() {
 
       expect(find.text('Sam'), findsOneWidget);
       expect(find.text(TableCopy.start), findsNothing);
-      expect(_onPressed(tester, DeckCopy.addCard), isNotNull);
+      expect(_onPressed(tester, 'Add a Hunter'), isNotNull);
       await setup.close(tester);
     });
 
@@ -1049,7 +1049,7 @@ void main() {
       // The second leaves: the host is never trapped.
       await _tap(tester, setup, find.text(DeckCopy.done));
       expect(find.text(TableCopy.scan), findsOneWidget, reason: 'on the 02');
-      expect(find.text(DeckCopy.removeCard), findsOneWidget);
+      expect(find.text('Take out a Villager'), findsOneWidget);
       await setup.close(tester);
 
       // Fixed, the first "Done" leaves.
@@ -1058,7 +1058,7 @@ void main() {
         sample: 'settings_seats_lowered',
         viewer: 'Tia',
       );
-      fixed.answerPatch(v2Lobby('detail_seats_8_seven_here'));
+      fixed.answerPatch(v2Lobby('detail_seats_8_seven_here', offer: false));
       await _tap(tester, fixed, find.byIcon(Icons.add).first);
       expect(
         find.text(DeckCopy.count.fill({'picked': 11, 'need': 11})),
@@ -1103,7 +1103,7 @@ void main() {
         'card" and a tap on the button opens 03', (tester) async {
       final setup = await TableSetup.pump(
         tester,
-        lobby: v2Lobby('settings_seats_lowered'),
+        lobby: v2Lobby('settings_seats_lowered', offer: false),
         viewer: 'Tia',
       );
       expect(find.text(DeckCopy.removeCard), findsOneWidget);

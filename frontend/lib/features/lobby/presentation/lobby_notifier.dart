@@ -20,6 +20,7 @@ import '../../../features/auth/presentation/auth_notifier.dart';
 import '../../game/domain/game_me.dart' show GamePhase;
 import '../../game/presentation/table_screen.dart' show localStepsProvider;
 import '../data/lobby_service.dart';
+import '../domain/card_offer.dart';
 import '../domain/lobby_state.dart';
 import '../domain/same_deal.dart';
 import '../domain/settings_lane.dart';

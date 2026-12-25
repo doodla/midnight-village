@@ -1,3 +1,4 @@
+import 'card_offer.dart';
 import 'lobby_state.dart';
 
 /// The host's settings lane (settings and practice in ONE queue) as a value:
@@ -347,6 +348,8 @@ final class SettingsLane {
       switch (change) {
         case SettingsChange(:final patch):
           shown = _merged(shown, patch);
+        case OfferChange(:final patch):
+          shown = _merged(shown, patch);
         case PracticeChange(:final ask):
           practice = (practice ?? const PracticeAsk()).then(ask);
       }
@@ -398,6 +401,25 @@ final class SettingsChange extends LaneChange {
 
   @override
   LaneChange only(Set<String> keep, int number) => SettingsChange({
+    for (final MapEntry(:key, :value) in patch.entries)
+      if (keep.contains(key)) key: value,
+  }, number);
+}
+
+/// A `POST /lobbies/<code>/use-offer/` of [offer], shown as the settings it
+/// makes ([patch]). It goes whole or not at all: sent again after a newer
+/// change of the same keys, the server refuses it (the table has moved).
+final class OfferChange extends LaneChange {
+  const OfferChange(this.offer, this.patch, super.number);
+
+  final CardOffer offer;
+  final Map<String, Object?> patch;
+
+  @override
+  Set<String> get keys => patch.keys.toSet();
+
+  @override
+  LaneChange only(Set<String> keep, int number) => OfferChange(offer, {
     for (final MapEntry(:key, :value) in patch.entries)
       if (keep.contains(key)) key: value,
   }, number);

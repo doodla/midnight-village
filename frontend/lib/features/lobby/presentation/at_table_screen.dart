@@ -10,6 +10,7 @@ import '../../../design_system/primitives/waiting_sign.dart';
 import '../../../design_system/primitives/pending.dart';
 import '../../../design_system/copy/copy.dart';
 import '../../../design_system/feel/control_taps.dart';
+import '../../../design_system/feel/foot_guard.dart';
 import '../../../design_system/feel/sounds.dart';
 import '../../../design_system/layout/space.dart';
 import '../../../design_system/models/role.dart';
@@ -35,6 +36,7 @@ import '../../auth/domain/auth_state.dart';
 import '../../auth/presentation/auth_notifier.dart';
 import '../../game/presentation/live_game.dart' show liveGameProvider;
 import '../../game/presentation/table_screen.dart' show localStepsProvider;
+import '../domain/card_offer.dart';
 import '../domain/lobby_state.dart';
 import 'deck_screen.dart'
     show deckChipLabel, deckFixWords, lengthText, minSeats, showRoleSheet;
@@ -86,6 +88,9 @@ class AtTableScreen extends ConsumerStatefulWidget {
 
 class _AtTableScreenState extends ConsumerState<AtTableScreen> {
   var _dealing = false;
+
+  /// The offered cards are on their way ([_useOffer]).
+  var _using = false;
 
   /// 02's Leave: busy in the frame of the tap and until the phone is off the
   /// table (01 is named), its failure its own (`Pending`).
@@ -158,6 +163,7 @@ class _AtTableScreenState extends ConsumerState<AtTableScreen> {
       viewerId: viewer,
       link: origin == null ? null : joinLink(origin, code),
       dealing: _dealing,
+      changing: _using,
       leaving: _leave.busy,
       notSent: lobby.notSent,
       leaveFailure: _leave.failure,
@@ -172,6 +178,12 @@ class _AtTableScreenState extends ConsumerState<AtTableScreen> {
       onShare: (link) => unawaited(_share(link)),
       onEditDeck: () => ref.read(localStepsProvider.notifier).openDeck(table),
       onPlayWith: (players) {
+        // The cards for that number too, when the server offers them.
+        final offer = lobby.cardOffer;
+        if (offer?.seats == players) {
+          unawaited(_useOffer(notifier, offer!));
+          return;
+        }
         unawaited(notifier.setSeats(players));
         // A deck of the host's own was built for more: 03, its count
         // showing, so the host fixes it (never thrown away).
@@ -179,6 +191,9 @@ class _AtTableScreenState extends ConsumerState<AtTableScreen> {
           ref.read(localStepsProvider.notifier).openDeck(table);
         }
       },
+      onUseOffer: _using
+          ? null
+          : (offer) => unawaited(_useOffer(notifier, offer)),
       onDeal: () => unawaited(_deal(notifier)),
       onLeave: () => _leaveTable(code),
       onGoHome: () => ref.invalidate(myTableProvider),
@@ -233,6 +248,13 @@ class _AtTableScreenState extends ConsumerState<AtTableScreen> {
     });
     await notifier.deal();
     if (mounted) setState(() => _dealing = false);
+  }
+
+  Future<void> _useOffer(LobbyNotifier notifier, CardOffer offer) async {
+    if (_using) return;
+    setState(() => _using = true);
+    await notifier.useOffer(offer);
+    if (mounted) setState(() => _using = false);
   }
 
   void _leaveTable(String code, {bool lost = false}) {

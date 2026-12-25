@@ -316,8 +316,7 @@ class RoleCard extends StatelessWidget {
   }
 }
 
-/// The grid card's minus: a disc in the ground's ink with a minus in it,
-/// lifted like the count badge, never amber.
+/// The grid card's minus ([SignDisc]) and its touch.
 class _Minus extends StatelessWidget {
   const _Minus({required this.onTap, this.label});
 
@@ -326,8 +325,6 @@ class _Minus extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ground = context.ground;
-    final side = RoleCard._removeDisc.size;
     return Semantics(
       button: true,
       label: label,
@@ -341,26 +338,37 @@ class _Minus extends StatelessWidget {
           behavior: HitTestBehavior.opaque,
           child: Align(
             alignment: Alignment.topLeft,
-            child: Padding(
-              padding: const EdgeInsets.all(Space.xs),
-              child: Container(
-                width: side,
-                height: side,
-                decoration: BoxDecoration(
-                  color: ground.mark,
-                  shape: BoxShape.circle,
-                  boxShadow: ground.elevation.badge.litBy(context),
-                ),
-                child: Icon(
-                  Icons.remove,
-                  size: side * Sizes.glyphInDisc,
-                  color: ground.onMark,
-                ),
-              ),
+            child: const Padding(
+              padding: EdgeInsets.all(Space.xs),
+              child: SignDisc(Icons.remove),
             ),
           ),
         ),
       ),
+    );
+  }
+}
+
+/// A minus or a plus on a card's corner: a disc in the ground's ink, lifted
+/// like the count badge, never amber.
+class SignDisc extends StatelessWidget {
+  const SignDisc(this.sign, {super.key});
+
+  final IconData sign;
+
+  @override
+  Widget build(BuildContext context) {
+    final ground = context.ground;
+    final side = RoleCard._removeDisc.size;
+    return Container(
+      width: side,
+      height: side,
+      decoration: BoxDecoration(
+        color: ground.mark,
+        shape: BoxShape.circle,
+        boxShadow: ground.elevation.badge.litBy(context),
+      ),
+      child: Icon(sign, size: side * Sizes.glyphInDisc, color: ground.onMark),
     );
   }
 }
