@@ -14,6 +14,7 @@ import os
 import signal
 import subprocess
 import tempfile
+import time
 from collections.abc import Generator
 from pathlib import Path
 
@@ -22,11 +23,12 @@ LINES = 25  # the end of what the gate said, where a failing check's own words a
 # Nobody waits for a commit here, and a busy machine is not the change's fault: room enough.
 LIMIT = 600
 OUT_OF_TIME = ("TOO SLOW", "ran out of time")  # gate.sh's and guardrail_run.py's words
+PATIENCE = 5  # seconds a stopped gate gets to tidy up, and then to be gone
 SIGNALS = (signal.SIGTERM, signal.SIGHUP)  # a stop that would leave the worktree behind
 
 
 class NotJudged(Exception):
-    """The checks did not get to an answer: nothing is known about the change."""
+    """The checks ran out of time; what they had found until then is in the words."""
 
 
 def own_env() -> dict[str, str]:
@@ -59,6 +61,18 @@ def stops_cleanly() -> Generator[None]:
             signal.signal(number, was)
 
 
+def end_all_of(leader: subprocess.Popen) -> None:
+    """Every process of the gate's session: `timeout` in gate.sh gives its checks a group of
+    their own. Asked to stop first: the guardrail runner then ends its tests and folders."""
+    until = time.monotonic() + PATIENCE
+    while time.monotonic() < until + PATIENCE:
+        how = "-TERM" if time.monotonic() < until else "-KILL"
+        leader.poll()  # an ended child still counts as there until it is asked for
+        if subprocess.run(["pkill", how, "-s", str(leader.pid)]).returncode:
+            return
+        time.sleep(0.1)
+
+
 def gate(place: Path) -> tuple[int, str]:
     """How the gate ended in this worktree, and what it said; all of it ends with us."""
     ran = subprocess.Popen(
@@ -73,8 +87,7 @@ def gate(place: Path) -> tuple[int, str]:
     try:
         said, _ = ran.communicate()
     except BaseException:
-        with contextlib.suppress(ProcessLookupError):
-            os.killpg(ran.pid, signal.SIGKILL)
+        end_all_of(ran)
         ran.wait()
         raise
     return ran.returncode, said
@@ -84,8 +97,8 @@ def what_breaks(repo: Path, main: str, merged: str) -> str:
     """What the gate says against `merged` on top of `main`; "" when it passes."""
     with stops_cleanly(), tempfile.TemporaryDirectory(prefix="joined-") as folder:
         place = Path(folder) / "main"
+        git("worktree", "add", "-q", "--detach", str(place), main, at=repo)
         try:
-            git("worktree", "add", "-q", "--detach", str(place), main, at=repo)
             git("read-tree", "-u", "--reset", merged, at=place)
             code, said = gate(place)
         finally:

@@ -111,7 +111,8 @@ class Tries(unittest.TestCase):
 
     def test_a_stopped_run_leaves_nothing_behind(self):
         alive = self.root / "alive"
-        self.gate(f'echo $$ > "{alive}"; sleep 60')
+        # as gate.sh runs its checks: `timeout` takes them out of the gate's own group
+        self.gate(f"timeout 60 sh -c 'echo $$ > \"{alive}\"; sleep 60'")
         merged, ask = self.commit(uses="x"), "import joined_try, pathlib, sys;"
         ask += "joined_try.what_breaks(pathlib.Path(sys.argv[1]), *sys.argv[2:])"
         for number in (signal.SIGTERM, signal.SIGHUP):
