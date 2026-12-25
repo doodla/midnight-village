@@ -135,11 +135,11 @@ bool _tagged(WidgetTester tester, String word) => tester
     .widgetList<InkStamp>(find.byType(InkStamp))
     .any((t) => t.label == word);
 
-/// The guest's Play again, once marked: the Go again stamp on the foot.
+/// The guest's Play again, once marked: pressed down.
 Finder _marked() => find.descendant(
   of: find.byType(EndFootBand),
   matching: find.byWidgetPredicate(
-    (w) => w is InkStamp && w.label == EndCopy.againTag,
+    (w) => w is PrimaryButton && w.label == EndCopy.youreIn,
   ),
 );
 

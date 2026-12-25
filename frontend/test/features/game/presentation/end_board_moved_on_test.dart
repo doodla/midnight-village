@@ -1,7 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/core/healing/healing.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
-import 'package:midnight_village/design_system/primitives/death_mark.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/design_system/teach/learned_store.dart';
 import 'package:midnight_village/features/game/domain/screen_table.dart';
@@ -66,7 +65,7 @@ Future<ShellSetup> _atEnd(
 Finder _marked() => find.descendant(
   of: find.byType(EndFootBand),
   matching: find.byWidgetPredicate(
-    (w) => w is InkStamp && w.label == EndCopy.againTag,
+    (w) => w is PrimaryButton && w.label == EndCopy.youreIn,
   ),
 );
 

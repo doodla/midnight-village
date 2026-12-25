@@ -71,6 +71,9 @@ abstract final class EndCopy {
   static const backToResult = Words._('The result');
   static const backToResultTwoLines = Words._('The\nresult');
   static const playAgain = Words._('Play again');
+
+  /// A guest's Play again once pressed: what it did, not what to press next.
+  static const youreIn = Words._("You're in");
   static const leave = CommonCopy.leave;
   static const hostDealsNext = Template('{host} starts the next game.');
 
@@ -91,8 +94,8 @@ abstract final class EndCopy {
   static const diedWord = Words._('Died.');
   static const wonWord = Words._('Won.');
 
-  /// The stamp on a card whose player has marked "Play again" (and on their
-  /// Play again, once marked), and on one whose player has left the table:
+  /// The stamp on a card whose player has marked "Play again", and on one
+  /// whose player has left the table:
   /// the owner's words, read across a table.
   static const againTag = Words._('Go again');
   static const leftTag = Words._('Left the game');

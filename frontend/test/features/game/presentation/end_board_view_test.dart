@@ -180,8 +180,7 @@ void main() {
     });
 
     testWidgets(
-      'a guest\'s Play again, marked, is the Go again stamp that calls '
-      'onMark; the amber is gone',
+      'a guest\'s Play again, marked, stays pressed down and calls onMark',
       (tester) async {
         var marks = 0;
         final results = recordedResults('results_marked');
@@ -198,7 +197,7 @@ void main() {
           onMark: () => marks++,
         );
         expect(_markedTag(), findsOneWidget);
-        expect(find.byType(PrimaryButton), findsNothing);
+        expect(find.byType(PrimaryButton), findsOneWidget);
         expect(
           tester.getSize(_markedTag()).height,
           greaterThanOrEqualTo(ButtonSize.large.primaryHeight),
@@ -529,11 +528,11 @@ void main() {
   });
 }
 
-/// A guest's Play again once marked: the "Go again" stamp, in the foot.
+/// A guest's Play again once marked, in the foot.
 Finder _markedTag() => find.descendant(
   of: find.byType(EndFootBand),
   matching: find.byWidgetPredicate(
-    (w) => w is InkStamp && w.label == EndCopy.againTag,
+    (w) => w is PrimaryButton && w.label == EndCopy.youreIn,
   ),
 );
 

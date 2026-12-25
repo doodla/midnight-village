@@ -241,8 +241,7 @@ class PaperParts {
   final Color onTeamTag;
 
   /// The inks of the end board's two stamps on a card, each its own and
-  /// neither a team's: a deep green for "Go again" (and the Play again it
-  /// was marked with), a plum for "Left the game" (grey would read as dead);
+  /// neither a team's: a deep green for "Go again", a plum for "Left the game" (grey would read as dead);
   /// their words in the paper's bone.
   final Color againStamp;
   final Color goneStamp;
