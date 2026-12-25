@@ -27,7 +27,7 @@ abstract final class Haptics {
   static void light(BuildContext context) =>
       _day(context, HapticFeedback.lightImpact);
 
-  /// The dead card landing face up: the one medium.
+  /// The two mediums: the dead card landing face up, the table's knock.
   static void thud(BuildContext context) =>
       _day(context, HapticFeedback.mediumImpact);
 
