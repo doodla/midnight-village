@@ -188,7 +188,8 @@ socket costs one read, never a stuck screen. The work beside it, every 15 s, als
 
 A phone whose answer is lost sends the request again; the game ends as if sent once
 (`backend/tests/onuw/test_resend.py`). While the stage is open a resend gets the same answer and stores nothing
-(`choose` by `chosen`, `ready` the same value, a given vote the same 200, the `seen` ack by `GREATEST`); after its
+(`choose` by `chosen`, `ready` the same value, a given vote the same 200, the `seen` ack by `GREATEST`); a `knock`
+answers `false`, or knocks again once 5 s have passed. After its
 first copy ended the stage it is `409 wrong_stage`. A second `join` is `400 already_in_lobby` (also at a full or dealt
 table), a `leave` `400 not_in_lobby` (`404` once the table is gone), a `start` `400 lobby_not_waiting`: the app counts
 its resend as done and rereads the table. A second `play-again` is 200 and changes nothing (409 once a game runs).

@@ -1,8 +1,8 @@
 """A knock on the phone of the one friend the talk or the vote still waits for.
 
 ``POST /api/onuw/games/<id>/knock/`` with ``player_id`` and ``stage``: from someone who
-is done, for the only name in ``progress.pending``. The table hears who is knocked, never
-who knocked. All through the real API; the races on real threads and connections
+is done, for the only name in ``progress.pending``. The table hears who is knocked,
+never who knocked. All through the real API; the races on real threads and connections
 (``test_lock_order._Sent``: the second one starts once the first holds the Game row, and
 the first goes on once the second waits for it).
 """
@@ -48,6 +48,11 @@ GRACE = 30
 def stage(request) -> str:
     name: str = request.param
     return name
+
+
+def clock_at(moment: datetime) -> Any:
+    """The server's clock held at ``moment``: a busy machine is no knock too late."""
+    return patch("django.utils.timezone.now", return_value=moment)
 
 
 def seated_at(make_night: Any, phase: str) -> Night:
@@ -155,22 +160,25 @@ def test_everyone_who_is_done_is_answered_alike(table) -> None:
 
 def test_a_second_knock_within_5_s_is_not_sent_whoever_knocks(table) -> None:
     all_but_dev(table)
-    knock(table, "ana", "dev")
+    first = timezone.now()
+    with clock_at(first):
+        knock(table, "ana", "dev")
 
-    for who in ("ana", "ben"):
-        assert knock(table, who, "dev").data == {"knocked": False}
-    last_knock_was(table, "dev", 3)
-    assert knock(table, "cleo", "dev").data == {"knocked": False}
+    for who, after in (("ana", 0), ("ben", 0), ("cleo", 4.9)):
+        with clock_at(first + timedelta(seconds=after)):
+            assert knock(table, who, "dev").data == {"knocked": False}
 
     assert len(knocked(table)) == 1
 
 
 def test_after_5_s_it_goes_out_again(table) -> None:
     all_but_dev(table)
-    knock(table, "ana", "dev")
-    last_knock_was(table, "dev", 5)
+    first = timezone.now()
+    with clock_at(first):
+        knock(table, "ana", "dev")
 
-    assert knock(table, "ben", "dev").data == {"knocked": True}
+    with clock_at(first + timedelta(seconds=5)):
+        assert knock(table, "ben", "dev").data == {"knocked": True}
     assert len(knocked(table)) == 2
 
 
@@ -326,14 +334,17 @@ def test_it_changes_nothing_but_the_moment_kept_on_the_target(table) -> None:
 def test_a_later_tap_of_the_target_keeps_the_moment(make_night) -> None:
     night = seated_at(make_night, Phase.DISCUSSION)
     all_but_dev(night)
-    knock(night, "ana", "dev")
+    first = timezone.now()
+    with clock_at(first):
+        knock(night, "ana", "dev")
     post(night, "ana", "ready", {"ready": False})
     post(night, "dev", "ready", {"ready": True, "asked": 1})
     post(night, "dev", "ready", {"ready": False, "asked": 2})
     done(night, "ana")
 
     assert night.role_of("dev").asked["ready"] == [current_stage(night.game.id), 2]
-    assert knock(night, "ben", "dev").data == {"knocked": False}
+    with clock_at(first):
+        assert knock(night, "ben", "dev").data == {"knocked": False}
 
 
 def test_no_page_tells_of_a_knock(table) -> None:
