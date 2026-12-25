@@ -99,7 +99,12 @@ void main() {
       final got = Completer<ui.Image>();
       image
           .loadImage(key, decode)
-          .addListener(ImageStreamListener((i, _) => got.complete(i.image)));
+          .addListener(
+            ImageStreamListener(
+              (i, _) => got.complete(i.image),
+              onError: got.completeError,
+            ),
+          );
       final picture = await got.future;
       final bytes = await picture.toByteData();
       return (picture.width, bytes!.buffer.asUint8List());
