@@ -322,9 +322,12 @@ class _DeckStrip extends StatelessWidget {
         for (final role in deckOrder) ...[
           if ((cards[role] ?? 0) - (out[role] ?? 0) case final n when n > 0)
             (role: role, count: n, sign: null),
-          if (out[role] case final n?)
-            (role: role, count: n, sign: Icons.remove),
-          if (add[role] case final n?) (role: role, count: n, sign: Icons.add),
+          // Each a card of its own: one minus on a card marked "2" read as
+          // one going, or as none left.
+          for (var n = 0; n < (out[role] ?? 0); n++)
+            (role: role, count: 1, sign: Icons.remove),
+          for (var n = 0; n < (add[role] ?? 0); n++)
+            (role: role, count: 1, sign: Icons.add),
         ],
       ];
       final lifted = entries.where((e) => e.sign != null).length;
@@ -332,13 +335,19 @@ class _DeckStrip extends StatelessWidget {
       final fit = math.max(1, ((width + gap) / (least + gap)).floor());
       final lines = (entries.length / fit).ceil();
       final perLine = (entries.length / lines).ceil();
-      // On more lines than one the lifted ones come first: a short phone's
-      // foot may cover the last line.
+      // On more lines than one the lifted ones come first, then what stays of
+      // their kinds: a short phone's foot may cover the last line.
+      final touched = {...out.keys, ...add.keys};
       final shown = lines == 1
           ? entries
           : [
               ...entries.where((e) => e.sign != null),
-              ...entries.where((e) => e.sign == null),
+              ...entries.where(
+                (e) => e.sign == null && touched.contains(e.role),
+              ),
+              ...entries.where(
+                (e) => e.sign == null && !touched.contains(e.role),
+              ),
             ];
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -355,7 +364,6 @@ class _DeckStrip extends StatelessWidget {
                   if (sign != null)
                     _OfferedCard(
                       role: role,
-                      count: count,
                       sign: sign,
                       label: offer!.words,
                       onTap: onUseOffer,
@@ -392,7 +400,6 @@ class _DeckStrip extends StatelessWidget {
 class _OfferedCard extends StatelessWidget {
   const _OfferedCard({
     required this.role,
-    required this.count,
     required this.sign,
     required this.label,
     required this.onTap,
@@ -400,7 +407,6 @@ class _OfferedCard extends StatelessWidget {
   });
 
   final RoleId role;
-  final int count;
   final IconData sign;
   final String label;
   final VoidCallback onTap;
@@ -426,7 +432,6 @@ class _OfferedCard extends StatelessWidget {
             child: RoleCard(
               role: role,
               size: RoleCardSize.mini,
-              count: count,
               onTap: onTap,
               onLongPress: onRead,
             ),

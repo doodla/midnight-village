@@ -135,9 +135,9 @@ void main() {
     });
     expect(find.text(two), findsOneWidget);
     expect(
-      tester.widget<RoleCard>(_lifted(RoleId.villager)).count,
-      2,
-      reason: 'both are lifted',
+      _lifted(RoleId.villager),
+      findsNWidgets(2),
+      reason: 'each a card of its own',
     );
     await setup.close(tester);
   });
