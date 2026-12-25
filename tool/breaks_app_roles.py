@@ -19,9 +19,8 @@ DOPPELGANGER_HUNTER = (
     " draws as me_discussion_beside_doppelganger_hunter, every frame"
 )
 NAME_TAG = "frontend/lib/design_system/primitives/name_tag.dart"
-HELD_FIELD = (
-    "  /// The note is held (or shown to a screen reader).\n  var _held = false;\n"
-)
+MY_NIGHT = "frontend/lib/features/game/presentation/shell/talk_my_night.dart"
+STIRS = "  late final _stirs = _learned || widget.card != null ? 0 : 1;\n"
 NOTE_GAP = (
     "                              SizedBox(height: _underNote(low, slim: slim)),\n"
 )
@@ -34,12 +33,18 @@ NOTE_AT = (
 
 
 def _talk_leak(
-    name: str, why: str, old: str, new: str, *more: Edit, test: str = SEER_AS_VILLAGER
+    name: str,
+    why: str,
+    old: str,
+    new: str,
+    *more: Edit,
+    at: str = TALK,
+    test: str = SEER_AS_VILLAGER,
 ) -> Break:
     return Break(
         name=name,
         why=why,
-        edits=(Edit(TALK, old, new), *more),
+        edits=(Edit(at, old, new), *more),
         tests=(test,),
     )
 
@@ -136,6 +141,7 @@ ROLES: tuple[Break, ...] = (
         "a tap on the note shows My night only to a player whose night told them something",
         TAP,
         TAP.replace(")", " || !widget.me.hasUnseenResults)"),
+        at=MY_NIGHT,
         test=FIRST_TAP.format("villager"),
     ),
     _talk_leak(
@@ -216,15 +222,20 @@ ROLES: tuple[Break, ...] = (
         "before My night was ever opened, a tap on the note shows it only to a player whose"
         " night told them nothing",
         TAP,
-        TAP.replace(")", " || !_learned && widget.me.hasUnseenResults)"),
+        TAP.replace(
+            ")",
+            " || !ref.read(learnedCuesProvider).contains(Cue.myNight) &&"
+            " widget.me.hasUnseenResults)",
+        ),
+        at=MY_NIGHT,
         test=FIRST_TAP.format("seer"),
     ),
     _talk_leak(
         "talk_nudges_late_by_night",
         "10 s into the talk the seal stirs again for a player whose night told them"
         " something: after the screen has been still a while",
-        HELD_FIELD,
-        HELD_FIELD + "  Timer? _nudge;\n"
+        STIRS,
+        STIRS.replace("final", "var") + "  Timer? _nudge;\n"
         "  @override\n"
         "  void initState() {\n"
         "    super.initState();\n"

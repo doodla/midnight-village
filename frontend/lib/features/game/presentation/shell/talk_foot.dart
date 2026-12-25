@@ -7,8 +7,8 @@ import '../../../../design_system/primitives/sound_board.dart';
 import '../../../../design_system/primitives/square_foot.dart';
 import '../../domain/game_me.dart';
 
-/// On 08's cobbles: the one button, how many are ready under its words, and
-/// alone on it once this phone is ready.
+/// On 08's cobbles: the one button, how many are ready under its words; it
+/// stays pressed down once this phone is ready.
 class TalkFoot extends StatelessWidget {
   const TalkFoot({
     super.key,
@@ -33,12 +33,12 @@ class TalkFoot extends StatelessWidget {
         : CommonCopy.progress.fill({'d': progress.done, 'n': progress.needed});
     final button = me.ready ?? false
         ? PrimaryButton.on(
-            label: count ?? CommonCopy.readyDone,
+            label: TalkCopy.readyToVote,
+            detail: count,
             roomForDetail: true,
             roomForMark: true,
-            roomFor: TalkCopy.readyToVote,
             tap: tap,
-            tries: TalkCopy.notReady,
+            tries: TalkCopy.takeBack,
             onPressed: onReady,
           )
         : PrimaryButton(
@@ -47,6 +47,7 @@ class TalkFoot extends StatelessWidget {
             roomForDetail: true,
             roomForMark: true,
             tap: tap,
+            stays: true,
             onPressed: onReady,
           );
     return SquareFoot(
