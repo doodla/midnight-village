@@ -82,10 +82,57 @@ void main() {
       });
     });
 
+    /// The tap is told as not sent, and nothing goes by itself; one more
+    /// tap leaves, for the game just read.
+    void notSentThenLeaves(SendingsPhone phone, String game) {
+      expect(phone.ended, 'NetworkException');
+      final sent = [...phone.meant];
+      nothingMore(phone, sent);
+      phone
+        ..line = (() async {})
+        ..leave();
+      expect(phone.ended, 'true');
+      expect(phone.meant, [...sent, MeantFor.after(game)]);
+    }
+
     test('the phone slept between the tap and that answer: a game may have '
-        'been played meanwhile, so it is dropped', () {
+        'been played meanwhile, so it is not sent', () {
       onSendingsPhone((phone) {
         seated(phone, held: none, now: at('g1'));
+        final answer = Completer<void>();
+        phone
+          ..line = (() => answer.future)
+          ..leave()
+          ..slept = const Duration(minutes: 20);
+        answer.completeError(_dealt);
+        phone.clock.flushMicrotasks();
+        expect(phone.meant, [none0]);
+        notSentThenLeaves(phone, 'g1');
+      });
+    });
+
+    test('the phone slept while where it sits was read: the same', () {
+      onSendingsPhone((phone) {
+        seated(phone, held: none);
+        final read = Completer<MyTable?>();
+        when(() => phone.service.fetchMyTable()).thenAnswer((_) => read.future);
+        answers(phone, [_dealt, null]);
+        phone
+          ..leave()
+          ..slept = const Duration(minutes: 20);
+        when(
+          () => phone.service.fetchMyTable(),
+        ).thenAnswer((_) async => at('g2'));
+        read.complete(at('g2'));
+        phone.clock.flushMicrotasks();
+        expect(phone.meant, [none0]);
+        notSentThenLeaves(phone, 'g2');
+      });
+    });
+
+    test('as old, and a game runs: dropped', () {
+      onSendingsPhone((phone) {
+        seated(phone, held: none, now: at('g1', playing: true));
         final answer = Completer<void>();
         phone
           ..line = (() => answer.future)

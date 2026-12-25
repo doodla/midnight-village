@@ -7,6 +7,7 @@ import 'package:midnight_village/features/game/presentation/shell/table_shell.da
 import 'package:midnight_village/features/lobby/presentation/at_table_screen.dart';
 import 'package:midnight_village/features/lobby/presentation/door_screen.dart';
 import 'package:midnight_village/features/lobby/presentation/join_screen.dart';
+import 'package:midnight_village/features/lobby/presentation/where_am_i_provider.dart';
 
 import '../../../helpers/contract/contract_samples.dart';
 import '../../../helpers/contract/server_json.dart';
@@ -291,6 +292,53 @@ void main() {
         {'after_game': _finished, 'joined_at': _stay},
         {'after_game': _finished, if (lobbyAnswers) 'joined_at': _laterStay},
       ]);
+      await s.close(tester);
+    });
+  }
+
+  for (final dealt in [false, true]) {
+    testWidgets('joined again, and the line is dead for over a minute after '
+        'the Leave: "Not sent." stays, nothing goes by itself, and '
+        '${dealt ? 'the next game takes it away' : 'Try again leaves'}', (
+      tester,
+    ) async {
+      final (:s, :server) = await _byCodeAfterAReload(tester);
+      final line = s.http.hold(method: 'POST', path: _leave);
+      await _tapLeave(tester, s);
+      for (var i = 0; i < 70; i++) {
+        await tester.pump(const Duration(seconds: 1));
+        while (line.length > 0) {
+          line.lose();
+        }
+      }
+      expect(said(BannerCopy.notSent), findsOneWidget);
+      s.http.stopHolding(method: 'POST', path: _leave);
+      final before = server.left.length;
+      s.networkBack();
+      await s.settle(tester);
+      expect(server.left.length, before + 1);
+      s.networkBack();
+      await tester.pump(const Duration(minutes: 1));
+      await s.settle(tester);
+      expect(server.left.length, before + 1);
+      expect(server.seated, isTrue);
+      expect(find.byType(AtTableScreen), findsOneWidget);
+      expect(said(BannerCopy.notSent), findsOneWidget);
+      if (dealt) {
+        server.plays(_running);
+        s.container(tester).invalidate(myTableProvider);
+        await s.settle(tester);
+        expect(find.byType(TableShell), findsOneWidget);
+        expect(server.left.length, before + 1);
+      } else {
+        await _press(tester, s, find.text(BannerCopy.tryAgain));
+        expect(find.byType(JoinView), findsOneWidget);
+        expect(server.left, hasLength(before + 2));
+        expect(server.left.last, {'after_game': _finished, 'joined_at': _stay});
+        await _joinByCode(tester, s);
+        expect(find.byType(AtTableScreen), findsOneWidget);
+      }
+      _noWords();
       await s.close(tester);
     });
   }

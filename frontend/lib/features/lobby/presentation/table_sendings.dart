@@ -119,7 +119,7 @@ class TableSendings extends Notifier<TableSending?> {
         try {
           await service.leaveLobby(copy.door, code, meant: sent);
         } catch (e) {
-          if (!_dealtSince(e) || !await _learnsGame(copy._record, sent)) {
+          if (!_dealtSince(e) || !await _learnsGame(copy, sent)) {
             rethrow;
           }
           await service.leaveLobby(copy.door, code, meant: copy.meant);
@@ -147,16 +147,20 @@ class TableSendings extends Notifier<TableSending?> {
 
   /// A Leave refused as [sent] says "in no game" and the table names one:
   /// whether it goes once more, for the game `/me/table/` names. Not while
-  /// that one is played, nor when the tap is older than
-  /// [HealTiming.repeatFor] (the phone slept, say): it was dealt since.
-  Future<bool> _learnsGame(TapRecord leave, MeantFor sent) async {
+  /// that one is played: it was dealt since the tap. A tap older than
+  /// [HealTiming.repeatFor] may be from before that game (the phone slept,
+  /// say): it is told as not sent, and the next one names the game.
+  Future<bool> _learnsGame(TapCopy copy, MeantFor sent) async {
     if (!sent.inNoGame) return false;
-    if (leave.meant != sent) return true;
-    if (_olderThan(leave, ref.read(healTimingProvider).repeatFor)) return false;
+    final leave = copy._record;
     final now = await ref.read(lobbyServiceProvider).fetchMyTable();
     final game = now?.gameId;
     if (game == null || now?.lobbyCode != leave.code || _isPlaying(now)) {
       return false;
+    }
+    if (_olderThan(leave, ref.read(healTimingProvider).repeatFor)) {
+      _seatRead(copy, now);
+      throw const TableChanged();
     }
     leave.learns(game);
     return true;
