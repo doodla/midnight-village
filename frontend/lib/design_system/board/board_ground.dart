@@ -430,7 +430,7 @@ class _MoonWay extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final image = picture;
-    if (image == null) return;
+    if (image == null || places.moon.isEmpty) return;
     final at = Rect.fromCenter(
       center: BoardHour.moonAt(
         places,

@@ -30,15 +30,22 @@ class BoardName {
     this.token,
   );
 
-  /// [name] measured for its sign: whole, on as many lines as [fit] gives.
+  /// [name] measured for its sign: whole, on as many lines as [fit] gives, and
+  /// broken where the plan broke it, so no sign is wider than the board has
+  /// room for.
   /// A single word too long for a line is parted inside it.
   factory BoardName.of(String name, Skin skin, NameFit fit) {
     final style = _style(skin, fit.size);
     (double, int) lay(String words) {
-      final text = TextPainter(
-        text: TextSpan(text: words, style: style),
-        textDirection: TextDirection.ltr,
-      )..layout(maxWidth: fit.lines == 1 ? double.infinity : fit.most);
+      final text =
+          TextPainter(
+            text: TextSpan(text: words, style: style),
+            textDirection: TextDirection.ltr,
+          )..layout(
+            maxWidth: fit.lines == 1
+                ? double.infinity
+                : fit.line + NameFit.give,
+          );
       final lines = text.computeLineMetrics();
       final took = (
         lines.fold(0.0, (most, line) => math.max(most, line.width)),
@@ -225,8 +232,8 @@ class CenterSign extends StatelessWidget {
 /// for minutes and for seconds, so a second going by changes the number and
 /// nothing else. With no [countdown] there is no place for one.
 ///
-/// A title too long for its line is written smaller at the plain text size. At
-/// a larger one it takes two lines, and is never smaller than it was.
+/// A title too long for its line takes two wherever that is larger, and is
+/// otherwise written smaller. A larger text size never makes it smaller.
 class BoardTitle extends StatelessWidget {
   const BoardTitle({
     super.key,
@@ -283,9 +290,7 @@ class BoardTitle extends StatelessWidget {
         (places.titleWidest - 2 * before - clock - 1) / wide,
       );
       final one = fits(wide.whole);
-      final two = step == 0
-          ? 0.0
-          : math.min(fits(wide.line), (height - Space.sm) / 2.2);
+      final two = math.min(fits(wide.line), (height - Space.sm) / 2.2);
       if (math.max(one, two) >= size) {
         (size, lines, grown) = (math.max(one, two), one >= two ? 1 : 2, scale);
       }

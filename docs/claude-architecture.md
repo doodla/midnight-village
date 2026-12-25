@@ -86,6 +86,9 @@ The release tools' tests judge from a clone that holds only what a real one woul
 The live watch's test reads the real `tool/deployed_check.py`, so a failure it words differently is still named, with each word `tool/deployed_deep.py` may add.
 Each step's line in the log ends with its seconds; what the watch is handed does not carry them.
 
+**A hold behind a switch.** `test_tap_hold_parts.py` wants every hold in the app touched by `just tap-hold`, also one that only a build
+with a switch on shows: its part in `tool/tap_hold/parts.py` names the switch, and `tool/tap_hold/run.sh` plays a second game on such a build. It releases nothing.
+
 **Who runs a background job.** Ask `holder` in `tool/job_run.py`, never the lock file: a run writes its name just
 after it takes the lock, and `holder` waits for it.
 

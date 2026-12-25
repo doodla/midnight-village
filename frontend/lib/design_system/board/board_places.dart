@@ -420,11 +420,12 @@ class BoardPlaces {
       2 * (roofline - 2 * _moonGap - inset - _titleFoot(big, _titleMost)) <
       _moonMost;
 
+  /// Empty where the phone keeps so much of the sky that a moon would be under
+  /// [_moonLeast] high: there is none.
   Size get moon {
-    final height = moonBeside
-        ? math.min(44.0, hills - inset - 3 * _moonGap)
-        : _moonMost;
-    return Size(height * 54 / 61, height);
+    if (!moonBeside) return Size(_moonMost * 54 / 61, _moonMost);
+    final height = math.min(44.0, hills - inset - 3 * _moonGap);
+    return height < _moonLeast ? Size.zero : Size(height * 54 / 61, height);
   }
 
   /// The middle of the moon on a night.
@@ -442,12 +443,14 @@ class BoardPlaces {
         );
 
   double get _moonMost => big ? 61 : 41;
+  static const _moonLeast = 14.0;
   static const _moonGap = 2.0;
 
   /// The widest the title's paper may be: beside it at least half the moon is
   /// free.
   double get titleWidest =>
-      size.width - (moonBeside ? moon.width + 6 * _moonGap : 4 * _moonGap);
+      size.width -
+      (moonBeside && !moon.isEmpty ? moon.width + 6 * _moonGap : 4 * _moonGap);
 
   /// The sign of [friend], [name] wide: under the middle of the card, slid in
   /// where it would leave the screen.

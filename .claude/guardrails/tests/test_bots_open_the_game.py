@@ -161,7 +161,7 @@ class TapHold(unittest.TestCase):
         toucher.has.return_value = False
         args = argparse.Namespace(
             api="http://a", app="http://b", parts="04 your card", speeds="1", chrome="",
-            dump="",
+            dump="", switch="",
         )  # fmt: skip
         with (
             mock.patch.object(check, "async_playwright", playwright),

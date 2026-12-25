@@ -75,8 +75,9 @@ class LobbyCardsPaper extends StatelessWidget {
     return Semantics(
       container: true,
       button: onTap != null,
-      label: [?title, ?length, ...held].join(', '),
-      hint: onTap == null ? null : label,
+      label:
+          (onTap == null ? '' : '$label ') +
+          [?title, ?length, ...held].join(', '),
       onTap: onTap,
       excludeSemantics: true,
       child: Pressable(

@@ -33,7 +33,7 @@ from playwright.async_api import async_playwright
 
 from moments import Run
 from page_probe import NODES, RECORDER, Page
-from parts import PARTS, hold_ms, lift_frames
+from parts import PARTS, hold_ms, lift_frames, wanted
 from phone_frames import UA, Bots
 from seeded import Seeded
 from tables import TABLES, bots_open
@@ -264,9 +264,7 @@ class Toucher:
                 if part.tap and part.tap[0] == "flips" and part.name.startswith("03"):
                     # a tap adds a Minion: each touch starts from none
                     if await self.has(part.tap[1]):
-                        await self.run.tap(
-                            "minion out", f"^{part.tap[1]}", [f"!{part.tap[1]}"]
-                        )
+                        await self.run.tap("minion out", part.back, [f"!{part.tap[1]}"])
                 # found again each time: a tap can move the page (03 scrolls its count into view)
                 box = await self.P.find(part.find)
                 length, tapped, held, timing = await self.one(part, box, ms, busy)
@@ -303,12 +301,7 @@ async def play(args):
     names = ["Bea", "Cal", "Dan"]
     for n in names:
         await bots.guest(n)
-    want = [
-        p
-        for p in PARTS
-        if not args.parts or any(w in p.name for w in args.parts.split(","))
-    ]
-    by = {p.name: p for p in want}
+    by = {p.name: p for p in wanted(args.parts, args.switch)}
     cpus = [float(c) for c in args.speeds.split(",")]
     async with async_playwright() as pw:
         browser = await pw.chromium.launch(
@@ -390,15 +383,23 @@ async def play(args):
         await page.add_style_tag(
             content="flt-semantics, flt-semantics * { pointer-events: none !important; }"
         )
-        for name in ("03 role card", "03 players label"):
+        for name in (
+            "03 role card",
+            "03 role card on the painted board",
+            "03 players label",
+            "03 players label on the painted board",
+        ):
             if name in by:
                 await speeds(t, by[name], cpus)
         # The deck as it was: no Minion, no practice players.
-        if await t.has("Take one Minion out"):
-            await run.tap(
-                "minion out", "^Take one Minion out", ["!Take one Minion out"]
+        card, label = (
+            next(
+                p for p in PARTS if p.name.startswith(name) and p.switch == args.switch
             )
-        label = next(p for p in PARTS if p.name == "03 players label")
+            for name in ("03 role card", "03 players label")
+        )
+        if await t.has(card.tap[1]):
+            await run.tap("minion out", card.back, [f"!{card.tap[1]}"])
         if (await P.text()).count("Lower") != lowers:
             box = await P.find(label.find)
             await t.finger(
@@ -446,12 +447,14 @@ async def play(args):
         await run.tap("ready", r"^Ready\b", ["Ready ✓", "1 of 4 ready"], tolerate=True)
         for n in names:
             await bots.staged(game, n, "ready", {"ready": True}, look=True)
-        await P.want(["Choose a card", "Choose"])
+        # the painted board has no words for a choice yet: its own card is there
+        await P.want(["You, hidden"] if args.switch else ["Choose a card", "Choose"])
         if await P.seen(60) is None:
             raise LookupError("the night never opened")
         await run.quiet()
-        if "06 own night card" in by:
-            await speeds(t, by["06 own night card"], cpus)
+        for name in ("06 own night card", "06 own card on the painted board"):
+            if name in by:
+                await speeds(t, by[name], cpus)
         night = asyncio.ensure_future(bots.night(game, names))
         for _ in range(20):
             if (await bots.me(game, "Bea")).get("phase") != "night":
@@ -534,6 +537,11 @@ def main():
         "--parts",
         default="",
         help="only these parts (words of their names, comma-separated)",
+    )
+    a.add_argument(
+        "--switch",
+        default="",
+        help="the switch this app was built with: only the parts behind it",
     )
     a.add_argument("--dump", default="", help="'on': each touch")
     a.add_argument(

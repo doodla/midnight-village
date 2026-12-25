@@ -438,6 +438,33 @@ void main() {
     }
     await tester.pumpWidget(const SizedBox());
   });
+
+  testWidgets('at the plain text size a long title takes two lines where that '
+      'is larger', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final title = NightPrompt.values
+        .map((prompt) => prompt.title)
+        .reduce((a, b) => a.length >= b.length ? a : b);
+    final places = BoardPlaces(
+      size: const Size(390, 844),
+      friends: 10,
+      inset: 47,
+    );
+    await pumpSkinned(
+      tester,
+      BoardTitle(places: places, title: title, countdown: Countdown.held(48)),
+    );
+    final words = tester.widget<Text>(find.text(title));
+    expect(words.maxLines, 2);
+    expect(words.style!.fontSize, greaterThan(19.5));
+    expect(
+      tester.getSize(find.text(title)).height,
+      lessThan(places.titleHeight),
+    );
+    await tester.pumpWidget(const SizedBox());
+  });
 }
 
 /// Frames enough for pictures that have left to be let go of.

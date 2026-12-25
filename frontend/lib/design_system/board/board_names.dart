@@ -11,7 +11,7 @@ class NameFit {
     required this.size,
     required this.lines,
     required this.most,
-    required this.widest,
+    required this.line,
   });
 
   /// One line at the size wanted; or two, broken between words; or the larger
@@ -52,25 +52,33 @@ class NameFit {
       size: size,
       lines: lines,
       most: most,
-      widest: math.min(longest * size, most),
+      line: math.min(longest * size, most),
     );
   }
 
   /// Half the screen for one sign, less its paper round the name and the token
-  /// and a point its width is rounded up by.
+  /// and what its width is rounded up by.
   static double _room(double width) =>
       width / 2 -
       BoardPlaces.signEdge -
       BoardPlaces.signsApart / 2 -
       BoardPlaces.signRound -
-      1;
+      rounding;
 
   final double size;
   final int lines;
 
-  /// How wide a line may be, and how wide the widest is.
+  /// How wide a line may be, and how wide the widest is planned.
   final double most;
-  final double widest;
+  final double line;
+
+  /// The give a name is laid out with past [line], so that it breaks where the
+  /// plan broke it, and the most a sign adds to the width that comes of it.
+  static const give = 0.5;
+  static const rounding = give + 2;
+
+  /// The most room any name takes on its sign.
+  double get widest => line + rounding;
 
   /// The token beside a name of this size.
   double get token => size + BoardPlaces.tokenMore;
@@ -83,7 +91,7 @@ class NameFit {
         size: next,
         lines: lines,
         most: most + size - next,
-        widest: widest * next / size,
+        line: line * next / size,
       );
     }
   }

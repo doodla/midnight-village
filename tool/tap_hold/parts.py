@@ -35,6 +35,7 @@ class Part:
         while_held=False,
         most=0,
         switch="",
+        back="",
     ):
         self.name = name  # as a failure names it
         self.file = file  # under frontend/lib: where the hold is used
@@ -47,6 +48,7 @@ class Part:
         self.while_held = while_held  # what the hold shows goes when the finger lifts
         self.most = most  # touches of a kind per row at most (0: as asked)
         self.switch = switch  # the --dart-define its build needs ("": the app as it is)
+        self.back = back or f"^{tap[1] if tap else ''}"  # what a tap touches to undo it
 
 
 # kind "shows": a semantics node says exactly the words while or after the finger
@@ -82,6 +84,7 @@ PARTS = [
         ("flips", "8 cards"),  # the four friends' deck holds 7
         ("shows", "Close"),
         switch="BOLD_BOARD=true",
+        back="^Minion$",  # there is one Minion: a second tap takes it out
     ),
     Part(
         "03 players label on the painted board",
