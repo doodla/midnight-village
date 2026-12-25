@@ -18,7 +18,8 @@ A proof holds only when ALL of this is true (each has a deliberate break in
 2. **Every required check succeeded on C, at the first attempt.** Read from the jobs of
    this repository's own workflow runs, never from a check's name alone: anybody's
    workflow can post a check named "Widget Tests". Skipped and neutral are not success; a
-   check that needed a second attempt is a doubt.
+   check that needed a second attempt is a doubt. A draft's run (`drafts`) proves nothing
+   and denies nothing: it never had the full round.
 3. **Main is not red, and main has caught up.** The newest finished run of each workflow
    on main passed, and so did main's own checks on a commit at or after what is live: in
    full, or skipped because of this same proof (tool/main_round.py), which must still
@@ -42,6 +43,7 @@ from collections.abc import Callable, Iterator
 from datetime import UTC, datetime, timedelta
 
 from change_base import MAIN
+from github_checks import DRAFT_STEP, IF_DRAFT, off_a_draft
 from protected import protects
 
 WORKFLOWS = ".github/workflows"
@@ -99,6 +101,30 @@ def skipped(jobs: list[dict]) -> bool:
     first = [j for j in jobs if _text(j, "name").endswith(FIRST_JOB)]
     rest = {j.get("conclusion") for j in jobs if j not in first}
     return [j.get("conclusion") for j in first] == ["success"] and rest == {"skipped"}
+
+
+def red_on_purpose(job: dict) -> bool:
+    """Red by the step that fails on a draft alone: nothing in it went wrong."""
+    steps = job.get("steps") or []
+    ends = [s.get("conclusion") for s in steps if s.get("name") == DRAFT_STEP]
+    return ends == ["failure"]
+
+
+def drafts(run: dict, jobs: list[dict]) -> bool:
+    """The run of a draft pull request, for certain: each job a draft leaves out was skipped
+    (GitHub keeps the draft expression in its name), and the one red job is the sum's, red on
+    purpose. Anything less may be a full round that went wrong."""
+    left_out = {j.get("conclusion") for j in jobs if IF_DRAFT in _text(j, "name")}
+    fine = ("success", "skipped", "cancelled")
+    red = [j for j in jobs if j.get("conclusion") not in fine]
+    return (
+        run.get("event") == "pull_request"
+        and run.get("status") == "completed"
+        and run.get("conclusion") in ("failure", "cancelled")
+        and run.get("run_attempt") == 1
+        and left_out == {"skipped"}
+        and [red_on_purpose(j) for j in red] == [True]
+    )
 
 
 class Proof:
@@ -167,7 +193,7 @@ class Proof:
         for path in names:
             text = self.out("show", f"{commit}:{path}")
             jobs = re.findall(r"(?m)^    name:\s*(.+?)\s*$", text)
-            jobs = [j.strip("\"'") for j in jobs]
+            jobs = [off_a_draft(j) for j in jobs]
             # a matrix job's name has a part GitHub fills in: `Screens strict at ${{ ... }}`
             shapes = [
                 ".+".join(re.escape(p) for p in re.split(r"\$\{\{.*?\}\}", j))
@@ -214,6 +240,11 @@ class Proof:
             self.jobs[this] = jobs
         return jobs
 
+    def of_a_draft(self, run: dict) -> bool:
+        """Asks for its jobs only when it ended, and not well: a draft's run is never green."""
+        ended = run.get("conclusion") in ("failure", "cancelled")
+        return ended and drafts(run, self.jobs_of(run))
+
     def green(self, commit: str, event: str, branch: str, first_try: bool) -> list[str]:
         """Every required check succeeded on `commit`, in this repository's own runs; with
         `first_try` (a proof) every such run did, at its first attempt. The link of each
@@ -227,6 +258,12 @@ class Proof:
                 mine = [max(mine, key=lambda r: r["id"])]
             if not mine:
                 raise NotYet(f"{path} has no run on {commit[:10]}")
+            mine = [r for r in mine if not self.of_a_draft(r)]
+            if not mine:
+                raise Doubt(
+                    f"{path} ran only a draft's fast checks on {commit[:10]}: mark it ready"
+                    " (if it is: back to draft, and ready again)"
+                )
             for run in mine:
                 if run.get("status") != "completed":
                     raise NotYet(f"{path} is still running on {commit[:10]}")

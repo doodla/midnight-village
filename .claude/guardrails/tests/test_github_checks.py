@@ -17,6 +17,9 @@ sys.path.insert(0, str(ROOT / "tool"))
 import by_path  # noqa: E402
 import github_checks as gh  # noqa: E402
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from release_repo import FILES, with_draft_names  # noqa: E402
+
 
 def load_handover():
     return by_path.load(ROOT / "tool" / "handover.py")
@@ -74,6 +77,20 @@ class ReadFromTheWorkflows(unittest.TestCase):
         for check in self.checks.values():
             for name, _ in check.recipes:
                 self.assertIn(name, known, check.name)
+
+    def test_the_draft_names_change_no_check(self):
+        """The same checks with the same recipes, from these files and from the same ones
+        with the draft expression on the names."""
+        plain = {c.name: c.recipes for c in self.checks.values()}
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for path in (*FILES, gh.RULESET):
+                (root / path).parent.mkdir(parents=True, exist_ok=True)
+                text = with_draft_names(path, (ROOT / path).read_text())
+                (root / path).write_text(text)
+            self.assertIn(gh.NOT_ON_A_DRAFT, (root / FILES[1]).read_text())
+            named = {c.name: c.recipes for c in gh.required_checks(root)}
+        self.assertEqual(named, plain)
 
     def test_a_workflow_with_a_new_job_is_read(self):
         with tempfile.TemporaryDirectory() as tmp:

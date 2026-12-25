@@ -15,6 +15,7 @@ from urllib.parse import parse_qs, urlsplit
 
 REPO = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(REPO / "tool"))
+import github_checks  # noqa: E402
 import live_proof  # noqa: E402
 import promote_live  # noqa: E402
 
@@ -66,6 +67,40 @@ def read_once(git, remote: Path):
 
 def may_skip(path: str) -> bool:
     return not path.endswith("pr-description.yml")
+
+
+# How GitHub writes the draft expression in the name of a job it skipped (recorded).
+UNFILLED = "${{ ((github.event.pull_request.draft && ' (not on a draft)') || '') }}"
+# A draft's round as GitHub recorded it: each job's name, and how it ended.
+DRAFT_ROUND = {
+    FILES[0]: {
+        "Backend lint, format and types": "success",
+        "Backend privacy cases": "success",
+        f"Backend tests{UNFILLED}": "skipped",
+        "Backend Checks": "failure",
+    },
+    FILES[1]: {
+        "Analyze and Format": "success",
+        "Widget Tests": "failure",
+        f"Integration Tests{UNFILLED}": "skipped",
+        f"Widget Tests part ${{{{ matrix.part }}}} of 5{UNFILLED}": "skipped",
+        f"Android build{UNFILLED}": "skipped",
+        f"Web page smoke{UNFILLED}": "skipped",
+        f"Release has no debug toolbar{UNFILLED}": "skipped",
+        f"End-to-end Harness{UNFILLED}": "skipped",
+        f"Screens strict at ${{{{ matrix.width }}}}{UNFILLED}": "skipped",
+        f"Golden Tests{UNFILLED}": "skipped",
+    },
+}
+
+
+def with_draft_names(path: str, text: str) -> str:
+    """A workflow file with the draft expression on the name of each job a draft leaves out."""
+    for name in DRAFT_ROUND.get(path, {}):
+        if name.endswith(UNFILLED):
+            line = f"    name: {name.removesuffix(UNFILLED)}"
+            text = text.replace(f"{line}\n", f"{line}{github_checks.NOT_ON_A_DRAFT}\n")
+    return text
 
 
 class GitHub:
@@ -129,6 +164,30 @@ class GitHub:
             {**first, "conclusion": "success"},
             *({"name": name, "conclusion": "skipped"} for name in sorted(names)),
         ]
+
+    def draft_round(self, commit: str, branch: str) -> list[dict]:
+        """The three workflows ran on a draft's commit: what a draft leaves out is skipped,
+        the sum is red by the step that says so."""
+        runs = self.check(commit, "pull_request", branch)
+        for run in runs[:2]:
+            first = self.jobs[run["id"]][-1]
+            steps = [
+                {"name": github_checks.DRAFT_STEP, "conclusion": "failure"},
+                {"name": "Every part ran and passed", "conclusion": "skipped"},
+            ]
+            self.jobs[run["id"]] = [
+                first,
+                *(
+                    {
+                        "name": name,
+                        "conclusion": ended,
+                        "steps": steps if ended == "failure" else [],
+                    }
+                    for name, ended in DRAFT_ROUND[run["path"]].items()
+                ),
+            ]
+            run["conclusion"] = "failure"
+        return runs
 
     def live_check(
         self, commit: str, conclusion: str = "success", tried: str = "success"
