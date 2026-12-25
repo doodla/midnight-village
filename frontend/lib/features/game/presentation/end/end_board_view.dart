@@ -41,6 +41,7 @@ import 'end_night.dart';
 import 'end_night_foot.dart';
 import 'end_own_line.dart';
 import 'end_reveal.dart';
+import 'end_try_hint.dart';
 import '../shell/table_changes.dart' show TableChanges;
 
 part 'end_board_sky.dart';
@@ -338,6 +339,7 @@ class _EndBoardViewState extends State<EndBoardView>
   /// at night the same scrap goes back to the result.
   void _whatHappened() {
     _settle();
+    TryHint.spent = true;
     if (_night.on) {
       _night.close();
     } else {

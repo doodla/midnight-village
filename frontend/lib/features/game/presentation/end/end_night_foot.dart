@@ -11,6 +11,7 @@ import '../../domain/end_board_metrics.dart';
 import '../../domain/night_timeline.dart';
 import 'end_night.dart';
 import 'end_night_links.dart';
+import 'end_try_hint.dart';
 
 // A step whose middle cards cannot be lifted onto the board with every name
 // clear ([nightInFoot]): the cards stay in the foot, raised there, and the
@@ -187,11 +188,14 @@ class NightScrap extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final on = EndNightScope.maybeOf(context)?.on ?? false;
-    return PaperScrap(
-      label: on ? nightBackOf(day) : day,
-      id: EndCopy.whatHappened,
-      width: width,
-      onTap: onTap,
+    return TryHint(
+      twoLines: day.contains('\n'),
+      child: PaperScrap(
+        label: on ? nightBackOf(day) : day,
+        id: EndCopy.whatHappened,
+        width: width,
+        onTap: onTap,
+      ),
     );
   }
 }
