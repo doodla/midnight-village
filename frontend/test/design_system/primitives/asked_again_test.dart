@@ -117,6 +117,33 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('the second try is the picture as it is decoded ahead: opened '
+      'at its width at once (art_test.dart), and found by both', (
+    tester,
+  ) async {
+    final picture = skin.art.cardBack(CardBack.values.first);
+    final line = _BadLine(1);
+    await pumpSkinned(
+      tester,
+      DefaultAssetBundle(
+        bundle: line,
+        child: SizedBox(width: 200, height: 280, child: ArtPicture(picture)),
+      ),
+    );
+    await untilReal(
+      tester,
+      () => find.byType(RawImage).evaluate().isEmpty,
+      what: 'the loss',
+    );
+    await tester.pump(const Duration(seconds: 1));
+    await untilReal(tester, () => whole(tester), what: 'the picture');
+    expect(line.asked[picture.path], 2);
+    expect(
+      tester.widget<Image>(find.byType(Image)).image,
+      picture.decodedFor(const Size(200, 280), tester.view.devicePixelRatio),
+    );
+  });
+
   group('another picture in its place', () {
     final [first, second] = [
       for (final back in CardBack.values.take(2)) skin.art.cardBack(back),
