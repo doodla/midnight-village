@@ -209,7 +209,7 @@ void main() {
         reason: 'window 2, a sleeping board',
       );
       expect(r.board.prompt.sleeps, isTrue);
-      expect(r.button.label, NightCopy.nothingToDo);
+      await r.looksWhoIsWithThem();
       await r.shoot('window-2-sleeping');
 
       await r.api(() => r.everyoneElse((p) => r.choose(p, [])));

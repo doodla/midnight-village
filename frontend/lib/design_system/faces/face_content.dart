@@ -283,7 +283,9 @@ final class LoneWerewolfResult extends NightResult {
       SawCopy.centerLook.fill({
         'pos': centerName(index),
         'role': role.displayName,
-      }),
+      })
+    else
+      SawCopy.didNothing,
   ];
 }
 
@@ -420,8 +422,8 @@ class FaceContent {
   /// it in the card's picture ([FaceTeam.steps]). Once the choose's answer has
   /// brought a result already settled ([saw]: the Seer's look, the Robber's
   /// new card, the Troublemaker's swap, the Drunk's slot, a lone Werewolf's
-  /// look), it is the first page, as on My night, over the role's name and
-  /// what was asked.
+  /// look), it is the first page, as on My night, over the role's name; what
+  /// was asked is over, and not said.
   factory FaceContent.nightYou({
     required RoleId dealt,
     required NightPrompt prompt,
@@ -448,7 +450,7 @@ class FaceContent {
       FacePage(
         portrait: RoleFacePortrait(dealt),
         name: dealt.displayName,
-        lines: [prompt.instruction],
+        lines: const [],
       ),
     ]);
   }
@@ -488,10 +490,8 @@ class FaceContent {
     }
     final steps = _becameSteps(
       RoleText.copied(look.role, inGame: inGame),
-      result ??
-          (prompt == NightPrompt.loneWerewolf
-              ? const LoneWerewolfResult._(null)
-              : null),
+      result,
+      alone: prompt == NightPrompt.loneWerewolf,
     );
     return FaceContent([
       FacePage.role(
@@ -502,13 +502,19 @@ class FaceContent {
     ]);
   }
 
-  /// The card of [text]'s role, become tonight, with what [result] told.
-  static RoleSteps _becameSteps(RoleText text, NightResult? result) {
+  /// The card of [text]'s role, become tonight, with what [result] told;
+  /// [alone]: a lone Werewolf's, who may still look.
+  static RoleSteps _becameSteps(
+    RoleText text,
+    NightResult? result, {
+    required bool alone,
+  }) {
     const over = NightCopy.youAreNow;
     RoleSteps shown(List<StepPiece> act, [List<String>? lines]) =>
         RoleSteps(text.tonight(lines ?? result!.lines), act: act, over: over);
     if (result?.told case final team?) return team.steps(text, over: over);
     return switch (result) {
+      null when alone => const FaceTeam.werewolves([]).steps(text, over: over),
       null => RoleSteps(
         text,
         act: RoleSteps.actOf(text.role, live: true),
@@ -517,7 +523,7 @@ class FaceContent {
       LoneWerewolfResult(:final look) => const FaceTeam.werewolves([]).steps(
         text,
         over: over,
-        saw: look == null ? null : result.lines.skip(1).toList(),
+        saw: result.lines.skip(1).toList(),
         center: CenterPiece.seen([?look]),
       ),
       SeerPlayerResult(:final name, :final role) => shown([

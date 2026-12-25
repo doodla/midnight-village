@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../design_system/copy/copy.dart';
@@ -10,6 +11,7 @@ import '../../../../design_system/feel/card_flight.dart';
 import '../../../../design_system/layout/set_words.dart';
 import '../../../../design_system/layout/space.dart';
 import '../../../../design_system/faces/held_face.dart';
+import '../../../../design_system/faces/reading_time.dart';
 import '../../../../design_system/primitives/face_down_card.dart';
 import '../../../../design_system/primitives/foot_row.dart';
 import '../../../../design_system/primitives/paper_flip.dart';
@@ -20,6 +22,7 @@ import '../../../../design_system/skin/dress.dart';
 import '../../../../design_system/skin/skin.dart';
 import '../../../../design_system/skin/skin_choice.dart';
 import '../../../../design_system/teach/teach_once.dart';
+import '../../../../design_system/teach/learned_store.dart';
 import '../../../../design_system/teach/teaching_hold.dart';
 import '../../domain/game_me.dart';
 import '../live_game.dart';
@@ -85,6 +88,16 @@ class YourCardScreen extends ConsumerStatefulWidget {
 class _YourCardScreenState extends ConsumerState<YourCardScreen>
     with SentTap, LaneTap {
   final _replay = CueReplay();
+
+  /// A tap turned the card over: it lies down again by itself once it was
+  /// read, or at the next tap. A hold on it takes it from there.
+  var _open = false;
+  Timer? _covers;
+
+  /// It has just covered itself: a touch now was meant for it, not for the
+  /// button that came back under it ([lateTouch]).
+  var _justCovered = false;
+
   final _tags = TagPlanner();
 
   /// The stage in which this phone held its card for a reveal that counts.
@@ -123,8 +136,60 @@ class _YourCardScreenState extends ConsumerState<YourCardScreen>
     await preferences.setFlag(_flag(me));
   }
 
+  void _looked(GameMe me) {
+    if (_revealedIn != me.stage) unawaited(_remember(me));
+    if (mounted) setState(() => _revealedIn = me.stage);
+  }
+
+  void _shows(bool shown) {
+    void show() {
+      if (!mounted) return;
+      setState(() {
+        _held = shown;
+        if (!shown) _open = false;
+      });
+    }
+
+    if (!shown && !_justCovered) _covers?.cancel();
+    // The face hides in a build when [_open] is taken away.
+    SchedulerBinding.instance.schedulerPhase ==
+            SchedulerPhase.persistentCallbacks
+        ? SchedulerBinding.instance.addPostFrameCallback((_) => show())
+        : show();
+  }
+
+  void _tapped(GameMe me) {
+    if (_justCovered) return;
+    _covers?.cancel();
+    setState(() => _open = !_open);
+    if (!_open) return;
+    _looked(me);
+    unawaited(ref.read(learnedCuesProvider.notifier).learn(Cue.hold));
+    if (MediaQuery.accessibleNavigationOf(context)) return;
+    _covers = Timer(
+      me.report.card.readingTime(MediaQuery.textScalerOf(context)),
+      () {
+        if (!mounted) return;
+        setState(() {
+          _open = false;
+          _justCovered = true;
+        });
+        _covers = Timer(lateTouch, () {
+          if (mounted) setState(() => _justCovered = false);
+        });
+      },
+    );
+  }
+
+  bool _slowTap(GameMe me) {
+    if (_open) return false;
+    _tapped(me);
+    return _open;
+  }
+
   @override
   void dispose() {
+    _covers?.cancel();
     _replay.dispose();
     super.dispose();
   }
@@ -157,27 +222,34 @@ class _YourCardScreenState extends ConsumerState<YourCardScreen>
       ),
       actionGap: _actionGap,
       overFoot: WaitingTags.shows(me)
-          ? _whileUp(context, WaitingTags(me, planner: _tags))
+          ? _whileUp(context, me, WaitingTags(me, planner: _tags))
           : null,
-      actions: [_whileUp(context, _button(me))],
+      actions: [_whileUp(context, me, _button(me))],
     );
   }
 
   /// The button and the tags, out of sight and out of a finger's reach while
   /// the card is held. A screen reader keeps them and can press them: its card
   /// stays up until it is put down, and in a browser nothing says it moved on.
-  Widget _whileUp(BuildContext context, Widget child) => _OutOfReach(
-    when: _held,
-    child: AnimatedOpacity(
-      opacity: _held ? 0 : 1,
-      duration: Motion.within(
-        context,
-        _held ? PaperFlip.turn : PaperFlip.turnBack,
-      ),
-      alwaysIncludeSemantics: true,
-      child: child,
-    ),
-  );
+  /// A tap opened the card: the next one, here too, puts it down.
+  Widget _whileUp(BuildContext context, GameMe me, Widget child) =>
+      GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        excludeFromSemantics: true,
+        onTap: _open ? () => _tapped(me) : null,
+        child: _OutOfReach(
+          when: _held || _justCovered,
+          child: AnimatedOpacity(
+            opacity: _held ? 0 : 1,
+            duration: Motion.within(
+              context,
+              _held ? PaperFlip.turn : PaperFlip.turnBack,
+            ),
+            alwaysIncludeSemantics: true,
+            child: child,
+          ),
+        ),
+      );
 
   static const _actionGap = Space.xs;
 
@@ -216,24 +288,25 @@ class _YourCardScreenState extends ConsumerState<YourCardScreen>
   Widget _card(GameMe me, double width, double height, double reach) =>
       CardFlightFrom(
         tag: CardFlightTag.own,
-        child: TeachingHold(
-          target: CardCopy.headline,
-          face: me.report.card,
-          replay: _replay,
-          inPlace: true,
-          reach: reach,
-          onRevealChanged: (shown) {
-            if (mounted) setState(() => _held = shown);
-          },
-          onRevealed: () {
-            if (_revealedIn != me.stage) unawaited(_remember(me));
-            if (mounted) setState(() => _revealedIn = me.stage);
-          },
-          cover: (teaching) => FaceDownCard(
-            size: FaceDownSize.hero,
-            cardWidth: width,
-            cardHeight: height,
-            hold: teaching,
+        child: GestureDetector(
+          onTap: () => _tapped(me),
+          excludeFromSemantics: true,
+          child: TeachingHold(
+            target: CardCopy.headline,
+            face: me.report.card,
+            replay: _replay,
+            inPlace: true,
+            reach: reach,
+            open: _open,
+            onSlowTap: () => _slowTap(me),
+            onRevealChanged: _shows,
+            onRevealed: () => _looked(me),
+            cover: (teaching) => FaceDownCard(
+              size: FaceDownSize.hero,
+              cardWidth: width,
+              cardHeight: height,
+              hold: teaching,
+            ),
           ),
         ),
       );

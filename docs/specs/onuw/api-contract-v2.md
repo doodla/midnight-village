@@ -57,7 +57,7 @@ commit.
   lobby_in_game` (this table is dealt), `409 in_another_game` (the caller plays in a running game elsewhere).
 - **Practice players** (seats the server plays): host-only, waiting tables only; named for village things; never
   host and never drop; a person has them at one table at a time. In a game the server plays them through the same
-  requests a phone sends. An app that knows nothing of them shows ordinary players.
+  requests a phone sends.
 - **Settings** are merged per key and only the keys given are validated, so a stored value nobody touches never
   blocks a change. A deck being built is stored card by card; `deal` reports whether it fits.
 - **Tokens** come from a permutation seeded by the table code, kept across play again.
@@ -75,6 +75,13 @@ alone: the dealt role (the final role and the night's data only at the results),
 results, its own ready flag, its own vote. Of everyone else: names, tokens, seats, and counts. Never a teammate in
 a prompt. `night_extra_seconds` is the table's, the same for all in every stage. `404` for an unknown game, `403`
 for someone who does not play in it.
+
+**The server's clock.** Every answer the game's own code makes, a refusal too, carries `Server-Now`: the server's time
+when the request arrived, in unix seconds with one decimal, rounded down (`Server-Now: 1709844600.3`). A phone counts
+down to `deadline` with the latest time it has been told: the `Server-Now` or the `Date` of a `/me/`, or a view's
+`stage_started_at`. Its own clock counts only once a `/me/` answered with neither header readable; until a `/me/` answered it
+shows no number. `Server-Now` never says how long the work took, so it tells nothing of anyone's play
+(`backend/tests/perf/test_header_hides_play.py`).
 
 **Which of two views is newer.** Within a game the stage only moves forward (the look, window 1, window 2, the
 talk, the vote, the results) and happens once. Of two views the later (`phase`, `current_wave`) is newer; at the
@@ -183,7 +190,11 @@ first copy ended the stage it is `409 wrong_stage`. A second `join` is `400 alre
 table), a `leave` `400 not_in_lobby` (`404` once the table is gone), a `start` `400 lobby_not_waiting`: the app counts
 its resend as done and rereads the table. A second `play-again` is 200 and changes nothing (409 once a game runs).
 Very late is a new tap: after "Play again" a `start` deals (403 if the host role moved), after the next game a
-`play-again` reopens the table.
+`play-again` reopens the table, unless it carries `after_game`.
+
+**Past a deal (`after_game`).** A `leave` or `play-again` may carry this table's newest `game_id`, exactly as
+given, or null if the player is not in it. If no longer so, nothing changes: `409 game_dealt`. `404`, `not_in_lobby`
+and the host's `403` come first. Left out, nothing is asked. Another type: `400`; an unreadable body: `400`, `415`.
 
 **A late request (`asked`).** A settings `PATCH`, `practice`, `vote` and `ready` may carry `asked`: when the tap was
 made, by that phone's own clock, always rising. The server compares it only with the highest `asked` it judged for the
@@ -193,13 +204,11 @@ reason), never with its own clock and never between two people. An older one cha
 gets the same answer. The app sends it with every `vote` and `ready`. A phone whose NEWEST tap is answered stale may
 send it again above `newest` (the app does, once), as a player's second phone with a clock behind must.
 
-**A request every phone has given up on.** The app names the limit (`frontend/lib/core/api/`): in a browser it waits
-20 s for a request with a body, on Android 10 s. The server's number follows the longest: 18.5 s since the request
-arrived (`backend/tests/core/test_too_late.py` ties them), and nothing waits for it. Only `POST /auth/guest/` and
-`POST /lobbies/` have it, as a second one makes a second guest or table: past it they change nothing, tell nobody and
-answer 503, the app's "Not sent." with "Try again". Raise the server's number before an app waits longer. One that
-waits less (Android) can still make a second one before 18.5 s; so can a slow commit, a lost answer, or the time
-before the server's clock starts (a slow upload or start).
+**A request every phone has given up on.** The app waits 20 s in a browser, 10 s on Android; the server's number
+follows the longest: 18.5 s since the request arrived (`backend/tests/core/test_too_late.py` ties them). Only
+`POST /auth/guest/` and `POST /lobbies/` have it, as a second one makes a second guest or table: past it they change
+nothing and answer 503, the app's "Not sent." with "Try again". Raise it before an app waits longer. What can still
+make a second one: `backend/apps/core/too_late.py`.
 
 ## 10. Accepted tells and limits
 
