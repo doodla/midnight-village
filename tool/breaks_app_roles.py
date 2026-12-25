@@ -27,9 +27,9 @@ NOTE_GAP = "                        SizedBox(height: _underNote(low)),\n"
 
 NOTE = "frontend/lib/design_system/primitives/sealed_note.dart"
 NOTE_AT = (
-    "                        Center(\n"
-    "                          child: _note(me, pressed: _held, low: low),\n"
-    "                        ),\n"
+    "                          Center(\n"
+    "                            child: _note(me, pressed: _held, low: low),\n"
+    "                          ),\n"
 )
 
 

@@ -10,6 +10,7 @@ import 'package:midnight_village/design_system/layout/space.dart';
 import 'package:midnight_village/features/game/presentation/shell/talk_screen.dart';
 
 import '../../../helpers/finger.dart';
+import '../../../helpers/game_events.dart';
 import '../../../helpers/shell_setup.dart';
 
 // "Chosen" gives its place to "Ready to vote" as the morning comes, the
@@ -83,6 +84,44 @@ bool _lies(Rect lay) =>
         lay.topLeft;
 
 void main() {
+  for (final still in [false, true]) {
+    for (final again in [80, 160, 250, 400]) {
+      testWidgets('who chooses last taps "See Cleo" twice, $again ms apart: '
+          'nobody is ready${still ? ', reduce motion' : ''}', (tester) async {
+        final s = await ShellSetup.pump(
+          tester,
+          recordedMe('me_choose_prompt_seer'),
+          learned: Cue.values.toSet(),
+          disableAnimations: still,
+        );
+        await s.settle(tester);
+        final talk = recordedMe('me_discussion_choose_seer');
+        s
+          ..answerPost('/action/', 'game/choose_submitted_seer')
+          ..answerPost('/night-results/seen/', 'game/night_results_seen')
+          ..answerPost('/ready/', 'game/ready_talk');
+        await pressLikeAFinger(tester, find.text('Cleo').last);
+        await tester.pump();
+        final spot = tester.getCenter(find.byType(PrimaryButton).last);
+        await pressAtLikeAFinger(tester, spot);
+        s
+          ..answerMe(talk)
+          ..ws.addServerEvent(GameEvents.ownView(talk))
+          ..ws.addServerEvent(GameEvents.phaseChange(phase: 'discussion'));
+        for (var t = 0; t < again; t += 10) {
+          await tester.pump(_ms * 10);
+        }
+        expect(find.byType(TalkScreen), findsOneWidget);
+        await pressAtLikeAFinger(tester, spot);
+        await tester.pump(_ms * 100);
+        expect(s.posts('/ready/'), 0);
+        expect(_card, findsOneWidget);
+        await tester.pump(const Duration(seconds: 20));
+        await s.close(tester);
+      });
+    }
+  }
+
   for (final still in [false, true]) {
     for (final read in [_ms * 700, _ms * 5000]) {
       final how =
