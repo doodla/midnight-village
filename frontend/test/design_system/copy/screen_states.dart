@@ -909,6 +909,8 @@ final spoken = [
   ScanCopy.light,
   // 02's Share glyph.
   TableCopy.share,
+  // Your own name on 02.
+  SpokenCopy.changeName,
   // 02's sound switch.
   SpokenCopy.sound,
   // 08's soundboard: the horn, and each picture.
