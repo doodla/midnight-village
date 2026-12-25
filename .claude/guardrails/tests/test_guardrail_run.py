@@ -232,7 +232,6 @@ class Running(Tree):
         self.assertLess(took, 30)
 
 
-@unittest.skipUnless(Path("/proc").is_dir(), "reads /proc")
 class Remembered(Tree):
     """The commit gate (a run with a limit) leaves out only what passed on exactly this."""
 
@@ -241,7 +240,9 @@ class Remembered(Tree):
     def setUp(self):
         super().setUp()
         self.git("init", "-q")
-        self.put(".gitignore", "__pycache__/\n")
+        self.put(".gitignore", "__pycache__/\nlead/\nown.txt\n")
+        self.put(".claude/lead/memory.json", "{}")
+        self.put("own.txt", "mine")
         self.log = Path(self.tmp.name) / "ran.log"
         for name in ("test_a.py", "test_b.py"):
             self.put(f"{TESTS}/{name}", self.logging(name))
@@ -287,6 +288,11 @@ class Remembered(Tree):
         commit = ("commit", "-q", "--allow-empty", "-m")
         for what, change in (
             ("a file git does not know", lambda: self.put("tool/new.txt", "x")),
+            ("a file git ignores", lambda: self.put("own.txt", "changed")),
+            (
+                "a file in a folder git ignores",
+                lambda: self.put(".claude/lead/memory.json", '{"a": 1}'),
+            ),
             ("the index", lambda: self.git("add", "-A")),
             ("a commit", lambda: self.git(*commit, "x")),
             (
@@ -311,6 +317,13 @@ class Remembered(Tree):
         self.git("commit", "-q", "--allow-empty", "-m", "x")
         self.ran(self.LIMIT)
         self.git("update-ref", "refs/remotes/origin/claude/theirs", "HEAD")
+        self.assertEqual(self.ran(self.LIMIT), "b")
+
+    def test_a_file_with_a_skipped_test_is_not_kept(self):
+        self.put(
+            f"{TESTS}/test_b.py", self.logging("test_b.py", "self.skipTest('no x')")
+        )
+        self.ran(self.LIMIT)
         self.assertEqual(self.ran(self.LIMIT), "b")
 
     def test_a_red_one_is_run_again_and_one_red_since_is_forgotten(self):
@@ -356,6 +369,7 @@ class Remembered(Tree):
         self.assertEqual(started, ["test_c.py", "test_a.py", "test_b.py"])
 
 
+@unittest.skipUnless(Path("/proc").is_dir(), "reads /proc")
 class NothingLeftBehind(Tree):
     """A test that starts a process in a session of its own and keeps a temp file."""
 

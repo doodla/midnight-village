@@ -87,13 +87,34 @@ def command(test: str) -> list[str]:
 BRIEF = re.compile(r"\bbrief\b")
 
 
+def ignored(root: Path) -> str:
+    """The files git ignores, and those right in a folder it ignores (backend/.env,
+    .claude/lead/), by size and time; not what builds and caches write all the time."""
+    names = piece_kept.git(
+        root, *("ls-files", "-o", "-i", "--exclude-standard", "--directory")
+    )
+    out = []
+    for name in names.splitlines():
+        path = root / name
+        for each in sorted(path.iterdir()) if path.is_dir() else [path]:
+            if (
+                re.search(r"cache|/build(/|$)", f"{name}{each.name}")
+                or not each.exists()
+            ):
+                continue
+            stat = each.stat()
+            out.append(f"{each} {stat.st_size} {stat.st_mtime_ns}")
+    return "\n".join(out)
+
+
 class Memory:
     """Which test files passed on exactly this, and how long each took: this worktree's own,
     in its git folder. "This" is all a test here may read beside its own temporary folder:
-    every file of the tree, git's index, its HEAD and branch, main and the spec branches (a
+    every file of the tree, what .gitignore names (`ignored`), git's index, its HEAD and branch, main and the spec branches (a
     trace of git over all the tests: they read no others, but for those that run the brief,
     which reads every branch: never kept, `BRIEF`), this Python and, for what goes by the
-    clock, the hour. Only a pass is kept, none when anything of it moved while the
+    clock, the hour. Only a pass is kept, not one with a skipped test (what it lacked may
+    come), none when anything of it moved while the
     tests ran, and only the commit gate leaves a file out for it: GitHub, `just
     test-guardrails` and the hand-over run every file."""
 
@@ -127,14 +148,20 @@ class Memory:
             ),
         )
         read = [piece_kept.git(self.root, *a) for a in asked]
-        seen = [tree, *read, sys.version, time.strftime("%Y-%m-%d %H")]
+        seen = [
+            tree,
+            ignored(self.root),
+            *read,
+            sys.version,
+            time.strftime("%Y-%m-%d %H"),
+        ]
         return hashlib.sha256("\0".join(seen).encode()).hexdigest()
 
-    def keep(self, took: dict[str, float], failed: list[str]) -> None:
+    def keep(self, took: dict[str, float], unproven: list[str]) -> None:
         if not self.path:
             return
         self.took.update(took)
-        passed = (self.passed | took.keys()) - set(failed)
+        passed = (self.passed | took.keys()) - set(unproven)
         if not self.key or self.now() != self.key:
             passed = set()
         passed = {t for t in passed if not BRIEF.search((self.root / t).read_text())}
@@ -293,6 +320,7 @@ def run_in(each: Run, tests: list[str], within: float | None, workers: int) -> i
     began = time.monotonic()
     took: dict[str, float] = {}
     failed: list[str] = []
+    skipping: list[str] = []
     ended: set[str] = set()
     while len(ended) < len(size):
         live = [t for t in each.running if t not in ended]
@@ -307,12 +335,14 @@ def run_in(each: Run, tests: list[str], within: float | None, workers: int) -> i
                 ended.add(test)
                 if process.returncode != 0:
                     failed.append(test)
+                elif "skipped=" in each.log(test).read_text(errors="replace"):
+                    skipping.append(test)
         if within is not None and time.monotonic() - began > within:
-            memory.keep(took, failed)
+            memory.keep(took, failed + skipping)
             late = {t: each.running[t][1] for t in each.running if t not in ended}
             return too_slow(late, waiting, took, within)
         time.sleep(0.05)
-    memory.keep(took, failed)
+    memory.keep(took, failed + skipping)
     for test in failed:
         print(f"FAILED {test}:\n" + each.log(test).read_text(errors="replace"))
     slowest = sorted(took.items(), key=lambda item: -item[1])[:3]

@@ -361,7 +361,8 @@ rm -f "$R/.git/config.lock"
 git init -q --bare -b main "$TMP/origin.git"
 (cd "$R" && git remote add origin "$TMP/origin.git" && git push -q origin HEAD:main 2>/dev/null && git fetch -q origin)
 git clone -q "$TMP/origin.git" "$TMP/ahead" 2>/dev/null
-(cd "$TMP/ahead" && git -c user.email=t@t -c user.name=t commit -q --allow-empty -m "chore: newer" && git push -q origin HEAD:main 2>/dev/null)
+echo theirs > "$TMP/ahead/ignored_here.txt"; git -C "$TMP/ahead" add -f ignored_here.txt
+(cd "$TMP/ahead" && git -c user.email=t@t -c user.name=t commit -q -m "chore: newer" && git push -q origin HEAD:main 2>/dev/null)
 old=$(git -C "$R" rev-parse HEAD)
 unmoved() {  # with <what> unfinished in it: warned, and nothing in it touched
   before=$(git -C "$R" status --porcelain; git -C "$R" rev-parse HEAD)
@@ -376,6 +377,14 @@ echo x > "$R/unfinished.txt"; unmoved "a new file"
 git -C "$R" add unfinished.txt; unmoved "a staged file"
 git -C "$R" -c user.email=t@t -c user.name=t commit -q --no-gpg-sign -m "chore: mine" >/dev/null 2>&1; unmoved "a commit of its own"
 git -C "$R" reset -q --hard "$old"
+on=$(git -C "$R" symbolic-ref --short HEAD)
+git -C "$R" checkout -q --detach; unmoved "no branch"
+git -C "$R" checkout -q "$on"
+git -C "$R" bisect start -q >/dev/null 2>&1; unmoved "a bisect under way"
+git -C "$R" bisect reset -q >/dev/null 2>&1; rm -f "$R/.git/BISECT_LOG"
+echo ignored_here.txt >> "$R/.git/info/exclude"; echo mine > "$R/ignored_here.txt"; unmoved "an ignored file main now has"
+[ "$(cat "$R/ignored_here.txt")" = mine ] || fail "session-start wrote over an ignored file"
+rm "$R/ignored_here.txt"
 out=$("$HOOKS/session-start.sh" "$R" 2>&1); rc=$?
 [ "$rc" = 0 ] || fail "session-start failed the session when it moved the checkout on"
 case "$out" in *"was 1 commits behind origin/main and is up to date now"*) ;; *) fail "session-start: want one line when it moved the checkout on, got '$out'" ;; esac
