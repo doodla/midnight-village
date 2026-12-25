@@ -40,8 +40,8 @@ abstract final class SoundTiming {
   static const lateStrike = Duration(milliseconds: 1500);
 
   /// How long the output runs with nothing that can sound (no theme wanted)
-  /// before it is suspended, to spare the battery: the theme's fade out and
-  /// the longest cue ([themeOut] + [longestCue]).
+  /// before it is suspended, to spare the battery: longer than the theme's
+  /// ways out ([themeOut], [fall], a tone's own) and the longest cue.
   static const idle = Duration(milliseconds: 4200);
 
   /// How far ahead a theme variant is scheduled, so it starts on an exact

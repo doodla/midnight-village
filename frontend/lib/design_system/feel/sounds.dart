@@ -71,10 +71,12 @@ abstract final class Sounds {
           pulse: Pulse(length: heart, slow: 60 / 66, quickest: 0.38),
         ),
       ),
-      // Its strings held under a bow that trembles: four to the beat.
+      // Its strings held under a bow that trembles, four to the beat; under the
+      // table's own loudness, for a table that argues.
       ThemeVariant.vote: _tune(
         const Tone(
           lowPass: 1000,
+          level: 0.7,
           turn: Duration(seconds: 1),
           tremble: 4 * 66 / 60,
         ),

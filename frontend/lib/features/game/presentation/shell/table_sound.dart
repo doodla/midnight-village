@@ -152,7 +152,9 @@ class _TableSoundState extends ConsumerState<TableSound>
         return;
       }
       _hush();
-    } else if (_quiet == null && (_plays != null || _theme.ready(piece))) {
+    } else if (_quiet == null &&
+        (_plays != null ||
+            (_back == null && !_unsure && _theme.ready(piece)))) {
       // It plays already, or is in memory: the stage's piece comes at once.
       _play(piece);
     } else if (_quiet == null) {
@@ -239,7 +241,9 @@ class _TableSoundState extends ConsumerState<TableSound>
     }
     // Not in memory (the page was opened in this talk): no heart, rather than
     // a tune fetched beside a tap.
-    if (!_theme.ready(ThemeVariant.heart)) return;
+    if (_plays != ThemeVariant.heart && !_theme.ready(ThemeVariant.heart)) {
+      return;
+    }
     _end = end;
     _play(ThemeVariant.heart, into: () => Sounds.heart - game.untilServer(end));
     _heart = Timer(left, _hush);

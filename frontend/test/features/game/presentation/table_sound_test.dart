@@ -470,6 +470,28 @@ void main() {
     }
   });
 
+  testWidgets('a phone put away while the vote plays over the end board comes '
+      'back to silence', (tester) async {
+    final (backend, stage) = await _playing(tester);
+    stage.at(AppScreen.vote);
+    await tester.pump();
+    stage.at(AppScreen.end);
+    await tester.pump();
+    final played = backend.loops.length;
+    for (final state in [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ]) {
+      tester.binding.handleAppLifecycleStateChanged(state);
+    }
+    expect(backend.loops.last.fadedAt, isNotNull);
+    Sounds.verdict(hanged: true);
+    await tester.pump(Sounds.overEnd);
+    expect(backend.loops, hasLength(played));
+  });
+
   testWidgets('a stage nobody has named yet changes nothing', (tester) async {
     final (backend, stage) = await _playing(tester);
     stage.at(AppScreen.nightBoard, known: false);
