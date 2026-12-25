@@ -823,6 +823,19 @@ void main() {
         });
       });
 
+      testWidgets('is hidden while the app is away, and there again when it is '
+          'back$how', (tester) async {
+        final s = await news(tester, still: still);
+        void app(AppLifecycleState state) =>
+            tester.binding.handleAppLifecycleStateChanged(state);
+        app(AppLifecycleState.inactive);
+        await tester.pump();
+        expect(_letter, findsNothing);
+        app(AppLifecycleState.resumed);
+        await _wait(tester, s);
+        await end(tester, s, () => expect(_letter, findsOneWidget));
+      });
+
       testWidgets('a tap on the envelope puts it in and opens nothing$how', (
         tester,
       ) async {

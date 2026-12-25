@@ -163,6 +163,7 @@ class _TalkViewState extends ConsumerState<TalkView> {
 
   final _noteKey = GlobalKey();
   final _boardKey = GlobalKey();
+  final _footKey = GlobalKey();
 
   /// A tap opened My night: it covers itself after its reading time, or at
   /// the next touch anywhere.
@@ -317,6 +318,7 @@ class _TalkViewState extends ConsumerState<TalkView> {
       now: ref.read(clockProvider),
       note: _noteKey,
       room: _boardKey,
+      foot: _footKey,
       onOut: () => setState(() => _out = true),
       // Read once it is in, not as the day comes: the news of it draws the
       // whole screen again.
@@ -569,7 +571,7 @@ class _TalkViewState extends ConsumerState<TalkView> {
             onPressed: widget.onReady,
           );
     return SquareFoot(
-      action: DoublePressOnce(child: button),
+      action: DoublePressOnce(key: _footKey, child: button),
       beside: const SoundBoard(),
     );
   }

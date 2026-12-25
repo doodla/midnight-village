@@ -423,10 +423,10 @@ void main() {
       // A tap on "You" was the look (own_card_look_test.dart).
       expect(button(tester), (NightCopy.nothingToDo, ButtonPhase.done));
 
-      // Holding "You" still shows the card and that there is nothing to do.
+      // Holding "You" still shows the card: she sleeps.
       final press = await tester.startGesture(tester.getCenter(you));
       await tester.pump(HoldToReveal.holdDelay);
-      expect(find.text(NightCopy.noChoice), findsOneWidget);
+      expect(find.text(RoleCopy.sleep), findsOneWidget);
       await press.up();
     },
   );

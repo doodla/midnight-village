@@ -1,7 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/faces/held_face.dart';
-import 'package:midnight_village/design_system/night/night_board.dart';
 import 'package:midnight_village/design_system/night/own_night_card.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/design_system/teach/learned_store.dart';
@@ -42,6 +41,9 @@ Future<void> _tapLook(WidgetTester tester) async {
   await tester.pump();
 }
 
+/// The first sleeper's open card.
+double? _tall;
+
 void main() {
   for (final MapEntry(key: role, value: partner) in _sleepers.entries) {
     testWidgets('$role: asked to look; the look shows, covers by itself and '
@@ -61,7 +63,7 @@ void main() {
       final size = tester.getSize(_face);
       expect(
         size.height,
-        moreOrLessEquals(size.width * NightBoard.sheet, epsilon: 0.5),
+        moreOrLessEquals(_tall ??= size.height, epsilon: 0.5),
         reason: 'one height, whoever looks',
       );
       expect(_look, findsNothing);

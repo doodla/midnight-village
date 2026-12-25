@@ -111,7 +111,6 @@ class BoardTurn {
         face: report.you(turn),
         place: news ? null : taken.place,
         opened: news ? null : _openedAt,
-        fills: keeps != BoardKeep.open,
         waits: news && !asked,
       ),
     );

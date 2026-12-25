@@ -320,10 +320,6 @@ mixin _NightBoardPieces on ConsumerState<NightBoard> {
       onSlowTap: _slowTap,
       onRevealed: _looks,
       faceKey: widget.link?.face,
-      // One height for every sleeper; what she has become needs its own.
-      sheet: widget.prompt.sleeps && !_opened && !widget.became
-          ? NightBoard.sheet
-          : null,
       onRevealChanged: _shows,
       // The place presses under a finger on it; on the card, the card alone.
       cover: (teaching) => Pressable(
