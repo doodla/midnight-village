@@ -503,6 +503,7 @@ void main() {
           .notifier!;
       final last = night.story!.steps.length;
       expect(last, greaterThan(1), reason: 'a story of several steps');
+      var place = Rect.zero;
       for (var step = 0; step < last; step++) {
         expect(night.step, step);
         expect(words, findsOneWidget, reason: 'step $step of $last');
@@ -514,12 +515,38 @@ void main() {
             hasTapAction: true,
           ),
         );
-        expect(tester.getRect(button).height, greaterThanOrEqualTo(48));
+        place = tester.getRect(button);
+        expect(place.height, greaterThanOrEqualTo(48));
         await press();
         await _done(tester);
       }
       expect(night.step, last);
       expect(words, findsNothing, reason: 'nothing is left to go on to');
+      expect(button, findsNothing);
+      // Its place answers still, all of it, as the board does: back to the
+      // result; while the last step plays, a press only finishes that.
+      final corners = place.deflate(2);
+      for (final at in [
+        corners.topLeft,
+        corners.bottomRight,
+        corners.bottomLeft,
+      ]) {
+        night.back();
+        await _done(tester);
+        night.next();
+        await tester.pump();
+        await pressAtLikeAFinger(tester, at);
+        expect(night.step, last, reason: 'the last step is seen first');
+        await _done(tester);
+        await pressAtLikeAFinger(tester, at);
+        await _done(tester);
+        expect(night.on, isFalse, reason: 'dead at $at of $place');
+        night.open();
+        while (night.step != last) {
+          night.next();
+        }
+        await _done(tester);
+      }
       await _tapBoard(tester);
       await _done(tester);
       expect(night.on, isFalse);
