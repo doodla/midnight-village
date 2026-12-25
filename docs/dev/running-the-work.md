@@ -12,6 +12,10 @@ issue. Issues, pull requests and commit messages are public: paraphrase the owne
 - Anything visible goes to the owner as before and after pictures before it merges.
 - The builder fixes what its reviewer found that blocks (below); this session checks the fixes
   against the list. A second review only for a serious finding in the server or the game's rules.
+- A change players feel gets one code review, then one play on several real phones instead of further
+  code reviews: a fresh `frontend-code-reviewer` who reads no code, only `tool/phones/README.md`, at
+  full time. Its faults go to the author at once. Who sees what, sign-in, the database and money keep
+  their second code review.
 - At most two rounds of fixes per piece. At the limit, ship what passes and file the rest as
   later tickets; going further is the owner's call, not this session's.
 - Nothing unfinished merges; no giant changes. A builder never continues on a branch whose pull
