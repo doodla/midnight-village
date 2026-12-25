@@ -294,9 +294,7 @@ void main() {
       Future<void> asked(HeldReplies request) async {
         for (var i = 0; i < 100 && request.length == 0; i++) {
           await tester.pump(Duration.zero);
-          if (request.length == 0) {
-            expect(phone.files.askedEmblems, isEmpty, reason: 'in front');
-          }
+          expect(phone.files.askedEmblems, isEmpty, reason: 'in front');
         }
         expect(request.length, 1);
       }
