@@ -15,48 +15,18 @@ import '../../../helpers/contract/contract_samples.dart';
 import '../../../helpers/extra_time.dart';
 import '../../../helpers/finger.dart';
 import '../../../helpers/game_events.dart';
-import '../../../helpers/mock_http_client.dart';
-import '../../../helpers/pick_line.dart' show withPicks;
 import '../../../helpers/shell_setup.dart';
+import '../../../helpers/shell_picks.dart';
 
 // A card tapped and not confirmed, on the whole screen: it goes to the server
 // with no sign, the title at 0 says that it counts, and when the server plays
 // it the player hears the same as after Choose.
 
-String _action(ShellSetup s) => '/onuw/games/${s.gameId}/action/';
-
-/// The next `/me/` gives [picks] back; off contract until the recorded
-/// samples carry them.
-void _serverHas(ShellSetup s, Map<String, dynamic> me, List<Object?> picks) =>
-    s.http.answer(
-      'GET',
-      '/onuw/games/${s.gameId}/me/',
-      withPicks(withExtraTime(me), picks),
-      offContract: true,
-    );
-
-/// A server that takes every tapped card, and says so in `/me/` from then on.
-void _takes(ShellSetup s, Map<String, dynamic> me) {
-  _serverHas(s, me, const []);
-  s.http.answerEach(
-    method: 'POST',
-    path: '${_action(s)}${MockHttpClient.pickOnly}',
-    answer: (request) {
-      final picks = (request.data as Map)['picks'] as List;
-      s.http.answer('POST', '${_action(s)}${MockHttpClient.pickOnly}', {
-        'status': 'picked',
-        'picks': picks,
-      }, offContract: true);
-      _serverHas(s, me, picks);
-    },
-  );
-}
-
 Future<ShellSetup> _night(
   WidgetTester tester,
   String sample, {
   Duration left = Duration.zero,
-  void Function(ShellSetup s, Map<String, dynamic> me) server = _takes,
+  void Function(ShellSetup s, Map<String, dynamic> me) server = takesPicks,
   HealTiming timing = testHealTiming,
 }) async {
   final me = recordedMe(sample);
@@ -114,10 +84,7 @@ void main() {
     tester,
   ) async {
     final s = await _night(tester, 'me_choose_prompt_robber');
-    final way = s.http.hold(
-      method: 'POST',
-      path: '${_action(s)}${MockHttpClient.pickOnly}',
-    );
+    final way = s.http.hold(method: 'POST', path: picksPath(s));
     await _tap(tester, 'Ana');
     await tester.pump();
     expect(_title(NightCopy.momentLeft), findsOneWidget);
@@ -127,10 +94,7 @@ void main() {
     expect(_button(tester).onPressed, isNotNull);
     expect(_lifted(tester), ['Ana']);
     // Put back like any other tap.
-    s.http.stopHolding(
-      method: 'POST',
-      path: '${_action(s)}${MockHttpClient.pickOnly}',
-    );
+    s.http.stopHolding(method: 'POST', path: picksPath(s));
     await _tap(tester, 'Ana');
     await s.settle(tester);
     expect(_lifted(tester), isEmpty);
@@ -180,8 +144,8 @@ void main() {
       tester,
       'me_choose_prompt_robber',
       server: (s, me) {
-        _takes(s, me);
-        _serverHas(s, me, [
+        takesPicks(s, me);
+        serverHas(s, me, [
           {'player_id': ana['player_id']},
         ]);
       },
@@ -263,10 +227,7 @@ void main() {
     testWidgets('one that never gets through, though all else does, comes to '
         'rest, and is gone with its turn', (tester) async {
       final s = await _night(tester, 'me_choose_prompt_robber', timing: timing);
-      final way = s.http.hold(
-        method: 'POST',
-        path: '${_action(s)}${MockHttpClient.pickOnly}',
-      );
+      final way = s.http.hold(method: 'POST', path: picksPath(s));
       await _tap(tester, 'Ana');
       await hours(tester, 1);
       final sent = s.http.picks.length;
@@ -277,10 +238,7 @@ void main() {
       expect(board().choose, ChooseState.none);
       expect(_button(tester).onPressed, isNotNull);
       await _dawn(tester, s, 'me_discussion_choose_robber');
-      s.http.stopHolding(
-        method: 'POST',
-        path: '${_action(s)}${MockHttpClient.pickOnly}',
-      );
+      s.http.stopHolding(method: 'POST', path: picksPath(s));
       way.releaseAll();
       s.resume();
       await s.settle(tester);

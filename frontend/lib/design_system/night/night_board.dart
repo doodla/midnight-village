@@ -511,7 +511,8 @@ enum BoardKeep {
   nothing,
 
   /// Choose was pressed and its result has not come, or the tapped cards are
-  /// played as they lie. The view of the window's close brings it, or shows that there is none (a pass).
+  /// played as they lie. The view of the window's close brings it, or shows
+  /// that there is none (a pass).
   coming,
 
   /// A card is open, or the finger that put it away is still down.

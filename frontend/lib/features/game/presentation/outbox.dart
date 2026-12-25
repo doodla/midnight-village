@@ -126,8 +126,8 @@ class OutboxItem {
 }
 
 /// The key a [lane]'s taps belong to in [me]: the stage; for a choose or a
-/// pick, the stage and the prompt's turn (the Doppelganger's follow-up is a new turn
-/// of the same stage); for the results ack, the game.
+/// pick, the stage and the prompt's turn (the Doppelganger's follow-up is a
+/// new turn of the same stage); for the results ack, the game.
 String? laneKey(OutboxLane lane, GameMe me) => switch (lane) {
   OutboxLane.choose || OutboxLane.pick => switch (me.prompt) {
     null => null,
@@ -205,7 +205,6 @@ class Outbox {
     {..._beneath}..remove(lane),
   );
 
-  /// Nothing of [lane] is left.
   Outbox without(OutboxLane lane) => Outbox._(
     {..._current}..remove(lane),
     {..._queued}..remove(lane),

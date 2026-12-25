@@ -351,7 +351,6 @@ class GameMe {
     return open == null ? this : _with(prompt: open.afterChoose);
   }
 
-  /// With [picks] tapped in this turn ([ChoosePrompt.withPicks]).
   GameMe withPicks(List<NightPick> picks) {
     final open = prompt;
     return open == null ? this : _with(prompt: open.withPicks(picks));
@@ -414,8 +413,9 @@ class GameMe {
   GameMe withHost(int hostId) =>
       _with(hostId: hostId, isHost: hostId == playerId);
 
-  /// The same body, with the same values put on it: the [prompt]'s count
-  /// and picks (the parts of it a tap moves), the vote, ready, the counts, the results seen and the host.
+  /// The same body, with the same values put on it: the [prompt]'s count and
+  /// picks (the parts of it a tap moves), the vote, ready, the counts, the
+  /// results seen and the host.
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||

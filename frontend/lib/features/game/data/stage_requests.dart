@@ -132,7 +132,6 @@ final class PickRequest extends StageRequest {
   @override
   final String stage;
 
-  /// The turn it is for ([ChooseRequest.chosen]).
   final int chosen;
   final List<NightPick> picks;
 

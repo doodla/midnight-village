@@ -113,7 +113,6 @@ class ChoosePrompt {
   ChoosePrompt get afterChoose =>
       used ? this : _with(chosen: chosen + 1, choosesLeft: 0);
 
-  /// This prompt with [picks] tapped.
   ChoosePrompt withPicks(List<NightPick> picks) => _with(picks: picks);
 
   ChoosePrompt _with({int? chosen, int? choosesLeft, List<NightPick>? picks}) =>

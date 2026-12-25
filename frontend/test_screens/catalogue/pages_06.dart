@@ -183,5 +183,8 @@ final _pages06 = <ScreenEntry>[
     '-moment-left-picked': pumpMomentLeftPicked,
     '-moment-left-10-long': pumpMomentLeftTenLong,
     '-moment-left-10-long-x2': const _AtText(2, pumpMomentLeftTenLong),
+    '-card-counts': pumpCardCounts,
+    '-cards-count-10-long': pumpCardsCountTenLong,
+    '-cards-count-10-long-x2': const _AtText(2, pumpCardsCountTenLong),
   }),
 ];

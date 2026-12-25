@@ -67,8 +67,8 @@ class GameService {
       GameOutcome.fromJson(await fetchResults(gameId));
 
   /// Sends [request] (choose, pick, ready, vote or the results ack) as it is.
-  /// [asked]: when it was tapped, for a pick, a ready or a vote (contract, section
-  /// 9), the same on every copy.
+  /// [asked]: when it was tapped, for a pick, a ready or a vote (contract,
+  /// section 9), the same on every copy.
   Future<StageReply> send(
     Door door,
     String gameId,
