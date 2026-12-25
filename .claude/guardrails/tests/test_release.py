@@ -343,7 +343,9 @@ class Groups(ReleaseRepo):
         film |= {"frontend/pubspec.lock": "1\n", "backend/tests/conftest.py": "1\n"}
         self.pull(1, film, on=base)
         self.pull(2, {"backend/apps/a.py": "2\n"}, on=base)
-        self.pull(3, {".claude/guardrails/tests/test_film.py": "import y\n"}, on=base)
+        self.pull(
+            3, {".claude/guardrails/tests/test_play_verdict.py": "import y\n"}, on=base
+        )
         release.start(["1", "2", "3"], say=self.said.append)
         ((branch, tip),) = self.branches().items()
         self.github.check(tip, "push", branch)

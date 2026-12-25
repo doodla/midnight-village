@@ -298,7 +298,7 @@ class TheShortWay(ReleaseRepo):
 
     FREE = (
         "tool/film/look.py",
-        ".claude/guardrails/tests/test_film.py",
+        ".claude/guardrails/tests/test_play_verdict.py",
         "backend/tests/onuw/conftest.py",
         "frontend/pubspec.yaml",
         "frontend/pubspec.lock",

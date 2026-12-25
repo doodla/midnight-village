@@ -7,12 +7,13 @@ check still runs on exactly the files that go live, and a second round would run
 - `NAMED`: the set-up of the game's own tests and the app's libraries. They weigh on every
   test, so the pull request's description says why they change (tool/guard_edits.py);
 - what `idle` finds: a tool that no required check and no release runs (filming, timing), or
-  a test of one. `ALONE` carries that:
+  a known test of one (`IDLE_TESTS`). `ALONE` carries that:
   test_checks_reach.py holds it to what tool/checks_reach.py finds in the workflows, the
   recipes, the scripts and the game's own tests.
 """
 
 import re
+import sys
 
 # What decides which checks run, how, and what is built and goes live.
 PROTECTED = re.compile(
@@ -45,24 +46,33 @@ tool/words_added.py
 # What judges this tool itself: weakened beside others, nobody would look at it.
 OWN_JUDGES = re.compile(
     r"^\.claude/guardrails/tests/(release_repo|test_(checks_reach|train|release\w*|live_\w+"
-    r"|main_\w+|deployed_\w+|short_way|promote_live|revert_release|merge_rules|workflows|github_checks))\.py$"
+    r"|short_way|promote_live|revert_release|merge_rules|workflows|github_checks))\.py$"
+)
+# What the hooks run: no required check, but a hook is held, so its script is too.
+HOOKED = frozenset(
+    """
+tool/flutter_root.sh tool/handover_died.py tool/lead_mode.py tool/setup_env.sh tool/tidy.py
+""".split()
 )
 # What tool/checks_reach.py can follow. Any other file in tool/ (a list, a setting) may be
 # read by a check without a trace, so it stays protected.
 SCRIPT = re.compile(r"^tool/.+\.(py|sh|js|cjs|mjs|dart)$")
-GUARD = re.compile(r"^\.claude/guardrails/tests/test_(\w+)\.py$")
-JUDGED = frozenset(re.split(r"[/.]", name)[-2] for name in ALONE)
+# The guardrail tests known to judge only such tools (filming, holding), by name. Any other
+# test there, a new one too, may judge a hook, a build or a check: it stays protected.
+IDLE_TESTS = re.compile(
+    r"^\.claude/guardrails/tests/test_(phone_(page|waits)|play_(exam|through_tables|verdict)"
+    r"|speed_verdict|tap_hold_parts)\.py$"
+)
 
 
 def idle(name: str) -> bool:
-    """A tool the checks and the release never run, or a guardrail test that judges neither
-    them nor what they run: told by its name, `test_heavy_uses.py` by `tool/heavy.py`."""
-    if guard := GUARD.match(name):
-        said = guard[1]
-        return not OWN_JUDGES.match(name) and not any(
-            said == tool or said.startswith(f"{tool}_") for tool in JUDGED
-        )
-    return bool(SCRIPT.match(name)) and name not in ALONE
+    """A tool the checks and the release never run, or a known test of one. Not one named
+    like a module of Python: every script beside it would import it instead."""
+    return bool(IDLE_TESTS.match(name)) or (
+        bool(SCRIPT.match(name))
+        and name not in ALONE | HOOKED
+        and re.split(r"[/.]", name)[1] not in sys.stdlib_module_names
+    )
 
 
 def protects(name: str) -> bool:

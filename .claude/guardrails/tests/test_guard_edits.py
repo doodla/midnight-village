@@ -75,6 +75,17 @@ class GuardEdits(unittest.TestCase):
                 self.assertEqual(self.run_check(line), 0)
                 self.git("reset", "-q", "--hard")
 
+    def test_no_mark_and_no_letter_hides_the_tests_set_up(self):
+        """Marked as binary git counts no lines, and it quotes a path with an accent."""
+        for name in ("backend/tests/conftest.py", "backend/tests/été/conftest.py"):
+            with self.subTest(name):
+                self.put(name, "x = 1\n")
+                if "é" not in name:
+                    self.put(".gitattributes", "conftest.py binary\n")
+                self.git("add", "-A")
+                self.assertEqual(self.run_check("nothing said"), 1)
+                self.git("reset", "-q", "--hard")
+
     def test_a_changed_picture_is_not_read_as_text(self):
         """A golden PNG changed beside a guard: the check crashed decoding it."""
         png = b"\x89PNG\r\n\x1a\n" + bytes(range(256)) * 4

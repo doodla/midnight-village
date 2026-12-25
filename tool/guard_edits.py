@@ -68,13 +68,17 @@ def is_guard(text: str) -> bool:
 def edited_guards(base: str) -> list[tuple[str, int, int]]:
     """(path, lines added, lines removed) for each guard on the base this change edits."""
     found = []
-    for line in git("diff", "--numstat", "--no-renames", base).splitlines():
+    for line in git(
+        "-c", "core.quotePath=false", "diff", "--numstat", "--no-renames", base
+    ).splitlines():
         added, removed, path = line.split("\t", 2)
+        if NAMED.match(path):  # asked first: marked as binary it has no line count
+            found.append(
+                (path, int(added.strip("-") or 0), int(removed.strip("-") or 0))
+            )
+            continue
         if added == "-" or path.startswith(NO_GUARDS):
             continue  # a tool, or a binary file (git counts no lines): a guard is text
-        if NAMED.match(path):
-            found.append((path, int(added), int(removed)))
-            continue
         try:
             before = git("show", f"{base}:{path}")
         except subprocess.CalledProcessError:
