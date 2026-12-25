@@ -7,6 +7,7 @@ import 'dart:ui'
         PointerDataPacket;
 
 import 'package:flutter/gestures.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
@@ -23,8 +24,11 @@ import '../layout/space.dart';
 /// hears of it. After the player's own tap it answers at once, but for the
 /// second half of a double tap. A press let go does nothing at all: it shows
 /// no press and does not settle the change.
-/// Everything else on the screen answers from the first frame, and so does
-/// the foot after a screen that had none, once a half second begun is over.
+/// So does everything of the arriving screen that lies where the last one had
+/// a button, any button ([lastButtons]): a finger on its way to Ready ticked
+/// the centre card that came in its place.
+/// The rest of the screen answers from the first frame, and so does all of it
+/// after a screen that had no foot, once a half second begun is over.
 ///
 /// And a press whose finger is still down as its screen goes does nothing on
 /// its lift, wherever on that screen it was ([gone]). Only a press: a hold
@@ -73,6 +77,18 @@ class FootGuard with WidgetsBindingObserver {
   static Stopwatch _start() =>
       GestureBinding.instance.samplingClock.stopwatch()..start();
 
+  /// The buttons there are now, each telling where it lies on the phone; null
+  /// for one that stands on both screens, or that a tap does not press.
+  final buttons = <Rect? Function()>{};
+
+  /// Where the last screen's lay as it went.
+  var _last = const <Rect>[];
+
+  /// Whether a finger landing [at] is let go: it was on its way to a button
+  /// that has just gone.
+  bool lastButtons(Offset at) =>
+      asleep && _last.any((button) => button.contains(at));
+
   /// The fingers down on a button of the screen now, each its tap to be.
   final pressing = <int>{};
 
@@ -99,6 +115,7 @@ class FootGuard with WidgetsBindingObserver {
       _acted = null;
       return;
     }
+    _last = [for (final place in buttons) ?place()];
     final arrival = ++_arrivals;
     final acted = _acted?.elapsed;
     final lifted = _lifted?.elapsed;
@@ -214,4 +231,42 @@ class FootGuardScope extends InheritedWidget {
 
   @override
   bool updateShouldNotify(FootGuardScope old) => false;
+}
+
+/// A finger let go where it landed.
+class LetGo extends BoxHitTestEntry {
+  LetGo(super.target, super.localPosition);
+}
+
+/// A screen, taking no finger that was on its way to a button of the last one
+/// ([FootGuard.lastButtons]).
+class LetGoOverLast extends SingleChildRenderObjectWidget {
+  const LetGoOverLast({super.key, required this.guard, super.child});
+
+  final FootGuard guard;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderLetGoOverLast(guard);
+}
+
+class _RenderLetGoOverLast extends RenderProxyBox {
+  _RenderLetGoOverLast(this._guard);
+
+  final FootGuard _guard;
+
+  @override
+  bool hitTest(BoxHitTestResult result, {required Offset position}) {
+    if (!size.contains(position) ||
+        !_guard.lastButtons(localToGlobal(position))) {
+      return super.hitTest(result, position: position);
+    }
+    result.add(LetGo(this, position));
+    return true;
+  }
+
+  @override
+  void handleEvent(PointerEvent event, BoxHitTestEntry entry) {
+    if (entry is LetGo && event is PointerDownEvent) _guard.drop(event);
+  }
 }

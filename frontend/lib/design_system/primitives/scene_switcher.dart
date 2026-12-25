@@ -43,7 +43,7 @@ export '../feel/phase_change.dart' show PhaseChange;
 /// - A touch during the change, or the next change, settles it at once; the
 ///   touch is the press of what it lands on, now drawn whole. The next change
 ///   plays from the settled screen.
-/// - The arriving screen's foot takes no press meant for the last one's
+/// - The arriving screen takes no press meant for the last one's buttons
 ///   ([FootGuard]), and a press still down as its screen goes is let go.
 /// - Reduce motion ([Motion.within]): a cut.
 class SceneSwitcher<T> extends StatefulWidget {
@@ -414,7 +414,10 @@ class _Layer extends StatelessWidget {
                 clock: clock,
                 leaving: leaving,
                 pair: pair,
-                child: FootGuardScope(guard: foot, child: child),
+                child: FootGuardScope(
+                  guard: foot,
+                  child: LetGoOverLast(guard: foot, child: child),
+                ),
               ),
             ),
           ),

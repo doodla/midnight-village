@@ -66,6 +66,7 @@ class Pressable extends StatefulWidget {
     this.enabled = true,
     this.holds = false,
     this.held = false,
+    this.stays = false,
   });
 
   /// The part drawn with its press; [child] is passed through untouched.
@@ -87,6 +88,10 @@ class Pressable extends StatefulWidget {
   /// Down without a finger, until this ends.
   final bool held;
 
+  /// The same control in the same place on every screen: a finger on its way
+  /// to it still means it on the next one ([FootGuard]).
+  final bool stays;
+
   @override
   State<Pressable> createState() => _PressableState();
 }
@@ -102,7 +107,7 @@ class _PressableState extends State<Pressable>
   /// The finger that pressed (the first one down; others are ignored), and
   /// where on the screen it landed.
   int? _pointer;
-  FootGuard? _guard;
+  late final FootGuard? _guard = FootGuardScope.of(context);
   Offset _from = Offset.zero;
 
   /// Reduce motion: which down the next frame draws, and whether the lift
@@ -115,6 +120,23 @@ class _PressableState extends State<Pressable>
   var _reduced = false;
   DeviceGestureSettings? _gestures;
   var _rate = 0.0;
+
+  @override
+  void initState() {
+    super.initState();
+    _guard?.buttons.add(_place);
+  }
+
+  Rect? _place() {
+    final box = context.findRenderObject();
+    if (widget.holds || widget.stays || box is! RenderBox || !box.hasSize) {
+      return null;
+    }
+    return MatrixUtils.transformRect(
+      box.getTransformTo(null),
+      Offset.zero & box.size,
+    );
+  }
 
   @override
   void didChangeDependencies() {
@@ -153,10 +175,7 @@ class _PressableState extends State<Pressable>
     if (_pointer != null || widget.held) return;
     _pointer = event.pointer;
     _from = event.position;
-    // Read where the finger lands: the screen may change under it.
-    if (!widget.holds) {
-      _guard = FootGuardScope.of(context)?..pressing.add(event.pointer);
-    }
+    if (!widget.holds) _guard?.pressing.add(event.pointer);
     if (_reduced) {
       _press.value = 1;
       _drawn = false;
@@ -249,6 +268,7 @@ class _PressableState extends State<Pressable>
   @override
   void dispose() {
     _guard?.pressing.remove(_pointer);
+    _guard?.buttons.remove(_place);
     _press.dispose();
     super.dispose();
   }
