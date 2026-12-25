@@ -286,6 +286,12 @@ class _SetupPanel extends StatelessWidget {
                 onUseOffer: () => onUseOffer?.call(offer!),
               ),
             ),
+          if (const String.fromEnvironment('GONE') case final gone
+              when gone.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(bottom: Space.smPlus),
+              child: FitWords(gone, style: type.body.copyWith(color: ink)),
+            ),
         ],
       ),
     );

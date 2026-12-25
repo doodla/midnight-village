@@ -1073,3 +1073,66 @@ Future<void> pumpJoinAs(WidgetTester tester, {String? name}) async {
   await tester.enterText(find.byType(TextField), name);
   await tester.pump();
 }
+
+/// The next game's cards after two were taken out, on a guest's phone.
+Future<void> pumpTableGone(WidgetTester tester) =>
+    TableSetup.pump(tester, lobby: v2Lobby('use_offer'), viewer: 'Ben');
+
+/// The app's own cards after "Play with 6" (drawing).
+Future<void> pumpTableOwnOffer(
+  WidgetTester tester,
+  Map<String, int> roles,
+  Map<String, int> out,
+  Map<String, int> add,
+) {
+  final lobby = v2Lobby('settings_seats_lowered');
+  final deal = lobby['deal'] as Map;
+  lobby['settings'] = {
+    ...lobby['settings'] as Map<String, dynamic>,
+    'roles': roles,
+  };
+  deal['have'] = 11;
+  deal['offer'] = {'seats': null, 'out': out, 'in': add};
+  return TableSetup.pump(tester, lobby: lobby, viewer: 'Tia');
+}
+
+const simple8 = {
+  'Werewolf': 2,
+  'Seer': 1,
+  'Robber': 1,
+  'Troublemaker': 1,
+  'Drunk': 1,
+  'Insomniac': 1,
+  'Villager': 3,
+  'Hunter': 1,
+};
+const classic8 = {
+  'Werewolf': 2,
+  'Minion': 1,
+  'Seer': 1,
+  'Robber': 1,
+  'Troublemaker': 1,
+  'Mason': 2,
+  'Drunk': 1,
+  'Insomniac': 1,
+  'Villager': 1,
+};
+
+/// One of two Werewolves gone (drawing).
+Future<void> pumpTableGoneOne(WidgetTester tester) {
+  final lobby = v2Lobby('use_offer');
+  const one = {
+    'Werewolf': 1,
+    'Seer': 1,
+    'Robber': 1,
+    'Troublemaker': 1,
+    'Insomniac': 1,
+    'Villager': 2,
+  };
+  lobby['settings'] = {
+    ...lobby['settings'] as Map<String, dynamic>,
+    'roles': one,
+  };
+  lobby['deck_cards'] = one;
+  return TableSetup.pump(tester, lobby: lobby, viewer: 'Ben');
+}

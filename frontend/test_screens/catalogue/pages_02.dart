@@ -34,6 +34,32 @@ final _pages02 = <ScreenEntry>[
     }),
     '-blocked-x1.6': const _AtText(1.6, pumpTableLowered),
     '-blocked-guest': const _NoMain(_guest, pumpTableLoweredGuest),
+    '-gone': const _NoMain(_guest, pumpTableGone),
+    '-gone-x1.6': const _AtText(1.6, pumpTableGone),
+    '-own-one': (t) => pumpTableOwnOffer(t, simple8, {'Hunter': 1}, {}),
+    '-own-swap': (t) => pumpTableOwnOffer(
+      t,
+      classic8,
+      {'Mason': 2, 'Drunk': 1, 'Insomniac': 1},
+      {'Villager': 3},
+    ),
+    '-own-out': (t) => pumpTableOwnOffer(t, classic8, {
+      'Mason': 2,
+      'Drunk': 1,
+      'Insomniac': 1,
+    }, {}),
+    '-own-swap-x1.6': _AtText(
+      1.6,
+      (t) => pumpTableOwnOffer(
+        t,
+        classic8,
+        {'Mason': 2, 'Drunk': 1, 'Insomniac': 1},
+        {'Villager': 3},
+      ),
+    ),
+    '-gone-one': const _NoMain(_guest, pumpTableGoneOne),
+    '-gone-nine': pumpTableHostNine,
+    '-gone-nine-x1.6': const _AtText(1.6, pumpTableHostNine),
     '-seats-full': pumpTableSeatsFull,
     '-practice': pumpTablePractice,
     '-practice-guest': _NoMain(
