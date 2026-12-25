@@ -246,6 +246,7 @@ The faces: `frontend/lib/design_system/faces/face_content.dart`.
 **03 Tonight's game** (host; the set-up page, until the deal)
 - Never locked, always `DeckCopy.done`. With the wrong number of cards the first Done shows and shakes the count
   line, the second leaves: the host is never trapped. A deck is always fixable in one tap.
+- A card stays where it is when a card is tapped: the count stands over `DeckCopy.done`.
 - The server stays the authority on the deck (players + 3); the phone only shows the distance. Every change is saved
   as made; a refused change is dropped and the page read again.
 - Every length is the host's to set (owner: every length must be editable; the pace chips are gone).
