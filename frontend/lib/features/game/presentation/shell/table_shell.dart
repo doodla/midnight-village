@@ -254,20 +254,20 @@ class _TableShellState extends ConsumerState<TableShell>
           devicePixelRatio: MediaQuery.devicePixelRatioOf(context),
           bundle: DefaultAssetBundle.of(context),
           paced: true,
+          together: ArtAhead.atTable(shown.screen),
           stop: () => !mounted || _aheadFor != key,
         ),
       );
     });
   }
 
-  /// Whether practice players may sit at the table [screen] shows (02, 03).
-  bool _practiceAt(AppScreen screen) {
-    if (screen != AppScreen.table && screen != AppScreen.deck) return false;
+  /// Whether practice players may sit at the table [screen] shows (02, 03);
+  /// null until the table is read, and off those screens.
+  bool? _practiceAt(AppScreen screen) {
+    if (!ArtAhead.atTable(screen)) return null;
     final code = ref.watch(myTableProvider.select((t) => t.value?.lobbyCode));
-    if (code == null) return false;
-    return ref.watch(
-      lobbyProvider(code).select((l) => l.value?.practiceOn ?? false),
-    );
+    if (code == null) return null;
+    return ref.watch(lobbyProvider(code).select((l) => l.value?.practiceOn));
   }
 
   @override

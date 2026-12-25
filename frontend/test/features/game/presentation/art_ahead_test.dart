@@ -56,6 +56,7 @@ void main() {
       (true, TokenId.values),
     ]) {
       for (final screen in [AppScreen.table, AppScreen.deck]) {
+        expect(ArtAhead.of(screen, null, skin, wolf), isEmpty);
         expect(ArtAhead.of(screen, null, skin, wolf, practice: practice), [
           for (final token in tokens)
             (

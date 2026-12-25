@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -221,6 +222,9 @@ class TableSetup {
     /// The app's own cover for a phone held sideways is over it ([Upright],
     /// inside [LostFingers], as `App` does).
     bool upright = false,
+
+    /// Where the pictures are read from (the test's own line, say).
+    AssetBundle? bundle,
     void Function(TableSetup setup)? before,
   }) async {
     // ignore: invalid_use_of_visible_for_testing_member
@@ -374,25 +378,28 @@ class TableSetup {
             wakelock ?? FakeWakelockService(),
           ),
         ],
-        child: Consumer(
-          builder: (context, ref, _) => MaterialApp.router(
-            debugShowCheckedModeBanner: false,
-            theme: ref.watch(appThemeProvider),
-            builder: (context, child) => MediaQuery(
-              data: MediaQuery.of(context).copyWith(
-                textScaler: ambientTextScaler(context, textScale),
-                // The phone's keyboard, up (a field focused).
-                viewInsets: EdgeInsets.only(bottom: keyboard),
+        child: DefaultAssetBundle(
+          bundle: bundle ?? rootBundle,
+          child: Consumer(
+            builder: (context, ref, _) => MaterialApp.router(
+              debugShowCheckedModeBanner: false,
+              theme: ref.watch(appThemeProvider),
+              builder: (context, child) => MediaQuery(
+                data: MediaQuery.of(context).copyWith(
+                  textScaler: ambientTextScaler(context, textScale),
+                  // The phone's keyboard, up (a field focused).
+                  viewInsets: EdgeInsets.only(bottom: keyboard),
+                ),
+                child: GroundScope(
+                  ground: GroundKind.night,
+                  child: upright
+                      ? LostFingers(child: Upright(child: child!))
+                      : child!,
+                ),
               ),
-              child: GroundScope(
-                ground: GroundKind.night,
-                child: upright
-                    ? LostFingers(child: Upright(child: child!))
-                    : child!,
-              ),
+              // As the app keeps it: one browser history entry.
+              routerConfig: oneHistoryEntry(router),
             ),
-            // As the app keeps it: one browser history entry.
-            routerConfig: oneHistoryEntry(router),
           ),
         ),
       ),

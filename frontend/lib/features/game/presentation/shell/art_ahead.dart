@@ -35,17 +35,25 @@ import 'table_changes.dart';
 /// - The deal (04) and 01: nothing; the start decodes what a secret shows
 ///   (`secretArt`).
 abstract final class ArtAhead {
+  /// [practice]: at a table, whether practice players may sit there; null
+  /// until the table is read, when nothing is decoded ahead of 02's own.
   static List<(ArtImage, Size)> of(
     AppScreen screen,
     GameMe? me,
     Skin skin,
     WerewolfPortrait wolf, {
-    bool practice = false,
+    bool? practice,
   }) => switch (screen) {
-    AppScreen.table || AppScreen.deck => table(skin, practice: practice),
+    _ when atTable(screen) =>
+      practice == null ? const [] : table(skin, practice: practice),
     _ when me == null => const [],
     _ => TableChanges.ready(screen, me, skin, wolf),
   };
+
+  /// The table's emblems are read `together` (`precacheArt`): whoever joins
+  /// next has any of them, and may join at any moment.
+  static bool atTable(AppScreen screen) =>
+      screen == AppScreen.table || screen == AppScreen.deck;
 
   /// Every emblem the server can hand out at a table, so whoever joins has
   /// theirs in their first frame: the people's, in an order only the server
