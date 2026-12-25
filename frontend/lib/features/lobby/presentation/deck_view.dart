@@ -123,13 +123,10 @@ class DeckViewState extends State<DeckView> {
   );
 
   /// A change of the lobby reaches the [_Part]s that show it and nothing else;
-  /// only the count or "Not sent" coming or going builds the whole page again.
+  /// only "Not sent" coming or going builds the whole page again.
   late final Widget _page = _Part(
-    read: (page) => (
-      counted: page.lobby.cardsNeeded != null,
-      notSent: page.lobby.changesNotSent,
-    ),
-    build: (context, shows) => ScreenFrame(
+    read: (page) => page.lobby.changesNotSent,
+    build: (context, notSent) => ScreenFrame(
       ground: GroundKind.night,
       // Practice players and a length's row come and go: what is under them
       // makes room, never jumps.
@@ -195,25 +192,23 @@ class DeckViewState extends State<DeckView> {
         ),
       ),
       actions: [
-        // Over "Done", never above the cards: it comes with the first card
-        // changed, and a card that moved then is missed by the next tap.
-        if (shows.counted)
-          Nudge(
-            key: _nudge,
-            child: _Part(
-              read: (page) => (
-                picked: page.lobby.pickedCards,
-                need: page.lobby.cardsNeeded ?? 0,
-              ),
-              build: (context, count) => DeckCount(
-                picked: count.picked,
-                need: count.need,
-                sign: shows.notSent ? _notSent : null,
-              ),
+        // Always there, over "Done": a count that came with the first card
+        // changed moved the cards from under the next tap.
+        Nudge(
+          key: _nudge,
+          child: _Part(
+            read: (page) => (
+              picked: page.lobby.pickedCards,
+              // An open table's own deck fits whoever is here.
+              need: page.lobby.cardsNeeded ?? page.lobby.pickedCards,
             ),
-          )
-        else if (shows.notSent)
-          _notSent,
+            build: (context, count) => DeckCount(
+              picked: count.picked,
+              need: count.need,
+              sign: notSent ? _notSent : null,
+            ),
+          ),
+        ),
         // An action, always "Done": a host who only changed a timer leaves
         // at once. With the wrong number of cards the first tap shows the
         // count (the page is not left to a table that cannot start by

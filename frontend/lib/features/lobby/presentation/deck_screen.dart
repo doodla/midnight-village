@@ -14,6 +14,7 @@ import '../../../design_system/models/role.dart';
 import '../../../design_system/primitives/chips.dart';
 import '../../../design_system/primitives/fit_line.dart';
 import '../../../design_system/primitives/notice.dart';
+import '../../../design_system/primitives/paper_scrap.dart';
 import '../../../design_system/primitives/nudge.dart';
 import '../../../design_system/primitives/panels.dart';
 import '../../../design_system/primitives/primary_button.dart';
@@ -32,7 +33,6 @@ import '../domain/lobby_state.dart';
 import '../domain/role_config.dart';
 import 'lobby_notifier.dart';
 import 'notes_line.dart';
-import 'seats_line.dart';
 import 'where_am_i_provider.dart';
 import '../../../design_system/primitives/dots.dart';
 

@@ -18,9 +18,9 @@ typedef _PlayersRead = ({
 /// How many players the game is for: a stepper over the server's range
 /// ([range]: never below who is here, never above what the table holds);
 /// below 3, "Any" (an open table), while [open] (the deck is automatic) and
-/// no more than 3 are here; under it who is here, of the number once one is
-/// set (a line at both, so the cards under it never move). A hold on the
-/// name switches practice players on or off ([onPracticeSwitch]); while on
+/// no more than 3 are here; under the name who is here, of the number once
+/// one is set (never a row of its own: the cards under it must not move).
+/// A hold on the name switches practice players on or off ([onPracticeSwitch]); while on
 /// ([practice]), a "Practice" stepper under it sets how many sit at the
 /// table, 0 to the most the server says may.
 class _Players extends StatelessWidget {
@@ -72,6 +72,9 @@ class _Players extends StatelessWidget {
         children: [
           LabelledStepper(
             label: DeckCopy.players,
+            caption: seats == null
+                ? DeckCopy.here.fill({'n': present})
+                : TableCopy.seated.fill({'d': present, 'n': seats}),
             style: skin.typography.title.copyWith(color: ground.text),
             onLabelLongPress: onPracticeSwitch,
             stepper: ValueStepper(
@@ -92,7 +95,6 @@ class _Players extends StatelessWidget {
               },
             ),
           ),
-          SeatsLine(present: present, seats: seats),
           if (practice != null)
             LabelledStepper(
               label: DeckCopy.practice,
@@ -126,10 +128,13 @@ Words deckFixWords(int off) => off > 0
 
 /// The cards picked of the cards the deal needs, said in the player's words
 /// on one line in one face ("14 of 12 · Remove 2 cards", "10 of 11 · Add 1
-/// card", "11 of 11"), and a pip for each: one per card needed, filled for a
+/// card", "11 of 11 cards"), and a pip for each: one per card needed, filled for a
 /// card picked, empty for one still to add, and the cards over the need in the
 /// danger ink, so a deck too big reads at a glance. No gap between them: the
 /// count is what is said, the pips only show it.
+///
+/// As high whatever it says, and with [sign] beside it: it stands under the
+/// cards, and must not move them.
 class DeckCount extends StatelessWidget {
   const DeckCount({
     super.key,
@@ -141,39 +146,20 @@ class DeckCount extends StatelessWidget {
   final int picked;
   final int need;
 
-  /// "Try again", when a change was not sent: over the count, or beside its
-  /// words on a [low] phone (at large letters they have no room there).
+  /// "Try again", when a change was not sent: in the pips' room, beside the
+  /// words. At large letters, where it has none, over them.
   final Widget? sign;
 
-  /// A phone so low that the count is its words alone: the marks say the same
-  /// again, and the cards need the room.
-  static bool low(BuildContext context) {
-    final height = MediaQuery.sizeOf(context).height;
-    return height / MediaQuery.textScalerOf(context).scale(1) < _low;
-  }
-
-  static const _low = 700.0;
+  static const _besideUpTo = 1.2;
 
   @override
   Widget build(BuildContext context) {
     final skin = context.skin;
     final ground = context.ground;
-    final slots = math.max(picked, need);
-    const size = Sizes.deckSlot;
-    Widget slot(int i) {
-      final filled = i < picked;
-      final ink = i >= need ? ground.dangerText : ground.text;
-      return SlotMark(
-        filled: filled,
-        size: size,
-        ink: ink,
-        outline: ground.outline,
-      );
-    }
-
     final off = picked - need;
+    final count = DeckCopy.count.fill({'picked': picked, 'need': need});
     final words = off == 0
-        ? DeckCopy.count.fill({'picked': picked, 'need': need})
+        ? count
         : DeckCopy.countFix.fill({
             'picked': picked,
             'need': need,
@@ -182,46 +168,73 @@ class DeckCount extends StatelessWidget {
     final style = skin.typography.title.copyWith(
       color: off == 0 ? ground.text : ground.dangerText,
     );
+    Widget line(String text) => FitLine(
+      text,
+      alignment: AlignmentDirectional.centerStart,
+      style: style,
+    );
+    Widget said(List<Widget> children) => Semantics(
+      liveRegion: true,
+      label: words,
+      child: ExcludeSemantics(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: children.last is Wrap ? Space.xs : 0,
+          children: children,
+        ),
+      ),
+    );
+
     final sign = this.sign;
-    final low = DeckCount.low(context);
-    if (low &&
-        sign != null &&
-        MediaQuery.textScalerOf(context).scale(1) < 1.2) {
-      return Row(
-        spacing: Space.sm,
-        children: [
-          Expanded(
-            child: Semantics(
-              liveRegion: true,
-              // What to do on a line of its own, never cut in two.
-              child: Text('$words'.replaceFirst('· ', '·\n'), style: style),
+    final scaler = MediaQuery.textScalerOf(context);
+    // Two lines of its words: the room of one line and the pips, or the sign.
+    final two = TextPainter(
+      text: TextSpan(text: '0\n0', style: style),
+      textScaler: scaler,
+      textDirection: TextDirection.ltr,
+    )..layout();
+    final least = math.max(two.height, PaperScrap.touchHeight);
+    two.dispose();
+    if (sign != null && scaler.scale(1) < _besideUpTo) {
+      return ConstrainedBox(
+        constraints: BoxConstraints(minHeight: least),
+        child: Row(
+          spacing: Space.sm,
+          children: [
+            // What to do has a line of its own.
+            Expanded(
+              child: said([line(count), if (off != 0) line(deckFixWords(off))]),
             ),
-          ),
-          sign,
-        ],
+            sign,
+          ],
+        ),
       );
     }
+    final slots = math.max(picked, need);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: Space.xs,
       children: [
         ?sign,
-        Semantics(
-          liveRegion: true,
-          child: FitLine(
-            words,
-            alignment: AlignmentDirectional.centerStart,
-            style: style,
-          ),
-        ),
-        if (!low)
-          ExcludeSemantics(
-            child: Wrap(
+        ConstrainedBox(
+          constraints: BoxConstraints(minHeight: least),
+          child: said([
+            line(words),
+            Wrap(
               spacing: Space.xxs,
               runSpacing: Space.xxs,
-              children: [for (var i = 0; i < slots; i++) slot(i)],
+              children: [
+                for (var i = 0; i < slots; i++)
+                  SlotMark(
+                    filled: i < picked,
+                    size: Sizes.deckSlot,
+                    ink: i >= need ? ground.dangerText : ground.text,
+                    outline: ground.outline,
+                  ),
+              ],
             ),
-          ),
+          ]),
+        ),
       ],
     );
   }
