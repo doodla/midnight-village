@@ -5,6 +5,8 @@ import 'package:flutter/widgets.dart';
 
 import '../copy/copy.dart';
 import '../layout/set_words.dart';
+import '../primitives/clock_banner.dart';
+import '../primitives/countdown.dart';
 import '../skin/art_set.dart';
 import '../skin/skin.dart';
 import 'board_card.dart';
@@ -312,6 +314,34 @@ class BoardTouch extends StatelessWidget {
       excludeFromSemantics: true,
       onTap: onTap,
     ),
+  );
+}
+
+/// The time left, in the title's place for it: a second going by redraws this
+/// alone.
+class BoardFigure extends StatelessWidget {
+  const BoardFigure({super.key, required this.countdown, required this.style});
+
+  final Countdown countdown;
+  final TextStyle style;
+
+  @override
+  Widget build(BuildContext context) => ClockTick(
+    countdown: countdown,
+    builder: (context, reading) {
+      final seconds = reading.seconds;
+      if (seconds == null) return const SizedBox.expand();
+      return FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text(
+          ClockBanner.format(seconds),
+          style: style,
+          maxLines: 1,
+          softWrap: false,
+          textScaler: TextScaler.noScaling,
+        ),
+      );
+    },
   );
 }
 

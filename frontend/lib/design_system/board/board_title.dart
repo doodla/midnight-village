@@ -4,7 +4,6 @@ import 'package:flutter/widgets.dart';
 
 import '../layout/space.dart';
 import '../primitives/clock_banner.dart';
-import '../primitives/countdown.dart';
 import '../skin/skin.dart';
 import 'board_card.dart';
 import 'board_pictures.dart';
@@ -130,23 +129,7 @@ class BoardTitle extends StatelessWidget {
                   width: clock - 2 * before,
                   top: 0,
                   bottom: 0,
-                  child: ClockTick(
-                    countdown: countdown,
-                    builder: (context, reading) {
-                      final seconds = reading.seconds;
-                      if (seconds == null) return const SizedBox.expand();
-                      return FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text(
-                          ClockBanner.format(seconds),
-                          style: figure,
-                          maxLines: 1,
-                          softWrap: false,
-                          textScaler: TextScaler.noScaling,
-                        ),
-                      );
-                    },
-                  ),
+                  child: BoardFigure(countdown: countdown, style: figure),
                 ),
               ],
             ],
