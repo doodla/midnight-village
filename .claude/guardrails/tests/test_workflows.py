@@ -254,6 +254,95 @@ class Gates(unittest.TestCase):
         self.assertNotRegex(lines, r"(?m)\|\| *(true|:|exit 0)|; *(true|exit 0)|^ *@?-")
 
 
+class ThePrivacyGames(unittest.TestCase):
+    """The viewers' two-deal games run on GitHub alone (tool/piece_check.py leaves them
+    out): every change runs them there, and "Backend Checks" passes only on their success."""
+
+    TEXT = (ROOT / ".github" / "workflows" / "backend-tests.yml").read_text()
+
+    def holes(self, text: str) -> list[str]:
+        bare = re.sub(r"(?m)(^|\s)#.*$", "", text)
+        jobs = jobs_of(bare)
+        games, gate = jobs.get("privacy-wide", ""), jobs.get("backend-checks", "")
+        needs = re.search(r"(?m)^    needs: \[(.*)\]$", gate)
+        result = re.search(
+            r"(?m)^          (\w+): \$\{\{ needs\.privacy-wide\.result \}\}$", gate
+        )
+        demands = result and re.search(
+            rf'(?m)^          \[ "\${result[1]}" = "success" \]$', gate
+        )
+        started = bare.split("\njobs:")[0]
+        found = {
+            "a filter by path": re.search(r"\bpaths(-ignore)?\b", started),
+            "not on every pull request": not re.search(
+                r"(?m)^  pull_request:", started
+            ),
+            "the games run by no job": not re.search(
+                r"(?m)^ +(- )?run: just test-privacy-wide$", games
+            ),
+            "a condition or a pass by default": re.search(
+                r"(?m)^ +(- )?(if: (?!failure\(\)$)|continue-on-error:)|\|\|", games
+            ),
+            "not needed by the required check": not needs
+            or "privacy-wide" not in needs[1].split(", "),
+            "its success not demanded": not demands
+            or re.search(r"\|\||set \+e|continue-on-error", gate),
+        }
+        return [what for what, wrong in found.items() if wrong]
+
+    def test_github_runs_them_for_every_change_and_the_merge_needs_them(self):
+        self.assertEqual(self.holes(self.TEXT), [])
+
+    def test_each_way_to_lose_them_is_seen(self):
+        for what, old, new in (
+            (
+                "a filter by path",
+                "  pull_request:",
+                "  pull_request:\n    paths: [backend/**]",
+            ),
+            (
+                "a filter by path",
+                "  pull_request:",
+                "  pull_request:\n    paths-ignore: [docs/**]",
+            ),
+            ("not on every pull request", "  pull_request:", "  workflow_dispatch:"),
+            (
+                "the games run by no job",
+                "run: just test-privacy-wide",
+                "run: just check",
+            ),
+            (
+                "a condition or a pass by default",
+                "    name: Backend privacy cases\n",
+                "    name: Backend privacy cases\n    if: github.actor == 'x'\n",
+            ),
+            (
+                "a condition or a pass by default",
+                "run: just test-privacy-wide",
+                "run: just test-privacy-wide\n        continue-on-error: true",
+            ),
+            (
+                "not needed by the required check",
+                "needs: [backend, privacy-wide]",
+                "needs: [backend]",
+            ),
+            ("its success not demanded", '          [ "$PRIVACY" = "success" ]\n', ""),
+            (
+                "its success not demanded",
+                '[ "$PRIVACY" = "success" ]',
+                '[ "$PRIVACY" != "failure" ]',
+            ),
+            (
+                "its success not demanded",
+                '[ "$PRIVACY" = "success" ]',
+                '[ "$PRIVACY" = "success" ] || true',
+            ),
+        ):
+            with self.subTest(new):
+                self.assertEqual(self.TEXT.count(old), 1, old)
+                self.assertIn(what, self.holes(self.TEXT.replace(old, new)))
+
+
 class FlutterPin(unittest.TestCase):
     """Flutter's version is written once, in frontend/pubspec.yaml: a second copy is
     one an upgrade forgets, and the web app would ship on another Flutter than CI tested."""

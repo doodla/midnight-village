@@ -460,6 +460,10 @@ class Plan(unittest.TestCase):
             [command] = [c for what, _, c in plan if "server test files" in what]
             for name in app_tests.WATCH_THE_SERVER:
                 self.assertIn(name, command)
+            hidden = "tests/privacy/test_two_deals.py" in command
+            self.assertEqual(hidden, "/apps/" in path, "its nearest privacy tests")
+            said = app_tests.left_out(REPO, [path])
+            self.assertIn("; the privacy games run on GitHub", said[-1])
 
     def test_a_change_of_githubs_own_jobs_runs_the_whole_suite_and_the_privacy_cases(
         self,
@@ -496,6 +500,7 @@ class Plan(unittest.TestCase):
             "tests/onuw/test_by_name.py": "from apps.onuw.voting import tally",
             "tests/onuw/test_from_folder.py": "from apps.onuw import (\n    hooks,\n    voting,\n)",
             "tests/onuw/test_other.py": "from apps.onuw.voting_table import x",
+            "tests/privacy/test_quick.py": "",
             "tests/privacy/test_games.py": "from apps.onuw.voting import x\n@pytest.mark.privacy_wide",
             **dict.fromkeys(app_tests.WATCH_THE_SERVER, ""),
             **{
@@ -511,11 +516,13 @@ class Plan(unittest.TestCase):
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text(text)
             for changed, near in (
-                (["backend/apps/onuw/voting.py"], [*watch, *named]),
+                (["backend/apps/onuw/voting.py"], [*watch, *named, "test_quick.py"]),
+                (["backend/apps/onuw/migrations/0009_x.py"], watch),
                 (["backend/tests/onuw/test_edited.py"], [*watch, "test_edited.py"]),
                 (["backend/tests/conftest.py"], watch),
-                (["backend/apps/core/lobbies.py"], watch),
-                (["backend/tests/privacy/test_games.py"], watch),
+                (["backend/apps/core/lobbies.py"], [*watch, "test_quick.py"]),
+                (["backend/tests/privacy/cases.py"], [*watch, "test_quick.py"]),
+                (["backend/tests/privacy/test_games.py"], [*watch, "test_quick.py"]),
                 (["backend/tests/onuw/test_deleted.py"], watch),
                 (["docs/x.md"], []),
             ):

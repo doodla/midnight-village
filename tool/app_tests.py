@@ -96,6 +96,9 @@ WATCH_THE_SERVER = (
     "tests/contract/test_contract_samples.py",
     "tests/perf/test_tap_query_budget.py",
 )
+# The games of tests/privacy that take a minute, for any change of the game's code: all of
+# it can change what a seat is told.
+PRIVACY = ("backend/apps/core/", "backend/apps/onuw/", "backend/tests/privacy/")
 # A module that more test files import than this is near to none of them.
 NEAR_TO = 5
 # Named by its file it would run 95 long games (backend/tests/tiers.py): GitHub's own job.
@@ -104,7 +107,8 @@ LONG_TIER = "@pytest.mark.privacy_wide"
 
 def server_near(root: Path, changed: list[str]) -> list[str]:
     """The server's tests, from backend/, for a change of the server: each test file it
-    edits, the tests of a changed module's name or that import it, and the two that watch the whole. A
+    edits, the tests of a changed module's name or that import it, the quick privacy tests
+    when the game's code changed (`PRIVACY`), and the two that watch the whole. A
     helper many tests share (conftest.py) adds none: GitHub runs them all."""
     if not any(c.startswith(("backend/", "contract_samples/")) for c in changed):
         return []
@@ -125,6 +129,8 @@ def server_near(root: Path, changed: list[str]) -> list[str]:
         near = {f for f, text in texts.items() if imports.search(text)}
         found |= near if len(near) <= NEAR_TO else set()
         found |= {f for f in texts if f.stem.startswith(f"test_{module}")}
+    if any(c.startswith(PRIVACY) and "/migrations/" not in c for c in changed):
+        found |= set((backend / "tests" / "privacy").glob("test_*.py")) & set(texts)
     found = {f for f in found if LONG_TIER not in texts[f]}
     watch = {backend / name for name in WATCH_THE_SERVER} & set(texts)
     return sorted(str(f.relative_to(backend)) for f in found | watch)
@@ -362,7 +368,7 @@ def left_out(root: Path, changed: list[str]) -> list[str]:
     if near := server_near(root, changed):
         every = sum(1 for _ in (root / "backend" / "tests").rglob("test_*.py"))
         lines.append(
-            f"server tests left to GitHub: {every - len(near)} of {every} files, and the"
-            " viewers' privacy games"
+            f"server tests left to GitHub: {every - len(near)} of {every} files; the"
+            " privacy games run on GitHub"
         )
     return lines
