@@ -569,13 +569,14 @@ void main() {
       expect(table.presses, isEmpty);
     });
 
-    testWidgets('a press long before the change is not what brought it', (
-      tester,
-    ) async {
-      final table = await own(tester, answered: 2100);
-      await table.press(tester.getCenter(table.button));
-      expect(table.presses, isEmpty);
-    });
+    for (final answered in [600, 2100]) {
+      testWidgets('a press $answered ms before the change may be made again '
+          'as it comes', (tester) async {
+        final table = await own(tester, answered: answered);
+        await table.press(tester.getCenter(table.button));
+        expect(table.presses, isEmpty);
+      });
+    }
   });
 
   testWidgets('a screen reader\'s press is never let go', (tester) async {
