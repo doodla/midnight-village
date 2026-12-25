@@ -33,7 +33,13 @@ class NightScreen extends ConsumerWidget {
     required this.game,
     this.kept,
     this.onKeep,
+    this.failing = false,
+    this.onRetry,
   });
+
+  /// The painted board ([BoldNight]) in place of today's: the one place the
+  /// switch is read. It is its own wait, from before the first `/me/` on.
+  static const bold = boldBoard;
 
   final String gameId;
 
@@ -45,17 +51,26 @@ class NightScreen extends ConsumerWidget {
 
   final ValueChanged<BoardKeep>? onKeep;
 
+  /// The painted board's: the first `/me/` cannot be read, and reads it now.
+  final bool failing;
+  final VoidCallback? onRetry;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final me = kept ?? game?.me;
     final prompt = me?.prompt;
-    if (me == null || !me.inWindow || prompt == null) {
-      return NightWaitScreen(
-        gameId: gameId,
-        deadline: me?.inWindow ?? false ? me!.deadline : null,
-      );
-    }
     final notifier = ref.read(liveGameProvider(gameId).notifier);
+    if (me == null || !me.inWindow || prompt == null) {
+      final deadline = me?.inWindow ?? false ? me!.deadline : null;
+      if (bold) {
+        return BoldNight.waiting(
+          countdown: stageCountdown(notifier, deadline: deadline),
+          failing: failing,
+          onRetry: onRetry,
+        );
+      }
+      return NightWaitScreen(gameId: gameId, deadline: deadline);
+    }
     final clock = stageCountdown(
       notifier,
       deadline: me.deadline,
@@ -76,7 +91,7 @@ class NightScreen extends ConsumerWidget {
       TapState.landed => ChooseState.landed,
       TapState.notStored => ChooseState.notStored,
     };
-    if (boldBoard) {
+    if (bold) {
       return BoldNight(
         seats: me.seats,
         selfId: me.playerId,

@@ -484,6 +484,23 @@ class _TableShellState extends ConsumerState<TableShell>
         YourCardScreen(game: night, gameId: gameId!),
         false,
       ),
+      // The painted board is one screen from before its `/me/` on: it waits
+      // itself, and what comes lands on it.
+      AppScreen.yourCard || AppScreen.nightBoard
+          when NightScreen.bold &&
+              gameId != null &&
+              (shown.screen == AppScreen.nightBoard || night != null) =>
+        (
+          '$key|board',
+          NightScreen(
+            gameId: gameId,
+            game: night,
+            onKeep: _keep,
+            failing: failing,
+            onRetry: onRetry,
+          ),
+          false,
+        ),
       // 04 while its `/me/` loads: its own frame, village and headline, so
       // the card arrives onto the screen it belongs to (a scene lands on it),
       // in place. The board's: 05's key, which the night most often opens
