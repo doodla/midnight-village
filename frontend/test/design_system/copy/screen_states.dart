@@ -46,7 +46,7 @@ final _saw = <String, List<Object>>{
   'Troublemaker': [SawCopy.swapped],
   'Drunk': [SawCopy.drunk],
   'Werewolves': [SawCopy.werewolves],
-  'Lone Werewolf': [SawCopy.onlyYou],
+  'Lone Werewolf': [SawCopy.onlyYou, SawCopy.didNothing],
   'Lone Werewolf, looked': [SawCopy.onlyYou, SawCopy.centerLook],
   'Minion': [SawCopy.werewolves],
   'Minion, none': [SawCopy.noWerewolves],
@@ -118,7 +118,7 @@ final _you = <String, (NightPrompt, List<Object>)>{
       _stepsShown(
         RoleSteps(
           RoleText.copied(role),
-          act: RoleSteps.actOf(role),
+          act: RoleSteps.actOf(RoleText.of(role)),
           over: NightCopy.youAreNow,
         ),
       ),
@@ -128,7 +128,7 @@ final _you = <String, (NightPrompt, List<Object>)>{
     _stepsShown(
       RoleSteps(
         RoleText.copied(RoleId.drunk, inGame: const {RoleId.drunk}),
-        act: RoleSteps.actOf(RoleId.drunk),
+        act: RoleSteps.actOf(RoleText.of(RoleId.drunk)),
         over: NightCopy.youAreNow,
       ),
     ),
@@ -146,7 +146,7 @@ final _you = <String, (NightPrompt, List<Object>)>{
       _stepsShown(
         RoleSteps(
           RoleText.copied(role).tonight([for (final l in lines) '$l']),
-          act: RoleSteps.actOf(role),
+          act: RoleSteps.actOf(RoleText.of(role)),
           over: NightCopy.youAreNow,
         ),
       ),
@@ -169,14 +169,23 @@ final _you = <String, (NightPrompt, List<Object>)>{
   },
 };
 
+/// What a board of [prompt] asks for with nothing picked: its button, and the
+/// line at 0 (the app reads it from the prompt's shapes).
+(Words, Words) _asked(NightPrompt prompt) => switch (prompt.kind) {
+  'troublemaker' => (NightCopy.chooseTwo, NightCopy.momentTwo),
+  'seer' => (NightCopy.chooseCards, NightCopy.momentCards),
+  _ => (NightCopy.chooseNone, NightCopy.momentNone),
+};
+
 /// The buttons a board of [prompt] shows: waiting for a pick, the picks
-/// whole (what will happen), passing, and chosen; a sleeper's is quiet (and
-/// carries the plain fallback words no board shows).
+/// whole (what will happen), passing, and chosen; a sleeper's asks them
+/// to look at their card, then is quiet (and carries the plain fallback words no board shows).
 List<Object> _buttons(NightPrompt prompt) => [
   if (prompt.instruction == NightCopy.noChoice) ...[
+    TalkCopy.myNight,
     NightCopy.nothingToDo,
   ] else ...[
-    NightCopy.chooseNone,
+    _asked(prompt).$1,
     NightCopy.chooseMore,
     NightCopy.chosen,
   ],
@@ -427,7 +436,7 @@ final screens = <String, Screen>{
   ),
   '03 Deck': (
     // The set-up page: the number of players, the deck face up (role names
-    // are exempt; the count is digits), every length with its value. The
+    // are exempt), its count, every length with its value. The
     // Practice stepper, only for a host who held "Players", has its own
     // allowance ([stateAllowances]).
     states: {
@@ -435,8 +444,13 @@ final screens = <String, Screen>{
         open ? 'an open table' : 'set for a number': [
           headline(DeckCopy.headline),
           text(DeckCopy.players),
-          if (open) text(DeckCopy.any) else text(TableCopy.seated),
+          if (open) ...[
+            text(DeckCopy.any),
+            text(DeckCopy.here),
+          ] else
+            text(TableCopy.seated),
           for (final chip in DeckCopy.chips) button(chip),
+          text(DeckCopy.count),
           for (final length in _lengths) text(length),
           text(CommonCopy.seconds),
           text(DeckCopy.minutes),
@@ -468,6 +482,7 @@ final screens = <String, Screen>{
         text(TableCopy.seated),
         text(DeckCopy.practice),
         for (final chip in DeckCopy.chips) button(chip),
+        text(DeckCopy.count),
         for (final length in _lengths) text(length),
         text(CommonCopy.seconds),
         text(DeckCopy.minutes),
@@ -518,16 +533,21 @@ final screens = <String, Screen>{
         button(CardCopy.readyLocked),
         text(CommonCopy.progress),
       ],
-      'ready': [headline(CardCopy.headline), button(CommonCopy.progress)],
+      'ready': [
+        headline(CardCopy.nightNext),
+        button(CardCopy.ready),
+        text(CommonCopy.progress),
+      ],
       'ready, the count not known': [
-        headline(CardCopy.headline),
-        button(CommonCopy.readyDone),
+        headline(CardCopy.nightNext),
+        button(CardCopy.ready),
       ],
     },
   ),
   '05 Night, between': (
     states: {
       'between': [headline(CommonCopy.nightTitle)],
+      'the Doppelganger looks': [headline(NightCopy.nightFalls)],
     },
   ),
   '06 Night board': (
@@ -561,7 +581,7 @@ final screens = <String, Screen>{
       for (final prompt in NightPrompt.values)
         if (prompt.instruction != NightCopy.noChoice)
           for (final (missing, label) in [
-            (NightCopy.momentNone, NightCopy.chooseNone),
+            (_asked(prompt).$2, _asked(prompt).$1),
             (NightCopy.momentMore, NightCopy.chooseMore),
             (null, prompt.go),
           ])
@@ -593,18 +613,17 @@ final screens = <String, Screen>{
         text(CommonCopy.progress),
         button(TalkCopy.readyToVote),
       ],
-      for (final ready in [TalkCopy.readyToVote, null])
-        for (final MapEntry(:key, :value) in _myNight.entries)
-          '${ready ?? 'ready'}, $key': [
-            headline(TalkCopy.headline),
-            text(TalkCopy.myNight),
-            text(TalkCopy.deckCount),
-            if (ready != null) text(CommonCopy.progress),
-            button(ready ?? CommonCopy.progress),
-            ..._face(value),
-          ],
+      for (final MapEntry(:key, :value) in _myNight.entries)
+        key: [
+          headline(TalkCopy.headline),
+          text(TalkCopy.myNight),
+          text(TalkCopy.deckCount),
+          text(CommonCopy.progress),
+          button(TalkCopy.readyToVote),
+          ..._face(value),
+        ],
       // The button of a lost tap, over what it tries.
-      for (final tries in [TalkCopy.readyToVote, TalkCopy.notReady])
+      for (final tries in [TalkCopy.readyToVote, TalkCopy.takeBack])
         'lost, $tries': [
           headline(TalkCopy.headline),
           text(TalkCopy.myNight),
@@ -736,6 +755,13 @@ final screens = <String, Screen>{
         button(EndCopy.leave),
         button(EndCopy.playAgain),
       ],
+      'hanged by a tie with no one': [
+        text(EndCopy.tieHangs),
+        headline(EndCopy.youLoseWerewolves),
+        button(EndCopy.whatHappened),
+        button(EndCopy.leave),
+        button(EndCopy.playAgain),
+      ],
       'nobody hanged, count form': [
         text(EndCopy.nobodyHanged),
         text(EndCopy.hangedCount),
@@ -863,6 +889,9 @@ final spoken = [
   SpokenCopy.yourVote,
   // A lost Ready, vote or Choose (04, 06, 08, 09): what "Try again" tries.
   SpokenCopy.tryAgain,
+  // Ready, pressed down (04, 08).
+  SpokenCopy.isPressed,
+  SpokenCopy.pressedWith,
   VoteCopy.noOneInLine,
   SpokenCopy.hidden,
   NightStoryCopy.cardUp,
@@ -878,6 +907,8 @@ final spoken = [
   ScanCopy.light,
   // 02's Share glyph.
   TableCopy.share,
+  // Your own name on 02.
+  SpokenCopy.changeName,
   // 02's sound switch.
   SpokenCopy.sound,
   // 08's soundboard: the horn, and each picture.

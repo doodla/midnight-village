@@ -9,6 +9,7 @@ import 'package:midnight_village/design_system/primitives/end_lantern.dart';
 import 'package:midnight_village/design_system/primitives/layered_art.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/design_system/primitives/sliced_art.dart';
+import 'package:midnight_village/design_system/feel/sounds.dart';
 import 'package:midnight_village/features/game/domain/end_reveal.dart';
 import 'package:midnight_village/features/game/domain/game_outcome.dart';
 import 'package:midnight_village/features/game/presentation/end/end_board_view.dart';
@@ -30,6 +31,9 @@ import '../../../helpers/finger.dart';
 // still is painted once while the reveal runs.
 
 late List<String> _buzzes;
+
+/// What the board tells the table's music, once: whether to fall.
+late List<bool> _falls;
 
 const _thud = 'HapticFeedbackType.mediumImpact';
 
@@ -58,6 +62,9 @@ Future<EndRevealDriver?> _pump(
 
 void _listen(WidgetTester tester) {
   _buzzes = [];
+  _falls = [];
+  Sounds.claimTheme().verdict = ({required hanged}) => _falls.add(hanged);
+  addTearDown(Sounds.reset);
   tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
     SystemChannels.platform,
     (call) async {
@@ -163,6 +170,7 @@ void main() {
     await _to(tester, r.knocks.single);
     expect(_seen(_stamp), 1);
     expect(_buzzes, [_thud]);
+    expect(_falls, [true]);
 
     // The rows turn while the hanged goes back; then all settles.
     await _to(tester, r.of(RevealBeat.drop)!.end);
@@ -192,6 +200,7 @@ void main() {
     expect(sizes.last, lessThan(sizes.first));
     await _to(tester, r.total);
     expect(_buzzes, hasLength(2));
+    expect(_falls, [true]);
   });
 
   testWidgets('a touch anywhere settles the board in one frame, with the one '
@@ -204,6 +213,7 @@ void main() {
     expect(_driver(tester), isNull);
     expect(_backs, findsNothing);
     expect(_buzzes, [_thud]);
+    expect(_falls, [false], reason: 'nobody saw it land');
     await tester.pump(const Duration(seconds: 3));
     expect(_buzzes, hasLength(1));
   });
@@ -349,6 +359,7 @@ void main() {
     expect(_buzzes, [_thud]);
     await tester.pumpAndSettle();
     expect(_buzzes, hasLength(1));
+    expect(_falls, [false]);
   });
 
   testWidgets('opened late (no reveal): settled, nothing moves or vibrates', (
@@ -377,6 +388,7 @@ void main() {
     await _to(tester, r.total);
     await tester.pump(const Duration(milliseconds: 17));
     expect(_buzzes, ['HapticFeedbackType.lightImpact']);
+    expect(_falls, [false]);
   });
 
   testWidgets('the banner is furled at the start and unrolls once: nothing of '

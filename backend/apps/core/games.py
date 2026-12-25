@@ -101,7 +101,9 @@ class GameHooks:
     def member_game(self, lobby, user_id: int) -> dict[str, Any] | None:
         """The lobby's newest game as ``{"game_id", "phase"}`` if this user plays in it.
 
-        None if the lobby has no game or the user is not in its newest one.
+        None if the lobby has no game or the user is not in its newest one. What
+        ``GET /me/table/`` names, and what a held-up Leave or Play again is judged by
+        (``apps.core.after_game``), so keep it to one query.
         """
         return None
 

@@ -1,0 +1,131 @@
+import 'dart:ui' as ui;
+
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:midnight_village/design_system/board/board_ground.dart';
+import 'package:midnight_village/design_system/board/board_light.dart';
+import 'package:midnight_village/design_system/board/board_host.dart';
+import 'package:midnight_village/design_system/board/board_hour.dart';
+import 'package:midnight_village/design_system/primitives/scene_switcher.dart';
+import 'package:midnight_village/design_system/skin/art_set.dart';
+
+import '../../helpers/pump_skinned.dart';
+import 'bold_harness.dart' show HeardBundle;
+
+/// The one board under every stage ([BoardHost]), with stages of a word each.
+class _Evening {
+  final asked = HeardBundle();
+
+  /// What each stage was told, in order.
+  final told = <String>[];
+
+  Future<void> show(
+    WidgetTester tester,
+    String? stage, {
+    BoardHour? hour,
+    List<ArtImage> pictures = const [],
+  }) => pumpSkinned(
+    tester,
+    DefaultAssetBundle(
+      bundle: asked,
+      child: BoardHost(
+        child: SceneSwitcher<String>(
+          stage: stage ?? 'none',
+          changeBetween: (_, _) => PhaseChange.crossfade,
+          child: stage == null
+              ? const Text('none')
+              : BoardStage(
+                  hour: hour,
+                  pictures: pictures,
+                  onStill: (hour) => told.add('$stage ${hour.name}'),
+                  child: Text(stage),
+                ),
+        ),
+      ),
+    ),
+  );
+
+  Future<void> rest(WidgetTester tester) async {
+    for (var round = 0; round < 3; round++) {
+      for (var i = 0; i < 12; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 40)),
+        );
+        await tester.pump();
+      }
+      for (var i = 0; i < 40; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+    }
+  }
+}
+
+final Finder _ground = find.byType(BoardGround, skipOffstage: false);
+
+void _phone(WidgetTester tester, Size size) {
+  tester.view.physicalSize = size;
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+}
+
+void main() {
+  testWidgets('one stage after another lies on the same ground: nothing is '
+      'read twice, and the hour changes once', (tester) async {
+    _phone(tester, const Size(411, 915));
+    const token = ArtImage(
+      'assets/skins/shadow_paper/board/moon_80x100.webp',
+      pixels: Size(605, 717),
+    );
+    final evening = _Evening();
+    await evening.show(tester, 'first', hour: BoardHour.dusk);
+    await evening.rest(tester);
+    expect(evening.told, ['first dusk']);
+    final state = tester.state(_ground);
+    ui.Image? plate() =>
+        tester.widget<BoardLight>(find.byType(BoardLight)).now.plate;
+    final dusk = plate();
+
+    await evening.show(tester, 'second', pictures: const [token]);
+    expect(find.text('first'), findsOneWidget, reason: 'both, for a moment');
+    await evening.rest(tester);
+    expect(find.text('first'), findsNothing);
+    expect(evening.told, ['first dusk', 'second dusk']);
+    expect(tester.state(_ground), same(state));
+    expect(plate(), same(dusk), reason: 'the hour is as it was');
+
+    await evening.show(tester, 'third', hour: BoardHour.night);
+    await evening.rest(tester);
+    expect(evening.told, ['first dusk', 'second dusk', 'third night']);
+    expect(tester.state(_ground), same(state));
+    final read = evening.asked.paths.where((path) => path.contains('/board/'));
+    expect(read, hasLength(greaterThan(10)));
+    expect(read.toSet(), hasLength(read.length), reason: 'each once: $read');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a screen with a ground of its own has no board under it, and '
+      'the board is there when the next stage comes', (tester) async {
+    _phone(tester, const Size(360, 640));
+    final evening = _Evening();
+    await evening.show(tester, null);
+    await evening.rest(tester);
+    expect(_ground, findsNothing);
+    expect(evening.asked.paths, isNot(contains(contains('/board/'))));
+
+    await evening.show(tester, 'first', hour: BoardHour.night);
+    await evening.rest(tester);
+    final state = tester.state(_ground);
+    await evening.show(tester, null);
+    await evening.rest(tester);
+    expect(find.byType(BoardGround), findsNothing);
+    final read = evening.asked.paths.length;
+
+    await evening.show(tester, 'second');
+    await tester.pump();
+    expect(find.byType(BoardGround), findsOneWidget, reason: 'at once');
+    expect(tester.state(_ground), same(state));
+    await evening.rest(tester);
+    expect(evening.told.last, 'second night');
+    expect(evening.asked.paths, hasLength(read));
+  });
+}

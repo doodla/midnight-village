@@ -218,7 +218,7 @@ mixin _LiveGameTaps on _$LiveGameNotifier, _LiveGameSending {
     try {
       await ref
           .read(tableSendingsProvider.notifier)
-          .leave(_game.server.lobbyCode);
+          .leave(_game.server.lobbyCode, gameId: gameId);
     } catch (e) {
       if (e is ValidationException && e.code == 'not_in_lobby') return false;
       throw _refused(e, BannerCopy.cannotLeave) ?? e;

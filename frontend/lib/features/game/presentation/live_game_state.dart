@@ -55,9 +55,9 @@ class LiveGame {
     return tap == null ? marks : marks.withAgain(viewerId, tap);
   }
 
-  /// What the screens show: `/me/` with this phone's taps on it. Everything
-  /// the table can see on this phone changes on the tap, never on the
-  /// answer.
+  /// `/me/` with this phone's taps on it, landed or not: what it asked for (a
+  /// name picked). What says ready, voted or chosen is [settledMe]'s, on the
+  /// answer, never on the tap.
   GameMe get me => outbox.on(server);
 
   /// [me] with only what the server has for ready and vote: a tap still on

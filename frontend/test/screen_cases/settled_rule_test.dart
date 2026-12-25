@@ -45,4 +45,43 @@ void main() {
       contains('presses 2 parts at once'),
     );
   });
+
+  testWidgets('a button that is down and darkens under the finger answers it', (
+    tester,
+  ) async {
+    await pumpSkinned(
+      tester,
+      PrimaryButton.on(
+        label: TalkCopy.readyToVote,
+        tries: TalkCopy.takeBack,
+        onPressed: () {},
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(await touchProblems(tester), isEmpty);
+  });
+
+  testWidgets('a part that is down and takes a tap without a sign of it is '
+      'reported', (tester) async {
+    await pumpSkinned(
+      tester,
+      GestureDetector(
+        onTap: () {},
+        child: Pressable(
+          held: true,
+          onAgain: (_) {},
+          builder: (context, press, child) => child!,
+          child: const ColoredBox(
+            color: Color(0xFF808080),
+            child: SizedBox(width: 80, height: 48),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      (await touchProblems(tester)).join('\n'),
+      contains('shows no press'),
+    );
+  });
 }

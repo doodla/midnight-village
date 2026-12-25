@@ -10,6 +10,7 @@ class JoinView extends StatefulWidget {
   const JoinView({
     super.key,
     this.name = '',
+    this.takesFocus = true,
     this.code,
     this.online,
     this.lastWon,
@@ -51,6 +52,9 @@ class JoinView extends StatefulWidget {
       : JoinPlaque.start;
 
   final String name;
+
+  /// An empty name field takes the cursor; not under the web page's own.
+  final bool takesFocus;
   final String? code;
 
   /// Players at tables right now; null while unknown.
@@ -98,9 +102,6 @@ class JoinView extends StatefulWidget {
   final ValueChanged<String> onStart;
   final void Function(String name, String code) onJoin;
   final VoidCallback? onEdited;
-
-  /// The server's names: letters, digits and single spaces, 20 at most.
-  static const nameLength = 20;
 
   /// The server's table codes: six letters and digits.
   static const codeLength = 6;
@@ -159,6 +160,16 @@ class _JoinViewState extends State<JoinView> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) unawaited(Mood.precache(context, MoodKind.night));
     });
+  }
+
+  /// A name typed over this 01 (the web page's own field) stands in it.
+  @override
+  void didUpdateWidget(JoinView old) {
+    super.didUpdateWidget(old);
+    final typed = widget.draft?.name ?? '';
+    if (_name.text.isNotEmpty || typed.isEmpty) return;
+    _typed = (typed, _code.text);
+    _name.text = typed;
   }
 
   /// What was typed when [_changed] last ran: a controller tells of a moved
@@ -251,16 +262,11 @@ class _JoinViewState extends State<JoinView> {
     }
   }
 
-  final _nameNudge = GlobalKey<NudgeState>();
+  final _nameField = GlobalKey<NameFieldState>();
 
-  /// A tap on what needs a name before there is one: the cursor goes to the
-  /// name field and it is nudged, so the button never looks dead.
-  void _needName() {
-    _nameFocus.requestFocus();
-    _nameNudge.currentState?.nudge();
-  }
+  void _needName() => _nameField.currentState?.ask();
 
-  String get _typedName => _name.text.trim();
+  String get _typedName => NameField.typed(_name);
   bool get _named => _typedName.isNotEmpty;
   bool get _coded => _code.text.length == JoinView.codeLength;
 
@@ -336,23 +342,12 @@ class _JoinViewState extends State<JoinView> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     spacing: Space.lgPlus,
                     children: [
-                      // The one light is the mood's lantern (the lit door in
-                      // the picture): no second pool round the name.
-                      Nudge(
-                        key: _nameNudge,
-                        child: LanternEdge(
-                          child: SkinField.paper(
-                            controller: _name,
-                            focusNode: _nameFocus,
-                            hint: JoinCopy.nameHint,
-                            semanticLabel: JoinCopy.nameHint,
-                            autofocus: widget.name.isEmpty,
-                            maxLength: JoinView.nameLength,
-                            inputFormatters: [_NameFormatter()],
-                            textInputAction: TextInputAction.go,
-                            onSubmitted: (_) => _nameEntered(link),
-                          ),
-                        ),
+                      NameField(
+                        key: _nameField,
+                        controller: _name,
+                        focusNode: _nameFocus,
+                        autofocus: widget.takesFocus && widget.name.isEmpty,
+                        onEntered: () => _nameEntered(link),
                       ),
                       // A refusal stays where the eye is: between the name and
                       // the code.

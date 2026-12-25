@@ -30,10 +30,9 @@ from apps.onuw.models import Game, Phase, PlayerRole
 from tests.onuw.seating import Seated, seat_game
 from tests.onuw.test_play_again import Table
 from tests.onuw.test_stage_order import IN_ORDER, UNREADABLE
-from tests.sockets import (  # noqa: F401  (no_session_left: a fixture, named above the tests)
+from tests.sockets import (
     Trips,
     dialled,
-    no_session_left,
     signed,
     up_to_a_mark,
     up_to_the_beat,
@@ -42,7 +41,6 @@ from tests.sockets import (  # noqa: F401  (no_session_left: a fixture, named ab
 pytestmark = [
     pytest.mark.integration,
     pytest.mark.django_db(transaction=True),
-    pytest.mark.usefixtures("no_session_left"),
 ]
 
 in_db = database_sync_to_async
@@ -104,11 +102,15 @@ async def test_a_socket_hears_its_own_view_first_exactly_when_the_table_is_later
                 "type": "me",
                 "me": (await in_db(_read)(game, ben)).json(),
             }
-            assert heard[1:] == plain, f"at={held}.{at}"
+            news = heard[1:]
+            if phase == Phase.RESULTS:  # test_game_socket_at_results.py
+                assert news.pop(0)["type"] == "game_results"
+            assert news == plain, f"at={held}.{at}"
         else:
             assert heard == plain, f"at={held}.{at}"
     heard = await _opened(game, ben, b"&at=none")
-    assert _kinds(heard) == ["me", *_kinds(plain)]
+    board = ["game_results"] if phase == Phase.RESULTS else []
+    assert _kinds(heard) == ["me", *board, *_kinds(plain)]
 
 
 @pytest.mark.parametrize("phase", [Phase.NIGHT, Phase.VOTING, Phase.RESULTS])
@@ -249,8 +251,8 @@ async def test_a_player_taken_out_while_the_socket_opens_gets_no_view() -> None:
 async def test_a_view_of_someone_else_never_leaves_the_socket() -> None:
     game, users, _host = await in_db(_seat)(FOUR, Phase.DISCUSSION, 0)
     ana, ben = users["Ana"], users["Ben"]
-    read = me.read_me
-    with patch.object(me, "read_me", lambda game_id, _user: read(game_id, ana)):
+    read = me.read
+    with patch.object(me, "read", lambda game_id, _user: read(game_id, ana)):
         assert "me" not in _kinds(await _opened(game, ben, b"&at=none"))
 
 
@@ -289,7 +291,7 @@ MOMENTS = {
     "between the token and the view": (beat, "token", "after"),
     "after the view's game is read": (me, "lazy_repair", "after"),
     "as the view is rendered": (own_view, "as_http", "before"),
-    "after the view is built": (me, "read_me", "after"),
+    "after the view is built": (me, "read", "after"),
 }
 
 
@@ -338,9 +340,9 @@ async def test_an_older_view_still_queued_changes_nothing() -> None:
     ben = users["Ben"]
     older = await in_db(me.read_me)(game.id, ben)
     await in_db(_open_the_vote)(game.id)
-    read = me.read_me
+    read = me.read
 
-    def with_an_older_one_queued(game_id: Any, user: User) -> dict[str, Any]:
+    def with_an_older_one_queued(game_id: Any, user: User) -> me.MyRead:
         from asgiref.sync import async_to_sync
 
         layer = get_channel_layer()
@@ -350,7 +352,7 @@ async def test_an_older_view_still_queued_changes_nothing() -> None:
         )
         return read(game_id, user)
 
-    with patch.object(me, "read_me", with_an_older_one_queued):
+    with patch.object(me, "read", with_an_older_one_queued):
         heard = await _opened(game, ben, b"&at=night.2")
     stages = [f["me"]["phase"] for f in heard if f["type"] == "me"]
     assert stages == ["voting", "discussion"]
@@ -363,8 +365,8 @@ async def test_an_older_view_still_queued_changes_nothing() -> None:
 async def test_a_phone_back_after_the_table_dealt_again_hears_its_finished_game(
     settings,
 ) -> None:
-    """The first game's socket tells the first game: its view, and a beat that says the
-    table moved on. Nothing of the game now running."""
+    """The first game's socket tells the first game: its view, its results, and a beat
+    that says the table moved on. Nothing of the game now running."""
     settings.DEBUG = True  # lets the deal take a fixed seed
     table = await in_db(Table)()
     first = await in_db(table.play_to_results)(seed=11)
@@ -374,7 +376,8 @@ async def test_a_phone_back_after_the_table_dealt_again_hears_its_finished_game(
     game = await in_db(Game.objects.get)(id=first)
     heard = await _opened(game, user, b"&at=voting.0")
     assert heard[0]["me"]["game_id"] == first
-    assert heard[1]["type"] == "beat" and heard[1]["moved_on"] is True
+    assert heard[1]["type"] == "game_results"
+    assert heard[2]["type"] == "beat" and heard[2]["moved_on"] is True
     assert dealt.data["game_id"] not in str(heard)
 
 
@@ -395,7 +398,9 @@ async def test_only_a_phone_that_is_behind_costs_anything_and_then_one_read(
     phase: str,
 ) -> None:
     """Nothing said, the same stage and what cannot be read: the very same queries and
-    messages. Behind: those, and the queries of one ``GET /me/``; no message."""
+    messages. Behind: those, and the queries of one ``GET /me/``; no message. At the end
+    one query more, the table's "Play again" marks: the rest of the results is in what
+    the view read."""
     window = 2 if phase == Phase.NIGHT else 0
     game, users, _host = await in_db(_seat)(FOUR, phase, window)
     ben = users["Ben"]
@@ -415,7 +420,8 @@ async def test_only_a_phone_that_is_behind_costs_anything_and_then_one_read(
     assert len(reading.queries) > 0 < plain[0]
     for query in (f"&at={phase}.{window}".encode(), b"&at=results.0", b"&at=junk"):
         assert await opening(query) == plain, query
-    behind = (plain[0] + len(reading.queries), plain[1])
+    marks = 1 if phase == Phase.RESULTS else 0
+    behind = (plain[0] + len(reading.queries) + marks, plain[1])
     assert await opening(b"&at=none") == behind
     if phase != Phase.NIGHT:
         assert await opening(b"&at=night.0") == behind

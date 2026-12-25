@@ -37,15 +37,17 @@ other, can be read apart. A build from before the renderer was recorded is "unkn
 At the top and per group: how many phones froze for a second or more (of those
 that measured it) and the worst, and how many came back after the page died, was
 reloaded or was dropped by the browser mid-game; then the requests that failed and the
-taps that were lost, by kind. Under it: whether anything got clearly slower with the
+taps that were lost, by kind; first of all, where the app itself broke. Under it: whether anything got clearly slower with the
 newest release (tool/field_since_release.py).
 
 usage: FIELD_REPORT_KEY=... tool/field_report.py [--last N] [--commit PREFIX]
        [--renderer skwasm|canvaskit|unknown] [--groups N] [--api ORIGIN] [--json]
+       [--evenings N]
 
 `--commit` and `--renderer` choose the summaries first, on the server, so `--last N` is
 the last N of that build or renderer. `--groups N` is how many groups to show (6 by
 default, at most 12); the rest are counted, not dropped silently.
+`--evenings N` prints the newest N evenings instead (tool/field_evenings.py).
 `--json` prints the report as the server sent it.
 Only the standard library.
 """
@@ -63,6 +65,7 @@ from pathlib import Path
 from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import field_evenings
 import field_since_release
 
 LIVE_API = "https://midnight-village-anthelion.vercel.app"
@@ -165,9 +168,17 @@ TAPS = {
 
 
 def trouble(part: dict[str, Any]) -> list[str]:
-    """Taps lost, requests that failed, phones that froze for a second or more, and
+    """Screens that broke, taps lost, requests that failed, phones that froze for a second or more, and
     pages that came back mid-game."""
     out = []
+    errors = part.get("errors") or {}
+    for e in errors.get("by") or []:
+        out.append(f"  broke on {e['screen']}: {e['kind']} x{e['n']}")
+    if errors.get("by"):
+        n = errors["summaries_with_any"]
+        out.append(
+            f"  (in {n} summar{'y' if n == 1 else 'ies'} of {part['summaries']})"
+        )
     for kind, n in ((part.get("lost_taps") or {}).get("by") or {}).items():
         never = max(n["lost"] - n["landed"], 0)
         out.append(
@@ -352,6 +363,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--groups", type=int, default=None, help="groups shown (6, at most 12)"
     )
+    parser.add_argument(
+        "--evenings",
+        type=int,
+        default=0,
+        metavar="N",
+        help="instead: the newest N evenings as plain events (at most 20)",
+    )
     parser.add_argument("--api", default=LIVE_API, help="the server's origin")
     parser.add_argument("--json", action="store_true", help="the report as JSON")
     args = parser.parse_args(argv)
@@ -360,6 +378,12 @@ def main(argv: list[str] | None = None) -> int:
         print(CLOSED, file=sys.stderr)
         return 2
     try:
+        if args.evenings:
+            told = field_evenings.fetch(args.api, args.evenings, {KEY_HEADER: key})
+            print(
+                json.dumps(told, indent=2) if args.json else field_evenings.text(told)
+            )
+            return 0
         report = fetch(
             args.api, args.last, key, args.commit, args.renderer, args.groups
         )

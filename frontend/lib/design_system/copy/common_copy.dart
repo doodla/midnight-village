@@ -5,10 +5,6 @@ abstract final class CommonCopy {
   /// The teach-once cue's one word (copy rule 6).
   static const hold = Words._('Hold');
 
-  /// A gate button after the player is ready (04, 08), where the server sent
-  /// no count to say there ([progress]).
-  static const readyDone = Words._('Ready ✓');
-
   /// The one line over the whole app while the phone lies on its side.
   static const upright = Words._('Turn your phone');
 

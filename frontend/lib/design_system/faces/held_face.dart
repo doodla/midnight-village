@@ -319,7 +319,7 @@ class _ContentState extends State<_Content> {
       }
       return FittedBox(
         fit: BoxFit.scaleDown,
-        alignment: Alignment.topCenter,
+        alignment: widget.fill ? Alignment.center : Alignment.topCenter,
         child: SizedBox(
           width: constraints.maxWidth,
           child: _PortraitOverWords(

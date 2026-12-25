@@ -6,6 +6,7 @@ import '../feel/card_flight.dart';
 import '../feel/press.dart';
 import '../feel/press_paint.dart';
 import '../layout/space.dart';
+import '../teach/lifted_edge.dart';
 import '../skin/card_back_scope.dart';
 import '../skin/dress.dart';
 import '../skin/dress_style.dart';
@@ -89,6 +90,8 @@ class FaceDownCard extends StatefulWidget {
     this.nameSize,
     this.nameHeight,
     this.youName = false,
+    this.asks = false,
+    this.lifts = 0,
     this.semanticLabel,
     this.semanticHint,
     this.onTap,
@@ -124,6 +127,10 @@ class FaceDownCard extends StatefulWidget {
 
   /// The name under the card is "You": the table's own tag, not a name.
   final bool youName;
+
+  /// When its edge lifts ([LiftedEdge]).
+  final bool asks;
+  final int lifts;
   final String? semanticLabel;
 
   /// What a screen reader adds after the label (a dimmed card: a tap still
@@ -329,33 +336,37 @@ class _FaceDownCardState extends State<FaceDownCard> with _FaceDownCardWords {
       children: [
         if (owner case final owner?)
           lit(
-            Stack(
-              clipBehavior: Clip.none,
-              children: [
-                Padding(
-                  padding: EdgeInsets.only(bottom: token / 2),
-                  child: card,
-                ),
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  bottom: 0,
-                  child: Center(
-                    child: CardFlightAbove(
-                      child: SizedBox.square(
-                        dimension: token,
-                        child: FittedBox(
-                          child: PlayerToken(
-                            owner,
-                            size: TokenSize.card,
-                            ringColor: selected ? ground.selection : null,
+            LiftedEdge(
+              asks: widget.asks,
+              lifts: widget.lifts,
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Padding(
+                    padding: EdgeInsets.only(bottom: token / 2),
+                    child: card,
+                  ),
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    child: Center(
+                      child: CardFlightAbove(
+                        child: SizedBox.square(
+                          dimension: token,
+                          child: FittedBox(
+                            child: PlayerToken(
+                              owner,
+                              size: TokenSize.card,
+                              ringColor: selected ? ground.selection : null,
+                            ),
                           ),
                         ),
                       ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           )
         else

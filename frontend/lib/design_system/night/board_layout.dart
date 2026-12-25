@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart' show kMinInteractiveDimension;
 import 'package:flutter/painting.dart';
 
+import '../layout/set_words.dart';
 import '../layout/space.dart';
 import '../primitives/face_down_card.dart';
 
@@ -348,28 +349,19 @@ class BoardLayout {
     return best!.layout;
   }
 
-  static double _lineHeight(TextStyle style, TextScaler scaler) {
-    final painter = TextPainter(
-      text: TextSpan(style: style),
-      textScaler: scaler,
-      textDirection: TextDirection.ltr,
-    );
-    final height = painter.preferredLineHeight;
-    painter.dispose();
-    return height;
-  }
+  static double _lineHeight(TextStyle style, TextScaler scaler) => SetWords(
+    TextSpan(style: style),
+    scaler: scaler,
+    direction: TextDirection.ltr,
+  ).lineHeight;
 
-  static double _widthOf(String text, TextStyle style, TextScaler scaler) {
-    final painter = TextPainter(
-      text: TextSpan(text: text, style: style),
-      textScaler: scaler,
-      textDirection: TextDirection.ltr,
-      maxLines: 1,
-    )..layout();
-    final width = painter.width;
-    painter.dispose();
-    return width;
-  }
+  static double _widthOf(String text, TextStyle style, TextScaler scaler) =>
+      SetWords.line(
+        text,
+        style,
+        scaler: scaler,
+        direction: TextDirection.ltr,
+      ).width;
 }
 
 /// How wide a name is at the base size.

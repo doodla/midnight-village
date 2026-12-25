@@ -3,13 +3,13 @@ import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/core/healing/healing.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
-import 'package:midnight_village/design_system/faces/held_face.dart';
 import 'package:midnight_village/design_system/night/night_board.dart';
 import 'package:midnight_village/design_system/night/night_pick.dart';
 import 'package:midnight_village/design_system/primitives/clock_banner.dart';
 import 'package:midnight_village/design_system/primitives/face_down_card.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/design_system/teach/learned_store.dart';
+import 'package:midnight_village/features/game/presentation/shell/talk_screen.dart';
 
 import '../../../helpers/contract/contract_samples.dart';
 import '../../../helpers/extra_time.dart';
@@ -24,6 +24,8 @@ import '../../../helpers/shell_setup.dart';
 
 const _alone = 'A moment left.';
 const _card = 'A moment left. Choose a card.';
+const _cards = 'A moment left. Choose cards.';
+const _two = 'A moment left. Choose 2 cards.';
 const _more = 'A moment left. Choose 1 more.';
 
 /// The shell on the phone of [sample], [left] before its turn's deadline, at
@@ -121,7 +123,7 @@ Future<void> _sleepsAndWakes(
   for (var awake = step; awake <= const Duration(seconds: 3); awake += step) {
     await tester.pump(step);
     s.slept += step;
-    final line = _title(_card).evaluate().isNotEmpty;
+    final line = _title(_cards).evaluate().isNotEmpty;
     expect(line, _title('0 s').evaluate().isNotEmpty, reason: '$awake awake');
     if (line && turned == Duration.zero) turned = awake;
   }
@@ -133,19 +135,20 @@ Future<void> _sleepsAndWakes(
 
 void main() {
   group('the second turn at 0, a choice still owed', () {
-    for (final role in [
-      'seer',
-      'robber',
-      'troublemaker',
-      'drunk',
-      'werewolf_lone',
+    for (final (role, line, asks) in [
+      ('seer', _cards, NightCopy.chooseCards),
+      ('robber', _card, NightCopy.chooseNone),
+      ('troublemaker', _two, NightCopy.chooseTwo),
+      ('drunk', _card, NightCopy.chooseNone),
+      ('werewolf_lone', _card, NightCopy.chooseNone),
     ]) {
-      testWidgets('$role: the title asks for a card, the same line for every '
-          'role', (tester) async {
+      testWidgets('$role: the title asks for what the button does', (
+        tester,
+      ) async {
         final s = await _night(tester, 'me_choose_prompt_$role');
-        expect(_title(_card), findsOneWidget);
+        expect(_title(line), findsOneWidget);
         expect(_seconds(tester), 0);
-        expect(_button(tester).label, NightCopy.chooseNone);
+        expect(_button(tester).label, asks);
         await s.close(tester);
       });
     }
@@ -260,16 +263,16 @@ void main() {
         'words unmoved by the reads that follow', (tester) async {
       final semantics = tester.ensureSemantics();
       final s = await _night(tester, 'me_choose_prompt_seer');
-      SemanticsNode node() => tester.getSemantics(_title(_card));
+      SemanticsNode node() => tester.getSemantics(_title(_cards));
       final heard = node();
       expect(heard.flagsCollection.isLiveRegion, isTrue);
       expect(heard.flagsCollection.isHeader, isTrue);
-      expect(heard.label, _card);
+      expect(heard.label, _cards);
       final before = s.meFetches;
       await s.settle(tester);
       expect(s.meFetches, greaterThan(before));
       expect(node().id, heard.id);
-      expect(node().label, _card);
+      expect(node().label, _cards);
       await s.close(tester);
       semantics.dispose();
     });
@@ -307,7 +310,7 @@ void main() {
       (
         'asleep in the first turn',
         'me_choose_prompt_window1_sleeper',
-        CommonCopy.nightTitle,
+        NightCopy.nightFalls,
       ),
     ]) {
       testWidgets('at 0 for a phone $who', (tester) async {
@@ -354,9 +357,7 @@ void main() {
       semantics.dispose();
     });
 
-    testWidgets('on a board kept for its result once the table has moved on', (
-      tester,
-    ) async {
+    testWidgets('once the table has moved on', (tester) async {
       final s = await _night(tester, 'me_choose_prompt_robber');
       await _pick(tester, 'Ana');
       expect(_title(_alone), findsOneWidget);
@@ -372,8 +373,11 @@ void main() {
         ..ws.addServerEvent(GameEvents.ownView(talk))
         ..ws.addServerEvent(GameEvents.phaseChange(phase: 'discussion'));
       await s.settle(tester);
-      expect(find.byType(HeldFace), findsOneWidget);
-      expect(find.byType(NightBoard), findsOneWidget);
+      _noLine();
+      await tester.pump(const Duration(seconds: 3));
+      await s.settle(tester);
+      expect(find.byType(NightBoard), findsNothing);
+      expect(find.byType(TalkScreen), findsOneWidget);
       _noLine();
       await s.close(tester);
     });

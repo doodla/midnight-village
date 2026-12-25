@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 import '../skin/art_set.dart';
 import '../skin/skin.dart';
 import 'art_picture.dart';
+import 'coiled_rope.dart';
 import 'cut_paper.dart';
 import 'deckle.dart';
 import 'paper_light.dart';
@@ -47,13 +48,25 @@ class PlayerToken extends StatelessWidget {
     this.size = TokenSize.row,
     this.away = false,
     this.ringColor,
-  });
+  }) : _rope = false;
+
+  /// "No one" among the players (09): the same dark disc, a [CoiledRope] on
+  /// it.
+  const PlayerToken.noOne({super.key, this.size = TokenSize.row})
+    : token = null,
+      away = false,
+      ringColor = null,
+      _rope = true;
 
   /// The size a table's emblem is decoded at before a game, whatever size it
   /// is drawn at up to this: 02 draws the ones decoded ahead
   /// (`ArtAhead.table`).
   static const tableArt = 26.0;
 
+  /// The rope's width on the disc, as a share of it.
+  static const ropeShare = 0.8;
+
+  final bool _rope;
   final TokenId? token;
   final TokenSize size;
   final bool away;
@@ -81,25 +94,30 @@ class PlayerToken extends StatelessWidget {
         step: parts.discStep,
         round: true,
       );
-      return ExcludeSemantics(
-        child: Opacity(
-          opacity: away ? skin.dimmed : 1,
-          child: Container(
-            width: side,
-            height: side,
-            decoration: TornPaper(
-              shape: shape,
-              color: skin.night.panel,
-              shadows: ground.elevation.badge.litBy(context),
-            ),
-            child: DeckleClip(
-              shape: shape,
-              child: token == null
-                  ? const SizedBox.expand()
-                  : ArtPicture(skin.art.token(token), inset: parts.tokenInset),
-            ),
-          ),
+      final disc = Container(
+        width: side,
+        height: side,
+        decoration: TornPaper(
+          shape: shape,
+          color: skin.night.panel,
+          shadows: ground.elevation.badge.litBy(context),
         ),
+        child: _rope
+            ? Center(child: CoiledRope(size: side * ropeShare))
+            : DeckleClip(
+                shape: shape,
+                child: token == null
+                    ? const SizedBox.expand()
+                    : ArtPicture(
+                        skin.art.token(token),
+                        inset: parts.tokenInset,
+                      ),
+              ),
+      );
+      return ExcludeSemantics(
+        child: _rope
+            ? disc
+            : Opacity(opacity: away ? skin.dimmed : 1, child: disc),
       );
     }
     return ExcludeSemantics(

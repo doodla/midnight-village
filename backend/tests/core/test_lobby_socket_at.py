@@ -20,10 +20,9 @@ from apps.onuw.hooks import OnuwHooks
 from apps.onuw.models import Game, Phase, PlayerRole
 from tests.onuw.seating import Seated, seat_game
 from tests.onuw.test_play_again import Table
-from tests.sockets import (  # noqa: F401  (no_session_left: a fixture, named above the tests)
+from tests.sockets import (
     Trips,
     dialled,
-    no_session_left,
     signed,
     up_to_the_beat,
 )
@@ -31,7 +30,6 @@ from tests.sockets import (  # noqa: F401  (no_session_left: a fixture, named ab
 pytestmark = [
     pytest.mark.integration,
     pytest.mark.django_db(transaction=True),
-    pytest.mark.usefixtures("no_session_left"),
 ]
 
 in_db = database_sync_to_async
@@ -233,7 +231,7 @@ async def test_only_a_phone_that_missed_the_deal_costs_anything() -> None:
 
     queries, messages = await opening(b"")
     assert await opening(b"&at=night.0") == (queries, messages)
-    assert await opening(WAITING) == (queries + 3, messages)
+    assert await opening(WAITING) == (queries + 2, messages)
     await in_db(Lobby.objects.filter(pk=lobby.pk).update)(status=Lobby.Status.WAITING)
     assert await opening(WAITING) == await opening(b"")
     await kept.disconnect()

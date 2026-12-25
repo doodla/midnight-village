@@ -127,11 +127,11 @@ The official rulebook uses specific language to indicate whether each role's act
 **Note on Doppelganger follow-up optionality:** the rulebook is unclear (the base game says "do it now", Daybreak "may").
 The server gives her the copied role's: a Robber's, Seer's or Troublemaker's may be left undone, the Drunk must swap.
 
-In the digital implementation, optional actions can be submitted as a "skip" (or allowed to time out).
-Mandatory actions should be enforced — the client must submit a valid action before the window closes.
-If a mandatory action times out, the server carries it out so the card game's rule still holds:
-the **Drunk** (and a Doppelganger who copied the Drunk) who runs out of time, or whose phone has been gone past the grace period, **still swaps**, with a center
-card the server picks. So does the Doppelganger's look: the server looks at a seeded other player (label `doppelganger-timeout`), then her follow-up times out as its role does.
+In the digital implementation, a card tapped but not confirmed **counts** when the window closes, as if confirmed.
+A player times out only with no complete choice tapped: an optional action is then skipped,
+and a mandatory one the server carries out, so the card game's rule still holds:
+the **Drunk** (and a Doppelganger who copied the Drunk) who tapped no center card, phone gone or not, **still swaps**, with one
+the server picks. So does the Doppelganger's look: the server looks at a seeded other player (label `doppelganger-timeout`), then her follow-up times out as its role does.
 
 **Drunk on timeout.** The center card is chosen by a dedicated RNG seeded from the game seed, the fixed label `drunk-timeout` and the player's id
 (so it does not depend on timing or on anything else that happened, and a replay reproduces it).
@@ -147,12 +147,13 @@ It is logged in the night actions log (`peek_player`, `"made_by_server": true`) 
 
 In the physical game, the narrator counts to approximately 10 after each role call. In the digital app:
 
-- Each wave has a configurable timer (default: ~7–10 seconds per role)
+- Each window has a length the table sets (default 30 s, the Doppelganger's 20 s)
 - Players without actions during a wave see a "waiting" screen
-- If a player does not submit an action before the window closes, their action is **skipped** (logged as `"skip"`, no state change), except the Drunk, whose
-  swap the server makes (see Action Optionality)
+- When the window closes, tapped cards count unconfirmed; a player with no complete choice tapped is **skipped** (logged as `"skip"`, no
+  state change), except the Drunk, whose swap the server makes (see Action Optionality)
 - The server moves on when all expected actions are received or the timer expires; the app's window 2 then stays open
-  for the table's extra night time (0 to 60 s, default 10) while someone still has a choice; the Doppelganger's never
+  for the table's extra night time (0 to 60 s, default 10) while someone still has a choice; the Doppelganger's never:
+  it holds both her choices and always lasts its whole length
 - A player learns their result the moment they choose when nothing that resolves before them in the window can change it
   (product owner, 25 November 2026: it shows when the player selects): the Seer (first of the movers' group, and nothing
   before her moves a card), the Robber (only the Seer, who moves nothing, is before her), the Troublemaker and the Drunk (they learn

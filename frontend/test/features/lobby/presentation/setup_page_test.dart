@@ -36,6 +36,9 @@ import '../../../helpers/table_setup.dart';
 
 /// The table the stand-in server keeps: Tia's, with [present] here.
 class _Table {
+  /// Its deck has held one since 03 was opened.
+  var hadDoppelganger = false;
+
   _Table(this.present);
 
   final int present;
@@ -190,11 +193,12 @@ void main() {
     final done = find.widgetWithText(PrimaryButton, DeckCopy.done);
     expect(done, findsOneWidget, reason: step);
     expect(tester.widget<PrimaryButton>(done).onPressed, isNotNull);
-    // The Doppelganger's length only while the deck holds the card.
+    // The Doppelganger's length from the first one in the deck on.
     final cards = table.body()['deck_cards'] as Map<String, dynamic>;
+    table.hadDoppelganger |= cards.containsKey('Doppelganger');
     expect(
       find.widgetWithText(LabelledStepper, 'Doppelganger'),
-      cards.containsKey('Doppelganger') ? findsOneWidget : findsNothing,
+      table.hadDoppelganger ? findsOneWidget : findsNothing,
       reason: step,
     );
   }
@@ -278,7 +282,8 @@ void main() {
         );
         check(tester, table, 'one ${last.displayName} out again');
 
-        // The Doppelganger in: its length appears; out again: it goes.
+        // The Doppelganger in: its length appears; out again: it stays
+        // until the page is left (nothing moves under the finger).
         await _tap(tester, setup, _role(RoleId.doppelganger));
         check(tester, table, 'the Doppelganger in');
         await _tap(
