@@ -60,8 +60,8 @@ abstract final class ArtAhead {
   /// knows, and the practice players' once the host has switched them on
   /// ([practice]).
   static List<(ArtImage, Size)> table(Skin skin, {required bool practice}) => [
-    for (final token in practice ? TokenId.values : TokenId.people)
-      (skin.art.token(token), const Size.square(PlayerToken.tableArt)),
+    for (final emblem in skin.art.emblems(practice: practice))
+      (emblem, const Size.square(PlayerToken.tableArt)),
   ];
 
   /// The talk's square: this game's deck ([deckArt]), then each seated
