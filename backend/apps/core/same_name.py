@@ -21,7 +21,7 @@ from django.utils import timezone
 
 from rest_framework.exceptions import APIException
 
-from . import games, practice, presence
+from . import games, keeps_nothing, practice, presence
 from .models import Lobby
 
 WORD = "names_apart"
@@ -50,7 +50,7 @@ def taken(lobby: Lobby, user_id: int, name: str) -> bool:
     wanted = plain(name)
     alike = [
         seat
-        for seat in lobby.players.select_related("user")
+        for seat in lobby.players.select_related("user", "lobby")
         if seat.user_id != user_id and plain(seat.user.display_name) == wanted
     ]
     if not wanted or not alike:
@@ -63,6 +63,6 @@ def taken(lobby: Lobby, user_id: int, name: str) -> bool:
     on_its_way = timezone.now() - timedelta(seconds=presence.stale_seconds())
     return any(
         seat.user_id in here
-        or (seat.disconnected_at is None and seat.joined_at > on_its_way)
+        or (seat.disconnected_at is None and keeps_nothing.sat_down(seat) > on_its_way)
         for seat in alike
     )

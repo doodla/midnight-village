@@ -126,6 +126,22 @@ def test_the_second_of_two_who_sit_down_at_once_is_refused(table) -> None:
     assert join(t, code, "dev") == TAKEN
 
 
+def test_a_seat_just_taken_over_holds_its_name_before_its_line_opens(table) -> None:
+    t, code = table
+    keeps = {"keeps_nothing": True, **APART}
+    named(t, "cleo", "Zoë")
+    assert join(t, code, "cleo", keeps) == (200, "")
+    seat(t, "cleo", joined_at=long_ago(), disconnected_at=timezone.now())
+    User.objects.filter(pk__in=[t.users["cleo"].pk, t.users["dev"].pk]).update(
+        is_guest=True
+    )
+    named(t, "dev", "Zoë")
+    assert join(t, code, "dev", keeps) == (200, "")
+    assert not LobbyMember.objects.filter(user=t.users["cleo"]).exists()
+
+    assert rename(t, code, "ben", "Zoë") == TAKEN
+
+
 def test_a_practice_player_always_holds_its_name(table) -> None:
     t, code = table
     reply = t.call(
