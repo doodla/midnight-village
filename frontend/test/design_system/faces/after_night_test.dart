@@ -134,7 +134,7 @@ void main() {
         'You were the only Mason.',
         'The other Mason card was in the center.',
       ],
-      'werewolf-lone': ['You were the only Werewolf.'],
+      'werewolf-lone': ['You were the only Werewolf.', 'You did nothing.'],
       'insomniac-same': ['You are still the Insomniac.'],
       'insomniac-changed': ['Swapped! You are now a Werewolf.', _unplayed],
       'doppelganger-insomniac-changed': [

@@ -45,10 +45,11 @@ final class MoonFacePortrait extends FacePortrait {
 @immutable
 class FacePage {
   const FacePage({required this.portrait, required this.lines, this.name})
-    : steps = null;
+    : steps = null,
+      report = false;
 
   /// A role's whole card.
-  FacePage.role(RoleSteps this.steps)
+  FacePage.role(RoleSteps this.steps, {this.report = false})
     : portrait = steps.unseen == null
           ? RoleFacePortrait(steps.role)
           : const MoonFacePortrait(),
@@ -64,6 +65,9 @@ class FacePage {
   /// The page is this role's card as picture steps (`RoleStepsCard`), which
   /// says its [name] and [lines] itself; null: the portrait over them.
   final RoleSteps? steps;
+
+  /// The card says what this player's turn told or did ([FaceReport]).
+  final bool report;
 
   /// Everything on the page, in reading order: what is read aloud when the
   /// player asks for it.
@@ -286,7 +290,9 @@ final class LoneWerewolfResult extends NightResult {
       SawCopy.centerLook.fill({
         'pos': centerName(index),
         'role': role.displayName,
-      }),
+      })
+    else
+      SawCopy.didNothing,
   ];
 }
 
@@ -447,7 +453,7 @@ class FaceContent {
         [],
       ).steps(RoleText.of(dealt, inGame: inGame)),
       null => RoleSteps.of(dealt, inGame: inGame, live: true),
-    }),
+    }, report: saw != null || since != null),
   ]);
 
   /// "You" for the rest of the night once the Doppelganger's look has come
@@ -497,7 +503,10 @@ class FaceContent {
     // A team told, or nothing yet: the card does not name whom she copied.
     final said = talk || (result != null && result.told == null);
     return FaceContent([
-      FacePage.role(look.chose || said ? steps : steps.also(copied)),
+      FacePage.role(
+        look.chose || said ? steps : steps.also(copied),
+        report: result != null || talk,
+      ),
     ]);
   }
 

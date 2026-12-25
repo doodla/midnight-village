@@ -87,11 +87,14 @@ void main() {
     expect(changed.text.morning.lines, [RoleCopy.insomniacMorning]);
   });
 
-  test('a lone Werewolf who looked at nothing is told no more than that he was '
-      'alone', () {
+  test('a lone Werewolf who looked at nothing is told he is alone and did '
+      'nothing', () {
     final card = _card('werewolf-lone');
     expect(card.act, isEmpty);
-    expect(card.text.night.lines, [NightStoryCopy.onlyWerewolf]);
+    expect(card.text.night.lines, [
+      NightStoryCopy.onlyWerewolf,
+      SawCopy.didNothing,
+    ]);
   });
 
   test('no card gives the night\'s order once the turn is over', () {

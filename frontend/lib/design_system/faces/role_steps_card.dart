@@ -16,10 +16,10 @@ import 'step_pictures.dart';
 /// card with what it does tonight pictured beside it, then a small card and
 /// words for how it wins, and what is true by morning. Once the night is over
 /// how it wins comes first, and a line whether the card may have moved is last.
-/// Every role has the same places. [RoleStepsPlan] says where; this draws it, on the paper it is given,
-/// in [height] exactly, or as tall as it needs: in [most] where the text is
-/// not large. What does not fit in [height] at the reading floor slides, and
-/// fades at its foot while there is more.
+/// Every role has the same places. [RoleStepsPlan] says where; this draws it,
+/// on the paper it is given, in [height] exactly, or as tall as it needs: in
+/// [most] where the text is not large. What does not fit in [height] at the
+/// reading floor slides, and fades at its foot while there is more.
 ///
 /// It says nothing to a screen reader: its caller does ([RoleSteps.spoken]).
 class RoleStepsCard extends StatelessWidget {

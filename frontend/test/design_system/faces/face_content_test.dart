@@ -311,6 +311,24 @@ void main() {
     });
   });
 
+  test('once the turn is over the card says what happened, never what may '
+      'still be done', () {
+    final prompt = ChoosePrompt.fromMe(
+      recordedMe('me_choose_prompt_werewolf_lone'),
+    );
+    final missed = NightReport.fromMe(recordedMe('me_talk_untimed'));
+    final text = missed.you(prompt, talk: true).pages.single.steps!.text;
+    expect(text.night.lines, [
+      NightStoryCopy.wasOnlyWerewolf,
+      SawCopy.didNothing,
+    ]);
+    final seer = NightReport.fromMe(recordedMe('me_discussion_choose_seer'));
+    final asked = ChoosePrompt.fromMe(recordedMe('me_choose_prompt_seer'));
+    final card = seer.you(asked, talk: true).pages.single;
+    expect(card.steps!.text.past, isTrue);
+    expect(card.lines, isNot(contains(NightCopy.seer)));
+  });
+
   test('each prompt kind the server sends has its own instruction, for the '
       'board; the held card is the role\'s own', () {
     for (final (name, role, instruction) in [

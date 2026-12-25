@@ -71,7 +71,9 @@ class FaceTeam {
         over: over,
         act: [
           // Nothing looked at is nothing to picture once the turn is over.
-          if (withYou && role == RoleId.werewolf && saw?.isEmpty != true) ...[
+          if (withYou &&
+              role == RoleId.werewolf &&
+              (saw == null || center != null)) ...[
             const LookPiece(),
             center ?? const CenterPiece(),
           ],
