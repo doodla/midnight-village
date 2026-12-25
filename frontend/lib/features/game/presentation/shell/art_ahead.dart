@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 import '../../../../design_system/primitives/art_precache.dart';
 import '../../../../design_system/primitives/name_tag.dart';
 import '../../../../design_system/primitives/player_row.dart';
+import '../../../../design_system/primitives/player_token.dart';
 import '../../../../design_system/primitives/sealed_note.dart';
 import '../../../../design_system/primitives/you_seal.dart';
 import '../../../../design_system/skin/art_set.dart';
@@ -29,15 +30,31 @@ import 'table_changes.dart';
 /// - The vote (09): its sigils; the end board the vote warms itself
 ///   (`EndBoardArt.warm`: its art is cut and layered pictures, not only
 ///   `ArtImage`s).
-/// - The deal (04) and every screen before the game: nothing; the start
-///   decodes what a secret shows (`secretArt`).
+/// - The table (02, 03): the emblem of every friend who may still join
+///   ([table]).
+/// - The deal (04) and 01: nothing; the start decodes what a secret shows
+///   (`secretArt`).
 abstract final class ArtAhead {
   static List<(ArtImage, Size)> of(
     AppScreen screen,
-    GameMe me,
+    GameMe? me,
     Skin skin,
-    WerewolfPortrait wolf,
-  ) => TableChanges.ready(screen, me, skin, wolf);
+    WerewolfPortrait wolf, {
+    bool practice = false,
+  }) => switch (screen) {
+    AppScreen.table || AppScreen.deck => table(skin, practice: practice),
+    _ when me == null => const [],
+    _ => TableChanges.ready(screen, me, skin, wolf),
+  };
+
+  /// Every emblem the server can hand out at a table, so whoever joins has
+  /// theirs in their first frame: the people's, in an order only the server
+  /// knows, and the practice players' once the host has switched them on
+  /// ([practice]).
+  static List<(ArtImage, Size)> table(Skin skin, {required bool practice}) => [
+    for (final token in practice ? TokenId.values : TokenId.people)
+      (skin.art.token(token), const Size.square(PlayerToken.tableArt)),
+  ];
 
   /// The talk's square: this game's deck ([deckArt]), then each seated
   /// player's sigil on their name's tag, yours on your seal there and on "My
