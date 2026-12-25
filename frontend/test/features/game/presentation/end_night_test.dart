@@ -467,6 +467,45 @@ void main() {
     expect(turned, closeTo(there, 0.5));
   });
 
+  testWidgets('a touch on the page where no button lies plays a step as one '
+      'on the board does, and by day nothing; a busy button keeps its touch', (
+    tester,
+  ) async {
+    final night = await _open(tester, recordedResults('results'));
+    await _done(tester);
+    final leave = tester.getRect(find.text(EndCopy.leave));
+    final again = tester.getRect(find.byType(PrimaryButton));
+    final page = tester.getRect(find.byType(EndBoardOverFoot));
+    final free = [
+      page.bottomLeft + const Offset(3, -3),
+      page.bottomRight + const Offset(-3, -3),
+      Offset(page.center.dx, (again.bottom + page.bottom) / 2),
+      tester.getCenter(find.text('Insomniac').last),
+    ];
+    for (final at in free) {
+      await pressAtLikeAFinger(tester, at);
+      expect(night.on, isFalse, reason: 'by day at $at');
+    }
+    await _tapScrap(tester, EndCopy.whatHappened);
+    await _done(tester);
+    final last = night.story!.steps.length;
+    for (var step = 1; step <= last; step++) {
+      await pressAtLikeAFinger(tester, free[step % free.length]);
+      await _done(tester);
+      expect(night.step, step);
+    }
+    for (final act in EndAct.values) {
+      await pumpEndBoardOn(tester, recordedResults('results'), busy: act);
+      for (final at in [leave.center, again.center]) {
+        await pressAtLikeAFinger(tester, at);
+        expect(night.on && night.step == last, isTrue, reason: '$act at $at');
+      }
+    }
+    await pumpEndBoardOn(tester, recordedResults('results'));
+    await pressAtLikeAFinger(tester, free.first);
+    expect(night.on, isFalse);
+  });
+
   testWidgets('"Go on" is a button in every story until its last step: by '
       'finger, by keyboard and by a screen reader', (tester) async {
     final semantics = tester.ensureSemantics();

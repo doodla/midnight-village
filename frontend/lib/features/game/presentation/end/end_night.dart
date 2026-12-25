@@ -18,7 +18,6 @@ import '../../domain/end_board_metrics.dart';
 import '../../domain/end_story.dart';
 import '../../domain/night_timeline.dart';
 import 'end_reveal.dart';
-import 'end_words.dart';
 
 export 'end_night_board.dart';
 
@@ -338,6 +337,7 @@ class EndBoardOverFoot extends StatelessWidget {
   Widget build(BuildContext context) => CustomMultiChildLayout(
     delegate: _BoardOverFoot(),
     children: [
+      LayoutId(id: _Part.page, child: const _NightPage()),
       LayoutId(id: _Part.window, child: window),
       LayoutId(id: _Part.foot, child: foot),
       // No part of its own: a change of screen pairs one foot with one foot.
@@ -346,11 +346,32 @@ class EndBoardOverFoot extends StatelessWidget {
   );
 }
 
-enum _Part { window, foot, goOn }
+/// The page under the board and the foot: at night a touch on it, where it
+/// meets no button, plays as one on the board does. It lies under the
+/// buttons, not round them, so one that is busy keeps its touch.
+class _NightPage extends StatelessWidget {
+  const _NightPage();
+
+  @override
+  Widget build(BuildContext context) {
+    final night = EndNightScope.maybeOf(context);
+    if (night == null || !night.on) return const SizedBox.expand();
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      excludeFromSemantics: true,
+      onTap: night.next,
+      onHorizontalDragEnd: night.swiped,
+      child: const SizedBox.expand(),
+    );
+  }
+}
+
+enum _Part { page, window, foot, goOn }
 
 class _BoardOverFoot extends MultiChildLayoutDelegate {
   @override
   void performLayout(Size size) {
+    layoutChild(_Part.page, BoxConstraints.tight(size));
     final wide = BoxConstraints(maxWidth: size.width);
     final foot = layoutChild(_Part.foot, wide);
     final top = size.height - foot.height;
@@ -400,29 +421,10 @@ class _NightGoOnState extends State<NightGoOn> {
   @override
   Widget build(BuildContext context) {
     final night = EndNightScope.maybeOf(context);
-    if (night == null || !night.on) return const SizedBox.shrink();
-    final name = context.skin.typography.name;
-    if (!night.goesOn) {
-      // The paper is gone, its place still answers, as the board does: a
-      // finger that pressed it all the way is not met by nothing.
-      final words = EndWords(
-        context.skin.typography,
-        MediaQuery.textScalerOf(
-          context,
-        ).clamp(maxScaleFactor: NightGoOn.maxScale),
-        Directionality.of(context),
-      );
-      return GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        excludeFromSemantics: true,
-        onTap: night.next,
-        onHorizontalDragEnd: night.swiped,
-        child: SizedBox(
-          width: words.width(name, StoryCopy.goOn) + 2 * _across,
-          height: NightGoOn.reach + words.line(name) + 2 * _down,
-        ),
-      );
+    if (night == null || !night.on || !night.goesOn) {
+      return const SizedBox.shrink();
     }
+    final name = context.skin.typography.name;
     final ink = PaperPiece.inkOf(context, PaperPart.scrap);
     final words = MediaQuery.withClampedTextScaling(
       maxScaleFactor: NightGoOn.maxScale,
