@@ -27,6 +27,7 @@ ALONE = frozenset(
 tool/app_tests.py tool/astral_only.py tool/brief.py tool/brief_areas.py tool/brief_docs.py
 tool/brief_names.py tool/by_path.py tool/change_base.py tool/check_file_sizes.py
 tool/check_instruction_links.py tool/check_instruction_links.sh tool/checks_reach.py
+tool/commit_msg.py
 tool/context_budget.py tool/copy_page.py tool/deployed_check.py tool/deployed_deep.py
 tool/deployed_drawing_thread.py tool/deployed_sockets.py tool/deployed_timing.py
 tool/doc_lines.py tool/drawn_from.py tool/ensure_env.sh tool/failed_tests.py tool/foreground.py
