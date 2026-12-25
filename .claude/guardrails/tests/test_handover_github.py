@@ -33,6 +33,7 @@ HEAD = subprocess.run(
 ).stdout.strip()
 BACKEND = ".github/workflows/backend-tests.yml"
 FLUTTER = ".github/workflows/flutter-tests.yml"
+DESCRIPTION = ".github/workflows/pr-description.yml"
 WIDGETS = ["Widget Tests", "Golden Tests"]
 
 
@@ -577,6 +578,61 @@ class InTheRun(Tip):
         self.assertTrue(text.startswith("**READY**"), text[:200])
         self.assertIn(f"| passed | 1 s | GitHub | {handover_file.WALL} |", text)
         self.assertRegex(text, r"\| passed \| .* \| here \| pictures")
+
+    def test_a_green_heard_before_the_local_steps_ended_is_asked_for_again(self):
+        def red(hub):
+            hub.runs.append(run(21, DESCRIPTION, conclusion="failure"))
+            hub.jobs[21] = [job("PR description", conclusion="failure")]
+
+        def closed(hub):
+            hub.pulls = [pull(7, state="closed")]
+
+        def pushed_over(hub):
+            hub.pulls = [pull(7, head="0" * 40)]
+
+        steps = [
+            ("pictures", ".", [PY, "-c", "import time; time.sleep(0.5)"]),
+            (handover_file.WALL, ".", ["GitHub"]),
+        ]
+        names = ["Widget Tests", "PR description"]
+        for change, first in (
+            (None, "**READY"),
+            (red, "PR description is red"),
+            (closed, "no open pull request"),
+            (pushed_over, "is at 000000000"),
+        ):
+            with self.subTest(getattr(change, "__name__", "nothing changed")):
+                hub, heard = FakeGitHub(), []
+                hub.runs.append(run(20, DESCRIPTION))
+                hub.jobs[20] = [job("PR description")]
+                asking = github.Asking(
+                    Proof(
+                        promote_live.git,
+                        hub,
+                        github.REPO,
+                        promote_live.required_checks(),
+                    )
+                )
+
+                def answer(state, hub=hub, heard=heard, asking=asking, change=change):
+                    wall = state["steps"][1]
+                    wall["github"] = names
+                    seen = {"head": HEAD, "branch": "piece", "onto": "origin/main"}
+                    said = asking(state | seen)
+                    if wall["status"] == handover_file.PASSED and not heard:
+                        heard.append(state["steps"][0]["status"])
+                        if change:
+                            change(hub)
+                    return said
+
+                with (
+                    unittest.mock.patch.object(github, "EVERY", 0.05),
+                    unittest.mock.patch.object(github, "SILENT", 0.5),
+                ):
+                    self.play(steps, answer)
+                self.assertEqual(heard, [handover_file.WAITING], "green came first")
+                line = self.target.read_text().splitlines()[0]
+                self.assertIn(first, line)
 
     def test_reviewers_may_start_once_only_github_still_runs(self):
         steps = [

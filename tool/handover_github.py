@@ -12,7 +12,7 @@ this commit. The last step of every hand-over (`WALL`) waits for them; it never 
   tool/live_proof.py's `Proof` as a release reads it. Skipped, cancelled, neutral, missing,
   another commit's: not a pass.
 - **A red one fails the hand-over at once**, with its name and the address of its log. It
-  is asked for again as long as steps run, and at every `just handover` on the commit, a
+  is asked for again as long as steps run, after each of them, and at every `just handover` on the commit, a
   pass too: an edited description is judged again.
 - **The wait ends**: no run or no answer for `SILENT` seconds, or no result after `LONG`,
   fails it and says why; `just handover <file>` asks again.
@@ -132,6 +132,8 @@ def pull_request(branch: str, base: str, head: str, get=api) -> int:
     number = pulls[0]["number"]
     if any(p["head"]["sha"] == head and p["number"] != number for p in every):
         raise Doubt(f"another pull request than #{number} had this commit too{ANEW}")
+    if pulls[0]["head"]["sha"] != head:
+        raise Doubt(f"#{number} is at {pulls[0]['head']['sha'][:9]}, not at {head[:9]}")
     events = get(f"issues/{number}/events?per_page=100")
     if not isinstance(events, list) or len(events) >= 100:
         raise Doubt(f"GitHub did not list what happened to #{number}")
@@ -281,7 +283,7 @@ class Asking:
             no = next((more for what, more in answers if what == "no"), None)
             if not no and now - self.heard >= SILENT:
                 no = why or f"GitHub has no run on this commit after {SILENT} s"
-            if not no and now - self.began >= LONG:
+            if not no and said and now - self.began >= LONG:
                 no = f"GitHub was not done after {LONG // 60} minutes"
             if step.get("first_failure") == (no or None):
                 return False
@@ -294,5 +296,6 @@ class Asking:
 
 
 def waits(step: dict) -> bool:
-    """Whether GitHub is asked for it: also once it failed there, never once it passed."""
+    """Whether GitHub is asked for it: also once it failed there. A pass waits again once
+    a step here ended after it (tool/job_run.py) and at the next `just handover`."""
     return step["status"] in (WAITING, FAILED) and bool(step.get("github"))

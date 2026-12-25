@@ -428,6 +428,9 @@ def run_steps(
                 cwd=Path(state["root"]) / step["folder"],
             )
             ended(step, ok, time.monotonic() - began, log)
+            for heard_early in steps:  # that answer may be old by now: asked again
+                if heard_early.get("github") and heard_early["status"] == PASSED:
+                    heard_early["status"] = WAITING
             print(
                 f"== {step['status']} in {step['seconds']} s: {step['what']}",
                 flush=True,

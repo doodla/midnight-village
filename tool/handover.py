@@ -360,11 +360,11 @@ def main(argv: list[str]) -> int:
         handover_file.take_back(Path(names[0]), problems[0].splitlines()[0])
         return 1
     piece = tool("piece_check")
-    state, path = tip_state(argv, piece)
-    print("\n".join(plan_text(state, piece)))
-    if "--plan" in argv:
-        return 0
     try:
+        state, path = tip_state(argv, piece)
+        print("\n".join(plan_text(state, piece)))
+        if "--plan" in argv:
+            return 0
         opens = pull_words(state, draft)
     except handover_github.Doubt as doubt:
         print(f"handover: not yet. Nothing was run.\n\n {doubt}.", file=sys.stderr)
