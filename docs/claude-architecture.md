@@ -99,7 +99,9 @@ a skip is no pass), and said in one issue, "main is red" (`tool/main_red.py`).
 repeats its checks (`tool/live_proof.py`) reads GitHub's runs, not a claim, and a change to what
 checks, builds or releases the game always waits for main: it could vouch for itself.
 Tools may still be joined and checked once, but never what the required checks or the release
-run: `tool/checks_reach.py` finds that, and a test holds the list (`ALONE`, `tool/train.py`) to it.
+run: `tool/checks_reach.py` finds that, and a test holds the list (`ALONE`, `tool/protected.py`) to it.
+A tool none of them runs (filming, timing), a known test of one, a backend test set-up (conftest) and the app's `pubspec` files may ride with
+players' changes: every required check still runs on the exact files. `tool/protected.py` answers this for both.
 A hand-over waits for GitHub's tests the same way (`tool/handover_github.py`).
 
 ## Adding a check
