@@ -463,7 +463,7 @@ class Plan(unittest.TestCase):
             hidden = "tests/privacy/test_two_deals.py" in command
             self.assertEqual(hidden, "/apps/" in path, "its nearest privacy tests")
             said = app_tests.left_out(REPO, [path])
-            self.assertIn("; the privacy games run on GitHub", said[-1])
+            self.assertIn("; GitHub runs all, and the privacy games", said[-1])
 
     def test_a_change_of_githubs_own_jobs_runs_the_whole_suite_and_the_privacy_cases(
         self,
@@ -481,7 +481,7 @@ class Plan(unittest.TestCase):
             for step in self.WHOLE:
                 self.assertIn(step, plan, path)
             said = " ".join(app_tests.left_out(REPO, changed))
-            self.assertNotIn("server tests left to GitHub", said)
+            self.assertNotIn("GitHub runs all", said)
 
     def test_github_runs_what_is_left_to_it_for_every_change(self):
         """Its jobs of the server have no condition on what changed."""

@@ -29,7 +29,7 @@ from pathlib import Path
 import commit_msg
 import promote_live
 from handover_file import FAILED, PASSED, RUNNING, WAITING, WALL, asked
-from live_proof import Doubt, Proof
+from live_proof import DESCRIPTION, Doubt, Proof, red_on_purpose
 from release import REPO
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -201,8 +201,8 @@ def mark(state: dict) -> None:
 
 
 def read(proved: Proof, commit: str, branch: str, names: set[str], runs: list) -> dict:
-    """{check: (what it says, more)} on exactly `commit`: "passed"; "red" with its job and
-    log; "waiting" (more: whether GitHub has a run at all); "no" with why it never will."""
+    """{check: (what it says, more)} on exactly `commit`: "passed" with when its run began;
+    "red" with its job and log; "waiting" (more: whether GitHub has a run at all); "no" with why it never will."""
     said = {}
     homes = proved.workflows(commit)
     for name in names - {n for held in homes.values() for n in held}:
@@ -218,7 +218,12 @@ def read(proved: Proof, commit: str, branch: str, names: set[str], runs: list) -
             continue
         newest = max(mine, key=lambda r: r["id"])
         jobs, over = proved.jobs_of(newest), newest.get("status") == "completed"
-        said |= {name: one(name, jobs, over) for name in wanted}
+        if any(red_on_purpose(j) for j in jobs):  # a draft's, not ended yet
+            said |= dict.fromkeys(wanted, ("waiting", False))
+            continue
+        for name in wanted:
+            what, more = one(name, jobs, over)
+            said[name] = (what, newest["created_at"] if what == "passed" else more)
     return said
 
 
@@ -255,6 +260,8 @@ class Asking:
     def __call__(self, state: dict) -> bool:
         mine = [s for s in state["steps"] if waits(s)] if state.get("pull") else []
         now = clock()
+        if not mine:  # nobody is asked: that is no silence
+            self.heard = now
         # the run ends on a draft once nothing else is left: then it is asked at once
         ends = not asked(state) and not any(
             s["status"] in (WAITING, RUNNING) and not s.get("github")
@@ -286,8 +293,10 @@ class Asking:
                     step.pop("first_failure", None)
                 return True
             if all(what == "passed" for what, _ in heard.values()):
-                # GitHub tests the piece joined with main as main was when the runs began
-                state["tested"] = min(r["created_at"] for r in runs)
+                # GitHub tests the piece joined with main as main was when the runs began;
+                # the description's reads no code, and may be older than "ready"
+                began = {n: at for n, (_, at) in heard.items() if n != DESCRIPTION}
+                state["tested"] = min((began or dict(heard.values())).values())
                 self.proved.git("fetch", "-q", "--no-tags", "origin", base, check=False)
             said = heard
         except Exception as doubt:  # noqa: BLE001 (an unread answer never ends the run)

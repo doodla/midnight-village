@@ -380,7 +380,7 @@ def left_out(root: Path, changed: list[str]) -> list[str]:
     if near:
         every = sum(1 for _ in (root / "backend" / "tests").rglob("test_*.py"))
         lines.append(
-            f"server tests left to GitHub: {every - len(near)} of {every} files; the"
-            " privacy games run on GitHub"
+            f"server tests: `just piece-check` runs the nearest {len(near)} of {every}"
+            " files here; GitHub runs all, and the privacy games"
         )
     return lines

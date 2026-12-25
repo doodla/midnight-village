@@ -225,6 +225,26 @@ class OnlyAGreenPasses(Asked):
         self.assertTrue(self.later())
         self.assertEqual(step["status"], handover_file.PASSED)
 
+    def test_a_drafts_run_still_going_is_no_answer_once_it_is_ready(self):
+        sum_ = job("Backend Checks", conclusion="failure")
+        sum_["steps"] = [{"name": github_checks.DRAFT_STEP, "conclusion": "failure"}]
+        self.hub.runs[0].update(status="in_progress", conclusion=None)
+        self.hub.jobs[1] = [job("Backend privacy cases", status="in_progress"), sum_]
+        step = self.step()
+        self.assertFalse(self.ask(self.state))
+        self.assertEqual(step["status"], handover_file.WAITING)
+
+    def test_main_is_compared_from_the_full_round_on_not_from_the_draft(self):
+        self.hub.runs = [
+            run(1, BACKEND, created_at="2026-01-02T05:00:00Z"),
+            run(2, FLUTTER, created_at="2026-01-02T05:00:01Z"),
+            run(20, DESCRIPTION, created_at="2026-01-02T03:00:00Z"),
+        ]
+        self.hub.jobs[20] = [job("PR description")]
+        self.step(["Backend Checks", "Widget Tests", "PR description"])
+        self.assertTrue(self.ask(self.state))
+        self.assertEqual(self.state["tested"], "2026-01-02T05:00:00Z")
+
     def test_a_second_pull_request_opened_while_waiting_takes_the_pass_away(self):
         self.hub.pulls = [pull(7), pull(8, base="spec/x")]
         step = self.step()
@@ -295,6 +315,23 @@ class TheWaitEnds(Asked):
         self.assertFalse(self.later(github.SILENT - 1))
         self.assertTrue(self.later())
         self.fails(step, "no full run on this commit")
+
+    def test_after_an_early_green_one_lost_answer_is_not_a_long_silence(self):
+        step = self.step()
+        self.assertTrue(self.ask(self.state))
+        for _ in range(10):  # the pictures are still drawn
+            self.assertFalse(self.later())
+        step["status"] = handover_file.WAITING
+        self.hub.down = True
+        self.assertFalse(self.later())
+        self.assertEqual(step["status"], handover_file.WAITING)
+
+    def test_a_red_stays_when_the_pull_request_is_in_doubt(self):
+        self.hub.jobs[1][0]["conclusion"] = "failure"
+        self.hub.pulls = [pull(7), pull(8)]
+        step = self.step()
+        self.assertTrue(self.ask(self.state))
+        self.fails(step, "Backend tests is red")
 
     def test_one_check_without_a_run_is_not_waited_for_because_another_has_one(self):
         self.hub.runs = [run(20, DESCRIPTION)]
@@ -742,6 +779,15 @@ class InTheRun(Tip):
                 self.assertEqual(done["steps"][0]["status"], handover_file.PASSED)
                 first = self.target.read_text().splitlines()[0]
                 self.assertRegex(first, rf"NOT READY.*REVIEW NOW: .*{why}")
+
+    def test_a_failure_on_a_draft_is_a_failure(self):
+        state, _ = self.state(
+            [("pictures", ".", [PY]), (handover_file.WALL, ".", ["GitHub"])]
+        )
+        state["pull"], state["draft"] = 7, True
+        for status, verdict in (("FAILED", "FAILED"), ("PASSED", "REVIEW")):
+            state["steps"][0]["status"] = getattr(handover_file, status)
+            self.assertEqual(handover_file.verdict(state), verdict)
 
     def test_marked_ready_while_the_sheets_are_drawn_the_same_run_asks_github(self):
         drawn = Path(self.tmp.name) / "drawn"
