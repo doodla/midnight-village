@@ -15,26 +15,12 @@ import '../skin/ground_scope.dart';
 import '../skin/dress.dart';
 import '../skin/skin.dart';
 import 'finger_hold.dart';
+import 'hold_press.dart';
 import 'paper_flip.dart';
 import 'paper_light.dart';
 
 /// How the face came to be shown.
 enum _Shown { held, activated, opened }
-
-/// Whether the [HoldToReveal] round this cover is being held now: the
-/// hold cue's ring fills while it is ([HoldCue]).
-class HoldPress extends InheritedWidget {
-  const HoldPress({super.key, required this.held, required super.child});
-
-  final bool held;
-
-  /// False outside a [HoldToReveal].
-  static bool of(BuildContext context) =>
-      context.dependOnInheritedWidgetOfExactType<HoldPress>()?.held ?? false;
-
-  @override
-  bool updateShouldNotify(HoldPress old) => old.held != held;
-}
 
 /// A secret behind press-and-hold (first-time play spec, section 2): [cover]
 /// shows until the player presses; [face] is drawn as a role card
@@ -56,7 +42,8 @@ class HoldPress extends InheritedWidget {
 ///   ([FingerTimedLongPress], [fingerTime]): a busy phone that handles the
 ///   landing late still shows it, and counts it, for a hold of [holdDelay].
 ///   The hold is the first finger's: another touching the card meanwhile
-///   does not end it.
+///   does not end it. A face taller than its room slides with it
+///   ([HoldSlide]).
 /// - A tap is not a reveal: it reaches the [cover] at once (on the night
 ///   board, a pick), with no double-tap wait.
 /// - A screen reader's activate, a switch or the keyboard (Enter, Space)
@@ -118,7 +105,9 @@ class HoldToReveal extends StatefulWidget {
   /// shows, over what lies under the card ([HeldFace.readable]). The same
   /// whatever the secret.
   final double reach;
-  final FaceContent face;
+
+  /// Null: not known yet, and the [cover] does not open.
+  final FaceContent? face;
 
   /// What this is ("Your card", "You", "My night"): its spoken name.
   final String target;
@@ -150,6 +139,7 @@ class HoldToReveal extends StatefulWidget {
 class _HoldToRevealState extends State<HoldToReveal>
     with WidgetsBindingObserver {
   final _portal = OverlayPortalController();
+  final _slide = HoldSlide();
   _Shown? _shown;
 
   /// Where the face is drawn above: the touch point as a share of the
@@ -192,7 +182,7 @@ class _HoldToRevealState extends State<HoldToReveal>
   }
 
   void _open() {
-    if (_covered || _shown == _Shown.opened) return;
+    if (_covered || widget.face == null || _shown == _Shown.opened) return;
     _stay();
     final wasVisible = _visible;
     setState(() {
@@ -223,6 +213,7 @@ class _HoldToRevealState extends State<HoldToReveal>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _stay();
+    _slide.dispose();
     super.dispose();
   }
 
@@ -234,7 +225,7 @@ class _HoldToRevealState extends State<HoldToReveal>
   bool get _covered => ModalRoute.of(context)?.isCurrent == false;
 
   void _show(_Shown how, Offset anchor) {
-    if (_covered) return;
+    if (_covered || widget.face == null) return;
     widget.onRevealed?.call();
     final wasVisible = _visible;
     setState(() {
@@ -284,7 +275,6 @@ class _HoldToRevealState extends State<HoldToReveal>
     if (mounted && !_visible && _portal.isShowing) _portal.hide();
   }
 
-  /// [touch], in the cover's own box, as a share of its size.
   /// Where [touch] is on the card, as a share of its size where it was last
   /// laid out (a hold is taken at the start of a frame, before its layout).
   Offset _shareOf(Offset touch) {
@@ -485,8 +475,12 @@ class _HoldToRevealState extends State<HoldToReveal>
             GestureRecognizerFactoryWithHandlers<FingerTimedLongPress>(
               () => FingerTimedLongPress(duration: HoldToReveal.holdDelay),
               (recognizer) => recognizer
-                ..onLongPressStart = ((details) =>
-                    _show(_Shown.held, _shareOf(details.localPosition)))
+                ..onLongPressStart = ((details) {
+                  _slide.start();
+                  _show(_Shown.held, _shareOf(details.localPosition));
+                })
+                ..onLongPressMoveUpdate = ((details) =>
+                    _slide.follow(details.localOffsetFromOrigin.dy))
                 ..onLongPressEnd = ((_) => _release())
                 ..onLongPressCancel = _cancelled,
             ),
@@ -512,19 +506,19 @@ class _HoldToRevealState extends State<HoldToReveal>
     back: widget.cover,
     face: (context) => IgnorePointer(
       child: HeldFace(
-        content: widget.face,
+        content: widget.face!,
         page: math.max(0, _showings - 1),
         announce: _shown == _Shown.activated,
+        slide: _slide,
         fill: true,
       ),
     ),
   );
 
-  /// The face, in the overlay, above the touch point, as tall as its words
-  /// and portrait need and the room there allows (below it, clear of the
-  /// thumb, when there is more room below). Placed at layout, from where the
-  /// held card is in that frame, and never past the screen's edges: the face
-  /// is always whole on screen.
+  /// The face, in the overlay, above the touch point, as tall as it needs and
+  /// the room there allows (below it, clear of the thumb, with more room
+  /// there). Placed at layout, from where the held card is in that frame,
+  /// always whole on screen.
   Widget _face(BuildContext context, OverlayChildLayoutInfo info) {
     // Hidden (the frame the finger lifts): nothing, and the portal closes.
     if (!_visible) return const SizedBox.shrink();
@@ -539,7 +533,7 @@ class _HoldToRevealState extends State<HoldToReveal>
       ),
     );
     final top = math.max(
-      padding.top + HeldFace.topRoom(context, widget.face),
+      padding.top + HeldFace.topRoom(context, widget.face!),
       _clearOf(context),
     );
     final bottom = screen.height - padding.bottom - Space.sm;
@@ -547,19 +541,26 @@ class _HoldToRevealState extends State<HoldToReveal>
     // each kept inside the screen.
     final aboveEnds = math.min(touch.dy - HoldToReveal.gap, bottom);
     final belowStarts = math.max(touch.dy + HoldToReveal.thumb, top);
-    // No finger is on a card that opened by itself: short of room above the
-    // held card it reaches down over it, as far as its lower edge.
-    final reaches = widget.clearOf == null || _shown == _Shown.held
-        ? aboveEnds
-        : math.min(
-            MatrixUtils.transformPoint(
-              info.childPaintTransform,
-              Offset(0, info.childSize.height),
-            ).dy,
-            math.max(aboveEnds, top + width * HeldFace.openShape),
-          );
+    // On the night board a role's card is one height, and no finger is on a
+    // card that opened by itself: short of room above the held card it reaches
+    // down over it, as far as its lower edge.
+    final board = widget.clearOf == null
+        ? null
+        : HeldFace.footOver(context, widget.face!, top: top, bottom: bottom);
+    final reaches =
+        board ??
+        (widget.clearOf == null || _shown == _Shown.held
+            ? aboveEnds
+            : math.min(
+                MatrixUtils.transformPoint(
+                  info.childPaintTransform,
+                  Offset(0, info.childSize.height),
+                ).dy,
+                math.max(aboveEnds, top + width * HeldFace.openShape),
+              ));
     final roomAbove = reaches - top;
     final roomBelow = bottom - belowStarts;
+    final above = board != null || roomAbove >= roomBelow;
     final double x = (touch.dx - width / 2).clamp(
       Space.gutter,
       math.max(Space.gutter, screen.width - Space.gutter - width),
@@ -567,18 +568,19 @@ class _HoldToRevealState extends State<HoldToReveal>
     final face = IgnorePointer(
       child: ConstrainedBox(
         constraints: BoxConstraints(
-          maxHeight: math.max(0.0, math.max(roomAbove, roomBelow)),
+          maxHeight: math.max(0, above ? roomAbove : roomBelow),
         ),
         child: HeldFace(
-          content: widget.face,
+          content: widget.face!,
           page: math.max(0, _showings - 1),
           announce: _shown == _Shown.activated,
+          slide: _slide,
         ),
       ),
     );
     return Stack(
       children: [
-        if (roomAbove >= roomBelow)
+        if (above)
           Positioned(
             left: x,
             width: width,
