@@ -8,8 +8,9 @@ import 'package:flutter/widgets.dart';
 /// Setting words out is the dearest thing a new screen does (the browser
 /// splits every paragraph anew), and screens ask the same questions on every
 /// build, so each answer is kept ([ask]) and asked of the engine once. What is
-/// kept is numbers, never a painter; it is bounded ([KeptMeasures.most]) and
-/// let go when a font arrives or the phone's text size changes.
+/// kept is the words and their sizes, never a painter; it is bounded
+/// ([KeptMeasures.most]) and let go when a font arrives or the phone's text
+/// size changes.
 ///
 /// Two are equal when they are laid out alike: the framework's own rule for
 /// when a laid-out paragraph still holds ([InlineSpan.compareTo]), so a colour
