@@ -741,6 +741,13 @@ final screens = <String, Screen>{
         button(EndCopy.leave),
         button(EndCopy.playAgain),
       ],
+      'hanged by a tie with no one': [
+        text(EndCopy.tieHangs),
+        headline(EndCopy.youLoseWerewolves),
+        button(EndCopy.whatHappened),
+        button(EndCopy.leave),
+        button(EndCopy.playAgain),
+      ],
       'nobody hanged, count form': [
         text(EndCopy.nobodyHanged),
         text(EndCopy.hangedCount),
