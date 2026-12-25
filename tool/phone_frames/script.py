@@ -36,7 +36,7 @@ import asyncio
 import re
 from types import SimpleNamespace
 
-from app_words import keys_only, ready_shows, say, starts, whole, worded
+from app_words import keys_only, ready_shows, say, starts, whole
 from tables import (  # noqa: F401
     GUEST,
     HOST_BOT,
@@ -106,10 +106,10 @@ def turns():
 FIRST_WINDOW = {"Doppelganger"}
 # A choice in window 2 brings its result at once, up by itself over the board until a
 # touch anywhere; a window closing under it keeps the board until then (#330; spec:
-# docs/specs/frontend/first-time-play.md, "The result is never lost to the dawn"). Its
-# words only ("="): a picture of it is the whole board, whose card backs differ by game.
-# The button under it; in a build without that, a screen reader's button over the board.
-RESULT, OVER_BOARD = "NightCopy.joinTheTalk", "RoleSheetCopy.close"
+# docs/specs/frontend/first-time-play.md, "The result is never lost to the dawn"). To a
+# screen reader it is one button over the board (night_board_pieces.dart). Its words
+# only ("="): a picture of it is the whole board, whose card backs differ by game.
+RESULT = "RoleSheetCopy.close"
 # The phone's touch that puts it away, timed: the talk comes as the finger lifts.
 AWAY = "night touch the result away -> talk"
 
@@ -341,13 +341,11 @@ async def game(run, t, tag, mine, table, guest=False):
         await run.tap(
             f"{tag}: night {step}",
             control,
-            ["=" + say(worded(RESULT, OVER_BOARD))],
+            ["=" + say(RESULT)],
             tolerate=True,
             screen=True,
         )
-        await run.tap(
-            f"{tag}: {AWAY}", whole(worded(RESULT, OVER_BOARD)), [talk], screen=True
-        )
+        await run.tap(f"{tag}: {AWAY}", whole(RESULT), [talk], screen=True)
     if turn:
         # The talk is already there (the last tap's answer): only checked here.
         await run.wait(f"{tag}: night -> talk", night, [talk])

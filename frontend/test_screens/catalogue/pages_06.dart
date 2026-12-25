@@ -115,10 +115,6 @@ final _pages06 = <ScreenEntry>[
       pumpNightRobberKeptAtDawnStill,
     ),
     '-drunk-kept-at-dawn': const _KeptAtDawn(pumpNightDrunkKeptAtDawn),
-    '-back-to-sleep': const _KeptAtDawn(pumpNightBackToSleep),
-    '-back-to-sleep-x1.6': const _KeptAtDawn(pumpNightBackToSleep, scale: 1.6),
-    '-take-my-turn': const _KeptAtDawn(pumpNightTakeMyTurn),
-    '-take-my-turn-x1.6': const _KeptAtDawn(pumpNightTakeMyTurn, scale: 1.6),
     '-lone-werewolf-held': (tester) =>
         pumpNightTeamHeld(tester, 'me_choose_prompt_werewolf_lone'),
     '-lone-werewolf-held-x1.6': _AtText(
@@ -136,6 +132,22 @@ final _pages06 = <ScreenEntry>[
         scale: 1.6,
       ),
     },
+    // The fullest card there is: three Werewolves with longer names.
+    for (final (some, names, scale) in [
+      ('ten-letters', tenLetterTeam, 1.0),
+      ('ten-letters-x2', tenLetterTeam, 2.0),
+      ('fourteen-letters', fourteenLetterTeam, 1.0),
+    ])
+      '-minion-held-three-$some': _NoMain(
+        _asleep,
+        (tester) => pumpNightTeamHeld(
+          tester,
+          'me_choose_prompt_minion',
+          copied: true,
+          names: names,
+        ),
+        scale: scale,
+      ),
     '-minion-one-held': _NoMain(
       _asleep,
       (tester) => pumpNightTeamHeld(tester, 'me_choose_prompt_minion', only: 1),

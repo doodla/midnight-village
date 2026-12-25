@@ -78,6 +78,48 @@ void main() {
     expect(find.text(_line), findsOneWidget);
   });
 
+  testWidgets('while the server\'s time is not known the turn keeps its own '
+      'title; told that it is past the deadline, the line comes at once', (
+    tester,
+  ) async {
+    final me = recordedMe('me_choose_prompt_seer');
+    final prompt = ChoosePrompt.fromMe(me);
+    final moved = ValueNotifier(0);
+    addTearDown(moved.dispose);
+    Duration? left;
+    await pumpSkinned(
+      tester,
+      ProviderScope(
+        overrides: learnedOverrides(Cue.values.toSet()),
+        child: NightBoard(
+          seats: NightSeat.seatsOf(me),
+          selfId: me['player_id'] as int,
+          prompt: prompt,
+          face: NightReport.fromMe(me).you(prompt),
+          countdown: Countdown.to(
+            DateTime.parse(me['deadline'] as String),
+            until: (_) => left,
+            moved: moved,
+          ),
+          extraSeconds: 10,
+          onChoose: (_, _) async => ChooseAnswer.taken,
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 300));
+    final banner = tester.getRect(find.byType(ClockBanner));
+    expect(find.text(prompt.kind.title), findsOneWidget);
+    expect(find.text(_line), findsNothing);
+    expect(find.textContaining(RegExp(r'\d s$')), findsNothing);
+
+    left = Duration.zero;
+    moved.value++;
+    await tester.pump();
+    expect(find.text('0 s'), findsOneWidget);
+    expect(find.text(_line), findsOneWidget);
+    expect(tester.getRect(find.byType(ClockBanner)), banner);
+  });
+
   for (final (size, scale) in [
     (const Size(360, 560), 2.0),
     (const Size(360, 560), 1.0),
@@ -214,8 +256,7 @@ void main() {
           selfId: me['player_id'] as int,
           prompt: prompt,
           face: NightReport.fromMe(me).you(prompt),
-          countdown: const Countdown.held(0, share: 0),
-          over: true,
+          countdown: Countdown.over,
           extraSeconds: 10,
           onChoose: (_, _) async => ChooseAnswer.taken,
         ),

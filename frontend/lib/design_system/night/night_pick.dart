@@ -113,31 +113,6 @@ final class SelfPick extends NightPick {
   String toString() => 'SelfPick()';
 }
 
-/// What a turn of the night did, as this player's own report tells it.
-@immutable
-class NightMove {
-  const NightMove(this.verb, this.places);
-
-  final NightVerb verb;
-
-  /// The cards it was done with, "You" first when the player's own is one.
-  final List<NightPick> places;
-
-  @override
-  bool operator ==(Object other) =>
-      other is NightMove &&
-      other.verb == verb &&
-      listEquals(other.places, places);
-
-  @override
-  int get hashCode => Object.hash(verb, Object.hashAll(places));
-
-  @override
-  String toString() => 'NightMove(${verb.name}, $places)';
-}
-
-enum NightVerb { looked, swapped }
-
 /// How far this turn's choose has come: all the night board knows of it.
 enum ChooseState {
   /// Not pressed, or refused: the board can be chosen on.

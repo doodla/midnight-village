@@ -23,16 +23,13 @@ import '../stage_seconds.dart';
 /// while `/me/` loads).
 ///
 /// [kept]: the board stays on a turn the table has moved past, drawn from
-/// that view, while it says [onKeep] (`TableShell`). Once a card is up there
-/// ([open]) and this phone has the next stage, the button says where the
-/// touch leads, and the banner is that stage's: its title, its clock.
+/// that view, its clock run out, while it says [onKeep] (`TableShell`).
 class NightScreen extends ConsumerWidget {
   const NightScreen({
     super.key,
     required this.gameId,
     required this.game,
     this.kept,
-    this.open = false,
     this.onKeep,
   });
 
@@ -44,27 +41,7 @@ class NightScreen extends ConsumerWidget {
   /// The turn the board is kept on, with the night's latest results.
   final GameMe? kept;
 
-  /// The kept board has a card up.
-  final bool open;
-
   final ValueChanged<BoardKeep>? onKeep;
-
-  BoardOnward? get _onward => switch (game?.me) {
-    _ when !open => null,
-    GameMe(phase: GamePhase.discussion) => (
-      button: NightCopy.joinTheTalk,
-      title: TalkCopy.headline,
-    ),
-    GameMe(inWindow: true, :final prompt?)
-        when prompt.stage != kept?.prompt?.stage =>
-      (
-        button: prompt.sleeps || prompt.used
-            ? NightCopy.backToSleep
-            : NightCopy.takeMyTurn,
-        title: prompt.kind.title,
-      ),
-    _ => null,
-  };
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -77,8 +54,11 @@ class NightScreen extends ConsumerWidget {
       );
     }
     final notifier = ref.read(liveGameProvider(gameId).notifier);
-    final onward = _onward;
-    final running = onward == null ? me : game!.me;
+    final clock = stageCountdown(
+      notifier,
+      deadline: me.deadline,
+      startedAt: me.stageStartedAt,
+    );
     return NightBoard(
       seats: me.seats,
       selfId: me.playerId,
@@ -87,17 +67,10 @@ class NightScreen extends ConsumerWidget {
       told: me.report.toldOn(prompt),
       became: me.report.became,
       took: me.report.tookOn(prompt, me.seats),
-      // An untimed stage (a debug setting): no number.
-      countdown: stageCountdown(
-        notifier,
-        deadline: running.deadline,
-        startedAt: running.stageStartedAt,
-      ),
-      onward: onward,
-      over: kept != null,
+      // An untimed window (a debug setting): no number. A kept turn's window
+      // is over, however it ended: 0.
+      countdown: clock == null || kept == null ? clock : Countdown.over,
       extraSeconds: me.nightExtraSeconds,
-      onPick: notifier.pick,
-      held: game?.pickHeld ?? false,
       onChoose: (stage, picks) async =>
           (await notifier.choose(stage, picks)).forBoard,
       choose: switch (game?.tapOf(OutboxLane.choose)) {

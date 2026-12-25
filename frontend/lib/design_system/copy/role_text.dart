@@ -3,9 +3,8 @@ import 'package:flutter/foundation.dart';
 import '../models/role.dart';
 import 'copy.dart';
 
-/// One row of a role's text: a small [label] ("Night", "Vote", "Wins") and
-/// its short [lines], one per case ("See the other Werewolves." /
-/// "Alone: you may see 1 center card.").
+/// One step of a role's text: its [label] ("Tonight", "You win if") and its
+/// [lines], one per case.
 @immutable
 class RolePart {
   const RolePart(this.label, this.lines);
@@ -14,85 +13,177 @@ class RolePart {
   final List<String> lines;
 }
 
-/// One role's text: what the 04 face, the role sheet (03b) and the role card
-/// say about it. Laid out as [tag] over the name; then [parts], a small label
-/// beside each part's lines; then [RoleCopy.shared] set apart, a rule of the
-/// game rather than of this role (first-time play spec, section 3, "Role
-/// text"; drawn by `RoleRules`).
+/// One role's text: what the 04 face, "You" at night and the role sheet (03b)
+/// say about it, a step each: [night], the Hunter's [vote], [wins] and
+/// [morning] (first-time play spec, section 3, "Role text"; drawn by
+/// `RoleSteps`).
 @immutable
 class RoleText {
-  const RoleText._(this.role, this.parts);
+  const RoleText._(
+    this.role, {
+    required this.night,
+    required this.wins,
+    required this.morning,
+    this.vote,
+  });
 
-  /// The text for [role]: the one table every screen reads.
-  factory RoleText.of(RoleId role) {
-    const village = RolePart(RoleCopy.winsLabel, [
-      RoleCopy.villageWins,
-      RoleCopy.villageNoWerewolf,
-    ]);
-    RolePart night(List<String> lines) => RolePart(RoleCopy.nightLabel, lines);
-    RolePart wins(List<String> lines) => RolePart(RoleCopy.winsLabel, lines);
-    final parts = switch (role) {
-      RoleId.werewolf => [
-        night([RoleCopy.werewolfNight, RoleCopy.werewolfAlone]),
-        wins([RoleCopy.werewolfWins]),
-      ],
-      RoleId.minion => [
-        night([RoleCopy.minionNight, RoleCopy.minionUnseen]),
-        wins([RoleCopy.minionWins, RoleCopy.minionNoWerewolf]),
-      ],
-      RoleId.mason => [
-        night([RoleCopy.masonNight]),
-        village,
-      ],
-      RoleId.seer => [
-        night([RoleCopy.seerNight]),
-        village,
-      ],
-      RoleId.robber => [
-        night([RoleCopy.robberNight]),
-        village,
-      ],
-      RoleId.troublemaker => [
-        night([RoleCopy.troublemakerNight]),
-        village,
-      ],
-      RoleId.drunk => [
-        night([RoleCopy.drunkNight]),
-        village,
-      ],
-      RoleId.insomniac => [
-        night([RoleCopy.insomniacNight]),
-        village,
-      ],
-      RoleId.hunter => [
-        night([RoleCopy.sleep]),
-        const RolePart(RoleCopy.voteLabel, [RoleCopy.hunterVote]),
-        village,
-      ],
-      RoleId.villager => [
-        night([RoleCopy.sleep]),
-        village,
-      ],
-      RoleId.tanner => [
-        night([RoleCopy.sleep]),
-        wins([RoleCopy.tannerWins]),
-      ],
-      RoleId.doppelganger => [
-        night([RoleCopy.doppelgangerNight]),
-        wins([RoleCopy.doppelgangerWins]),
-      ],
+  /// The text for [role]: the one table every screen reads. [inGame]: the
+  /// roles in tonight's set, the whole deck every player sees, dealt or in the
+  /// center, never who was dealt what; a role that is not in it is not named.
+  /// Null where there is no game to go by: the whole text.
+  factory RoleText.of(RoleId role, {Set<RoleId>? inGame}) => RoleText._(
+    role,
+    night: RolePart(RoleCopy.tonight, _night(role)),
+    vote: role == RoleId.hunter
+        ? const RolePart(RoleCopy.vote, [RoleCopy.hunterVote])
+        : null,
+    wins: _wins(role, inGame),
+    morning: RolePart(RoleCopy.morning, [
+      switch (role) {
+        RoleId.drunk => RoleCopy.drunkMorning,
+        RoleId.insomniac => RoleCopy.insomniacMorning,
+        RoleId.robber =>
+          _maySwap(role, inGame)
+              ? RoleCopy.robberMorning
+              : RoleCopy.robberMorningUnswapped,
+        _ when !_maySwap(role, inGame) => RoleCopy.nobodySwaps,
+        RoleId.doppelganger => RoleCopy.doppelgangerMorning.among(inGame),
+        _ => RoleCopy.maySwap,
+      },
+    ]),
+  );
+
+  /// [RoleText.of] where no night is being played (03b).
+  factory RoleText.sheet(RoleId role, {Set<RoleId>? inGame}) =>
+      RoleText.of(role, inGame: inGame)._nightAs(
+        RolePart(
+          RoleCopy.atNight,
+          role == RoleId.doppelganger
+              ? const [RoleCopy.doppelgangerAtNight]
+              : _night(role),
+        ),
+      );
+
+  /// [RoleText.of] on the card a Doppelganger has become: the Drunk's and the
+  /// Insomniac's mornings are her own, every other word the dealt role's.
+  factory RoleText.copied(RoleId role, {Set<RoleId>? inGame}) {
+    final text = RoleText.of(role, inGame: inGame);
+    final morning = switch (role) {
+      RoleId.drunk =>
+        _maySwap(role, inGame)
+            ? RoleCopy.copiedDrunkMorning
+            : RoleCopy.copiedDrunkMorningUnswapped,
+      RoleId.insomniac => RoleCopy.copiedInsomniacMorning,
+      _ => null,
     };
-    return RoleText._(role, parts);
+    if (morning == null) return text;
+    return RoleText._(
+      role,
+      night: text.night,
+      vote: text.vote,
+      wins: text.wins,
+      morning: RolePart(text.morning.label, [morning]),
+    );
   }
+
+  /// The same with [lines] under "Tonight": what this night has already told.
+  RoleText tonight(List<String> lines) =>
+      _nightAs(RolePart(night.label, lines));
+
+  /// The same once the night has answered the question in its words ("Alone?",
+  /// "None?"): the [answer], and of those words only what follows the
+  /// question. A role that is asked nothing there has the answer alone.
+  RoleText answered(String answer) {
+    final words = night.lines.single;
+    final asked = words.indexOf(_question);
+    return tonight([
+      answer,
+      if (asked >= 0) words.substring(asked + _question.length),
+    ]);
+  }
+
+  static const _question = '? ';
+
+  RoleText _nightAs(RolePart night) =>
+      RoleText._(role, night: night, vote: vote, wins: wins, morning: morning);
+
+  static List<String> _night(RoleId role) => switch (role) {
+    RoleId.werewolf => const [RoleCopy.werewolfNight],
+    RoleId.minion => const [RoleCopy.minionNight],
+    RoleId.mason => const [RoleCopy.masonNight],
+    RoleId.seer => const [RoleCopy.seerNight],
+    RoleId.robber => const [RoleCopy.robberNight],
+    RoleId.troublemaker => const [RoleCopy.troublemakerNight],
+    RoleId.drunk => const [RoleCopy.drunkNight],
+    RoleId.insomniac => const [RoleCopy.insomniacNight],
+    RoleId.doppelganger => const [RoleCopy.doppelgangerNight],
+    RoleId.hunter ||
+    RoleId.villager ||
+    RoleId.tanner => const [RoleCopy.sleep, RoleCopy.seeNothing],
+  };
+
+  /// Whether another card in the set can swap this one: a Robber's or a
+  /// Troublemaker's, and for those two cards a Doppelganger's who copies them.
+  /// Without either in the set she has nobody to copy a swap of others from.
+  static bool _maySwap(RoleId role, Set<RoleId>? inGame) {
+    if (inGame == null) return true;
+    const swappers = {RoleId.robber, RoleId.troublemaker};
+    return inGame.intersection(swappers).difference({role}).isNotEmpty ||
+        (swappers.contains(role) && inGame.contains(RoleId.doppelganger));
+  }
+
+  /// Whether a card in the set is on the Werewolf team.
+  static bool _mayBeWerewolf(Set<RoleId>? inGame) =>
+      inGame == null ||
+      inGame.contains(RoleId.werewolf) ||
+      inGame.contains(RoleId.minion);
+
+  static RolePart _wins(RoleId role, Set<RoleId>? inGame) => switch (role) {
+    RoleId.werewolf => RolePart(RoleCopy.winsIf, [
+      RoleCopy.werewolfWins.among(inGame),
+    ]),
+    RoleId.tanner => const RolePart(RoleCopy.winsIf, [RoleCopy.tannerWins]),
+    RoleId.minion => RolePart(RoleCopy.wins, [
+      RoleCopy.minionWins.among(inGame),
+      RoleCopy.minionNoWerewolf.among(inGame),
+    ]),
+    RoleId.robber => RolePart(RoleCopy.wins, [
+      (_mayBeWerewolf(inGame)
+              ? RoleCopy.robberWins
+              : RoleCopy.robberWinsNoWerewolf)
+          .among(inGame),
+    ]),
+    RoleId.drunk => RolePart(RoleCopy.wins, [
+      (_mayBeWerewolf(inGame)
+              ? RoleCopy.drunkWins
+              : RoleCopy.drunkWinsNoWerewolf)
+          .among(inGame),
+    ]),
+    RoleId.doppelganger => const RolePart(RoleCopy.wins, [
+      RoleCopy.doppelgangerWins,
+    ]),
+    _ => const RolePart(RoleCopy.winsIf, [RoleCopy.villageWins]),
+  };
 
   final RoleId role;
 
-  /// The rows, in reading order: "Night" (the Hunter's "Vote" after it),
-  /// then "Wins".
-  final List<RolePart> parts;
+  /// "Tonight" ("At night" on the sheet).
+  final RolePart night;
 
-  /// The "Wins" row, the last of [parts].
-  RolePart get wins => parts.last;
+  /// "If the vote kills you": the Hunter's alone.
+  final RolePart? vote;
+
+  /// "You win if", or "You win".
+  final RolePart wins;
+
+  /// "By morning".
+  final RolePart morning;
+
+  /// The steps, in reading order.
+  List<RolePart> get parts => [night, ?vote, wins, morning];
+
+  /// A role with nothing to do at night: its card says so large, under a moon.
+  bool get sleeps => night.lines.first == RoleCopy.sleep;
 
   /// The role's tag: its team, as the card in hand would play it, never the
   /// role's own name.
@@ -102,20 +193,19 @@ class RoleText {
   };
 
   /// The team the role's tag is coloured for, the same on every surface
-  /// (`TagChip.team`): the Werewolf team's red, the Tanner's umber, else the
-  /// Village's.
+  /// (`TagChip.team`): the Werewolf team's red, the Village's blue; the Tanner
+  /// is on neither, and the Doppelganger not yet.
   TeamId get team => switch (role) {
     RoleId.werewolf || RoleId.minion => TeamId.werewolf,
-    RoleId.tanner => TeamId.independent,
+    RoleId.tanner || RoleId.doppelganger => TeamId.independent,
     _ => TeamId.village,
   };
 
-  /// Every word on the card, in reading order: the tag, each label and its
-  /// lines, the shared line.
+  /// Every word on the card, in reading order: the tag, then each step's
+  /// label and lines.
   List<String> get lines => [
     tag,
     for (final part in parts) ...[part.label, ...part.lines],
-    RoleCopy.shared,
   ];
 
   /// A team's tag on the end board, from the server's `team`.

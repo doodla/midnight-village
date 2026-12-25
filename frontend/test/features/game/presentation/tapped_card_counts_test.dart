@@ -162,9 +162,7 @@ void main() {
   });
 
   testWidgets('a Robber whose tapped card was played: her new card opens by '
-      'itself, and the touch leads to the talk, as after Choose', (
-    tester,
-  ) async {
+      'itself until a touch, as after Choose', (tester) async {
     final s = await _night(tester, 'me_choose_prompt_robber');
     await _tap(tester, 'Ana');
     await s.settle(tester);
@@ -172,7 +170,7 @@ void main() {
     expect(s.posts('/action/'), 0);
     expect(find.byType(NightBoard), findsOneWidget);
     expect(find.byType(HeldFace), findsOneWidget);
-    expect(_button(tester).label, NightCopy.joinTheTalk);
+    expect(_button(tester).phase, ButtonPhase.done);
     expect(_lifted(tester), ['Ana']);
     await pressAtLikeAFinger(tester, const Offset(10, 300));
     await _untilTalk(tester);

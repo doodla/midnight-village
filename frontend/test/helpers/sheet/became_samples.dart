@@ -143,27 +143,6 @@ List<Map<String, dynamic>> herEntries(
 Map<String, dynamic> herWindowTwo(RoleId role, HerTurn turn) =>
     _board(role, window: 2, entries: (_) => herEntries(role, turn, until: 2));
 
-/// The same with a copied Werewolf who is alone: the one copy with a turn of
-/// her own in window 2, asked what the lone Werewolf was recorded asked.
-Map<String, dynamic> herLoneWindowTwo() {
-  final me = herWindowTwo(RoleId.werewolf, HerTurn.acted);
-  me['night_results'] = [(me['night_results'] as List).first];
-  final asked =
-      recordedMe('me_choose_prompt_werewolf_lone')['action_prompt'] as Map;
-  final prompt = me['action_prompt'] as Map;
-  for (final key in [
-    'kind',
-    'shapes',
-    'role_acting_as',
-    'chosen',
-    'chooses_left',
-  ]) {
-    prompt[key] = asked[key];
-  }
-  checkHttpBody('GET', '/onuw/games/g/me/', 200, me);
-  return me;
-}
-
 Map<String, dynamic> herTalk(RoleId role, HerTurn turn) {
   // The recorded talk of her board's own game.
   final me = allNights[copiedNights[RoleId.seer]]!()

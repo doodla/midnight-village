@@ -1,6 +1,6 @@
 // A choose that comes too late: the server stored none of it, and does for the
-// player what the role must do. Once `/me/` has landed, the lifted cards under
-// the opened result are the server's, never the tap's, and the button leads on.
+// player what the role must do. Once `/me/` has landed, the lifted cards and
+// the button under the opened result are the server's, never the tap's.
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
@@ -144,8 +144,11 @@ void main() {
 
           expect(find.byType(HeldFace), findsOneWidget, reason: 'it opens');
           expect(_lifted(tester), late.took, reason: 'what the server did');
-          expect(buttonSays(NightCopy.joinTheTalk), isTrue);
-          expect(plaqueOf(tester).phase, ButtonPhase.ready);
+          expect(
+            plaqueOf(tester).phase == ButtonPhase.done,
+            late.took.isNotEmpty,
+          );
+          expect(buttonSays(NightCopy.chosen), late.took.isNotEmpty);
 
           await pressAtLikeAFinger(tester, const Offset(10, 300));
           await s.settle(tester);

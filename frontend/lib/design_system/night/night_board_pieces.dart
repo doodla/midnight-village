@@ -7,35 +7,12 @@ part of 'night_board.dart';
 /// the board. One class in two files, so each can be read whole.
 mixin _NightBoardPieces on ConsumerState<NightBoard> {
   // What this half uses of the other, defined in [_NightBoardState].
-  NightTurn get _turn;
+  abstract List<NightPick> _picks;
+  bool get _opened;
   GlobalKey get _clock;
   void _putAway();
   void _tap(NightPick pick);
   Widget _fidget(NightPick pick, Widget card);
-
-  final _foot = GlobalKey();
-
-  /// A card is up, until a touch.
-  bool get _opened => _turn.result == TurnResult.up;
-
-  /// The foot keeps a finger meant for its last button off the card that came
-  /// up since [before] (an impatient second tap on Choose, however late the
-  /// answer) and off the button the table's move brought.
-  void _guardFoot(NightTurn before) {
-    if (_opened && before.result != TurnResult.up ||
-        _turn.onward != null && before.onward == null) {
-      FootGuardScope.of(context)?.arrive(byHand: false);
-    }
-  }
-
-  /// The button, while a touch on it is its own and not the layer's: it leads
-  /// onward, or it lets the touch go.
-  RenderBox? _footTakes() {
-    final takes =
-        _turn.onward != null || (FootGuardScope.of(context)?.asleep ?? false);
-    final foot = takes ? _foot.currentContext?.findRenderObject() : null;
-    return foot is RenderBox ? foot : null;
-  }
 
   /// The board with, over it while a result is up by itself, the layer that
   /// takes the first touch (and Back) and puts it away. The board keeps its
@@ -50,18 +27,14 @@ mixin _NightBoardPieces on ConsumerState<NightBoard> {
         if (_opened)
           Positioned.fill(
             child: UntilTouched(
-              except: _footTakes,
-              child: ExcludeSemantics(
-                excluding: _turn.onward != null,
-                child: Semantics(
-                  button: true,
-                  label: RoleSheetCopy.close,
-                  onTap: _putAway,
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    excludeFromSemantics: true,
-                    onTapDown: (_) => _putAway(),
-                  ),
+              child: Semantics(
+                button: true,
+                label: RoleSheetCopy.close,
+                onTap: _putAway,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  excludeFromSemantics: true,
+                  onTapDown: (_) => _putAway(),
                 ),
               ),
             ),
@@ -269,12 +242,14 @@ mixin _NightBoardPieces on ConsumerState<NightBoard> {
         : Container(padding: padding, decoration: plain, child: child),
   );
 
+  /// A card that cannot join the pick being made sits dimmed (a sleeper's
+  /// board has no pick to make: nothing dims).
+  bool _dims(NightPick pick) =>
+      !widget.prompt.sleeps && widget.prompt.rule.dims(pick, _picks);
+
   /// A dimmed card says to a screen reader that a tap still switches the
-  /// pick, for as long as it does: after Choose it says nothing.
-  String? _hint(NightPick pick) =>
-      _turn.step == TurnStep.picking && _turn.dims(pick)
-      ? NightCopy.switchesPick
-      : null;
+  /// pick: dimmed here is not switched off.
+  String? _hint(NightPick pick) => _dims(pick) ? NightCopy.switchesPick : null;
 
   Widget _player(NightSeat seat, BoardLayout layout) {
     final pick = PlayerPick(seat.id);
@@ -287,8 +262,8 @@ mixin _NightBoardPieces on ConsumerState<NightBoard> {
         nameHeight: layout.nameHeight,
         owner: seat.token,
         ownerName: seat.name,
-        selected: _turn.picks.contains(pick),
-        dimmed: _turn.dims(pick),
+        selected: _picks.contains(pick),
+        dimmed: _dims(pick),
         semanticLabel: seat.name,
         semanticHint: _hint(pick),
         onTap: () => _tap(pick),
@@ -305,8 +280,8 @@ mixin _NightBoardPieces on ConsumerState<NightBoard> {
         cardWidth: layout.bandCard,
         caption: centerName(index),
         tilt: Tilt.scatter(index),
-        selected: _turn.picks.contains(pick),
-        dimmed: _turn.dims(pick),
+        selected: _picks.contains(pick),
+        dimmed: _dims(pick),
         tapExtra: BoardLayout.bandPadding,
         semanticLabel: centerName(index),
         semanticHint: _hint(pick),
@@ -328,7 +303,7 @@ mixin _NightBoardPieces on ConsumerState<NightBoard> {
     final hold = TeachingHold(
       target: NightCopy.you,
       face: widget.face,
-      clearOf: widget.became || widget.face.pages.first.told != null
+      clearOf: widget.became || widget.face.pages.first.steps != null
           ? _clock
           : null,
       open: _opened,
@@ -362,7 +337,7 @@ mixin _NightBoardPieces on ConsumerState<NightBoard> {
                 nameHeight: layout.youNameHeight,
                 tapExtra: BoardLayout.bandPadding,
                 owner: seat.token,
-                selected: _turn.picks.contains(const SelfPick()),
+                selected: _picks.contains(const SelfPick()),
                 teaching: teaching,
                 onTap: pick,
               ),
@@ -373,38 +348,4 @@ mixin _NightBoardPieces on ConsumerState<NightBoard> {
     );
     return ChangePart(name: _bandPart(layout), child: hold);
   }
-}
-
-/// What a [BoardLayout] is worked out from.
-@immutable
-class _LayoutKey {
-  const _LayoutKey({
-    required this.names,
-    required this.room,
-    required this.scale,
-    required this.type,
-    required this.tilt,
-    required this.plate,
-  });
-
-  final List<String> names;
-  final Size room;
-  final double scale;
-  final SkinType type;
-  final double tilt;
-  final double plate;
-
-  @override
-  bool operator ==(Object other) =>
-      other is _LayoutKey &&
-      other.plate == plate &&
-      listEquals(other.names, names) &&
-      other.room == room &&
-      other.scale == scale &&
-      identical(other.type, type) &&
-      other.tilt == tilt;
-
-  @override
-  int get hashCode =>
-      Object.hash(Object.hashAll(names), room, scale, tilt, plate);
 }

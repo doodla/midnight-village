@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -29,6 +30,7 @@ import '../../auth/domain/auth_state.dart';
 import '../../auth/presentation/auth_notifier.dart';
 import 'home_numbers.dart';
 import 'join_flow.dart';
+import 'notes_line.dart';
 import 'scan/code_scanner.dart';
 import 'scan/scan_session.dart';
 import 'scan/scan_view.dart';
@@ -108,6 +110,8 @@ class JoinScreen extends ConsumerWidget {
       open: onAction == goThere,
       onBack: goThere,
       child: JoinView(
+        // Another way in is a new form: no camera left open behind a link.
+        key: ValueKey(link),
         name: auth is AuthAuthenticated ? auth.user.displayName : '',
         code: link,
         seated: elsewhere,
@@ -176,6 +180,8 @@ class OpeningWait extends ConsumerWidget {
       topArt: skin.art.streetDoor,
       topArtLayout: TopArtLayout.fill,
       actionsFollow: true,
+      footAir: NotesLine.footAir,
+      actionsUnderKeyboard: link,
       body: CutTitle(
         JoinCopy.title,
         // The lanterns hang from the title, as from a sign.
@@ -188,19 +194,18 @@ class OpeningWait extends ConsumerWidget {
         ),
       ),
       actions: [
-        if (_JoinFoot.shows(link: code, onGetApp: onGetApp))
-          Visibility(
-            visible: false,
-            maintainSize: true,
-            maintainAnimation: true,
-            maintainState: true,
-            child: _JoinFoot(
-              online: null,
-              lastWon: null,
-              link: code,
-              onGetApp: onGetApp,
-            ),
+        Visibility(
+          visible: false,
+          maintainSize: true,
+          maintainAnimation: true,
+          maintainState: true,
+          child: _JoinFoot(
+            online: null,
+            lastWon: null,
+            link: code,
+            onGetApp: onGetApp,
           ),
+        ),
       ],
     );
   }

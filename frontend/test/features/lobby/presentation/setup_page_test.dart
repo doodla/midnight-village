@@ -353,6 +353,20 @@ void main() {
       await setup.close(tester);
     });
 
+    testWidgets('its last line says that notes are kept, and for how long', (
+      tester,
+    ) async {
+      final (setup, _) = await open(tester, 1);
+      final notes = find.text(NotesCopy.line);
+      await tester.ensureVisible(notes);
+      await tester.pump();
+      expect(
+        tester.getTopLeft(notes).dy,
+        greaterThan(tester.getBottomLeft(find.byType(LabelledStepper).last).dy),
+      );
+      await setup.close(tester);
+    });
+
     testWidgets('a length stepped twice shows at once; the others keep the '
         "server's values, never a stored one", (tester) async {
       // A stored look the server does not run with (past its most, older
