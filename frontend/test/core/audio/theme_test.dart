@@ -1,6 +1,7 @@
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/core/audio/audio_backend.dart';
+import 'package:midnight_village/core/audio/sound_engine.dart';
 import 'package:midnight_village/core/audio/sound_set.dart';
 
 import 'engine_fixture.dart';
@@ -467,7 +468,7 @@ void main() {
     },
   );
 
-  test('no theme fades the music out and the next one starts afresh', () {
+  test('no theme fades the music out', () {
     fakeAsync((async) {
       final backend = FakeAudioBackend();
       final (engine, _) = started(backend);
@@ -481,10 +482,48 @@ void main() {
         SoundTiming.seconds(SoundTiming.themeOut),
       );
       expect(engine.playing, isNull);
-      backend.clock = 20;
-      engine.theme(ThemeVariant.night);
+    });
+  });
+
+  test('the tune goes on while nobody plays it: the next game does not open '
+      'with the same bars, and a phone that comes then is at the same place '
+      'as one that played all along', () {
+    fakeAsync((async) {
+      // Phones opened at other moments: each has an audio clock of its own.
+      (FakeAudioBackend, SoundEngine) phone() {
+        final backend = FakeAudioBackend(lengths: {tableFile: 100});
+        final (engine, _) = started(backend);
+        backend.tap();
+        return (backend, engine);
+      }
+
+      void at(FakeAudioBackend backend, double time, {required double opened}) {
+        backend
+          ..timeOfDay = time
+          ..clock = time - opened;
+      }
+
+      const noon = 43200.0;
+      final (host, hosts) = phone();
+      at(host, noon + 7, opened: noon);
+      hosts.theme(ThemeVariant.table);
       async.flushMicrotasks();
-      expect(backend.loops.last.offset, 0);
+      final first = host.loops.single;
+      hosts.theme(null);
+      at(host, noon + 340, opened: noon);
+      hosts.theme(ThemeVariant.table);
+      async.flushMicrotasks();
+      final second = host.loops.last;
+      expect(first.offset, closeTo(7, 1e-6));
+      expect(second.offset, closeTo(40, 1e-6));
+
+      // Half a minute on, another phone takes the tune up.
+      final (late, lates) = phone();
+      at(late, noon + 370, opened: noon + 365);
+      lates.theme(ThemeVariant.table);
+      async.flushMicrotasks();
+      final there = second.offset + 370 + lead - second.at;
+      expect(late.loops.single.offset, closeTo(there % 100, 1e-6));
     });
   });
 

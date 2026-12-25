@@ -100,6 +100,9 @@ class WebAudioBackend implements AudioBackend {
   double get now => _context?.currentTime ?? 0;
 
   @override
+  double get timeOfDay => DateTime.now().millisecondsSinceEpoch / 1000;
+
+  @override
   double get baseLatency {
     final live = _live;
     // Not every browser has it (older Safari): 0 then.
