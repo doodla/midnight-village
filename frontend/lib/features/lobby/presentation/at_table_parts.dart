@@ -417,34 +417,27 @@ class _OfferedCard extends StatelessWidget {
   static const _turn = -0.1;
 
   @override
-  Widget build(BuildContext context) => Semantics(
-    button: true,
-    // Which card, then what a tap does.
-    label: '${role.displayName}, $label',
-    excludeSemantics: true,
-    onTap: onTap,
-    onLongPress: onRead,
-    child: Stack(
-      clipBehavior: Clip.none,
-      children: [
-        Transform.rotate(
-          angle: _turn,
-          child: SizedBox(
-            width: width,
-            child: RoleCard(
-              role: role,
-              size: RoleCardSize.mini,
-              onTap: onTap,
-              onLongPress: onRead,
-            ),
+  Widget build(BuildContext context) => Stack(
+    clipBehavior: Clip.none,
+    children: [
+      Transform.rotate(
+        angle: _turn,
+        child: SizedBox(
+          width: width,
+          child: RoleCard(
+            role: role,
+            size: RoleCardSize.mini,
+            tapLabel: label,
+            onTap: onTap,
+            onLongPress: onRead,
           ),
         ),
-        Positioned(
-          left: -Space.xs,
-          top: -Space.xs,
-          child: IgnorePointer(child: SignDisc(sign)),
-        ),
-      ],
-    ),
+      ),
+      Positioned(
+        left: -Space.xs,
+        top: -Space.xs,
+        child: IgnorePointer(child: SignDisc(sign)),
+      ),
+    ],
   );
 }

@@ -67,6 +67,7 @@ class RoleCard extends StatelessWidget {
     this.onLongPress,
     this.onRemove,
     this.removeLabel,
+    this.tapLabel,
   });
 
   final RoleId role;
@@ -77,6 +78,9 @@ class RoleCard extends StatelessWidget {
   final VoidCallback? onLongPress;
   final VoidCallback? onRemove;
   final String? removeLabel;
+
+  /// What a tap does, for a screen reader, after the card's name.
+  final String? tapLabel;
 
   /// How long a press lasts before it is a hold ([onLongPress]): shorter is
   /// a tap. Not the platform's half second: in the owner's recording (22
@@ -98,7 +102,7 @@ class RoleCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final card = Semantics(
-      label: role.displayName,
+      label: [role.displayName, ?tapLabel].join(', '),
       button: onTap != null,
       selected: size == RoleCardSize.small && onTap != null ? lit : null,
       excludeSemantics: true,

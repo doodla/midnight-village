@@ -186,7 +186,9 @@ void main() {
     final held = setup.http.hold(method: 'POST', path: setup.offerPath);
     setup.http.answer('POST', setup.offerPath, offerUsed(setup.lobby!));
     await pressLikeAFinger(tester, find.text(take));
-    await tester.pump(const Duration(seconds: 1));
+    for (var i = 0; i < 60; i++) {
+      await tester.pump(const Duration(milliseconds: 16));
+    }
     await pressLikeAFinger(tester, find.text(TableCopy.editDeck));
     await tester.pump(const Duration(seconds: 1));
     expect(find.text(DeckCopy.headline), findsOneWidget);
