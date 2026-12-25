@@ -1,0 +1,62 @@
+<!doctype html><meta charset=utf8><style>
+@font-face{font-family:Fig;src:url(file:///home/user/midnight-village/frontend/assets/fonts/figtree/Figtree-SemiBold.ttf)}@font-face{font-family:Glo;src:url(file:///home/user/midnight-village/frontend/assets/fonts/gloock/Gloock-Regular.ttf)}
+body{margin:0;width:411px;height:915px;overflow:hidden;background:#000}canvas{width:411px;height:915px;display:block}</style><canvas id=c width=822 height=1830></canvas><script>
+const X=c.getContext('2d'),I={},load=n=>new Promise(r=>{const i=new Image;i.onload=()=>{I[n.split('.')[0]]=i;r()};i.src='l/'+n});
+let Z=null,R=51,RW=10,MID=205;const H={x:200,y:361},P={ben:{x:82,y:196},dev:{x:329,y:196},cleo:{x:82,y:471},esme:{x:329,y:471}};
+const NAME={ben:'Ben',dev:'Dev',cleo:'Cleo',esme:'Esme'};
+// taps: [ms, who]; who = null is No one, 'give' presses the button
+let taps=[[350,'cleo'],[1250,'esme'],[2150,'ben'],[2290,'dev'],[3150,null],[3950,'cleo'],[4800,'give'],[5000,'yes']],END=6200,still=false;
+const clamp=x=>Math.max(0,Math.min(1,x)),pr=(t,a,d)=>clamp((t-a)/d),io=x=>x<.5?4*x*x*x:1-(-2*x+2)**3/2,out=x=>1-(1-x)**3,mix=(a,b,k)=>a+(b-a)*k;
+const spring=(s,k,to,w,z,dt)=>{const a=w*w*(to-s[k])-2*z*w*s['v'+k];s['v'+k]+=a*dt;s[k]+=s['v'+k]*dt};
+let S=[];
+function sim(){S=[];const s={x:H.x,vx:0,y:H.y+20,vy:0,r:0,vr:0,sl:1,vsl:0,lx:H.x,vlx:0,ly:H.y+20,vly:0};let who=null,given=1e9,got=1e9,lost=1e9;
+ for(let i=0;i<=END*.24+2;i++){const t=i/.24;for(const[a,w]of taps)if(t>=a&&t-1/.24<a){if(w=='give'){given=t;lost=1e9}else if(w=='yes')got=t;else if(w=='lost')lost=t;else who=w}
+  const T=who?P[who]:{x:H.x,y:H.y+20},dt=1/240,g=t>=given&&t<lost;
+  if(still){s.x=s.lx=T.x;s.y=s.ly=T.y;s.r=who?R:0;s.sl=g?.35:1;s.vx=s.vy=0}
+  else{const w=who?21:24;spring(s,'x',T.x,w,.86,dt);spring(s,'y',T.y,w,.86,dt);const d=Math.hypot(T.x-s.x,T.y-s.y);
+   spring(s,'r',who?R+Math.min(9,d*.06)-(g?3:0):0,who?24:26,g?.45:.8,dt);spring(s,'sl',g?.35:1,28,.5,dt);spring(s,'lx',T.x,13,.42,dt);spring(s,'ly',T.y,13,.42,dt)}
+  S.push({...s,who,given,got,lost})}}
+function path(s){const r=Math.max(s.r,.01),sp=Math.hypot(s.vx,s.vy),st=1+Math.min(.095,sp/9000),va=Math.atan2(s.vy,s.vx);
+ const el=a=>{let x=Math.cos(a-va)*r*st,y=Math.sin(a-va)*r/st;return{x:s.x+x*Math.cos(va)-y*Math.sin(va),y:s.y+x*Math.sin(va)+y*Math.cos(va)}};
+ const side=Math.max(-1,Math.min(1,(MID-s.x)/90)),m=Math.abs(side),sg=side<0?-1:1,up=clamp((H.y+30-s.y)/120);
+ let A=-90+side*mix(140,166,up);A*=Math.PI/180;const J=el(A),u=[Math.cos(A),Math.sin(A)],tr=[-sg*-Math.sin(A)*1,-sg*Math.cos(A)];
+ let dx=mix(u[0],tr[0],m),dy=mix(u[1],tr[1],m);const n=Math.hypot(dx,dy)||1,D=Math.hypot(J.x-H.x,J.y-H.y),k=Math.min(70,D*.42)*mix(.55,1,s.sl);dx=dx/n*k;dy=dy/n*k;
+ // a friend beside or above the coil: the slack hangs under the loop, never cut across
+ const hang=Math.min(125,60+D*.35)*mix(.55,1,s.sl);dx=mix(dx,-sg*-.22*hang,up)+(s.lx-s.x)*.45;dy=mix(dy,hang,up)+(s.ly-s.y)*.45;
+ const c1={x:H.x+(s.lx-s.x)*.12,y:H.y+mix(Math.min(110,D*.5),Math.min(105,D*.6),up)*mix(.6,1,s.sl)},c2={x:J.x+dx,y:J.y+dy},pts=[];
+ for(let i=0;i<=60;i++){const t=i/60,q=1-t;pts.push({x:q*q*q*H.x+3*q*q*t*c1.x+3*q*t*t*c2.x+t*t*t*J.x,y:q*q*q*H.y+3*q*q*t*c1.y+3*q*t*t*c2.y+t*t*t*J.y})}
+ return{pts,el,A,sg,r}}
+function rope(pts,w=10,fromEnd=true){ // slices of the photographed rope laid along the line
+ const L=[0];for(let i=1;i<pts.length;i++)L.push(L[i-1]+Math.hypot(pts[i].x-pts[i-1].x,pts[i].y-pts[i-1].y));const len=L.at(-1);if(len<2)return;
+ const at=d=>{let i=1;while(i<L.length-1&&L[i]<d)i++;const k=(d-L[i-1])/(L[i]-L[i-1]||1),a=pts[i-1],b=pts[i];return[mix(a.x,b.x,k),mix(a.y,b.y,k),Math.atan2(b.y-a.y,b.x-a.x)]};
+ const im=I.rope,sc=im.height/w,step=2;const lay=(ox,oy,sh)=>{for(let d=0;d<len;d+=step){const[x,y,a]=at(d);X.save();X.translate(x+ox,y+oy);X.rotate(a);
+  if(sh){X.fillStyle='rgba(5,6,20,.42)';X.fillRect(-1,-w/2,step+2,w)}else{let q=((fromEnd?d-len:d)*sc)%760;if(q<0)q+=760;X.drawImage(im,110+q,0,(step+1.4)*sc,im.height,-.7,-w/2,step+1.4,w)}X.restore()}};
+ lay(2.5,4,1);lay(0,0,0)}
+function img(n,x,y,w,h){X.drawImage(I[n],x,y,w??I[n].width/2,h??I[n].height/2)}
+const V=n=>n+' of '+(Z?10:5)+' voted';
+function button(t,s){let list=[[0,'Hang no one',V(2),'btn']];for(const[a,w]of taps){if(w=='give')continue;list.push(w=='yes'?[a,V(3),'','btn2']:w=='lost'?[a,'Try again',list.at(-1)[1],'btn']:[a,w?'Vote for '+(NAME[w]||w):'Hang no one',V(2),'btn'])}
+ let i=0;list.forEach((l,k)=>{if(t>=l[0])i=k});const k=still?1:pr(t,list[i][0],170),old=i&&k<.5&&list[i][3]!=list[i-1][3],l=list[old?i-1:i],turn=i&&list[i][3]!=list[i-1][3];
+ const press=still?0:3*taps.reduce((m,[a,w],i)=>w=='give'?Math.max(m,Math.min(pr(t,a-110,80),1-pr(t,taps[i+1]?.[0]??a,80))):m,0);
+ X.save();X.translate(Z?Z.btn[0]+Z.bw/2:205,(Z?Z.btn[1]+34*Z.bh/68:870)+press);if(Z)X.scale(Z.bw/277,Z.bw/277);if(turn&&k<1)X.scale(1,Math.max(.02,Math.abs(Math.cos(io(k)*Math.PI))));img(l[3]=='btn'&&Z?Z.key+'btn':l[3],-138,-34,277,68);
+ X.textAlign='center';X.fillStyle=l[3]=='btn'?'#14152c':'#f1ead8';
+ if(l[3]=='btn'){X.font='18px Fig';const fit=q=>{const m=X.measureText(q).width;return X.font=(18*Math.min(1,250/m))+'px Fig'};X.save();X.beginPath();X.rect(-136,-24,272,24);X.clip();if(false){const p=list[i-1];fit(p[1]);X.fillText(p[1],0,-4-22*io(k));X.font='18px Fig';fit(list[i][1]);X.fillText(l[1]===p[1]?'':list[i][1],0,-4+22*(1-io(k)))}else{fit(l[1]);X.fillText(l[1],0,-4)}X.restore();X.font='13px Fig';X.fillText(l[2],0,14)}else{X.font='20px Glo';X.fillText(l[1],0,5)}X.restore()}
+function draw(t){const s=S[Math.min(S.length-1,Math.round(t*.24))],g=still?(t>=s.given&&t<s.lost?1:0):Math.min(pr(t,s.given,240),1-pr(t,s.lost,260)),who=s.who;
+ X.setTransform(2,0,0,2,0,0);img(Z?Z.key+'base':'base',0,0);
+ // the chosen friend gives a little as the rope pulls tight
+ const pull=still?0:Math.sin(pr(t,s.given,240)*Math.PI);
+ if(s.r<5){const f=Z?Z.fray:[185,361,1];img('fray',f[0],f[1],38*f[2],45*f[2])}
+ if(s.r>=1){const p=path(s),full=clamp((s.r-6)/14),ring=(dr,k)=>{const o=[];const n=70;for(let i=0;i<=n*k;i++){const a=p.A+p.sg*i/n*Math.PI*2,e=p.el(a),f=(p.r+dr)/p.r;o.push({x:s.x+(e.x-s.x)*f,y:s.y+(e.y-s.y)*f})}return o};
+  if(g>0){rope(ring(RW*.55,out(clamp(g*1.6))),RW*.9);if(g>.35)rope(ring(-RW*.5,out(pr(g,.35,.65))),RW*.9)}
+  rope(p.pts.concat(ring(0,1)),RW)}
+ const tag=(n,x,y,k)=>{X.save();const w=I[n].width/2,h=I[n].height/2;X.translate(x+w/2,y+h/2);if(k&&who===k&&pull){X.rotate(-.05*pull);X.translate(0,2*pull)}img(n,-w/2,-h/2);
+  if(k&&who===k&&t>=s.got){X.globalCompositeOperation='source-over';img(n+'R',-w/2,-h/2)}X.restore()};
+ if(Z){for(const n in Z.seats){const q=Z.seats[n];tag(q.tag[0],q.tag[1],q.tag[2],n)}tag(Z.no[0],Z.no[1],Z.no[2]);
+  const k=still?(t>=s.got?1:0):pr(t,s.got,150);for(const n in Z.seats){const q=Z.seats[n].badge;img(q[0],q[1]-I[q[0]].width/4,q[2]-I[q[0]].height/4)}
+  if(k){const z=mix(.5,1,out(k))*(Z.key=='s'?.78:1);X.globalAlpha=Math.min(1,k*2);img('bme',Z.me[0]-13.5*z,Z.me[1]-13.5*z,27*z,27*z);X.globalAlpha=1}}
+ else{tag('tben',50,231,'ben');tag('tdev',297,231,'dev');tag('tcleo',46,505,'cleo');tag('tesme',289,505,'esme');tag('tno',156,226);
+ {const k=still?(t>=s.got?1:0):pr(t,s.got,150);if(k){const z=mix(.5,1,out(k));X.globalAlpha=Math.min(1,k*2);img('bme',227-13.5*z,695-13.5*z,27*z,27*z);X.globalAlpha=1}}
+ img('bben',32.5,152.5);img('bdev',351.5,152.5);img('bcleo',32.5,427.5);X.drawImage(I.bdev,351.5,427.5,27,27);}
+ button(t,s);
+ for(const[a,w]of taps){if(w=='yes'||w=='lost')continue;const q=w=='give'?(Z?{x:Z.btn[0]+Z.bw*.6,y:Z.btn[1]+Z.bh/2}:{x:240,y:872}):w?P[w]:{x:H.x,y:H.y-70},on=t>=a-110&&t<=a+20;const al=on?1:t<a-110?clamp((t-a+230)/120)*.5:clamp((a+140-t)/120)*.5;if(al>0){X.globalAlpha=al;X.fillStyle='rgba(255,255,255,.28)';X.strokeStyle='rgba(255,255,255,.7)';X.lineWidth=2;X.beginPath();X.arc(q.x,q.y,on?22:28,0,7);X.fill();X.stroke();X.globalAlpha=1}}}
+async function open_(o={}){Object.assign(globalThis,{});still=!!o.still;if(o.taps){taps=o.taps;END=o.end}let more=[];if(o.scene){Z=o.scene;Z.bw=Z.btn[2]-Z.btn[0];Z.bh=Z.btn[3]-Z.btn[1];R=Z.r;RW=Z.w;H.x=Z.hank[0];H.y=Z.hank[1];MID=Z.W/2;c.width=Z.W*2;c.height=Z.H*2;c.style.width=document.body.style.width=Z.W+'px';c.style.height=document.body.style.height=Z.H+'px';for(const n in Z.seats){P[n]=Z.seats[n];more.push(Z.seats[n].tag[0]+'.png',Z.seats[n].tag[0]+'R.png',Z.seats[n].badge[0]+'.png')}more.push(Z.key+'base.png',Z.key+'btn.png',Z.no[0]+'.png')}await Promise.all(['base.png','fray.png','rope.webp','tben.png','tno.png','tdev.png','tcleo.png','tesme.png','bben.png','bdev.png','bcleo.png','besme.png','btn.png','btn2.png','bme.png','tbenR.png','tdevR.png','tcleoR.png','tesmeR.png',...more].map(load));await Promise.all(['18px Fig','20px Glo'].map(f=>document.fonts.load(f)));sim();draw(0);return END}
+</script>
