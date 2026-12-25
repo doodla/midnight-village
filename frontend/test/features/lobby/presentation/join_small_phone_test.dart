@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
+import 'package:midnight_village/features/settings/presentation/settings_opener.dart';
 
 import '../../../../test_screens/table_fixtures.dart';
 import '../../../helpers/table_setup.dart';
@@ -67,23 +68,27 @@ void main() {
   });
 
   for (final text in [1.0, 2.0]) {
-    testWidgets('the numbers stand in the middle, under the button (text '
-        'x$text)', (tester) async {
+    testWidgets('the numbers and the notes line stand clear of the cog in the '
+        'corner, and no word of theirs is alone on a line (text x$text)', (
+      tester,
+    ) async {
       _phoneOf(tester, text: text);
       await pumpJoinClosed(tester);
-      final line = find.text(JoinCopy.online.fill({'n': 23}));
-      final words = tester
-          .renderObject<RenderParagraph>(
-            find.descendant(of: line, matching: find.byType(RichText)),
-          )
-          .getBoxesForSelection(
-            const TextSelection(baseOffset: 0, extentOffset: 99),
-          );
-      final middle = (words.first.left + words.first.right) / 2;
-      expect(
-        tester.getTopLeft(line).dx + middle,
-        closeTo(_of(tester, JoinCopy.startTable).center.dx, 1),
-      );
+      final cog = tester.getRect(find.byType(SettingsOpener));
+      for (final words in [
+        JoinCopy.online.fill({'n': 23}),
+        NotesCopy.line,
+      ]) {
+        final line = find.text(words);
+        expect(tester.getRect(line).left, greaterThan(cog.right));
+        final drawn = tester.renderObject<RenderParagraph>(
+          find.descendant(of: line, matching: find.byType(RichText)),
+        );
+        final last = drawn.getPositionForOffset(
+          Offset(0, drawn.size.height - 1),
+        );
+        expect(words.substring(last.offset).trim(), contains(' '));
+      }
     });
   }
 
