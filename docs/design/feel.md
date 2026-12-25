@@ -12,7 +12,8 @@ costing usability; with vibration. What moves and how is the code (`Motion`, `Pr
    commit happens on release, on the same frame. A touch that is ignored still answers (it presses and returns);
    its words already say what is missing.
 2. **Motion never blocks and never waits.** The arriving screen takes every touch from its first frame, where things
-   rest: a touch finishes the motion and is that control's press. Every stage length is the table's setting.
+   rest: a touch finishes the motion and is that control's press. Only its foot lets go a press meant for the last
+   screen's (`FootGuard`). Every stage length is the table's setting.
 3. **Reduce motion gets the same information, instantly.** Slides, lifts, scales, wipes, staggers, flips and
    breathing become a cut to the end state. A colour or outline change still shows.
 4. **Night is silent and still.** From the deal to the last night window: no vibration, no sound that only some
@@ -59,8 +60,8 @@ Each moment lives in the code and its tests; these are the rulings a picture doe
   (`TableChanges.boardLands`), never a cut.
 - **Your card (04):** the card dips under the finger the frame it lands and turns over after the hold delay; release
   turns it back at once, from wherever it is.
-- **Night (06):** every card, any role, dips under a finger alike; Choose shows "Chosen" at once, before any answer.
-- **Vote (09):** a pick lifts its row; a given vote is stamped; others giving theirs move the count, and the hourglass leaves their row.
+- **Night (06):** every card, any role, dips under a finger alike, and so does Choose.
+- **Vote (09):** a pick lifts its row; a vote is stamped at the tap, and the red runs from the seal once the server has it; others giving theirs move the count, and the hourglass leaves their row.
 - **Waiting:** nothing shows for the first `signAfter`, so nothing flashes; it delays the sign, never the loading.
   A failure is calm: no shake, no red, no vibration.
 - **A disabled tap** presses and returns as any does; its words say what is missing.

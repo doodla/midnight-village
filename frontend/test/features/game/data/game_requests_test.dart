@@ -90,8 +90,8 @@ void main() {
       ('game/choose_resent_doppelganger_look', 200, ChooseAnswer.taken),
       ('game/choose_chosen_missing', 400, ChooseAnswer.refused),
       ('game/choose_wrong_stage', 409, ChooseAnswer.stale),
-      ('game/choose_already_chosen', 409, ChooseAnswer.stale),
-      ('game/choose_window1_third_refused', 409, ChooseAnswer.stale),
+      ('game/choose_already_chosen', 409, ChooseAnswer.already),
+      ('game/choose_window1_third_refused', 409, ChooseAnswer.already),
       ('game/choose_bad_request', 400, ChooseAnswer.refused),
       ('game/choose_stage_missing', 400, ChooseAnswer.refused),
     ]) {

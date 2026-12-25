@@ -21,7 +21,7 @@ durable timers: the parts any game uses. What each request and event carries:
 | `loop_calls.py` | the only `async_to_sync` our code uses: it never waits for an event loop that has ended |
 | `practice.py`, `tokens.py`, `seed.py` | practice seats; the ten seat tokens; a seeded table (DEBUG) |
 | `auth.py`, `throttles.py`, `asked.py` | renewing a sign-in; request limits; a late tap never overwriting a newer one |
-| `parsers.py`, `frames.py`, `server_timing.py`, `server_now.py`, `health.py` | bodies that cannot crash the server; no writes from a socket frame; the timing header; the header with the server's time (`Server-Now`); the deep health check (a failed database adds one word: `slow`, `slow_query`, `refused` or `error`) |
+| `parsers.py`, `converters.py`, `frames.py`, `server_timing.py`, `server_now.py`, `health.py` | bodies and table codes that cannot crash the server; no writes from a socket frame; the timing header; the header with the server's time (`Server-Now`); the deep health check (a failed database adds one word: `slow`, `slow_query`, `refused` or `error`) |
 | `too_late.py` | a request every phone has given up on (18.5 s; a browser waits 20, Android 10) makes nothing: signing in as a guest and opening a table check the time before their commit |
 
 ## Rules that bite here

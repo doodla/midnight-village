@@ -105,7 +105,7 @@ def script_check(ok: object, why: str) -> None:
 
 
 def route_of(path: str) -> str:
-    """The urlconf's pattern that answers an app path (``api/lobbies/<str:code>/``)."""
+    """The urlconf's pattern that answers an app path (``api/lobbies/<code:code>/``)."""
     return resolve("/api" + path).route
 
 
