@@ -20,3 +20,10 @@ again after a card back changes.
 - `sign_*`: the paper under a friend's name and under "Center". `own_*`: the one under "You".
 - `title_*`: the paper at the top of the board.
 - `glow`: the lantern's light on the cloth.
+
+The end's own pieces are laid on the board when the votes are in:
+
+- `sprig`: the leaves on a winner's card, cut from the banner's paper (`../end/banner.webp`).
+- `banner_plain`: the same banner with its paper turned grey by our script, for an end nobody wins.
+- `rope`, `hank`: a straight strip of rope, and the coil on its nail, made for this game. Under the
+  strip, in the same file, lies its shadow, made from it by our script.

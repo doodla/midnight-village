@@ -50,6 +50,7 @@ its line out.
   10. A test puts a `BoardHost` over it, as `bold_harness.dart` does.
 - A sign is as wide as its name is written, never more than the board planned (`NameFit.widest`): `board_places_test.dart` lays real names.
 - The app loads its papers and draws none: `frontend/tool/board_papers.py` cuts them.
+- The end's own pieces (rope, coiled rope, plain banner, sprig) and its colours are `end_pieces.dart`; its banners are today's end's.
 - No picture may go up to the graphics side inside a movement: `frontend/tool/board_moment.py --check` counts them, by hand, not on GitHub.
   What a movement will need is taken in while the board stands still (`TakenIn`), without a word or a role said.
 
