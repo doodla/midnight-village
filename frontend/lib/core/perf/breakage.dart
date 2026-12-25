@@ -12,7 +12,7 @@ import 'perf.dart';
 /// Flutter's own errors (a build, a layout, a tap's handler) come to
 /// [FlutterError.onError]; all others come to the zone. Not to
 /// `PlatformDispatcher.onError`: the web's engine keeps that callback and never
-/// calls it (3.50.1, `engine/platform_dispatcher.dart`).
+/// calls it (`engine/platform_dispatcher.dart`).
 void hearBreakage(Future<void> Function() app) => runZonedGuarded(
   () {
     final before = FlutterError.onError;
