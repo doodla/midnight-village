@@ -6,6 +6,7 @@ from datetime import datetime
 from typing import Any
 
 from django.conf import settings as django_settings
+from django.db.models import Exists, OuterRef
 
 from apps.core.games import EndBoard, GameHooks
 from apps.core.host import DEFAULT_HOST_HANDOVER_SECONDS
@@ -120,13 +121,14 @@ class OnuwHooks(GameHooks):
         )
 
     def member_game(self, lobby, user_id: int) -> dict[str, Any] | None:
-        game = _newest_game(lobby)
-        if (
-            game is None
-            or not PlayerRole.objects.filter(game=game, user_id=user_id).exists()
-        ):
+        plays = PlayerRole.objects.filter(game=OuterRef("pk"), user_id=user_id)
+        newest = lobby.games.annotate(plays=Exists(plays)).order_by(
+            "-created_at", "-id"
+        )
+        game = newest.values("id", "phase", "plays").first()
+        if game is None or not game["plays"]:
             return None
-        return {"game_id": str(game.id), "phase": game.phase}
+        return {"game_id": str(game["id"]), "phase": game["phase"]}
 
     def practice_seats(self, lobby) -> bool:
         """Every ONUW table may seat practice players (``apps/onuw/practice.py``
