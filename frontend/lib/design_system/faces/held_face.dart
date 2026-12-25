@@ -1,44 +1,39 @@
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 
-import '../copy/copy.dart';
 import '../layout/space.dart';
 import '../models/role.dart';
 import '../primitives/art_picture.dart';
-import '../primitives/board_pieces.dart';
+import '../primitives/balanced_text.dart';
 import '../primitives/fit_line.dart';
 import '../primitives/paper_card.dart';
-import '../primitives/role_rules.dart';
-import '../primitives/role_sheet_body.dart' show RoleHead;
 import '../primitives/screen_lantern.dart';
 import '../skin/dress.dart';
 import '../skin/ground.dart';
 import '../skin/ground_scope.dart';
 import '../skin/skin.dart';
-import '../skin/skin_tilt.dart';
 import '../skin/werewolf_portrait.dart';
 import 'face_content.dart';
+import 'role_steps_card.dart';
+import 'role_steps_plan.dart';
 import 'spoken_pieces.dart';
 
 part 'held_face_layout.dart';
-part 'held_face_team.dart';
 
-/// Every secret, drawn as the role card it is (S04): a piece of paper with
-/// the portrait large across its top, the role's name as the hero line with
-/// its team tag beside it, the page's lines under them in the mock's body
-/// type. A face of several pages (My night, "You" after a result) shows them
+/// Every secret, drawn as the card it is (S04) on one piece of paper.
+///
+/// A page with [FacePage.steps] is a role's whole card as picture steps
+/// (`RoleStepsCard`: 04, "You" at night): the same height whatever the role,
+/// so a neighbour learns nothing from it ([stepsShape]). Every other page has
+/// the portrait large across its top, a name and the page's lines under it in
+/// the mock's body type. A face of several pages (My night, "You" after a result) shows them
 /// all at once, stacked: the first page as above, each other page under it
 /// as a row, a small portrait beside its words, so nothing waits behind a
 /// gesture nobody finds (cold read on the real screens: two dots and no way
 /// to the second page). One design for 04's card, "You" on the night board
 /// and 08's My night.
-///
-/// A page that carries a team its role was told ([FacePage.told]) has the
-/// team in the portrait's place, the viewer's own card first in it (a
-/// Minion's small under it), and is only as tall as that.
 ///
 /// - [fill]: the face takes the whole box it is given (04: the card turns
 ///   over in place, in the face-down card's own frame, which takes the whole
@@ -56,7 +51,7 @@ part 'held_face_team.dart';
 /// the lines at 16); only when even that leaves too little is the whole card
 /// set smaller. The portrait is never a strip, and a role's art is never
 /// cropped: it is shown whole in a window of its own shape, the paper beside
-/// it. The role's words are `RoleRules`. Lines are balanced, so no paragraph
+/// it. Lines are balanced, so no paragraph
 /// ends on one word alone.
 ///
 /// Hidden information: the words are left out of what a screen reader reads
@@ -70,6 +65,7 @@ class HeldFace extends StatelessWidget {
     required this.page,
     this.announce = false,
     this.fill = false,
+    this.slide,
   });
 
   final FaceContent content;
@@ -84,6 +80,9 @@ class HeldFace extends StatelessWidget {
 
   /// Fill the box given (04, in place) rather than follow the words.
   final bool fill;
+
+  /// Slides a role's card that is taller than its room.
+  final ScrollController? slide;
 
   /// The widest a face drawn over the screen gets (a tablet).
   static const maxWidth = 420.0;
@@ -100,22 +99,42 @@ class HeldFace extends StatelessWidget {
   /// portrait gives up more, so the pages stay at the reading floor.
   static const minStackedPortraitShare = 0.35;
 
-  /// The same on a face with [FacePage.rows], which never covers the screen's
-  /// clock: its art gives up the most before its words are set smaller.
-  static const minClockedPortraitShare = 0.3;
+  /// The height, over the width, of a role's card drawn over a screen that has
+  /// the room: every role's words at their size, and as much more as larger
+  /// text asks for.
+  static const stepsShape = 1.55;
 
   /// Faces cap their own text scale.
   static const maxTextScale = 1.6;
 
-  /// The height at which the longest role's words are at the reading floor
-  /// under the least portrait, on the narrowest phone.
-  static const _readable = 388.0;
+  /// The height at which every role's words are at the reading floor beside
+  /// the least portrait, on the narrowest phone.
+  static const _readable = 440.0;
 
   /// The least height a [fill]ed face should have to be read at this phone's
   /// text size: a fixed one, whatever the role.
   static double readable(BuildContext context) =>
       _readable *
       MediaQuery.textScalerOf(context).scale(1).clamp(1, maxTextScale);
+
+  /// A role's card over the night board is this tall, of the screen: about as
+  /// far down as a finger on "You" leaves clear on a tall phone.
+  static const _overBoard = 0.56;
+
+  /// The foot of a role's card over the night board from [top] down, not past
+  /// [bottom]; null for any other [content]. The phone alone sets its height:
+  /// the same for every role, wherever the finger is, and never too low to
+  /// read, so on a short phone it lies under the finger.
+  static double? footOver(
+    BuildContext context,
+    FaceContent content, {
+    required double top,
+    required double bottom,
+  }) {
+    if (content.pages.first.steps == null) return null;
+    final tall = MediaQuery.sizeOf(context).height * _overBoard;
+    return math.min(bottom, top + math.max(_readable, tall));
+  }
 
   /// The paper around the card's content (S04: 12, 12 and 20 below).
   static const padding = EdgeInsets.fromLTRB(
@@ -132,25 +151,62 @@ class HeldFace extends StatelessWidget {
   /// Between the portrait, the name and the lines (S04: 12).
   static const gap = Space.md;
 
-  /// Over a Minion's own card: clearly more than between her Werewolves'.
-  static const ownCardGap = Space.xl;
-
   /// A face drawn over a screen [screenWidth] wide: the gutters left out.
   static double widthFor(double screenWidth) =>
       math.min(maxWidth, screenWidth - 2 * Space.gutter);
 
   /// The least room between the phone's top inset and the paper over a
-  /// screen: a team's word leads its face, so it stays under the screen's
+  /// screen: a role's card leads with words, so it stays under the screen's
   /// lantern as a banner's title does ([ScreenLantern.wordsTop]).
   static double topRoom(BuildContext context, FaceContent content) {
-    final team = content.pages.first.told;
-    if (team == null) return Space.sm;
+    final steps = content.pages.first.steps;
+    if (steps == null) return Space.sm;
     final words = ScreenLantern.wordsTop(
-      team.heading,
-      context.skin.typography.headline,
+      steps.over ?? steps.role.displayName,
+      context.skin.typography.display,
       MediaQuery.textScalerOf(context).clamp(maxScaleFactor: maxTextScale),
     );
     return math.max(Space.sm, words - padding.top);
+  }
+
+  /// The height a role's card has inside a face [width] wide with [room] for
+  /// it: all of it where it [fill]s its box.
+  static double _stepsTall(
+    BuildContext context,
+    double width,
+    double room, {
+    required bool fill,
+  }) => fill && room.isFinite
+      ? room
+      : math.min(
+          room,
+          width * stepsShape * MediaQuery.textScalerOf(context).scale(1),
+        );
+
+  /// Works out where everything on [content]'s role card goes in a face of
+  /// this size, before a finger asks for it: showing it then only looks it up.
+  static void warm(
+    BuildContext context,
+    FaceContent content,
+    Size size, {
+    required bool fill,
+  }) {
+    final steps = content.pages.first.steps;
+    if (steps == null || size.width <= padding.horizontal) return;
+    final scaler = MediaQuery.textScalerOf(
+      context,
+    ).clamp(maxScaleFactor: maxTextScale);
+    final width = size.width - padding.horizontal;
+    final room = math.max(0.0, size.height - padding.vertical);
+    RoleStepsPlan.of(
+      context,
+      steps,
+      Size(
+        width,
+        fill ? room : math.min(room, width * stepsShape * scaler.scale(1)),
+      ),
+      scaler: scaler,
+    );
   }
 
   /// The box every face's portrait is decoded for (the largest it is drawn).
@@ -185,6 +241,7 @@ class HeldFace extends StatelessWidget {
                   more: more,
                   height: constraints.maxHeight - padding.vertical,
                   fill: fill,
+                  slide: slide,
                 ),
               ),
             );
@@ -213,6 +270,7 @@ class _Content extends StatefulWidget {
     required this.more,
     required this.height,
     required this.fill,
+    required this.slide,
   });
 
   final FacePage page;
@@ -221,6 +279,7 @@ class _Content extends StatefulWidget {
   final List<FacePage> more;
   final double height;
   final bool fill;
+  final ScrollController? slide;
 
   @override
   State<_Content> createState() => _ContentState();
@@ -246,46 +305,40 @@ class _ContentState extends State<_Content> {
       final room = _room(constraints.maxWidth);
       final compact = _compactFor == room;
       final width = constraints.maxWidth;
-      final steps = switch (widget.page.told) {
-        final team? => _TeamPicture.heights(
-          context,
-          team,
-          width,
-          compact: compact,
-        ),
-        null => null,
-      };
+      if (widget.page.steps case final steps?) {
+        return RoleStepsCard(
+          steps,
+          height: HeldFace._stepsTall(
+            context,
+            width,
+            widget.height,
+            fill: widget.fill,
+          ),
+          slide: widget.slide,
+        );
+      }
       return FittedBox(
         fit: BoxFit.scaleDown,
-        alignment: Alignment.topCenter,
+        alignment: widget.fill ? Alignment.center : Alignment.topCenter,
         child: SizedBox(
           width: constraints.maxWidth,
           child: _PortraitOverWords(
             height: widget.height,
             fill: widget.fill,
             least:
-                steps?.last ??
                 width *
-                    (widget.page.rows != null
-                        ? HeldFace.minClockedPortraitShare
-                        : widget.more.isEmpty
-                        ? HeldFace.minPortraitShare
-                        : HeldFace.minStackedPortraitShare),
-            natural: steps?.first ?? width * HeldFace.portraitShape,
-            steps: steps,
-            gap: widget.page.told?.withYou ?? true
-                ? HeldFace.gap
-                : HeldFace.ownCardGap,
+                (widget.more.isEmpty
+                    ? HeldFace.minPortraitShare
+                    : HeldFace.minStackedPortraitShare),
+            natural: width * HeldFace.portraitShape,
+            gap: HeldFace.gap,
             onCramped: compact
                 ? null
                 : () => WidgetsBinding.instance.addPostFrameCallback((_) {
                     if (mounted) setState(() => _compactFor = room);
                   }),
             children: [
-              if (widget.page.told case final team?)
-                _TeamPicture(team)
-              else
-                _Portrait(widget.page.portrait),
+              _Portrait(widget.page.portrait),
               _Words(page: widget.page, more: widget.more, compact: compact),
             ],
           ),
@@ -295,7 +348,7 @@ class _ContentState extends State<_Content> {
   );
 }
 
-/// The page's name, tag and lines, then the face's other pages as rows, in
+/// The page's name and lines, then the face's other pages as rows, in
 /// the paper's ink: in the mock's type, or [compact] (a heading-size name,
 /// 16 px lines, closer).
 class _Words extends StatelessWidget {
@@ -310,7 +363,6 @@ class _Words extends StatelessWidget {
     final skin = context.skin;
     final ink = context.ground.text;
     final type = skin.typography;
-    final name = compact ? type.headline : type.heroRole;
     final body = compact ? type.body : type.bodyLarge;
     return Padding(
       // S04: the description sits 8 in from the portrait's edges.
@@ -320,38 +372,15 @@ class _Words extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         spacing: compact ? Space.xs : Space.sm,
         children: [
-          if (page.told case final team?) ...[
-            if (!team.withYou) _OwnCard(page, compact: compact),
-          ] else ...[
-            if (page.name != null || page.tag != null)
-              RoleHead(
-                name: page.name,
-                tag: page.tag,
-                team: page.team,
-                style: name.copyWith(color: ink),
+          if (page.name case final name?)
+            FitLine(
+              name,
+              style: (compact ? type.headline : type.heroRole).copyWith(
+                color: ink,
               ),
-            if (page.now case final now?)
-              BalancedText(
-                now,
-                style: (compact ? type.bodyStrong : type.title).copyWith(
-                  color: ink,
-                ),
-              ),
-            if (page.rules case final rules?)
-              RoleRules(
-                rules,
-                body: body.copyWith(color: ink),
-                compact: compact,
-                rows: page.rows,
-                shared: page.lines.contains(RoleCopy.shared),
-              )
-            else
-              for (final line in page.lines)
-                BalancedText(line, style: body.copyWith(color: ink)),
-            if (page.mates case final team?) _TeamRow(team),
-            for (final line in page.notes)
-              BalancedText(line, style: body.copyWith(color: ink)),
-          ],
+            ),
+          for (final line in page.lines)
+            BalancedText(line, style: body.copyWith(color: ink)),
           for (final other in more) _PageRow(other),
         ],
       ),
@@ -399,11 +428,9 @@ class _PageRow extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               spacing: Space.xxs,
               children: [
-                if (page.name != null)
-                  RoleHead(
-                    name: page.name,
-                    tag: page.tag,
-                    team: page.team,
+                if (page.name case final name?)
+                  FitLine(
+                    name,
                     style: type.heading.copyWith(color: ground.text),
                   ),
                 // Beside the small portrait: wraps between words, never

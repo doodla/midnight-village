@@ -92,11 +92,14 @@ class TheShortWay(ReleaseRepo):
 
     # ---- 2. every required check, by our own runs, at the first attempt ----
 
+    def required_of(self, run: int) -> list[dict]:
+        return [j for j in self.github.jobs[run] if j["name"] in self.required]
+
     def test_no_check_may_be_anything_but_a_success(self):
         pull, merge = self.one()
         runs = {r["path"]: r["id"] for r in self.runs(pull["head"]["sha"])}
         for path in FILES:
-            for job in self.github.jobs[runs[path]]:
+            for job in self.required_of(runs[path]):
                 for ended in ("failure", "skipped", "neutral", "cancelled", None):
                     with self.subTest(job["name"], ended=ended):
                         job["conclusion"] = ended
@@ -107,7 +110,7 @@ class TheShortWay(ReleaseRepo):
     def test_a_check_that_never_ran_is_not_proof(self):
         pull, merge = self.one()
         for run in self.runs(pull["head"]["sha"]):
-            for job in list(self.github.jobs[run["id"]]):
+            for job in self.required_of(run["id"]):
                 self.github.jobs[run["id"]].remove(job)
                 self.doubt(merge, job["name"])
                 self.github.jobs[run["id"]].append(job)

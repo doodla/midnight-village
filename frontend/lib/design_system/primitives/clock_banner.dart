@@ -11,10 +11,10 @@ import '../skin/ground_scope.dart';
 import '../skin/skin.dart';
 import '../skin/skin_type.dart';
 import 'countdown.dart';
-import 'fit_line.dart';
 import 'clock_candle.dart';
 import 'paper_banner.dart';
 import 'screen_lantern.dart';
+import 'title_words.dart';
 
 // A clock is handed what it counts; the seconds stay inside it.
 export 'clock_candle.dart' show ClockCandle, ClockCandlePart;
@@ -38,8 +38,9 @@ export 'countdown.dart' show Countdown, StageShare;
 /// a stub never move the title, the number or the banner.
 ///
 /// Nothing is drawn that is not known: with no deadline (null [countdown],
-/// an untimed stage, a wait) there is no number and no candle; with no share
-/// of the stage there is no candle.
+/// an untimed stage, a wait), or while the server's time is not known
+/// ([Countdown.until]), there is no number and no candle; with no share of
+/// the stage there is no candle.
 class ClockBanner extends StatelessWidget {
   const ClockBanner({
     super.key,
@@ -49,7 +50,8 @@ class ClockBanner extends StatelessWidget {
     this.semanticLabel,
   });
 
-  /// The screen's headline.
+  /// The screen's headline; a new one fades in where the old one was
+  /// ([TitleWords]).
   final String title;
 
   /// What it counts down ([ClockTick] reads it, nothing else).
@@ -186,18 +188,11 @@ class ClockBanner extends StatelessWidget {
             spacing: Space.md,
             children: [
               Expanded(
-                child: Semantics(
-                  header: true,
-                  liveRegion: titleHeard,
-                  child: Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: FitWords(
-                      title,
-                      maxLines: titleLines,
-                      noWidow: true,
-                      style: type.screenTitle.copyWith(color: ink),
-                    ),
-                  ),
+                child: TitleWords(
+                  title,
+                  heard: titleHeard,
+                  maxLines: titleLines,
+                  style: type.screenTitle.copyWith(color: ink),
                 ),
               ),
               SizedBox(
