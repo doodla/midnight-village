@@ -64,7 +64,7 @@ like is its picture (`just look <state>`, `just screens`); what it says is the c
    `NightCopy.whoIsWithYou`, and on the role
    cards the three that name the case a player is in (`questionKept`). Plumbing words ("server", "error", "loading") are banned (`banned` in
    `frontend/test/design_system/copy/copy_rules.dart`).
-10. **Amber.** One amber fill per screen, always the primary button; art is exempt. On day grounds it gets a 2 px
+10. **Amber.** One amber fill per screen, always the primary button; art is exempt, and the edge of amber under 09's picked slip, which is the button's. On day grounds it gets a 2 px
     ink outline (amber on dawn grey is 1.55:1). A selection is lift plus an outline (bone on night, ink on day).
     Disabled buttons are outlined, no fill.
 11. **Which, how many, where** (issue 37: a title that does not say how many cards is ambiguous). Cover the face of "You" and read the
@@ -334,6 +334,8 @@ The faces: `frontend/lib/design_system/faces/face_content.dart`.
 **09 Vote**
 - Pick a name. Your own name is never listed; `VoteCopy.noOne` last, a choice like any other: a name's paper and ink,
   a rope on the sigil's dark disc, a little more air over it, no hourglass. The night's ground, never the day's.
+- **A pick is not a vote**: no tick on it. Its slip slides a little out over amber, the button's paper; left alone,
+  the button beckons twice (`Beckon`).
 - **A given vote**: the seal is pressed on the row at the tap;
   the server has it: the row turns dried-blood red (owner, 22 November 2026, option B).
   A change takes seal and red off the old row at once.

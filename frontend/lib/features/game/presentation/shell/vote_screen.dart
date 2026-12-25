@@ -19,6 +19,7 @@ import '../../../../design_system/primitives/square_foot.dart';
 import '../../../../design_system/primitives/clock_banner.dart';
 import '../../../../design_system/skin/dress.dart';
 import '../../../../design_system/skin/ground.dart';
+import '../../../../design_system/teach/beckon.dart';
 import '../../../../design_system/teach/learned_store.dart';
 import '../../../../design_system/teach/teach_once.dart';
 import '../../data/stage_requests.dart';
@@ -102,23 +103,24 @@ class _VoteScreenState extends ConsumerState<VoteScreen> with SentTap, LaneTap {
 /// 09 Vote (Shadow paper; the first-time play spec, 09): the clock banner, "Who
 /// dies today?"; on the board every player as a slip of paper in seat order
 /// ([VoteRows], [VoteSlip]), its own never listed, and "No one" last. None is
-/// picked until a tap; the pick lifts and wears the paper mark, a tap on
-/// another moves it. On the cobbles the one plaque: "Pick a name" in the kit's
-/// locked form while there is no pick (a tap nudges the slips), then "Vote for
-/// {name}" in amber. Given, the row turns dried-blood red with a seal stamped
-/// on its sigil (owner, 22 November 2026: "red row and seal") and the plaque
-/// rests as a check and how many have voted (the count is under the plaque's
-/// words in every other state). A player still to vote has the hourglass at
-/// their row's end, one who left "Left", one who has voted nothing: never whom
-/// anyone chose. This phone's own player has no row: the plaque asks them. The
-/// rows never change places, so where they do not all fit, the last player
-/// waited for may be out of view: once this phone has voted, the tags of those
-/// still to vote are over the plaque ([TagsToGo]) from when they fit on two
-/// lines. Every other row stays a button: a tap lifts it, nothing is sent, and
-/// the plaque says "Change to {name}"; given, the seal moves there. A tap on
-/// the sealed row puts the change down. In a first vote the slips nudge once,
-/// in a wave. A pick ticks and a vote knocks ([OpenDay]: the vote is the day's,
-/// whatever its sky).
+/// picked until a tap; the pick slides out over amber paper, the button's own,
+/// with no mark (a tick read as a vote given), a tap on another moves it. On
+/// the cobbles the one plaque: "Pick a name" in the kit's locked form while
+/// there is no pick (a tap nudges the slips), then "Vote for {name}" in amber,
+/// which beckons if it is left alone ([Beckon]). Given, the row turns
+/// dried-blood red with a seal stamped on its sigil (owner, 22 November 2026:
+/// "red row and seal") and the plaque rests as a check and how many have voted
+/// (the count is under the plaque's words in every other state). A player still
+/// to vote has the hourglass at their row's end, one who left "Left", one who
+/// has voted nothing: never whom anyone chose. This phone's own player has no
+/// row: the plaque asks them. The rows never change places, so where they do
+/// not all fit, the last player waited for may be out of view: once this phone
+/// has voted, the tags of those still to vote are over the plaque ([TagsToGo])
+/// from when they fit on two lines. Every other row stays a button: a tap lifts
+/// it, nothing is sent, and the plaque says "Change to {name}"; given, the seal
+/// moves there. A tap on the sealed row puts the change down. In a first vote
+/// the slips nudge once, in a wave. A pick ticks and a vote knocks ([OpenDay]:
+/// the vote is the day's, whatever its sky).
 ///
 /// A vote on its way keeps the plaque down under its words and the name
 /// lifted, with the one seal pressed on it; the red, the check and the count
@@ -341,7 +343,11 @@ class _VoteViewState extends State<VoteView> {
                       ),
                     ),
                   ),
-            action: _plaque(count, others, pick, given),
+            action: Beckon(
+              on: given == null && pick != null && !widget.tap.held,
+              ask: pick,
+              child: _plaque(count, others, pick, given),
+            ),
           ),
         ),
         body: Column(

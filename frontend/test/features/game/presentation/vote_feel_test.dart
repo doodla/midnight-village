@@ -20,6 +20,7 @@ import 'package:midnight_village/design_system/skin/dress.dart';
 import 'package:midnight_village/design_system/skin/dress_style.dart';
 import 'package:midnight_village/design_system/skin/ground.dart';
 import 'package:midnight_village/design_system/skin/skin.dart';
+import 'package:midnight_village/design_system/teach/beckon.dart';
 import 'package:midnight_village/design_system/teach/learned_store.dart';
 import 'package:midnight_village/features/game/domain/game_me.dart';
 import 'package:midnight_village/features/game/presentation/shell/vote_screen.dart';
@@ -32,7 +33,7 @@ import '../../../helpers/sheet/sheet_data.dart' as sheet;
 import '../../../helpers/truncated_text.dart';
 
 // 09 choosing and giving (feel.md, "The micro-interactions"): a finger on a slip sinks it
-// the frame it lands, a pick lifts it, a vote stamps a seal on it and the red
+// the frame it lands, a pick slides it out over amber, a vote stamps a seal on it and the red
 // runs from it over the slip while the others stay as they were, a tick and a light
 // knock go with the pick and the vote (the vote is the day's, under its night
 // sky: `OpenDay`), reduce motion cuts every move, and a name is whole at ten
@@ -135,8 +136,18 @@ Finder _row(String name) =>
 VoteSlip _rowOf(WidgetTester tester, String name) =>
     tester.widget<VoteSlip>(_row(name));
 
-Finder _paper(String name) =>
-    find.descendant(of: _row(name), matching: find.byType(TiltedPaper)).first;
+/// The slip's own paper, not the amber sheet under a picked one.
+Finder _paper(String name) => find
+    .descendant(
+      of: _row(name),
+      matching: find.byElementPredicate(
+        (e) =>
+            e.widget is TiltedPaper &&
+            e.findAncestorWidgetOfExactType<PaperPiece>()?.key !=
+                VoteSlip.under,
+      ),
+    )
+    .first;
 
 /// Where the slip's paper is drawn (a press sinks it, a pick lifts it).
 double _paperTop(WidgetTester tester, String name) =>
@@ -191,6 +202,34 @@ Rect _sealBox(WidgetTester tester) {
 }
 
 void main() {
+  testWidgets('only a pick not given yet makes the button beckon', (
+    tester,
+  ) async {
+    final s = await ShellSetup.pump(
+      tester,
+      sheet.recordedMe('me_voting_unpicked'),
+      learned: Cue.values.toSet(),
+    );
+    await s.settle(tester);
+    bool beckons() => tester.widget<Beckon>(find.byType(Beckon)).on;
+    expect(beckons(), isFalse);
+    s.answerPost('/vote/', 'game/vote_repicked');
+    await pressLikeAFinger(tester, voteRow(sheet.cleo.name));
+    await s.settle(tester);
+    expect(beckons(), isTrue);
+    s.answerPost('/vote/', 'game/vote_locked');
+    await pressLikeAFinger(tester, find.byType(PrimaryButton).last);
+    await tester.pump();
+    expect(beckons(), isFalse, reason: 'on its way');
+    await s.settle(tester);
+    expect(beckons(), isFalse, reason: 'given');
+    // Another name tapped by accident: the vote stands, nobody is asked.
+    await pressLikeAFinger(tester, voteRow('Ben'));
+    await s.settle(tester);
+    expect(beckons(), isFalse, reason: 'a change');
+    await s.close(tester);
+  });
+
   final unpicked = sheet.recordedMe('me_voting_unpicked');
   final cleo = sheet.cleo.name;
   final ben = sheet.fiveSeats[1].name;
