@@ -19,6 +19,9 @@ long and the look stage's 120 s ran out in the waiting.
 Semantics off is not covered. The parts and their hold times come from the code
 (`parts.py`). Exits 1 when a part did the wrong thing, 2 when the game could not be
 played. Run through `just tap-hold`.
+Not explained: on 24 Dec 2026 a long hold on 06 was missed three times, in 2 of 5 whole
+runs beside other heavy jobs, in none of 4 alone. If it comes back, make a miss keep its
+touch and a picture (pull request 563 has that, not merged).
 """
 
 import argparse

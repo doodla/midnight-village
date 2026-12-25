@@ -98,11 +98,11 @@ class NoWaitPastTheBound(unittest.TestCase):
         self.assertEqual(done.returncode, 2)
         self.assertIn("just heavy --start", done.stderr)
         self.assertIn("just heavy --ask", done.stderr)
-        self.assertIn("300000", done.stderr)
+        self.assertIn("230000", done.stderr)
 
     def test_a_call_within_the_bound_or_in_the_background_goes_on(self):
         for asked in (
-            {"timeout": 300000},
+            {"timeout": 230000},
             {"timeout": 600000, "run_in_background": True},
             {},
         ):
@@ -116,7 +116,7 @@ class NoWaitPastTheBound(unittest.TestCase):
         self.assertEqual(
             foreground.CALL_LIMIT_MS, (foreground.FOREGROUND_SECONDS + 30) * 1000
         )
-        self.assertLessEqual(foreground.CALL_LIMIT_MS, 300000)
+        self.assertLessEqual(foreground.CALL_LIMIT_MS, 230000)
 
 
 class AsAHook(unittest.TestCase):

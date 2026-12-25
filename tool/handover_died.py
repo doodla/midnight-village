@@ -48,6 +48,8 @@ def unfinished(state: dict | None) -> bool:
         return False
     if (state.get("run") or {}).get("stopped"):
         return False
+    if handover_file.verdict(state) == "REVIEW":
+        return False
     left = (handover_file.RUNNING, handover_file.WAITING)
     return any(s["status"] in left for s in state["steps"])
 

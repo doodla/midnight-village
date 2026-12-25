@@ -80,9 +80,10 @@ guard-edits *args:
 # Everything that judges a pull request by its title and description: the title (it becomes
 # the commit on main), the guard edits and words added above. GitHub's "PR description" check
 # runs this, again on every edit of either; the heavy checks do not read them. Locally it only
-# reminds.
-description-check:
-    @just guard-edits
+# reminds, but for a description in a file (`just description-check <file>`: the hand-over,
+# before it opens the pull request).
+description-check *file:
+    @{{ if file == "" { "" } else { 'PR_BODY="$(cat ' + quote(file) + ')"' } }} just guard-edits
 
 # Give the disk back: a worktree gone quiet (no source change for hours, no process in it)
 # loses its build output; one whose branch is merged (its remote is gone) is removed when
@@ -112,7 +113,7 @@ replay *args:
 # The queue every heavy command goes through. (tool/heavy.py: a few at once, the rest wait their
 # turn and say where they are. The recipes that are heavy (tests, builds, screens, phone-frames,
 # the harness) use it themselves; the long ones run as jobs for a helper (tool/jobs.py).
-# `--start <command>` runs any command as a job; `--ask [job]` answers in pieces under 4.5 minutes.
+# `--start <command>` runs any command as a job; `--ask [job]` answers in pieces under 3.5 minutes.
 # The command runs in the folder you are in, its quotes kept.
 # Usage: just heavy <command...> | --status [job] | --start <command...> | --ask [job] | --again <job> | --cancel <job>
 [no-cd]
@@ -142,8 +143,8 @@ piece-check *args:
 # that is not committed and pushed, then runs what piece-check has not passed on these files:
 # the fast checks now (stopping at the first failure), the slow steps once per commit in the
 # background, with the screens beside main on contact sheets. The hand-over file fills in and
-# says READY only when every step passed on the commit it names (tool/handover.py).
-# `--wait` blocks for the slow steps in pieces under 4.5 minutes; `--plan` says what it would run.
+# says READY only when GitHub is green on the commit it names (tool/handover.py).
+# `--wait` blocks for the slow steps in pieces under 3.5 minutes; `--plan` says what it would run.
 handover *args:
     @tool/handover.py {{args}}
 

@@ -250,9 +250,9 @@ def plan(side: str, head: str) -> Plan:
 # ---- waiting for main's checks -------------------------------------------------------
 
 
-def required_checks() -> list[str]:
-    """The checks the merge wall requires: the one list, kept with the ruleset."""
-    ruleset = json.loads((ROOT / RULESET).read_text())
+def required_checks(text: str | None = None) -> list[str]:
+    """The checks the merge wall requires: the one list, the ruleset's (or `text`'s)."""
+    ruleset = json.loads(text or (ROOT / RULESET).read_text())
     for rule in ruleset["rules"]:
         if rule["type"] == "required_status_checks":
             return [c["context"] for c in rule["parameters"]["required_status_checks"]]

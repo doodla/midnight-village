@@ -1,18 +1,21 @@
-"""What `just handover` takes from GitHub (tool/handover_github.py): only a completed success
-of the named required check on exactly the tip's commit; everything else runs here.
+"""GitHub's part of `just handover` (tool/handover_github.py): READY only on a completed
+success of every required check on exactly the tip's commit, and the draft it opens.
 
 Run with: uv run --no-project python -m unittest discover -s .claude/guardrails/tests
 """
 
 import copy
+import json
 import re
 import signal
 import subprocess
 import sys
+import tempfile
 import time
 import unittest
 import unittest.mock
 from pathlib import Path
+from types import SimpleNamespace
 
 REPO = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(REPO / "tool"))
@@ -30,6 +33,7 @@ HEAD = subprocess.run(
 ).stdout.strip()
 BACKEND = ".github/workflows/backend-tests.yml"
 FLUTTER = ".github/workflows/flutter-tests.yml"
+DESCRIPTION = ".github/workflows/pr-description.yml"
 WIDGETS = ["Widget Tests", "Golden Tests"]
 
 
@@ -51,6 +55,7 @@ def run(number, path, **other):
         "head_branch": "piece",
         "status": "completed",
         "conclusion": "success",
+        "created_at": "2026-01-02T03:04:05Z",
         "repository": {"full_name": github.REPO},
         "head_repository": {"full_name": github.REPO},
     }
@@ -130,6 +135,7 @@ class Asked(unittest.TestCase):
             "head": HEAD,
             "branch": "piece",
             "onto": "origin/main",
+            "pull": 7,
             "steps": [step],
         }
         return step
@@ -138,46 +144,46 @@ class Asked(unittest.TestCase):
         self.clock.now += seconds
         return self.ask(self.state)
 
-    def runs_here(self, step, why):
-        self.assertEqual(step["status"], handover_file.WAITING)
-        self.assertNotIn("github", step)
-        self.assertNotIn("by", step)
-        self.assertIn(why, step["here"])
+    def fails(self, step, why):
+        self.assertEqual(step["status"], handover_file.FAILED)
+        self.assertIn(why, step["first_failure"])
+        self.assertFalse(self.later(), "the same answer is no news")
 
 
 class OnlyAGreenPasses(Asked):
     def test_a_completed_success_on_this_commit_passes(self):
         step = self.step()
         self.assertTrue(self.ask(self.state))
-        self.assertEqual((step["status"], step["by"]), (handover_file.PASSED, "GitHub"))
+        self.assertEqual(step["status"], handover_file.PASSED)
+        self.assertEqual(self.state["tested"], "2026-01-02T03:04:05Z")
 
-    def test_every_other_ending_of_the_check_runs_here(self):
+    def test_every_other_ending_of_the_check_is_no_pass(self):
         for ended in ("skipped", "cancelled", "neutral", "stale", "action_required"):
             with self.subTest(ended):
                 self.setUp()
                 self.hub.of(2, "End-to-end Harness")["conclusion"] = ended
                 step = self.step(["End-to-end Harness"])
                 self.ask(self.state)
-                self.runs_here(step, ended)
+                self.fails(step, ended)
 
-    def test_a_check_that_is_missing_from_a_finished_run_runs_here(self):
+    def test_a_check_that_is_missing_from_a_finished_run_is_no_pass(self):
         self.hub.jobs[2] = [
             j for j in self.hub.jobs[2] if j["name"] != "End-to-end Harness"
         ]
         step = self.step(["End-to-end Harness"])
         self.ask(self.state)
-        self.runs_here(step, "did not run")
+        self.fails(step, "did not run")
 
-    def test_two_jobs_of_one_name_run_here(self):
+    def test_two_jobs_of_one_name_are_no_pass(self):
         self.hub.jobs[2].append(job("End-to-end Harness"))
         step = self.step(["End-to-end Harness"])
         self.ask(self.state)
-        self.runs_here(step, "2 jobs")
+        self.fails(step, "2 jobs")
 
-    def test_a_name_that_is_not_required_runs_here(self):
+    def test_a_name_that_is_not_required_is_no_pass(self):
         step = self.step(["Backend privacy cases"])
         self.ask(self.state)
-        self.runs_here(step, "not a required check")
+        self.fails(step, "not a required check")
 
     def test_a_run_that_is_not_this_ones_never_passes(self):
         for other in (
@@ -194,7 +200,7 @@ class OnlyAGreenPasses(Asked):
                 step = self.step()
                 self.assertFalse(self.ask(self.state))
                 self.assertTrue(self.later(github.SILENT))
-                self.runs_here(step, "no run on this commit")
+                self.fails(step, "no run on this commit")
 
     def test_a_newer_run_still_going_is_waited_for_not_the_older_green(self):
         self.hub.runs.append(run(3, BACKEND, status="in_progress", conclusion=None))
@@ -208,7 +214,7 @@ class OnlyAGreenPasses(Asked):
         step = self.step()
         self.assertFalse(self.ask(self.state))
         self.assertTrue(self.later(github.SILENT))
-        self.runs_here(step, "is not one")
+        self.fails(step, "2 open pull requests")
 
     def test_a_step_with_two_checks_needs_both(self):
         self.hub.runs[1].update(status="in_progress", conclusion=None)
@@ -242,24 +248,38 @@ class ARedOneFails(Asked):
         self.ask(self.state)
         self.assertIn("Widget Tests part 3 of 5 is red", step["first_failure"])
 
-    def test_a_check_red_only_because_a_part_was_cut_off_runs_here(self):
+    def test_a_check_red_only_because_a_part_was_cut_off_is_no_pass(self):
         self.hub.of(1, "Backend privacy cases")["conclusion"] = "cancelled"
         self.hub.of(1, "Backend Checks")["conclusion"] = "failure"
         step = self.step()
         self.ask(self.state)
-        self.runs_here(step, "Backend Checks ended failure")
+        self.fails(step, "Backend Checks ended failure")
+
+    def test_a_description_edited_since_is_judged_again(self):
+        self.hub.of(2, "Golden Tests")["conclusion"] = "failure"
+        step = self.step(WIDGETS)
+        self.ask(self.state)
+        self.assertEqual(step["status"], handover_file.FAILED)
+        self.hub.runs[1].update(status="in_progress", conclusion=None)
+        self.hub.of(2, "Golden Tests").update(status="queued", conclusion=None)
+        self.assertTrue(self.later())
+        self.assertEqual(step["status"], handover_file.WAITING)
+        self.assertNotIn("first_failure", step)
+        self.hub.of(2, "Golden Tests").update(status="completed", conclusion="success")
+        self.assertTrue(self.later())
+        self.assertEqual(step["status"], handover_file.PASSED)
 
 
 class TheWaitEnds(Asked):
-    def test_no_run_yet_is_waited_for_a_while_then_runs_here(self):
+    def test_no_run_yet_is_waited_for_a_while_then_fails(self):
         self.hub.runs = []
         step = self.step()
         self.assertFalse(self.ask(self.state))
         self.assertFalse(self.later(github.SILENT - 1))
         self.assertTrue(self.later())
-        self.runs_here(step, "no run on this commit")
+        self.fails(step, "no run on this commit")
 
-    def test_no_answer_runs_here_and_one_lost_answer_does_not(self):
+    def test_no_answer_fails_and_one_lost_answer_does_not(self):
         self.hub.down = True
         step = self.step()
         self.assertFalse(self.ask(self.state))
@@ -270,7 +290,7 @@ class TheWaitEnds(Asked):
         self.hub.down = True
         self.assertFalse(self.later(github.SILENT - 1))
         self.assertTrue(self.later())
-        self.runs_here(step, "did not answer")
+        self.fails(step, "did not answer")
 
     def test_no_error_while_asking_ends_the_run(self):
         for error in (OSError("gone"), promote_live.Refused("no list"), KeyError("x")):
@@ -280,16 +300,16 @@ class TheWaitEnds(Asked):
                 with unittest.mock.patch.object(github, "read", side_effect=error):
                     self.assertFalse(self.ask(self.state))
                     self.assertTrue(self.later(github.SILENT))
-                self.runs_here(step, str(error))
+                    self.fails(step, str(error))
 
-    def test_a_check_still_running_long_past_the_usual_runs_here(self):
+    def test_a_check_still_running_long_past_the_usual_fails(self):
         self.hub.runs[0].update(status="in_progress", conclusion=None)
         self.hub.jobs[1] = [job("Backend checks and tests", status="in_progress")]
         step = self.step()
         self.assertFalse(self.ask(self.state))
         self.assertFalse(self.later(github.LONG - 1))
         self.assertTrue(self.later())
-        self.runs_here(step, "not done after 20 minutes")
+        self.fails(step, "not done after 90 minutes")
 
     def test_it_asks_no_more_often_than_it_should(self):
         self.hub.runs = []
@@ -300,90 +320,150 @@ class TheWaitEnds(Asked):
             read.assert_not_called()
 
 
-class WhichSteps(unittest.TestCase):
-    def state(self, changed, *commands):
-        return {
-            "branch": "piece",
-            "onto": "origin/main",
-            "head": HEAD,
-            "changed": changed,
-            "steps": [
-                {"what": "x", "status": handover_file.WAITING, "part": "slow"}
-                | {"command": c}
-                for c in commands
-            ],
-        }
+class ThePullRequest(unittest.TestCase):
+    def found(self, hub):
+        return github.pull_request("piece", "main", HEAD, hub)
 
-    def test_the_slow_tests_are_asked_for_and_the_rest_stays_here(self):
-        state = self.state(
-            ["backend/apps/onuw/views.py"],
-            ["just", "test-fast"],
-            ["just", "tap-hold"],
-            ["just", "test-guardrails"],
-            [PY, "tool/handover_pictures.py"],
-        )
-        said = github.mark(state, FakeGitHub())
-        self.assertIn("#7", said)
-        self.assertEqual(
-            ["github" in s for s in state["steps"]], [True, False, False, False]
-        )
+    def test_the_one_open_one_into_main_draft_or_not(self):
+        hub = FakeGitHub()
+        hub.pulls = [pull(7), pull(6, state="closed", head="0" * 40)]
+        self.assertEqual(self.found(hub), 7)
 
-    def test_a_change_to_the_checks_does_not_vouch_for_itself(self):
-        for path in (
-            "tool/handover_github.py",
-            ".github/workflows/flutter-tests.yml",
-            ".claude/guardrails/tests/test_handover.py",
-            "frontend/justfile",
-            "backend/tests/conftest.py",
-            "frontend/pubspec.yaml",
-        ):
-            with self.subTest(path):
-                state = self.state([path, "a.txt"], ["just", "test-fast"])
-                self.assertIn(path, github.mark(state, FakeGitHub()))
-                self.assertNotIn("github", state["steps"][0])
-
-    def test_without_one_open_pull_request_into_main_it_runs_here(self):
+    def test_none_is_told_from_one_that_proves_nothing(self):
+        for pulls in ([], [pull(7, state="closed", head="0" * 40)]):
+            with self.subTest(pulls):
+                hub = FakeGitHub()
+                hub.pulls = pulls
+                self.assertRaises(github.NoPull, self.found, hub)
         for pulls in (
-            [],
+            [pull(7, state="closed")],
             [pull(7, base="spec/x")],
             [pull(7), pull(8)],
             [pull(7), pull(6, state="closed", base="spec/x")],
-            [pull(7, state="closed")],
             {"message": "no"},
+            [pull(7), *(pull(n, state="closed", head="0" * 40) for n in range(8, 107))],
         ):
             with self.subTest(pulls):
                 hub = FakeGitHub()
                 hub.pulls = pulls
-                state = self.state(["a.txt"], ["just", "test-fast"])
-                self.assertIn("GitHub was not asked", github.mark(state, hub))
-                self.assertNotIn("github", state["steps"][0])
+                with self.assertRaises(Doubt) as doubt:
+                    self.found(hub)
+                self.assertNotIsInstance(doubt.exception, github.NoPull)
 
-    def test_an_older_pull_request_of_another_commit_does_not_matter(self):
-        hub = FakeGitHub()
-        hub.pulls = [pull(7), pull(6, state="closed", head="0" * 40)]
-        state = self.state(["a.txt"], ["just", "test-fast"])
-        self.assertIn("on pull request #7", github.mark(state, hub))
-        self.assertIn("github", state["steps"][0])
-
-    def test_a_list_that_may_be_cut_short_proves_nothing(self):
-        for name in ("pulls", "events"):
-            with self.subTest(name):
+    def test_one_that_once_had_another_base_proves_nothing(self):
+        for events in (
+            [{"event": "base_ref_changed"}],
+            [{"event": "automatic_base_change_succeeded"}],
+            [{"event": "x"}] * 100,
+        ):
+            with self.subTest(events[0]):
                 hub = FakeGitHub()
-                more = [pull(n, state="closed", head="0" * 40) for n in range(8, 107)]
-                full = {"pulls": [pull(7), *more], "events": [{"event": "x"}] * 100}
-                setattr(hub, name, full[name])
-                state = self.state(["a.txt"], ["just", "test-fast"])
-                self.assertIn("GitHub was not asked", github.mark(state, hub))
-                self.assertNotIn("github", state["steps"][0])
+                hub.events = events
+                self.assertRaises(Doubt, self.found, hub)
 
-    def test_one_that_once_had_another_base_runs_here(self):
-        for event in ("base_ref_changed", "automatic_base_change_succeeded"):
-            with self.subTest(event):
-                hub = FakeGitHub()
-                hub.events = [{"event": event}]
-                state = self.state(["a.txt"], ["just", "test-fast"])
-                self.assertIn("another base", github.mark(state, hub))
-                self.assertNotIn("github", state["steps"][0])
+    def words(self, text, code=0):
+        said = SimpleNamespace(returncode=code, stdout="add: Guards changed", stderr="")
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            unittest.mock.patch.object(
+                github.subprocess, "run", return_value=said
+            ) as run,
+        ):
+            file = Path(tmp) / "words.md"
+            if text is not None:
+                file.write_text(text)
+            got = github.words(file)
+        self.assertEqual(run.call_args.args[0][1:], ["description-check", str(file)])
+        return got
+
+    def test_it_is_opened_as_a_draft_with_its_authors_words(self):
+        title, body = self.words(
+            "fix(vote): show the whole tick\n\nA player sees it.\n"
+        )
+        sent = []
+
+        def ask(path, send):
+            sent.append((path, send))
+            return {"number": 9}
+
+        state = {"onto": "origin/main", "branch": "piece"}
+        self.assertEqual(github.open_draft(state, title, body, ask), 9)
+        self.assertEqual(
+            sent,
+            [
+                (
+                    "pulls",
+                    {
+                        "title": "fix(vote): show the whole tick",
+                        "body": "A player sees it.\n",
+                        "head": "piece",
+                        "base": "main",
+                        "draft": True,
+                    },
+                )
+            ],
+        )
+
+    def test_words_github_would_refuse_open_nothing_and_say_what_is_missing(self):
+        good = "fix(vote): show the tick\n\nA player sees it.\n"
+        for text, code, why in (
+            (None, 0, "could not be read"),
+            ("The tick\n\nA player sees it.\n", 0, "its first line is the title"),
+            ("fix(vote): show the tick\n", 0, "could go wrong"),
+            (good, 1, "add: Guards changed"),
+        ):
+            with self.subTest(why), self.assertRaisesRegex(Doubt, why):
+                self.words(text, code)
+
+    def test_githubs_own_words_are_kept_when_it_refuses(self):
+        said = {"message": "Validation Failed", "errors": [{"message": "No commits"}]}
+        done = SimpleNamespace(returncode=1, stdout=json.dumps(said), stderr="gh: 422")
+        with (
+            unittest.mock.patch.object(github.subprocess, "run", return_value=done),
+            self.assertRaisesRegex(Doubt, "pulls: Validation Failed; No commits"),
+        ):
+            github.api("pulls", {"title": "x"})
+
+
+class WhichSteps(unittest.TestCase):
+    STEPS = [
+        ("server tests", ".", ["just", "test-fast"]),
+        ("app tests", "frontend", ["flutter", "test", "a_test.dart"]),
+        ("lint", ".", ["just", "check"]),
+        ("tap and hold", ".", ["just", "tap-hold"]),
+    ]
+
+    def test_what_github_runs_is_not_run_here_too_and_its_checks_come_last(self):
+        steps = github.here(self.STEPS, ["backend/apps/onuw/views.py"])
+        self.assertEqual(
+            [s[0] for s in steps], ["lint", "tap and hold", handover_file.WALL]
+        )
+
+    def test_a_change_to_githubs_jobs_does_not_vouch_for_itself(self):
+        steps = github.here(self.STEPS, [".github/workflows/x.yml", "a.txt"])
+        self.assertEqual(steps[:-1], self.STEPS)
+        self.assertEqual(steps[-1][0], handover_file.WALL)
+
+    def test_the_wall_is_every_required_check_and_an_older_answer_never_stands(self):
+        for status in (handover_file.WAITING, handover_file.PASSED):
+            step = {"what": handover_file.WALL, "status": status}
+            github.mark({"steps": [step], "onto": "HEAD"})
+            self.assertEqual(step["status"], handover_file.WAITING)
+            self.assertIn("PR description", step["github"])
+
+    def test_what_is_required_is_read_where_the_piece_goes_not_from_the_piece(self):
+        rule = {"parameters": {"required_status_checks": [{"context": "Its own"}]}}
+        theirs = json.dumps({"rules": [{"type": "required_status_checks"} | rule]})
+        for code in (0, 1):
+            said = SimpleNamespace(returncode=code, stdout=theirs)
+            with unittest.mock.patch.object(
+                promote_live, "git", return_value=said
+            ) as g:
+                if code:
+                    self.assertRaises(Doubt, github.required, "origin/main")
+                else:
+                    self.assertEqual(github.required("origin/main"), ["Its own"])
+            self.assertTrue(g.call_args.args[1].startswith("origin/main:"))
 
     def test_each_named_check_is_required_and_runs_what_the_step_runs(self):
         text = {
@@ -414,7 +494,7 @@ class WhichSteps(unittest.TestCase):
             "tool/x.py",
             "frontend/lib/main.dart",
         ]
-        here = {"just test-guardrails", "just tap-hold"}
+        here = {"just tap-hold"}
         for what, _, command in piece_check.plan(changed):
             if not piece_check.is_fast(command):
                 with self.subTest(what):
@@ -425,10 +505,11 @@ class WhichSteps(unittest.TestCase):
 class InTheRun(Tip):
     """The background run beside a GitHub that answers as `answer` says."""
 
-    def play(self, steps, answer):
+    def play(self, steps, answer, pull=7):
         state, path = self.state(steps)
+        state["pull"] = pull
         for step in state["steps"]:
-            if step["what"].startswith("on github"):
+            if step["what"] == handover_file.WALL:
                 step["github"] = ["Widget Tests"]
         handover_run.publish(state, path)
         numbers = (signal.SIGTERM, signal.SIGHUP, signal.SIGINT)
@@ -444,7 +525,6 @@ class InTheRun(Tip):
     def settle(self, state, **fields):
         for step in state["steps"]:
             if github.waits(step):
-                del step["github"]
                 step.update(fields)
                 return True
         return False
@@ -461,7 +541,7 @@ class InTheRun(Tip):
         )
         steps = [
             ("pictures", ".", [PY, "-c", wait]),
-            ("on github", ".", [PY, "-c", "raise SystemExit('never run here')"]),
+            (handover_file.WALL, ".", [PY, "-c", "raise SystemExit('never run here')"]),
         ]
         began = time.monotonic()
 
@@ -471,7 +551,6 @@ class InTheRun(Tip):
             return self.settle(
                 state,
                 status=handover_file.FAILED,
-                by="GitHub",
                 seconds=1,
                 first_failure="GitHub: Widget Tests is red: https://x/log",
                 log="https://x/log",
@@ -487,7 +566,7 @@ class InTheRun(Tip):
     def test_a_green_answer_after_the_local_steps_makes_it_ready(self):
         steps = [
             ("pictures", ".", [PY, "-c", "print('drawn')"]),
-            ("on github", ".", [PY, "-c", "raise SystemExit(1)"]),
+            (handover_file.WALL, ".", [PY, "-c", "raise SystemExit(1)"]),
         ]
         calls = []
 
@@ -495,33 +574,119 @@ class InTheRun(Tip):
             calls.append(1)
             if state["steps"][0]["status"] != handover_file.PASSED or len(calls) < 9:
                 return False
-            return self.settle(
-                state, status=handover_file.PASSED, by="GitHub", seconds=1
-            )
+            return self.settle(state, status=handover_file.PASSED, seconds=1)
 
         self.play(steps, answer)
         text = self.target.read_text()
         self.assertTrue(text.startswith("**READY**"), text[:200])
-        self.assertIn("| passed | 1 s | GitHub | on github |", text)
+        self.assertIn(f"| passed | 1 s | GitHub | {handover_file.WALL} |", text)
         self.assertRegex(text, r"\| passed \| .* \| here \| pictures")
 
-    def test_a_second_hand_over_still_says_who_passed_it(self):
-        was = {"status": handover_file.PASSED, "seconds": 1, "command": ["a"]}
-        for kept in ({"by": "GitHub"}, {"here": "it was skipped"}):
-            step = handover_run.steps_state(
-                [("on github", ".", ["a"])],
-                lambda command: False,
-                {"steps": [was | kept]},
-                False,
-            )[0]
-            self.assertEqual(kept.items() & step.items(), kept.items())
+    def test_a_green_heard_before_the_local_steps_ended_is_asked_for_again(self):
+        def red(hub):
+            hub.runs.append(run(21, DESCRIPTION, conclusion="failure"))
+            hub.jobs[21] = [job("PR description", conclusion="failure")]
 
-    def test_a_step_github_will_not_answer_runs_here_and_says_why(self):
-        ran = Path(self.tmp.name) / "ran"
-        steps = [("on github", ".", [PY, "-c", f"open({str(ran)!r}, 'w')"])]
-        self.play(steps, lambda state: self.settle(state, here="it was skipped"))
-        self.assertTrue(ran.exists())
-        self.assertIn("(run here: it was skipped)", self.target.read_text())
+        def closed(hub):
+            hub.pulls = [pull(7, state="closed")]
+
+        def pushed_over(hub):
+            hub.pulls = [pull(7, head="0" * 40)]
+
+        steps = [
+            ("pictures", ".", [PY, "-c", "import time; time.sleep(0.5)"]),
+            (handover_file.WALL, ".", ["GitHub"]),
+        ]
+        names = ["Widget Tests", "PR description"]
+        for change, first in (
+            (None, "**READY"),
+            (red, "PR description is red"),
+            (closed, "#7 had this commit and is closed. Fix: reopen it"),
+            (pushed_over, "is at 000000000"),
+        ):
+            with self.subTest(getattr(change, "__name__", "nothing changed")):
+                hub, heard = FakeGitHub(), []
+                hub.runs.append(run(20, DESCRIPTION))
+                hub.jobs[20] = [job("PR description")]
+                asking = github.Asking(
+                    Proof(
+                        promote_live.git,
+                        hub,
+                        github.REPO,
+                        promote_live.required_checks(),
+                    )
+                )
+
+                def answer(state, hub=hub, heard=heard, asking=asking, change=change):
+                    wall = state["steps"][1]
+                    wall["github"] = names
+                    seen = {"head": HEAD, "branch": "piece", "onto": "origin/main"}
+                    said = asking(state | seen)
+                    if wall["status"] == handover_file.PASSED and not heard:
+                        heard.append(state["steps"][0]["status"])
+                        if change:
+                            change(hub)
+                    return said
+
+                with (
+                    unittest.mock.patch.object(github, "EVERY", 0.05),
+                    unittest.mock.patch.object(github, "SILENT", 0.5),
+                ):
+                    self.play(steps, answer)
+                self.assertEqual(heard, [handover_file.WAITING], "green came first")
+                line = self.target.read_text().splitlines()[0]
+                self.assertIn(first, line)
+
+    def test_without_a_pull_request_it_ends_for_the_review_and_asks_github_nothing(
+        self,
+    ):
+        steps = [
+            ("pictures", ".", [PY, "-c", "print('drawn')"]),
+            (handover_file.WALL, ".", ["GitHub"]),
+        ]
+        asking, calls = (
+            github.Asking(unittest.mock.Mock(side_effect=AssertionError)),
+            [],
+        )
+
+        def answer(state):
+            calls.append(1)
+            if len(calls) > 200:
+                raise RuntimeError("the run waits for a pull request nobody opened")
+            return asking(state)
+
+        with unittest.mock.patch.object(github, "SILENT", 0):
+            self.play(steps, answer, pull=None)
+        first = self.target.read_text().splitlines()[0]
+        self.assertRegex(first, r"REVIEW NOW: .*no pull request yet")
+
+    def test_a_red_step_without_a_pull_request_leaves_nothing_said_to_be_running(self):
+        steps = [
+            ("pictures", ".", [PY, "-c", "raise SystemExit(1)"]),
+            (handover_file.WALL, ".", ["GitHub"]),
+        ]
+        self.play(steps, lambda state: False, pull=None)
+        first = self.target.read_text().splitlines()[0]
+        self.assertIn("`pictures` FAILED", first)
+        self.assertNotIn("still run", first)
+
+    def test_the_file_says_so_once_only_github_still_runs(self):
+        steps = [
+            ("pictures", ".", [PY, "-c", "print('drawn')"]),
+            (handover_file.WALL, ".", ["GitHub"]),
+        ]
+        seen = []
+
+        def answer(state):
+            if state["steps"][0]["status"] != handover_file.PASSED:
+                return False
+            seen.append(self.target.read_text().splitlines()[0])
+            return len(seen) > 1 and self.settle(
+                state, status=handover_file.PASSED, seconds=1
+            )
+
+        self.play(steps, answer)
+        self.assertRegex(seen[-1], r"^\*\*NOT READY\*\*: ON GITHUB: ")
 
 
 del Tip  # its own tests run in test_handover_run.py

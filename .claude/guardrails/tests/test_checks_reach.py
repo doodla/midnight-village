@@ -92,8 +92,8 @@ class ANewCall(unittest.TestCase):
     def test_by_a_recipe(self):
         self.adds(
             "justfile",
-            "    @just guard-edits",
-            "    @just guard-edits\n    @tool/new_judge.py",
+            "}} just guard-edits\n",
+            "}} just guard-edits\n    @tool/new_judge.py\n",
         )
 
     def test_by_a_workflow(self):
