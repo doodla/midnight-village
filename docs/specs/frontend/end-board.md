@@ -106,8 +106,8 @@ this foot a strip of paper is a button.
 
 Two lines at most at 24, never smaller; every phone builds its own second line. With two winning teams, name the
 one you are with; with neither, the first in `winning_teams`. A winning Tanner who is not the only winner reads
-`EndCopy.youWinShort`, not `EndCopy.youWinAlone`. The first time only, the cue "Go on", until the
-last step (a story left before it has taught nothing).
+`EndCopy.youWinShort`, not `EndCopy.youWinAlone`. "Go on" is a button in every story, until its
+last step.
 
 ## 8. Motion
 
