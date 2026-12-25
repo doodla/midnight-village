@@ -18,6 +18,7 @@ import threading
 import time
 import types
 import unittest
+import unittest.mock
 from pathlib import Path
 from unittest import mock
 
@@ -887,6 +888,27 @@ class MainKept(StoreCase):
         done.set()
         worker.join(10)
         self.assertTrue(survived, "prune removed a key a run holds on a new lock")
+
+    def test_a_prune_that_opened_a_lock_just_removed_never_takes_the_new_runs_key(self):
+        self.pictures.KEEP = 1
+        key = self.store / "key-x"
+        key.mkdir(parents=True)
+        lock, flock, new = self.store / "key-x.lock", fcntl.flock, []
+
+        def late(fd, how):
+            if not new:  # another prune removed the lock, and a new run made its own
+                lock.unlink()
+                new.append(os.open(lock, os.O_RDWR | os.O_CREAT))
+                flock(new[0], fcntl.LOCK_SH)
+            flock(fd, how)
+
+        with (
+            unittest.mock.patch.object(self.pictures.fcntl, "flock", late),
+            contextlib.redirect_stdout(io.StringIO()),
+        ):
+            self.pictures.prune(self.store / "key-other")
+        os.close(new[0])
+        self.assertTrue(key.is_dir(), "prune removed a key a run holds")
 
     def test_main_s_picture_missing_is_a_failure_never_new(self):
         def main_fails(checkout, states, width, height, out, what):

@@ -396,7 +396,9 @@ def prune(keep: Path) -> None:
         fd = os.open(lock, os.O_RDWR | os.O_CREAT, 0o644)
         try:
             fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError:
+            if os.stat(lock).st_ino != os.fstat(fd).st_ino:
+                raise BlockingIOError  # another prune removed it, a new run may hold the next
+        except BlockingIOError, FileNotFoundError:
             print(f"   kept {old.name}: another hand-over is using it", flush=True)
             os.close(fd)
             continue

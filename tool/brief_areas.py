@@ -213,7 +213,7 @@ A new check: docs/claude-architecture.md, "Adding a check" says when one is acce
 WAITING = """\
 A long check (whole test runs, screens, models, gate-full, piece-check's slow steps) is a job:
 it returns at once with its name. Carry on, then ask once at the end: `just heavy --ask <job>`
-answers under 3.5 minutes (exit 3: ask again). `just handover`: hand back on exit 3.
+answers under 3.5 minutes (exit 3: ask again). `just handover`: hand back on exit 3 or 4.
 Your own script: `just heavy --start`. Never poll (a hook refuses it)."""
 
 

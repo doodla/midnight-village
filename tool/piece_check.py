@@ -257,6 +257,7 @@ GUESSES = (
     ("analyze", 10),
     ("format", 5),
     ("the screen states", 210),
+    ("GitHub's required checks", 780),
     ("generated code", 20),
     ("guardrail tests", 50),
 )

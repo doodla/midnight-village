@@ -13,8 +13,8 @@ ones in the background (tool/handover.py starts them; `just handover` is how).
   builder past tool/foreground.py's bound: a step still running then is stopped and moves,
   with the rest, to the background. There every step runs and says its result, a failure
   or not: none needs another's (the file says FAILED at the first, and fills in).
-- The slow steps GitHub runs on the pull request are asked for, not run here
-  (tool/handover_github.py), while the ones only this machine can do run.
+- GitHub's required checks are asked for (tool/handover_github.py) while the steps only
+  this machine can do run.
 - One background run per worktree: it holds `frontend/build/handover/background.lock` for
   its life, so two runs never share the build folders. A second `just handover` on the same
   tip attaches to it, or returns its result; a new tip stops the old run first.
@@ -162,18 +162,34 @@ def steps_state(steps, fast, before: dict | None, again: bool, kept=None) -> lis
             step.update(
                 status=PASSED, seconds=old["seconds"], kept=old.get("kept", True)
             )
-            step.update({k: old[k] for k in ("by", "here") if k in old})
         elif old and old["status"] == FAILED and part == "slow" and not again:
             step.update(
-                {k: old[k] for k in ("status", "seconds", "log", "first_failure")}
+                {
+                    k: old[k]
+                    for k in ("status", "seconds", "log", "first_failure")
+                    if k in old
+                }
             )
-            step.update({k: old[k] for k in ("by", "here") if k in old})
         elif kept and in_piece_check(kept, folder, command):
             step.update(status=PASSED, seconds=0, kept=handover_file.IN_PIECE_CHECK)
         else:
             step["status"] = WAITING
         out.append(step)
     return out
+
+
+def catch_up(state: dict, path: Path, again: bool) -> None:
+    """Takes what a run of this tip ended between the plan's reading and now, so that no
+    step it finished runs again. Call it when no run holds the lock."""
+    ended_ = {" ".join(s["command"]): s for s in (load(path) or {}).get("steps", [])}
+    for n, step in enumerate(state["steps"]):
+        then = ended_.get(" ".join(step["command"]), {})
+        failed = then.get("status") == FAILED and step["part"] == "slow" and not again
+        if step.get("github"):
+            continue
+        if step["status"] == WAITING and (then.get("status") == PASSED or failed):
+            state["steps"][n] = then
+    drawn(state, path)
 
 
 def in_piece_check(kept, folder: str, command: list[str]) -> bool:
@@ -197,12 +213,30 @@ def at_tip(head: str) -> str:
     return ""
 
 
+def moved_since(state: dict) -> str:
+    """Which of the piece's files main changed since GitHub joined the two and tested them
+    (`tested`: when that began), in words; empty when none did."""
+    if not state.get("tested"):
+        return ""
+    onto, first = state["onto"], ("rev-list", "-1", "--first-parent")
+    then = git(*first, f"--before={state['tested']}", onto).strip()
+    since = git("diff", "--name-only", "--no-renames", then, onto)
+    both = sorted(set(since.splitlines()) & set(state["changed"]))
+    if not both:
+        return ""
+    more = f" and {len(both) - 1} more" if len(both) > 1 else ""
+    return (
+        f"{onto} changed `{both[0]}`{more} too. Fix: `git fetch origin && git merge"
+        f" {onto}`, push, then `just handover <file>` again."
+    )
+
+
 def look(state: dict) -> None:
     """Holds every result to the tip's files: a step that ended since the last look counts
     only if this look finds them; else it goes back to not yet started (a failure stays,
     unless the branch moved), and so does a step about to start."""
     why = at_tip(state["head"])
-    state["tree"] = why
+    state["tree"], state["moved"] = why, moved_since(state)
     moved = why.startswith("the branch moved")
     for step in state["steps"]:
         unseen = step.pop("unseen", False)

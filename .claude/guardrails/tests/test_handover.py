@@ -416,7 +416,10 @@ class EveryStep(Piece):
         steps = tool.every_step(self.CHANGED, piece, ["09-vote"], "b" * 40, "a" * 40)
         pictures = [s for s in steps if s[0] == tool.handover_file.PICTURES]
         self.assertEqual(len(pictures), 1)
-        self.assertCountEqual([s for s in steps if s not in pictures], planned)
+        self.assertEqual(steps.pop()[0], tool.handover_file.WALL, "last: GitHub")
+        mine = [s for s in planned if not tool.handover_github.checks_for(s[2])]
+        self.assertLess(len(mine), len(planned), "GitHub runs the rest")
+        self.assertCountEqual([s for s in steps if s not in pictures], mine)
         fast = [piece.is_fast(c) for _, _, c in steps]
         self.assertEqual(fast, sorted(fast, reverse=True), "the fast ones first")
         for part in (True, False):

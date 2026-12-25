@@ -134,6 +134,18 @@ class FrontendTests(unittest.TestCase):
                     ["test/c_test.dart"],
                 )
 
+    def test_a_test_that_reads_the_whole_app_runs_for_any_change_of_its_code(self):
+        self.chain()
+        rule = "import 'helpers/lib_scan.dart';\n" + self.SWEEPS["three phones"]
+        self.put("frontend/test/rule_test.dart", rule)
+        self.put("frontend/test/own_test.dart", "final f = Directory(d).listSync();\n")
+        for changed in ("frontend/lib/kit/band.dart", "frontend/lib/gone.dart"):
+            picked = self.picked(changed)
+            self.assertLessEqual(
+                {"test/own_test.dart", "test/rule_test.dart"}, {*picked}
+            )
+        self.assertEqual(self.picked("frontend/README.md"), [])
+
     def test_a_part_of_a_cut_file_is_a_sweep_by_its_name(self):
         self.chain()
         for name, picked in {"deck_2of5_test": False, "deck_2of5s_test": True}.items():
