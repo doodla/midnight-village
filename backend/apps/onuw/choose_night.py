@@ -31,10 +31,11 @@ The rules this module keeps:
 * ``GET /me/``'s prompt carries ``shapes`` (``engine.choose.pick_shapes``): which picks
   would do something for the caller, as data, so a phone can keep a player from
   wasting a turn without holding any rule. The server's reading stays the authority.
-* A phone with nothing to choose (its prompt's ``kind`` is ``none``) sends nothing:
+* A phone with nothing to choose (its prompt's ``kind`` is ``none``) sends no choose:
   its prompt says ``chooses_left`` 0 from the start. Window 2 closes when every
   present phone WITH a choice has chosen, never before the minimum length, else at
-  its end (``basics.stage_ends_at``); a sleeper is never waited for. Who taps is an
+  its end (``basics.stage_ends_at``); a sleeper is waited for only at "Who's with
+  you?" (below). Who taps is an
   accepted tell (first time play spec, section 8). A choose from a sleeper is still
   taken (the same answer as anyone's) and does nothing.
 * A ``pick`` tells the server what is tapped before it is confirmed (``submit_pick``).

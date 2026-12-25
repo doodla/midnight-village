@@ -23,9 +23,9 @@ commit.
   send one, nor in window 1 does a read before the last one's time is up), is `progress.gone` (player ids in seat order, the same on
   every phone): leaving is seen by the whole table. The night has no `progress`.
 - **A phone with a choice sends one `choose` per window** (only the Doppelganger may send a second in window 1); a
-  phone with nothing to choose (prompt `kind` `none`) sends nothing and is never waited for. Every answer has the
+  phone with nothing to choose (prompt `kind` `none`) sends none and is not waited for to choose. Every answer has the
   same keys and status for every role; only the caller's own part differs. A window's close depends only on the
-  taps of the phones with a choice, presence and the clock.
+  taps of the phones with a choice, on who with a team is still at "Who's with you?" (section 5), presence and the clock.
 - **Every request names its stage.** A stage-scoped request carries the `stage` `/me/` returned; one for a stage
   that is over is `409 wrong_stage` and does nothing. `asks` names none (section 5).
 - **Sending a request twice leaves the game as sending it once did** (section 9).
@@ -116,7 +116,8 @@ is `"asks": true` in `POST .../ready/`; a phone whose look ended by its timer se
 Every choice made, window 2 still waits for an open question of a player with a team: a Mason, the Minion, a werewolf
 who is not alone, a Doppelganger who became one. It waits until the answer, the end of that phone's grace, or
 `deadline`, never into the extra night time; with no timer, until the answer. A phone that said nothing is not waited
-for. An answer is final: an `open: true` after it is the same 200. `open: true` is taken in the look stage and the
+for. An answer is final for the
+night, one given in window 1 too: an `open: true` after it is the same 200, so a phone answers only for its player. `open: true` is taken in the look stage and the
 night, `open: false` in the night (window 1 too); anywhere else `409 wrong_stage`. Not a bool: `400`.
 
 **Own results.** Role names are canonical; a center look names each card's place (`center_indices`); a default

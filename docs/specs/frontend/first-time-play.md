@@ -107,8 +107,10 @@ quote in this section that repeats a key's words. Words with no key (a pass line
 - **Window 1** runs, at a fixed length, only with the Doppelganger card in the deck, dealt or in the center;
   every phone sees a board in it. Her board re-arms when her look's answer arrives, under the face that opens
   by itself (section 7).
-- **Window 2** always runs; it closes when every present phone with a choice has chosen once (never before the
-  table's minimum), else when the table's extra night time after the deadline is over (the clock stays at zero). Cards
+- **Window 2** always runs; it closes when every present phone with a choice has chosen once and nobody with a team is
+  still at "Who's with you?" (never before the table's minimum; that question never holds it past the clock's zero), else when the table's extra night time
+  after the deadline is over (the clock stays at zero).
+  Cards
   tapped by then count unconfirmed; a Drunk who tapped none gets the seeded swap. Then every phone goes to 08.
 - **Extra time** (`DeckCopy.nightExtra`, the host's length on 03): at window 2's deadline those who still owe a choice
   get it, and the window closes as soon as the last has chosen. The deadline does not move: the clock stays at 0, taps
@@ -376,8 +378,8 @@ the Doppelganger; no sound or vibration at night.
 - **The button follows the SERVER's prompt**; cards a pick cannot take are dimmed, so a slip cannot waste a turn.
   Doing nothing is picking "You". The phone holds no rules: it compares picks with the prompt's shapes.
 - **A phone with nothing to choose** is asked nothing (playtest, 20 November 2026: "Choose a card" contradicted
-  "Night: Sleep."): its board says the village sleeps, a tap lifts a card and lets it settle, nothing is sent, no
-  button. A window waits only for phones WITH a choice.
+  "Night: Sleep."): its board says the village sleeps, a tap lifts a card and lets it settle, no choice is
+  sent, no button. A window waits only for phones WITH a choice, and for a team still at "Who's with you?".
 - **One choose per window;** only the Doppelganger gets a second in window 1.
 - **A held face has no cap;** it hides on release. A face is as tall as what is on it; do not police its content.
 - **The only gates** are 04's Ready and buttons waiting for a valid pick; a tap on one replays its cue.

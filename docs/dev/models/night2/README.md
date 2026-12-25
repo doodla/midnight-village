@@ -22,7 +22,8 @@ Three phones: `d` the Doppelganger, `r` the Robber (also the host), `v` a Villag
 - A given vote (or one for no one) may move until the reveal.
 
 Left out: other roles, the picks' meaning, a `pick` (it moves no stage: `backend/tests/onuw/test_pick_races.py`),
-the open "Who's with you?" that the early end waits for (`backend/tests/onuw/test_asks_hold.py`), card movements
+the open "Who's with you?" (it only puts the early end off, to the window's end the model has:
+`backend/tests/onuw/test_asks_hold.py`), card movements
 and the win; resends of anything but
 her look (`backend/tests/onuw/test_resend.py` covers every request sent twice); the queue
 backend's retries, the sweep, host handover, play again, more than one dropped phone (so not a whole

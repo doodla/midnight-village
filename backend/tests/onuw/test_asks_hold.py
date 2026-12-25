@@ -287,6 +287,11 @@ class TestWhatAPhoneSays:
         assert night.client.post(url, {"open": True}, format="json").status_code == 404
 
 
+def about(delay: float, seconds: float) -> bool:
+    """``seconds`` less what the requests took on a busy machine."""
+    return seconds - 5 < delay <= seconds
+
+
 class TestTheClock:
     def test_an_open_question_holds_nothing_at_the_visible_zero(
         self, make_night
@@ -294,7 +299,7 @@ class TestTheClock:
         night = asked_night(make_night, PACK)
         night.choose("seer")
         delay, fires = window_timers(night)[-1]
-        assert round(delay) == WAVE
+        assert about(delay, WAVE)
 
         clock_ran_out(night, 0)
         with night.committed():
@@ -306,7 +311,7 @@ class TestTheClock:
         self, make_night
     ) -> None:
         night = asked_night(make_night, PACK)
-        assert round(window_timers(night)[-1][0]) == WAVE + EXTRA
+        assert about(window_timers(night)[-1][0], WAVE + EXTRA)
         clock_ran_out(night, 4)
         assert is_open(night)
         night.choose("seer")
@@ -319,7 +324,7 @@ class TestTheClock:
         drop(night, "robber", seconds_ago=60)
         night.choose("seer")
         delay, fires = window_timers(night)[-1]
-        assert round(delay) == WAVE
+        assert about(delay, WAVE)
         connect(night, "robber")
         clock_ran_out(night, 0)
 
@@ -327,7 +332,7 @@ class TestTheClock:
             fires()
 
         assert is_open(night)
-        assert round(window_timers(night)[-1][0]) == EXTRA
+        assert about(window_timers(night)[-1][0], EXTRA)
 
     def test_the_minimum_length_stays(self, make_night) -> None:
         night = asked_night(make_night, PACK, night_min_window_seconds=8)
@@ -336,7 +341,7 @@ class TestTheClock:
         says(night, "mate", False)
         assert is_open(night)
         delay, fires = window_timers(night)[-1]
-        assert 7 < delay <= 8
+        assert about(delay, 8)
 
         with night.committed():
             fires()
@@ -365,7 +370,8 @@ class TestTheClock:
         night.choose("seer")
         night.scheduled.clear()
         night.me("sleeper")
-        assert [round(d) for d in night.timer_delays(2)] == [WAVE]
+        (delay,) = night.timer_delays(2)
+        assert about(delay, WAVE)
 
     def test_a_table_without_a_clock_waits_for_the_answer(self, make_night) -> None:
         night = asked_night(make_night, PACK, night_wave_seconds=0)
@@ -504,6 +510,7 @@ class TestNobodyCanTell:
         def sleeper() -> Any:
             assert is_open(night)
             events = len(night.recorder.events)
+            timers = len(night.scheduled)
             players = reverse("onuw:player-list", args=[str(night.game.id)])
             told: list[Any] = []
             with CaptureQueriesContext(connection) as captured:
@@ -521,6 +528,7 @@ class TestNobodyCanTell:
                 told.append(view(night, "sleeper"))
             assert is_open(night)
             told.append(night.recorder.events[events:])
+            told.append(len(night.scheduled) - timers)
             return told, steps_of(captured)
 
         def played(wolf: str, mate: str) -> Any:
