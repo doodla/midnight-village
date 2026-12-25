@@ -220,6 +220,26 @@ def _dawn() -> None:
         print(f"dawn/{name}.webp  size {im.width}x{im.height}")
 
 
+# The settings' opener, drawn 36 wide: sharp at 3.5x. It lies on dark cobbles, so
+# it is lighter than its master by this much (docs/design/art/settings/PROVENANCE.md).
+COG = (126, 128)
+COG_LIGHTER = 1.75
+
+
+def _settings() -> None:
+    folder = OUT / "settings"
+    folder.mkdir(parents=True, exist_ok=True)
+    im = Image.open(ART / "settings" / "cog.png").convert("RGBA")
+    im = im.resize(COG, Image.LANCZOS)
+    *paint, alpha = im.split()
+    lighter = [band.point(lambda v: min(255, round(v * COG_LIGHTER))) for band in paint]
+    im = Image.merge("RGBA", (*lighter, alpha))
+    im.save(
+        folder / "cog.webp", "WEBP", method=6, quality=LAYER_QUALITY, alpha_quality=100
+    )
+    print(f"settings/cog.webp  size {im.width}x{im.height}")
+
+
 # The friends' houses (docs/design/art/village/, `just village-art`): a wall is
 # drawn at most 118 wide, so a master (its wall 300) is kept as it is. A sign is the
 # token's emblem alone, cut out in one dark paper, drawn at most 48 wide.
@@ -270,6 +290,7 @@ def main() -> None:
     _end()
     _faces()
     _dawn()
+    _settings()
     for src, folder, name, size in _jobs():
         im = Image.open(src).convert("RGB")
         if im.size != size:
