@@ -18,7 +18,15 @@ from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from release_repo import FILES, NAME, REPO, ReleaseRepo, promote_live, release_turn
+from release_repo import (
+    FILES,
+    NAME,
+    REPO,
+    ReleaseRepo,
+    live_builds,
+    promote_live,
+    release_turn,
+)
 
 
 class Release(ReleaseRepo):
@@ -209,10 +217,13 @@ class Release(ReleaseRepo):
         self.assertEqual(promote_live.remote_head("live-app"), merge)
         self.assertNotIn("overtaken", self.output.read_text())
 
-    def test_only_a_newer_run_that_has_not_ended_overtakes(self):
+    def test_any_newer_run_that_was_not_cancelled_overtakes(self):
         merge = self.merged()
         newer = self.overtaken_by(merge)
         self.assertEqual(promote_live.overtaken(), newer["html_url"])
+        for ended in ("success", "failure"):  # GitHub does not promise their order
+            with mock.patch.dict(newer, status="completed", conclusion=ended):
+                self.assertEqual(promote_live.overtaken(), newer["html_url"])
         for change in (
             {"status": "completed", "conclusion": "cancelled"},
             {"id": 0},
@@ -228,6 +239,68 @@ class Release(ReleaseRepo):
         self.answers = {}
         del os.environ["GITHUB_RUN_ID"]
         self.assertEqual(promote_live.overtaken(), "")
+
+    def test_an_older_run_that_starts_after_the_newest_ended_moves_nothing(self):
+        """The newest took the older one's change back, so no branch had to move: by the
+        commits alone the older one would now put the fault live."""
+        fault = self.merged()
+        newer = self.overtaken_by(fault)
+        before = self.sh("show", f"{self.first}:backend/apps/a.py")
+        self.squash(self.pull(2, {"backend/apps/a.py": before + "\n"}))
+        newer.update(status="completed", conclusion="success")
+        self.checkout(fault)
+        code, said = self.release(fresh=False)
+        self.assertEqual((code, self.now), (0, 0.0), said)
+        self.assertIn("OVERTAKEN: nothing moved here. The newest", said)
+        self.assertEqual(promote_live.remote_head("live-server"), self.first)
+
+    def test_the_newest_tells_of_a_build_that_failed_for_an_overtaken_release(self):
+        """Also when it moves no branch, or only the other one and is refused for it."""
+        failed, built = (
+            {
+                "id": 1,
+                "context": live_builds.WRITTEN_BY[side],
+                "creator": {"login": live_builds.VERCEL},
+                "state": state,
+            }
+            for side, state in (("server", "failure"), ("app", "success"))
+        )
+        for ships, ends in (("docs/a.md", 0), ("frontend/lib/a.dart", 1)):
+            with self.subTest(ships):
+                self.setUp()
+                left = self.merged()
+                self.go_live(
+                    left, "server"
+                )  # moved, then overtaken: nobody read its build
+                self.github.check(left, "push", "main")
+                self.github.live_check(left, tried="skipped")
+                self.squash(self.pull(2, {ships: "2\n"}))
+                self.answers = {
+                    f"commits/{left}/statuses": (200, [failed]),
+                    f"commits/{self.first}/statuses": (200, [built]),
+                }
+                self.dead = True  # the server goes on serving what it served before
+                code, said = self.release("--health-wait", "60")
+                told = dict(
+                    line.split("=", 1)
+                    for line in self.output.read_text().splitlines()
+                    if line.startswith(("server=", "app="))
+                )
+                out = io.StringIO()
+                with contextlib.redirect_stdout(out):
+                    red = live_builds.main([told["server"], told["app"]])
+                self.assertEqual((code, red), (ends, 1), said)
+                self.assertEqual("server is not serving" in said, bool(ends), said)
+                self.assertIn("FAIL server", out.getvalue())
+
+    def test_a_refused_release_still_says_what_to_read_the_builds_of(self):
+        """It may be the newest: a build an overtaken release left unread is then its to tell."""
+        left = self.merged()
+        self.go_live(left, "server")
+        self.squash(self.pull(2, {"frontend/lib/a.dart": "2\n"}))
+        code, said = self.release("--no-short-way")
+        self.assertEqual(code, 1, said)
+        self.assertIn(f"server={left}\napp={self.first}\n", self.output.read_text())
 
     def test_the_first_job_says_whether_this_release_is_passed_over(self):
         newer = self.overtaken_by(self.merged())
@@ -364,7 +437,7 @@ class Release(ReleaseRepo):
         self.assertEqual(code, 1, said)
         self.assertEqual(promote_live.remote_head("live-server"), self.first)
         self.assertNotIn("This release carries", said)
-        self.assertFalse(self.output.exists())
+        self.assertNotIn("carries", self.output.read_text())
 
     def test_it_says_what_it_carries_and_how_to_undo_it(self):
         self.squash(self.pull(1, {"docs/a.md": "1\n"}))

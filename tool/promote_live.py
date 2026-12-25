@@ -100,7 +100,7 @@ class Refused(Exception):
 
 
 class Overtaken(Exception):
-    """A newer release waits, and this one has moved nothing: the newer run's link."""
+    """There is a newer release, and this one stops waiting: the newer run's link."""
 
 
 def git(*args: str, check: bool = True) -> subprocess.CompletedProcess:
@@ -348,7 +348,7 @@ def proof() -> Proof:
 
 
 def overtaken() -> str:
-    """The link of a newer release that waits behind this run; '' also when nobody can say."""
+    """The link of a newer release than this run; '' also when nobody can say."""
     try:
         return proof().newer_release(os.environ["GITHUB_RUN_ID"])
     except (Doubt, Refused, *UNKNOWN_SHAPE):
@@ -579,6 +579,8 @@ def main(argv: list[str]) -> int:
         return step_aside(str(newer))
     except Refused as e:
         print(f"REFUSED: {e}", file=sys.stderr)
+        # still for the next step: a build an overtaken release left unread may have failed
+        tell(**{side: remote_head(branch) for side, (branch, *_) in SIDES.items()})
         return 1
     tell(**result)
     return 0

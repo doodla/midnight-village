@@ -193,8 +193,9 @@ Android browser only. It is not a required check; a failed build leaves the prev
 ## The check after each merge
 
 "Deployed Check" (`.github/workflows/deployed-check.yml`, `tool/deployed_check.py`; its
-docstring lists the steps) moves the live branches, one run at a time; a run that a newer one overtakes before
-it moves a branch steps aside: skipped, or "OVERTAKEN", never a red cross. **Once ten changes went in since the last try, it also
+docstring lists the steps) moves the live branches, one run at a time; a run that a newer one overtakes
+steps aside: skipped, or "OVERTAKEN", never a red cross. After it moved the branches it still stops waiting for builds,
+so a mend waits at most for a release between its two branches (the server's build, up to 15 minutes) or for a live try under way (minutes). **Once ten changes went in since the last try, it also
 tries the live game** (`tool/live_due.py`; nobody plays yet, so not after every release): it waits for both
 builds to serve the merged commit, then plays a real Start, Join, deal and restart against the live addresses with no
 account, and every guest leaves at the end. Not due, its job "Live game works after the merge" shows as

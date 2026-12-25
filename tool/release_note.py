@@ -41,11 +41,9 @@ def tell(**outputs: str) -> None:
                 handle.write(f"{name}={text}\n")
 
 
-def step_aside(newer: str) -> int:
+def step_aside(newer: str, left: str = "nothing moved here") -> int:
     """An overtaken release ends without a word of its own on what is live."""
-    said = (
-        f"OVERTAKEN: nothing moved here. The newest release carries this one: {newer}"
-    )
+    said = f"OVERTAKEN: {left}. The newest release carries this one: {newer}"
     print(said)
     if summary := os.environ.get("GITHUB_STEP_SUMMARY"):
         with open(summary, "a") as handle:

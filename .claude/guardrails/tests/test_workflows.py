@@ -1082,6 +1082,7 @@ class WorkflowAfterMerge(unittest.TestCase):
             "needs.turn.outputs.overtaken": "false",
             "needs.promote.result": "success",
             "needs.promote.outputs.due": "true",
+            "needs.promote.outputs.overtaken": "",
             **{k.replace("__", "."): v for k, v in known.items()},
         }
         runs = {}
@@ -1114,9 +1115,22 @@ class WorkflowAfterMerge(unittest.TestCase):
     def test_a_release_that_stepped_aside_reads_no_build_and_tries_no_game(self):
         """The newest does both. What it left unsaid must not start a try either."""
         promote = jobs_of(self.text)["promote"]
+        asks = {
+            step: re.findall(rf"id: {step}\n(?: +#.*\n)* +if: (.+)\n", promote)[0]
+            for step in ("builds", "due", "served")
+        }
         for step in ("builds", "due"):
-            (asks,) = re.findall(rf"id: {step}\n(?: +#.*\n)* +if: (.+)\n", promote)
-            self.assertIn("steps.live.outputs.overtaken != 'true'", asks)
+            self.assertIn("steps.live.outputs.overtaken != 'true'", asks[step])
+        # refused or not: it may be the newest, and the only one left to read them
+        self.assertIn("!cancelled()", asks["builds"])
+        self.assertIn("steps.builds.outputs.overtaken != 'true'", asks["due"])
+        self.assertEqual(asks["served"], "steps.due.outputs.due == 'true'")
+        # the wait for the builds is here: overtaken, the job that tries shows as skipped
+        self.assertIn("overtaken: ${{ steps.served.outputs.overtaken }}", promote)
+        self.assertLess(promote.index("id: due"), promote.index("id: served"))
+        self.assertRegex(promote, r"(?s)id: served\n.+uv run tool/live_served\.py ")
+        aside = {"needs__promote__outputs__overtaken": "true"}
+        self.assertFalse(self.jobs_run(**aside)["live-game"])
         for result, due, starts in (
             ("success", "true", True),
             ("success", "", False),
@@ -1146,7 +1160,7 @@ class WorkflowAfterMerge(unittest.TestCase):
         self.assertIn(f"    name: {live_proof.LIVE_JOB}\n", live)
         self.assertRegex(live, r"(?m)^    needs: promote$")
         self.assertRegex(
-            live, r"(?m)^    if: .+ && needs\.promote\.outputs\.due == 'true'$"
+            live, r"(?m)^    if: .+ && needs\.promote\.outputs\.due == 'true' && "
         )
         self.assertIn("run: uv run tool/live_due.py", promote)
         # a failed build is seen after every release, tried or not
@@ -1164,6 +1178,9 @@ class WorkflowAfterMerge(unittest.TestCase):
         # a step out of time fails; a job out of time is only cancelled, and forgotten
         limits = [int(n) for n in re.findall(r"timeout-minutes: (\d+)", live)]
         self.assertGreater(limits[0], limits[1])
+        # it has no token to see a newer release with, so it must not be the one that waits
+        (wait,) = re.findall(r"--wait (\d+)", live)
+        self.assertLessEqual(int(wait), 60)
         self.assertIn("suspects: ${{ steps.due.outputs.suspects }}", promote)
         # `just release` waits for this step by its name
         self.assertIn(f"- name: {live_proof.MOVE_STEP}\n        id: live\n", promote)

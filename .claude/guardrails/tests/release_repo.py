@@ -13,6 +13,7 @@ from urllib.parse import parse_qs, urlsplit
 
 REPO = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(REPO / "tool"))
+import live_builds  # noqa: E402, F401 (test_short_way.py takes it from here)
 import promote_live  # noqa: E402
 import release_turn  # noqa: E402, F401 (test_short_way.py takes it from here)
 

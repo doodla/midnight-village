@@ -12,8 +12,9 @@
 #    two waits are skipped, loudly; forward-only and the floor still hold).
 # 2. tool/live_due.py says whether the live game is tried this time. When it is not due the
 #    second job shows as skipped, which nothing reads as passed.
-# 3. When it is due, tool/deployed_check.py waits until each live address serves the commit
-#    its branch holds, then does a real Start and Join through the deployed routing.
+# 3. When it is due, tool/live_served.py waits until each live address serves the commit its
+#    branch holds; then tool/deployed_check.py does a real Start and Join through the
+#    deployed routing.
 #    A red run here means players may be looking at a broken game: read the failed
 #    step's line in the log (docs/dev/deploy-vercel.md, "The check after each merge").
 #
@@ -38,11 +39,13 @@ on:
 permissions:
   contents: read
 
-# One at a time, in order; nothing is cancelled, so a red cross means that something failed.
-# An overtaken run (a newer one waits behind it) ends by itself before it moves a branch: its
-# jobs show as skipped, or it says "OVERTAKEN" while it waits for main's checks. That loses
-# nothing: the newest compares with the branches themselves. Once it moves a branch it goes
-# on to its end, the try of the live game too.
+# One at a time. With `queue: max` up to 100 runs wait and a new one cancels none of them, so
+# a red cross means that something failed. GitHub does not promise their order, so a run goes
+# by the numbers: overtaken is one with a newer run, waiting or ended. It moves nothing (its
+# jobs show as skipped, or it says "OVERTAKEN"), and once it moved the branches it waits for
+# no build: the way back after a fault must not stand in line. That loses nothing: the newest
+# compares with the branches themselves, reads the builds of what they hold, and a try that
+# was due is still due. Moving the two branches, and a try that began, always go to their end.
 concurrency:
   group: deployed-check
   queue: max
@@ -60,7 +63,7 @@ jobs:
     if: github.ref == 'refs/heads/main'
     permissions:
       contents: read
-      actions: read  # the runs that wait behind this one
+      actions: read  # the newer runs of this workflow
     outputs:
       overtaken: ${{ steps.ask.outputs.overtaken }}
     steps:
@@ -84,8 +87,9 @@ jobs:
     name: Put main live
     needs: turn
     runs-on: ubuntu-latest
-    # main's checks (up to 45 minutes), the server's build (15), both builds' word (15)
-    timeout-minutes: 80
+    # main's checks (up to 45 minutes), the server's build (15), both builds' word (15),
+    # both sides serving them (15)
+    timeout-minutes: 95
     # Only main is promoted. When the first job itself failed, the release goes on; one by
     # hand with skip_waits is never passed over.
     if: github.ref == 'refs/heads/main' && !cancelled() && (inputs.skip_waits || needs.turn.outputs.overtaken != 'true')
@@ -104,6 +108,7 @@ jobs:
       app: ${{ steps.live.outputs.app }}
       due: ${{ steps.due.outputs.due }}
       suspects: ${{ steps.due.outputs.suspects }}
+      overtaken: ${{ steps.served.outputs.overtaken }}
 
     steps:
       - name: Checkout
@@ -137,10 +142,11 @@ jobs:
           echo "$CARRIES"
           echo "$CARRIES" >> "$GITHUB_STEP_SUMMARY"
 
-      # Read from GitHub, where Vercel writes it: seen after every release, tried or not.
+      # Read from GitHub, where Vercel writes it: seen after every release, tried or not, and
+      # after a refused one, which may be the newest and the only one left to read them.
       - name: Vercel built what each live branch holds
         id: builds
-        if: steps.live.outputs.overtaken != 'true'
+        if: ${{ !cancelled() && steps.live.outputs.overtaken != 'true' && steps.live.outputs.server != '' }}
         env:
           GH_TOKEN: ${{ github.token }}
           PYTHONUNBUFFERED: "1"
@@ -151,19 +157,29 @@ jobs:
       - name: Say whether the live game is tried this time
         id: due
         # a release that failed names its suspects too
-        if: ${{ !cancelled() && steps.live.outputs.overtaken != 'true' }}
+        if: ${{ !cancelled() && steps.live.outputs.overtaken != 'true' && steps.builds.outputs.overtaken != 'true' }}
         env:
           GH_TOKEN: ${{ github.token }}
           BUILD_UNSURE: ${{ steps.builds.outputs.unsure }}
         run: uv run tool/live_due.py
 
+      # Here and not in the job that tries: overtaken, that job must show as skipped.
+      - name: Wait until both sides serve what their branch holds
+        id: served
+        if: steps.due.outputs.due == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PYTHONUNBUFFERED: "1"
+        run: >
+          uv run tool/live_served.py "$API_ORIGIN" "$PUBLIC_ORIGIN"
+          "${{ steps.live.outputs.server }}" "${{ steps.live.outputs.app }}"
+
   live-game:
     name: Live game works after the merge
     needs: promote
-    if: github.ref == 'refs/heads/main' && !cancelled() && needs.promote.result == 'success' && needs.promote.outputs.due == 'true'
+    if: github.ref == 'refs/heads/main' && !cancelled() && needs.promote.result == 'success' && needs.promote.outputs.due == 'true' && needs.promote.outputs.overtaken != 'true'
     runs-on: ubuntu-latest
-    # each side's build (15 minutes), the game
-    timeout-minutes: 45
+    timeout-minutes: 30  # the game takes about three; the builds were waited for above
 
     steps:
       - name: Checkout
@@ -184,13 +200,13 @@ jobs:
           echo "$SUSPECTS"
           echo "$SUSPECTS" >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Wait for each side's build, then Start, Join and a deal heard on the live game
-        timeout-minutes: 40  # below the job's: a step out of time fails, a job is cancelled
+      - name: Start, Join and a deal heard on the live game
+        timeout-minutes: 25  # below the job's: a step out of time fails, a job is cancelled
         run: >
           uv run tool/deployed_check.py
           --api "$API_ORIGIN" --app "$PUBLIC_ORIGIN"
           --commit "${{ needs.promote.outputs.server }}"
-          --app-commit "${{ needs.promote.outputs.app }}" --wait 900 --sockets --deep
+          --app-commit "${{ needs.promote.outputs.app }}" --wait 60 --sockets --deep
           --timings deployed-timings.json
 
       # How long each kind of request took on the live server (also in the job's

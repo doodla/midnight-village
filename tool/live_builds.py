@@ -13,7 +13,8 @@ Run by .github/workflows/deployed-check.yml after the live branches moved, for t
 each branch holds, moved now or by an earlier release. A build that failed is a red run. When
 Vercel has not said within `WAIT` how it ended (silent, still going, not readable), that is no
 proof of a fault and none of a build: the live game is then tried this time, due or not, and
-decides.
+decides. When a newer release waits, this one stops waiting for a word that has not come (one
+that has come still counts): the newest reads the builds of what the branches hold.
 
 usage: tool/live_builds.py <the server's commit> <the app's commit>
 """
@@ -59,7 +60,7 @@ def built(side: str, commit: str, until: float, say=print) -> bool | None:
                 " last build that worked. The build's log is in Vercel."
             )
             return False
-        if promote_live.clock() >= until:
+        if promote_live.clock() >= until or promote_live.overtaken():
             say(
                 f"{side}: how Vercel's build of {commit[:10]} ended is not known: {now}."
             )
@@ -71,8 +72,12 @@ def main(argv: list[str]) -> int:
     until = promote_live.clock() + WAIT  # for both together: the job's time is counted
     held = dict(zip(WRITTEN_BY, argv, strict=True))
     ended = [built(side, commit, until) for side, commit in held.items()]
+    if False in ended:
+        return 1
+    if None in ended and (newer := promote_live.overtaken()):
+        return promote_live.step_aside(newer, "not every build has ended yet")
     promote_live.tell(unsure="true" if None in ended else "false")
-    return 1 if False in ended else 0
+    return 0
 
 
 if __name__ == "__main__":

@@ -97,7 +97,7 @@ branch's own run after each merge, and on main said in one issue, "main is red" 
 **A release may trust checks that already ran, never its own word.** What lets a merge go live before main
 repeats its checks (`tool/live_proof.py`) reads GitHub's runs, not a claim, and a change to what
 checks, builds or releases the game always waits for main: it could vouch for itself.
-One that a newer release overtakes moves nothing and is no red cross (`tool/release_turn.py`).
+One that a newer release overtakes moves nothing, waits for no build and is no red cross (`tool/release_turn.py`).
 Tools may still be joined and checked once, but never what the required checks or the release
 run: `tool/checks_reach.py` finds that, and a test holds the list (`ALONE`, `tool/train.py`) to it.
 A hand-over waits for GitHub's tests the same way (`tool/handover_github.py`).

@@ -30,11 +30,14 @@ class Builds(unittest.TestCase):
             APP: [word("app", "success")],
         }
         self.later: list[tuple[float, str, dict]] = []
+        self.newer_from = float("inf")  # when a newer release comes to wait
         for name, stand_in in (
             ("ask_github", self.github),
             ("clock", lambda: self.now),
             ("sleep", self.sleep),
             ("tell", lambda **told: self.told.update(told)),
+            ("overtaken", lambda: "newer" if self.now >= self.newer_from else ""),
+            ("step_aside", self.step_aside),
         ):
             patched = mock.patch.object(promote_live, name, stand_in)
             patched.start()
@@ -47,6 +50,10 @@ class Builds(unittest.TestCase):
 
     def sleep(self, seconds: float) -> None:
         self.now += seconds
+
+    def step_aside(self, newer: str, left: str) -> int:
+        self.told = {"aside": newer}
+        return 0
 
     def ends(self) -> int:
         return live_builds.main([SERVER, APP])
@@ -68,6 +75,36 @@ class Builds(unittest.TestCase):
         self.assertEqual(self.ends(), 1)
         self.now = 0.0
         self.later = [(120, APP, word("app", "success", 9))]
+        self.assertEqual(self.ends(), 0)
+        self.assertEqual(self.told, {"unsure": "false"})
+
+    def test_a_newer_release_ends_the_wait_within_one_look(self):
+        for side, commit in (("server", SERVER), ("app", APP)):
+            for since in (0, 100):
+                with self.subTest(side, since=since):
+                    self.now, self.newer_from = 0.0, since
+                    self.words[commit] = [word(side, "pending")]
+                    self.assertEqual(self.ends(), 0)
+                    self.assertEqual(self.told, {"aside": "newer"})
+                    self.assertLessEqual(self.now, since + promote_live.POLL)
+                    self.words[commit] = [word(side, "success")]
+
+    def test_a_failure_already_known_stays_red_however_new_the_next_is(self):
+        self.newer_from = 0
+        self.words = {
+            SERVER: [word("server", "pending")],
+            APP: [word("app", "failure")],
+        }
+        self.assertEqual(self.ends(), 1)
+        self.words = {
+            SERVER: [word("server", "failure")],
+            APP: [word("app", "pending")],
+        }
+        self.assertEqual(self.ends(), 1)
+        self.assertEqual((self.told, self.now), ({}, 0.0))
+
+    def test_with_both_builds_ended_there_is_no_wait_to_step_aside_from(self):
+        self.newer_from = 0
         self.assertEqual(self.ends(), 0)
         self.assertEqual(self.told, {"unsure": "false"})
 

@@ -56,6 +56,13 @@ class Due(ReleaseRepo):
         self.github.live_check(self.changes(1))
         self.assertFalse(self.ask()[0])
 
+    def test_a_try_that_stepped_aside_is_due_again_for_the_newest(self):
+        self.github.live_check(self.changes(10), tried="skipped")
+        self.assertTrue(self.ask()[0])
+        self.github.live_check(self.changes(1), "failure", tried="failure")
+        self.github.live_check(self.changes(1), tried="skipped")
+        self.assertTrue(self.ask()[0])
+
     def test_by_hand_and_in_doubt_it_is_tried(self):
         self.assertTrue(self.ask(by_hand=True)[0])
         for run in list(self.github.runs):
