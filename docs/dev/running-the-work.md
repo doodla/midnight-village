@@ -67,10 +67,14 @@ through the remote `send_message` tool. No other cloud sessions.
 **The waiting rule.** A long check is a job: start it, carry on, ask once at the end with
 `just heavy --ask <job>` (under 3.5 minutes; exit 3: ask again). Never poll (a hook refuses it: `.claude/hooks/poll_guard.py`).
 
-**Side by side.** `just handover <file> --draft <words>` opens the draft once the fast checks passed. GitHub's checks, the one reading and the one play
+**Side by side.** At the first push `just handover <file> --draft <words>` opens the draft once the fast checks passed. GitHub's checks, the one reading and the one play
 start together and none waits for another; all three on the last commit, and it is the lead's to say yes.
 `just handover <file>` draws the pictures for the reader and is no gate. Mend everything found in one push: each push
 takes most of GitHub's machines for a round.
+
+**Never wait for another piece to land.** Two on the same page: build the second on the first one's branch at once and
+say "stands on #N" in its pull request; both go in one group or one right behind the other. Never a third on a second.
+If the first is red for more than one round, the second goes back onto main.
 
 **The queue.** Every heavy recipe waits for a slot of `tool/heavy.py` (its docstring).
 
