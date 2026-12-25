@@ -24,12 +24,19 @@ const GLASS = () => {
   look(document);
   const small = new OffscreenCanvas(40, 80).getContext('2d');
   all.forEach((c) => small.drawImage(c, 0, 0, 40, 80));
-  return Array.from(small.getImageData(0, 0, 40, 80).data);
+  return small.getImageData(0, 0, 40, 80).data;
 };
 
-// Joined, the page goes when the table is on the glass: the app's own first page is never seen.
+// The rule: from Join until the table is on the glass, the app's own first page is never the top
+// picture. Join is tapped at each time of WHEN (ms after the link opens; null: once the app is up),
+// on a quick line and a slow one, three phones at once, so that they are slow to draw too
+// (a phone still loading takes seconds over its first picture). Looked at in every frame.
+const WHEN = [300, 600, 1000, 2000, 4000, null];
+
 // `refuses`: a browser that keeps nothing for the page (site data blocked).
-async function seated({ browser, url, check, refuses = false }) {
+// Gives how far from the table (as it stands 4 s later) the furthest picture without the name page
+// was, and how far the app's own first page is ([first], or what lay under the name page at Join).
+async function seated({ browser, url, first, when = null, slow = false, refuses = false }) {
   const table = sample('lobby/joined');
   const ben = table.players.map((p) => p.user).find((u) => u.display_name === 'Ben');
   const answers = [
@@ -38,11 +45,12 @@ async function seated({ browser, url, check, refuses = false }) {
     [/\/me\/table\/$/, 200, null],
   ];
   const context = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 411, height: 869 } });
-  await context.route((u) => u.origin !== new URL(url).origin, (route) => {
+  await context.route((u) => u.origin !== new URL(url).origin, async (route) => {
     const found = answers.find(([at]) => at.test(new URL(route.request().url()).pathname));
     const headers = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
     if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
-    return route.fulfill({ status: found ? found[1] : 404, headers, contentType: 'application/json', body: JSON.stringify(found ? found[2] : {}) });
+    if (slow) await new Promise((r) => setTimeout(r, 300));
+    return route.fulfill({ status: found ? found[1] : 404, headers, contentType: 'application/json', body: JSON.stringify(found ? found[2] : {}) }).catch(() => {});
   });
   await context.routeWebSocket(/\/ws\//, () => {});
   if (refuses) {
@@ -50,27 +58,61 @@ async function seated({ browser, url, check, refuses = false }) {
       Object.defineProperty(window, kept, { get() { throw new DOMException('refused', 'SecurityError'); } })));
   }
   const page = await context.newPage();
-  await page.goto(`${url}join/${table.code}`);
-  await page.waitForFunction(UP);
-  await page.waitForTimeout(1500);
+  if (slow) {
+    // The files come as they are here, packed on the live server: a third of this is a poor line.
+    const line = await context.newCDPSession(page);
+    await line.send('Network.enable');
+    await line.send('Network.emulateNetworkConditions', { offline: false, latency: 150, downloadThroughput: 5e6 / 8, uploadThroughput: 1e6 / 8 });
+  }
+  const from = Date.now();
+  await page.goto(`${url}join/${table.code}`, { waitUntil: 'commit' });
+  await page.waitForSelector('#mv-name input');
   await page.fill('#mv-name input', 'Ben');
+  if (when === null) {
+    await page.waitForFunction(UP, null, { timeout: 120000 });
+    await page.waitForTimeout(3000);
+  } else {
+    await page.waitForTimeout(Math.max(0, when - (Date.now() - from)));
+  }
   await page.evaluate(`(() => {
     const glass = ${GLASS};
-    window.mvFirst = glass();
-    const close = window.mvNamePage.close;
-    window.mvNamePage.close = () => { window.mvAsItGoes = glass(); close(); };
+    const seen = window.mvSeen = { under: glass(), frames: 0, bare: [] };
+    const look = () => {
+      if (seen.done) return;
+      seen.frames++;
+      const over = document.getElementById('mv-name');
+      if (!over || !over.open || over.classList.contains('off')) seen.bare.push(glass());
+      requestAnimationFrame(look);
+    };
+    look();
+    document.querySelector('#mv-name button').click();
   })()`);
-  await page.click('#mv-name button');
-  await page.waitForFunction(() => window.mvAsItGoes && !document.getElementById('mv-name'));
-  await page.waitForTimeout(3000);
-  const [first, going] = await page.evaluate(`(() => {
-    const table = (${GLASS})();
-    const from = (a) => a.reduce((sum, v, i) => sum + Math.abs(v - table[i]), 0) / a.length;
-    return [from(window.mvFirst), from(window.mvAsItGoes)];
-  })()`);
-  check(first > 10 && going < first / 4,
-    `${refuses ? 'where nothing is kept, ' : ''}as the name page goes, the table is there (${going.toFixed(1)} from it, the app's first page ${first.toFixed(1)})`);
+  await page.waitForFunction(GONE, null, { timeout: 120000 });
+  await page.waitForTimeout(4000);
+  const seen = await page.evaluate((first) => {
+    const { under, bare, frames } = window.mvSeen;
+    window.mvSeen.done = true;
+    const table = bare[bare.length - 1];
+    const apart = (a) => a.reduce((sum, v, i) => sum + Math.abs(v - table[i]), 0) / a.length;
+    return { worst: Math.max(...bare.map(apart)), far: apart(first || under), first: first || Array.from(under), frames, bare: bare.length };
+  }, first);
   await context.close();
+  return seen;
+}
+
+async function never({ browser, url, check }) {
+  let first;
+  const look = async (how) => {
+    const { worst, far, frames, bare, first: page } = await seated({ browser, url, first, ...how });
+    const at = how.when == null ? 'once the app is up' : `at ${how.when / 1000} s`;
+    check(far > 10 && worst < far / 4,
+      `Join ${at}${how.slow ? ' on a slow line' : ''}${how.refuses ? ' where nothing is kept' : ''}: only the table is seen after the name page (${worst.toFixed(1)} from it at most, the app's first page ${far.toFixed(1)}; ${frames} frames, ${bare} without the name page)`);
+    first = page;
+  };
+  await look({ refuses: true });
+  for (const slow of [false, true]) {
+    for (const at of [0, 3]) await Promise.all(WHEN.slice(at, at + 3).map((when) => look({ when, slow })));
+  }
 }
 
 async function rows({ browser, url, check }) {
@@ -124,7 +166,7 @@ async function rows({ browser, url, check }) {
   for (const width of [411, 360]) {
     await notes.setViewportSize({ width, height: 640 });
     const rows = await notes.evaluate(async () => {
-      await document.fonts.ready;
+      await document.fonts.load('16px MvTitle');
       const words = document.createRange();
       words.selectNodeContents(document.querySelector('.notes'));
       return words.getClientRects().length;
@@ -162,8 +204,7 @@ async function rows({ browser, url, check }) {
   check(await page.evaluate(GONE) && await soon(page, UP), 'a phone with a sign-in never sees the page');
   await known.close();
 
-  await seated({ browser, url, check });
-  await seated({ browser, url, check, refuses: true });
+  await never({ browser, url, check });
 }
 
-module.exports = { rows, seated };
+module.exports = { rows, never };

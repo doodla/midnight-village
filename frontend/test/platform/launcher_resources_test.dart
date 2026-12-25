@@ -278,16 +278,21 @@ void main() {
         RoleSheetCopy.close,
       ]) {
         expect(own, contains('>$words</'));
+        expect('$words'.runes.every((r) => r < 0x7f), isTrue, reason: '$words');
       }
       expect(own, contains('background: $night'));
       expect(own, contains('.slice(0, ${JoinView.nameLength})'));
-      // The two fonts are the app's own (the web build serves its assets under
-      // assets/); the picture is 01's street, light: it comes before the app.
-      final fonts = RegExp(r'assets/(assets/[^")]+)').allMatches(own);
-      expect(fonts, hasLength(2));
-      for (final font in fonts) {
-        expect(File(font[1]!).existsSync(), isTrue, reason: font[1]);
+      // The two faces are the app's own, cut to the plain letters, and the
+      // picture is 01's street, light: they come before the app. An accented
+      // name asks for the whole face (the web build serves its assets under
+      // assets/).
+      for (final face in ['title', 'text']) {
+        expect(own, contains('url(icons/name-$face.woff2)'));
+        final file = File('web/icons/name-$face.woff2');
+        expect(file.lengthSync(), lessThan(16 * 1024));
       }
+      final whole = RegExp(r'assets/(assets/[^")]+)').allMatches(own).single;
+      expect(File(whole[1]!).existsSync(), isTrue, reason: whole[1]);
       expect(own, contains('src="icons/name-door.webp"'));
       final picture = File('web/icons/name-door.webp');
       expect(picture.lengthSync(), lessThan(40 * 1024));

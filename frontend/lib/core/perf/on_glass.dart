@@ -6,8 +6,10 @@ import 'package:flutter/scheduler.dart';
 /// earlier, by a third of a second for a new screen on the web: the frame is
 /// worked out, and its drawing still under way.
 ///
-/// [atMost] is for a phone whose engine never says so.
-Future<void> onGlass({Duration atMost = const Duration(seconds: 2)}) async {
+/// A phone still loading the app takes seconds over its first picture: this
+/// waits for the picture, not for a time. [atMost] is only for an engine that
+/// never says so.
+Future<void> onGlass({Duration atMost = const Duration(seconds: 20)}) async {
   final scheduler = SchedulerBinding.instance;
   int? frame;
   var shown = false;
@@ -18,15 +20,20 @@ Future<void> onGlass({Duration atMost = const Duration(seconds: 2)}) async {
 
   // Before the frame: the engine times only the frames begun while it is asked.
   scheduler.addTimingsCallback(timed);
-  final waited = Stopwatch()..start();
+  Duration? from;
   try {
-    do {
-      // Again until it is said: the engine tells of its frames in batches, and
-      // a batch goes out only with a later frame.
+    while (true) {
       scheduler.ensureVisualUpdate();
       await scheduler.endOfFrame;
       frame ??= scheduler.platformDispatcher.frameData.frameNumber;
-    } while (!shown && waited.elapsed < atMost);
+      final now = scheduler.currentSystemFrameTimeStamp;
+      if (shown || now - (from ??= now) >= atMost) return;
+      // Again until it is said: the engine tells of its frames in batches, and
+      // a batch goes out only with a later frame. Not at once: on a slow phone
+      // every frame asked for holds up the one waited for.
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      if (shown) return;
+    }
   } finally {
     scheduler.removeTimingsCallback(timed);
   }

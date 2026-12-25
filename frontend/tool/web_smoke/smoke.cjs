@@ -124,7 +124,7 @@ let slow = null;
 const types = {
   '.js': 'text/javascript', '.mjs': 'text/javascript', '.html': 'text/html',
   '.json': 'application/json', '.wasm': 'application/wasm', '.webp': 'image/webp',
-  '.png': 'image/png', '.ttf': 'font/ttf', '.otf': 'font/otf', '.txt': 'text/plain',
+  '.png': 'image/png', '.ttf': 'font/ttf', '.woff2': 'font/woff2', '.otf': 'font/otf', '.txt': 'text/plain',
 };
 // Vercel's own paths (/_vercel/...), answered as Vercel does before any route:
 // its two scripts (recorded copies, tool/web_smoke/vercel/), and their intake,
