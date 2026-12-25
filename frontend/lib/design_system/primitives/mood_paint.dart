@@ -203,8 +203,9 @@ void _paintLight(Canvas canvas, _Spec spec) {
   }
 }
 
-/// The moon in the village's top right: a cool pool round it and a cone of
-/// its light falling on the table, the cards in it lit.
+/// The moon in the village's top right: a cool pool round it and, where the
+/// village is drawn, a cone of its light falling on the table, the cards in it
+/// lit (a screen's own picture would cover all but the cone's foot).
 void _moonLight(Canvas canvas, _Spec spec) {
   final size = spec.size;
   final p = spec.palette;
@@ -227,6 +228,7 @@ void _moonLight(Canvas canvas, _Spec spec) {
     stops: const [0, 0.5, 1],
     blend: BlendMode.screen,
   );
+  if (!spec.scene) return;
   final cone = Path()
     ..moveTo(moon.dx - 14, moon.dy + 10)
     ..lineTo(moon.dx + 14, moon.dy + 10)

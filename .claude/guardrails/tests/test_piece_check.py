@@ -650,6 +650,95 @@ class ScreensThatDrawAChange(unittest.TestCase):
         )
 
 
+class TheOtherSide(unittest.TestCase):
+    """A test of one side that reads a file of the other by its path. No import leads there:
+    two hand-overs said READY on one day and were red on GitHub (#561, #564)."""
+
+    APP = {
+        "test/core/perf/field_vocabulary_test.dart": (
+            "backend/config/urls.py",
+            "backend/apps/core/urls.py",
+            "backend/apps/onuw/urls.py",
+            "backend/apps/observe/vocabulary.py",
+        ),
+        "test/core/perf/field_summary_test.dart": ("backend/apps/observe/summary.py",),
+        "test/core/perf/drawing_env_test.dart": ("backend/apps/observe/summary.py",),
+        "test/design_system/primitives/clock_widest_test.dart": (
+            "backend/apps/onuw/engine/validation.py",
+        ),
+        "test/design_system/primitives/night_rail_test.dart": (
+            "docs/specs/onuw/night-phase.md",
+        ),
+        "test/design_system/skin/layered_scene_test.dart": (
+            "docs/design/art/layers/night-village/flat.jpg",
+            "docs/design/art/layers/dawn-gallows/birds.png",
+        ),
+        "test/design_system/skin/raw_values_test.dart": ("tool/change_base.py",),
+        "test/screen_cases/screen_registry_test.dart": ("tool/change_base.py",),
+    }
+    SOCKET = "frontend/lib/core/websocket/reconnecting_websocket.dart"
+    SERVER = {
+        SOCKET: ["tests/core/test_beat_pace.py", "tests/onuw/test_never_opened.py"],
+        "frontend/pubspec.lock": ["tests/core/test_too_late.py"],
+        "docs/specs/onuw/recommended-setups.md": ["tests/onuw/test_auto_deck.py"],
+        "tool/deployed_check.py": ["tests/core/test_deployed_check.py"],
+        "tool/field_report.py": [
+            "tests/observe/test_failures.py",
+            "tests/observe/test_field_report_tool.py",
+            "tests/observe/test_field_since_release.py",
+        ],
+    }
+
+    def test_every_app_test_known_to_read_another_side_is_found(self):
+        """Red here: such a test names its file in a way `reads` does not see (mend it), or
+        reads it no more (take it out)."""
+        files = {file for names in self.APP.values() for file in names}
+        choice = app_tests.choose(REPO, sorted(files))
+        self.assertEqual({*choice.tests, *choice.left}, set(self.APP))
+        for test, names in self.APP.items():
+            for file in names:
+                self.assertTrue(app_tests.reads(REPO / "frontend" / test, [file]), file)
+
+    def test_every_server_test_known_to_read_another_side_is_found(self):
+        for file, tests in self.SERVER.items():
+            self.assertEqual(app_tests.server_tests(REPO, [file]), tests, file)
+
+    def test_a_file_nobody_names_brings_nothing(self):
+        files = ["backend/apps/onuw/voting.py", "docs/dev/status.md", "justfile"]
+        self.assertEqual(app_tests.choose(REPO, files).tests, [])
+        self.assertEqual(app_tests.server_tests(REPO, ["frontend/lib/app.dart"]), [])
+
+    def test_the_plan_runs_them(self):
+        steps = {what: command for what, _, command in load(REPO).plan([self.SOCKET])}
+        (server,) = [c for what, c in steps.items() if "server test files" in what]
+        self.assertIn("tests/core/test_beat_pace.py", server)
+        (app,) = [
+            command
+            for what, _, command in load(REPO).plan(["backend/apps/core/urls.py"])
+            if "frontend test files" in what
+        ]
+        self.assertIn("test/core/perf/field_vocabulary_test.dart", app)
+
+    def test_a_name_counts_whole_or_from_a_folder_down_and_never_alone(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            file = Path(tmp) / "x.dart"
+            for text, seen in (
+                ("File('../backend/apps/core/urls.py')", True),
+                ("serverFile('core/urls.py')", True),
+                ("File('${d.path}/urls.py')", True),
+                ("say('urls.py')", False),
+                ("// reads backend/apps/core/urls.py", False),
+                ("File('score/urls.py')", False),
+                ("File('../backend/apps/$name/urls.py')", True),
+                ("File('../backend/apps/core/$name.py')", True),
+                ("File('../$dir/$name.py')", False),
+            ):
+                file.write_text(text)
+                self.assertEqual(
+                    app_tests.reads(file, ["backend/apps/core/urls.py"]), seen, text
+                )
+
+
 class CheapestFirst(unittest.TestCase):
     """Seven hand-overs failed a 5-second check after ten minutes of slow ones: the steps
     run cheapest first and the run stops at the first failure."""

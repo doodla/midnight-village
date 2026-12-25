@@ -144,7 +144,7 @@ class TestStartupRecoveryInsideAnEventLoop:
             ["Villager"] * 3,
             phase=Phase.DISCUSSION,
             settings={},
-            phase_deadline=timezone.now() - timedelta(seconds=30),
+            phase_deadline=timezone.now() + timedelta(seconds=5),
         )
         for user in users.values():
             SocketPresence.objects.create(
@@ -173,7 +173,8 @@ class TestStartupRecoveryInsideAnEventLoop:
         assert f"{game.id}:discussion" in keys
         game.refresh_from_db()
         assert game.phase_deadline is not None
-        assert game.phase_deadline > timezone.now()  # the reconnect allowance
+        # The reconnect allowance: moved from 5 s away to 15.
+        assert game.phase_deadline > timezone.now() + timedelta(seconds=10)
 
     def test_it_still_works_with_no_loop_running(self, db, settings) -> None:
         settings.ONUW_RECOVER_TIMERS_ON_START = True
