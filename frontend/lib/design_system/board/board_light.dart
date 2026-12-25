@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/widgets.dart';
 
 import '../layout/space.dart';
+import 'board_bands.dart';
 import 'board_hour.dart';
 import 'board_pictures.dart';
 import 'board_places.dart';
@@ -37,9 +38,9 @@ class BoardLight extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final roofs =
-        places.shape.roofs * places.size.height / places.shape.size.height;
-    final lamp = BoardShape.lampOn(places.size);
+    final bands = places.bands;
+    final shape = places.shape;
+    final lamp = bands.lamp;
     Widget painted(ui.Image? image, [Animation<double>? opacity]) => RawImage(
       image: image,
       fit: BoxFit.fill,
@@ -50,22 +51,23 @@ class BoardLight extends StatelessWidget {
       ui.Image? image,
       double height,
       Animation<double>? opacity,
-    ) => Positioned(
-      left: 0,
-      top: 0,
-      width: places.size.width,
-      height: height,
-      child: RepaintBoundary(child: painted(image, opacity)),
+    ) => Positioned.fill(
+      child: RepaintBoundary(
+        child: CustomPaint(
+          painter: PlatePainter(image, height, bands, opacity),
+        ),
+      ),
     );
     return Stack(
       children: [
-        picture(now.plate, places.size.height, null),
+        picture(now.plate, shape.size.height, null),
         if (coming case final coming?)
-          picture(coming.plate, places.size.height, change),
+          picture(coming.plate, shape.size.height, change),
         between,
         // Without its plate there is no village for the roofs to stand on.
-        if (now.plate != null) picture(now.roofs, roofs, null),
-        if (coming case final coming?) picture(coming.roofs, roofs, change),
+        if (now.plate != null) picture(now.roofs, shape.roofs, null),
+        if (coming case final coming?)
+          picture(coming.roofs, shape.roofs, change),
         Positioned.fromRect(
           rect: lamp,
           child: Flow(
@@ -76,7 +78,8 @@ class BoardLight extends StatelessWidget {
                 fit: StackFit.expand,
                 children: [
                   painted(now.lamp),
-                  if (coming case final coming?) painted(coming.lamp, change),
+                  if (coming case final coming?)
+                    RepaintBoundary(child: painted(coming.lamp, change)),
                 ],
               ),
             ],
@@ -85,6 +88,40 @@ class BoardLight extends StatelessWidget {
       ],
     );
   }
+}
+
+/// The painting's first [height] points, laid on the screen in its bands
+/// ([BoardBands]), as strong as [opacity] says.
+class PlatePainter extends CustomPainter {
+  PlatePainter(this.image, this.height, this.bands, this.opacity)
+    : super(repaint: opacity);
+
+  final ui.Image? image;
+  final double height;
+  final BoardBands bands;
+  final Animation<double>? opacity;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final image = this.image;
+    if (image == null) return;
+    // Without smooth edges no seam shows where two bands meet.
+    final paint = Paint()
+      ..color = Color.fromRGBO(0, 0, 0, opacity?.value ?? 1)
+      ..isAntiAlias = false
+      ..filterQuality = FilterQuality.medium;
+    final pixels = Size(image.width.toDouble(), image.height.toDouble());
+    for (final (from, to) in bands.pieces(height, pixels)) {
+      canvas.drawImageRect(image, from, to, paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(PlatePainter old) =>
+      old.image != image ||
+      old.height != height ||
+      old.bands != bands ||
+      old.opacity != opacity;
 }
 
 /// The moon on its path, from one hour's place to the next's. Only the part of

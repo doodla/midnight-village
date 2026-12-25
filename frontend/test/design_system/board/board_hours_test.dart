@@ -179,9 +179,13 @@ void main() {
         for (final image in tester.widgetList<RawImage>(find.byType(RawImage)))
           if (image.image == now || image.image == next) image,
       ];
-      List<RawImage> plates() => [
-        for (final element in find.byType(RawImage).evaluate())
-          if (element.size == const Size(411, 915)) element.widget as RawImage,
+      List<PlatePainter> plates() => [
+        for (final paint in tester.widgetList<CustomPaint>(
+          find.byType(CustomPaint),
+        ))
+          if (paint.painter case final PlatePainter plate
+              when plate.height == 915)
+            plate,
       ];
       final unseen = plates().last;
       expect(plates(), hasLength(2));

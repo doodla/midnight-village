@@ -3,7 +3,7 @@ import 'package:midnight_village/design_system/board/board_card.dart';
 import 'package:midnight_village/design_system/board/board_ground.dart';
 import 'package:midnight_village/design_system/board/board_hour.dart';
 import 'package:midnight_village/design_system/board/board_light.dart';
-import 'package:midnight_village/design_system/board/board_sign.dart';
+import 'package:midnight_village/design_system/board/board_title.dart';
 import 'package:midnight_village/design_system/board/bold_night.dart';
 import 'package:midnight_village/design_system/night/night_pick.dart';
 
@@ -22,7 +22,7 @@ void main() {
     expect(find.byKey(BoldNight.ownKey), findsOneWidget);
     expect(find.byType(HandCard), findsOneWidget);
     for (final seat in NightSeat.seatsOf(me)) {
-      if (seat.id != selfIn(me)) expect(find.text(seat.name), findsOneWidget);
+      if (seat.id != selfIn(me)) expect(findName(seat.name), findsOneWidget);
     }
   }
 

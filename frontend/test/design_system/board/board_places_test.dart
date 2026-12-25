@@ -78,6 +78,7 @@ const _tables = [
     textScale: text,
     longestName: longest.whole,
     longestLine: longest.line,
+    written: BoardName.linesOf(all, skin),
   );
   return (
     places,
@@ -108,9 +109,12 @@ List<String> problems(BoardPlaces p, [List<double>? written]) {
     Map<String, Rect> b, [
     double most = 0,
     double gap = 0,
+    bool others = false,
   ]) {
     for (final x in a.entries) {
       for (final y in b.entries) {
+        final same = x.key.split(' ').last == y.key.split(' ').last;
+        if (others && same && !y.key.startsWith('center')) continue;
         if (x.key == y.key || (a == b && x.key.compareTo(y.key) > 0)) continue;
         final both = x.value.inflate(gap).intersect(y.value);
         if (both.width > 0.01 && both.height > most + 0.01) {
@@ -125,7 +129,14 @@ List<String> problems(BoardPlaces p, [List<double>? written]) {
 
   apart(cards, cards);
   apart(signs, signs, 0, 5.99);
-  apart(signs, cards, p.tuck);
+  for (var i = 0; i < n; i++) {
+    apart(
+      {'sign $i': signs['sign $i']!},
+      {'card $i': cards['card $i']!},
+      p.tuck(i),
+    );
+  }
+  apart(signs, cards, 0, 0, true);
   for (final e in {...cards, ...signs}.entries) {
     if (e.value.intersect(screen) != e.value) out.add('${e.key} leaves');
     if (e.value.bottom > p.size.height - p.foot) out.add('${e.key} on button');
@@ -134,13 +145,13 @@ List<String> problems(BoardPlaces p, [List<double>? written]) {
     final side = math.min(e.value.left, p.size.width - e.value.right);
     if (side < 7.99) out.add('${e.key} is $side from the side');
   }
-  apart({'the center paper': p.centerSign}, signs);
-  apart(
-    {'the center paper': p.centerSign},
-    {for (var i = 0; i < n; i++) 'card $i': p.cardAt(i)},
-  );
+  if (p.centerSign case final paper?) {
+    apart({'the center paper': paper}, signs);
+    apart({'the center paper': paper}, cards);
+    if (paper.intersect(screen) != paper) out.add('the center paper leaves');
+  }
   if (p.centerAt(1).width < 20) out.add('center card ${p.centerAt(1).size}');
-  if (p.hand.top < p.titleFoot) out.add('the open card covers the title');
+  if (p.hand.top < p.title.foot) out.add('the open card covers the title');
   if (p.names.size < BoardPlaces.leastWhole) out.add('name ${p.names.size}');
   if (p.card.width < 28) out.add('card ${p.card.width}');
   final touches = {
@@ -206,14 +217,14 @@ void main() {
       'phone', () {
     final wrong = <String>[];
     for (final (size, text) in _phones) {
-      final lamp = BoardShape.lampBodyOn(size);
       for (var n = 3; n <= 10; n++) {
         for (final table in _tables) {
           final (places, names) = _seated(size, text, n, table);
+          final lamp = places.bands.lampBody;
           final hung = {
             for (var i = 0; i < n; i++) 'card $i': (places.cardAt(i), 0.0),
             for (var i = 0; i < 3; i++) 'center $i': (places.centerAt(i), 0.0),
-            'the center paper': (places.centerSign, 0.0),
+            'the center paper': (places.centerSign ?? Rect.zero, 0.0),
             for (var i = 0; i < n; i++)
               'sign $i': (places.signAt(i, names[i].width), lamp.height / 3),
           };
@@ -229,23 +240,67 @@ void main() {
     expect(wrong.take(12), isEmpty, reason: '${wrong.length} boards');
   });
 
-  test('the paper "Center" covers a third of the middle card at most, on any '
-      'phone but the lowest', () {
+  test('the center cards are as large as a friend\'s, "You" hangs under the '
+      'middle one, and "Center" under it all, on any phone', () {
     final wrong = <String>[];
     for (final (size, text) in _phones) {
-      if (size == const Size(320, 454)) continue;
       for (var n = 3; n <= 10; n++) {
         for (final table in _tables) {
           final (places, _) = _seated(size, text, n, table);
-          final card = places.centerAt(1);
-          final covered = (card.bottom - places.centerSign.top) / card.height;
-          if (covered > 0.334) {
-            wrong.add('$size x$text $n friends, ${table.first}: $covered');
+          final why = '$size x$text $n friends, ${table.first}';
+          final middle = places.centerAt(1);
+          final friend = places.cardAt(0);
+          if (middle.width < friend.width - 0.01 ||
+              middle.height < friend.height - 0.01) {
+            wrong.add('$why: smaller');
           }
+          final own = places.cardAt(n - 1);
+          if ((own.center.dx - middle.center.dx).abs() > 0.01 ||
+              own.top < middle.bottom) {
+            wrong.add('$why: "You" at $own, the middle card at $middle');
+          }
+          final paper = places.centerSign;
+          if (paper == null) continue;
+          if (paper.top < middle.bottom ||
+              (paper.center.dx - middle.center.dx).abs() > 0.01) {
+            wrong.add('$why: the paper at $paper');
+          }
+          if (paper.height <= places.names.size) wrong.add('$why: paper low');
         }
       }
     }
     expect(wrong.take(12), isEmpty, reason: '${wrong.length} boards');
+  });
+
+  test('all three center cards are seen whole on the lowest phones', () {
+    final wrong = <String>[];
+    for (final height in const [454.0, 508.0, 548.0]) {
+      for (final text in const [1.0, 2.0]) {
+        for (final n in const [9, 10]) {
+          for (final table in _tables) {
+            final size = Size(320, height);
+            final (places, names) = _seated(size, text, n, table);
+            final over = [
+              ?places.centerSign,
+              places.bands.lampBody,
+              for (var i = 0; i < n; i++) ...[
+                places.cardAt(i),
+                places.signAt(i, names[i].width),
+              ],
+            ];
+            for (var i = 0; i < 3; i++) {
+              final card = places.centerAt(i);
+              for (final other in over) {
+                if (card.deflate(0.01).overlaps(other)) {
+                  wrong.add('$size x$text $n, ${table.first}: $card $other');
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+    expect(wrong, isEmpty);
   });
 
   test('a name keeps 14, goes down to 12 only to stay whole, and grows with '
@@ -259,9 +314,12 @@ void main() {
           // Under 14, and never under 12, only where that keeps a word whole.
           final word = name.$2 * BoardPlaces.letter;
           final whole = places.names.widest >= word * places.names.size - 0.01;
+          // At 14 ten friends' names would leave the lowest phone no place for
+          // the center cards at all.
+          final lowest = size == const Size(320, 454) && n == 10;
           expect(
             places.names.size,
-            greaterThanOrEqualTo(whole ? BoardPlaces.leastWhole : 14),
+            greaterThanOrEqualTo(whole || lowest ? BoardPlaces.leastWhole : 14),
             reason: why,
           );
           expect(
@@ -347,7 +405,7 @@ void main() {
           (size.width - places.titleWidest) / 2,
           0,
           (size.width + places.titleWidest) / 2,
-          places.titleFoot,
+          places.title.foot,
         );
         expect(
           moon.top >= paper.bottom || moon.center.dx >= paper.right,
@@ -368,7 +426,7 @@ void main() {
           greaterThan(_edge(places, rises.dx)),
           reason: 'seen at dusk',
         );
-        expect(places.hand.top, greaterThan(places.titleFoot));
+        expect(places.hand.top, greaterThan(places.title.foot));
       });
     }
   }
@@ -387,9 +445,8 @@ double _edge(BoardPlaces places, double x) {
   ];
   final edge = places.shape == BoardShape.tall ? tall : short;
   final lower = places.shape == BoardShape.low ? 10 : 0;
-  final shape = places.shape.size;
-  final at = (x / places.size.width * shape.width / 15).round();
-  return (edge[at.clamp(0, edge.length - 1)] - lower) *
-      places.size.height /
-      shape.height;
+  final at = (x / places.size.width * places.shape.size.width / 15).round();
+  return places.bands.down(
+    edge[at.clamp(0, edge.length - 1)] - lower.toDouble(),
+  );
 }

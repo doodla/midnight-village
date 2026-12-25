@@ -29,6 +29,12 @@ void main() {
     ('text-2', Size(360, 640), 10, 2.0, 0.0),
     ('text-2', Size(320, 568), 10, 2.0, 0.0),
     ('3-friends', Size(411, 915), 3, 1.0, 0.0),
+    ('3-friends', Size(320, 568), 3, 1.0, 0.0),
+    ('5-friends', Size(411, 915), 5, 1.0, 0.0),
+    ('5-friends', Size(320, 568), 5, 1.0, 0.0),
+    ('text-2', Size(411, 915), 10, 2.0, 0.0),
+    ('offline', Size(320, 568), 10, 1.0, 0.0),
+    ('offline-text-2', Size(320, 568), 10, 2.0, 0.0),
     ('4-friends', Size(360, 640), 4, 1.0, 0.0),
     ('text-2', Size(320, 454), 10, 2.0, 0.0),
     ('waiting', Size(390, 844), 10, 1.0, 47.0),
@@ -61,22 +67,65 @@ void main() {
     });
   }
 
-  // Every hour with the night's cards on it: the evening goes through them.
-  testWidgets('411x915-10 by day and at sunset', (tester) async {
-    debugDisableShadows = false;
-    final board = BoldHarness(tenLong(recordedMe('me_choose_prompt_seer')));
-    await board.pump(tester, size: const Size(411, 915), ratio: 2);
-    await board.settle(tester);
-    for (final hour in [BoardHour.day, BoardHour.sunset]) {
-      board
-        ..hour = hour
-        ..stills = 0;
-      await tester.pumpWidget(board.build());
-      await board.settle(tester);
-      await _save(tester, '411x915-10-${hour.name}');
+  // The own card held open: the largest text, a lost line, a sleeper's turn
+  // and a long clock.
+  for (final (state, turn, text, seconds) in const [
+    ('open-text-2', 'me_choose_prompt_seer', 2.0, 14),
+    ('open-longest-text-2', 'me_choose_prompt_drunk', 2.0, 14),
+    ('open-offline', 'me_choose_prompt_seer', 1.0, 14),
+    ('sleeper', 'me_choose_prompt_window1_sleeper', 1.0, 14),
+    ('sleeper-open', 'me_choose_prompt_window1_sleeper', 1.0, 14),
+    ('long-clock', 'me_choose_prompt_seer', 1.0, 120),
+    ('long-clock-text-2', 'me_choose_prompt_seer', 2.0, 120),
+  ]) {
+    for (final size in const [Size(411, 915), Size(360, 640), Size(320, 568)]) {
+      final name = '${size.width.round()}x${size.height.round()}-$state';
+      testWidgets(name, (tester) async {
+        debugDisableShadows = false;
+        final board = BoldHarness(
+          tenLong(recordedMe(turn)),
+          textScale: text,
+          offline: state.endsWith('offline'),
+        )..seconds = seconds;
+        await board.pump(tester, size: size, ratio: 2);
+        await board.settle(tester);
+        if (!state.contains('open')) {
+          await _save(tester, name);
+        } else {
+          final finger = await tester.startGesture(
+            tester.getCenter(find.byKey(BoldNight.ownKey)),
+          );
+          await tester.pump(const Duration(milliseconds: 200));
+          await tester.pump(const Duration(seconds: 1));
+          await tester.pump(const Duration(seconds: 1));
+          await _save(tester, name);
+          await finger.up();
+          await board.settle(tester);
+        }
+        debugDisableShadows = true;
+      });
     }
-    debugDisableShadows = true;
-  });
+  }
+
+  // Every hour with the night's cards on it: the evening goes through them.
+  for (final size in const [Size(411, 915), Size(320, 568)]) {
+    final phone = '${size.width.round()}x${size.height.round()}';
+    testWidgets('$phone-10 by day and at sunset', (tester) async {
+      debugDisableShadows = false;
+      final board = BoldHarness(tenLong(recordedMe('me_choose_prompt_seer')));
+      await board.pump(tester, size: size, ratio: 2);
+      await board.settle(tester);
+      for (final hour in [BoardHour.day, BoardHour.sunset]) {
+        board
+          ..hour = hour
+          ..stills = 0;
+        await tester.pumpWidget(board.build());
+        await board.settle(tester);
+        await _save(tester, '$phone-10-${hour.name}');
+      }
+      debugDisableShadows = true;
+    });
+  }
 
   for (final size in const [
     Size(411, 915),

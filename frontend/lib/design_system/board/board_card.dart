@@ -85,7 +85,16 @@ class BoardPicture extends StatelessWidget {
 
 /// The face of the own card, with its picture as the board has it.
 class OwnFront extends StatelessWidget {
-  const OwnFront(this.content, this.front, this.portrait, {super.key});
+  const OwnFront(
+    this.content,
+    this.front,
+    this.portrait, {
+    super.key,
+    required this.over,
+  });
+
+  /// [CardFront.over].
+  final double over;
 
   final FaceContent content;
   final ArtImage front;
@@ -100,7 +109,7 @@ class OwnFront extends StatelessWidget {
     ),
     shape: PieceShape.card,
     portrait: BoardHost.picture(context, portrait),
-    focus: portrait.focus,
+    over: over,
   );
 }
 
@@ -238,7 +247,7 @@ class CardFront extends StatelessWidget {
     required this.paper,
     required this.shape,
     required this.portrait,
-    required this.focus,
+    required this.over,
   });
 
   final FaceContent content;
@@ -247,32 +256,61 @@ class CardFront extends StatelessWidget {
   final PieceImage paper;
   final PieceShape shape;
   final ui.Image? portrait;
-  final Alignment focus;
+
+  /// The size of the title over the board: the role's name is larger.
+  final double over;
+
+  static const _larger = 1.16;
+
+  /// The part of its size the role's name keeps where the card is too small
+  /// for its words.
+  static const _nameLeast = 0.7;
+
+  /// The part of the portrait that is shown: a square one with the whole of
+  /// what the role holds, the Seer's lantern as well.
+  static const _share = 0.76;
+  static const _seen = Alignment(0, 0.17);
 
   static const _round = EdgeInsets.symmetric(
     horizontal: Space.sm,
     vertical: Space.xs,
   );
 
+  /// How much of the card's height its words may take as they grow with the
+  /// phone's text size; at their own size they may take it all.
+  static const _most = 0.8;
+
   /// [written] as large as the phone's text size asks, or as large under that
-  /// as keeps it to its part of the card, [width] by [most]; never under its own.
+  /// as [room] holds whole; the role's name gives way before its words do. The
+  /// portrait has what they leave.
   static TextSpan _fitting(
     BuildContext context,
-    TextSpan Function(double scale) written,
-    double width,
-    double most,
+    TextSpan Function(double scale, double named) written,
+    Size room,
   ) {
-    final asked = MediaQuery.textScalerOf(context).scale(1);
-    for (var scale = asked; scale > 1; scale -= 0.1) {
-      final words = written(scale);
+    bool fits(double scale, double named, [double most = 1]) {
       final set = SetWords(
-        words,
+        written(scale, named),
         scaler: TextScaler.noScaling,
         direction: TextDirection.ltr,
-      ).sizeIn(width - _round.horizontal);
-      if (set.height + _round.vertical <= most) return words;
+      ).sizeIn(room.width - _round.horizontal);
+      return set.height + _round.vertical <= room.height * most;
     }
-    return written(math.min(asked, 1));
+
+    double largest(double least, double asked, bool Function(double) fits) {
+      if (asked <= least || fits(asked)) return asked;
+      var (low, high) = (least, asked);
+      while (high - low > 0.02) {
+        final middle = (low + high) / 2;
+        fits(middle) ? low = middle : high = middle;
+      }
+      return low;
+    }
+
+    final asked = MediaQuery.textScalerOf(context).scale(1);
+    final scale = largest(1, asked, (scale) => fits(scale, 1, _most));
+    final named = largest(_nameLeast, 1, (named) => fits(scale, named));
+    return written(scale, named);
   }
 
   @override
@@ -287,17 +325,27 @@ class CardFront extends StatelessWidget {
         ...first.lines,
       for (final page in content.pages.skip(1)) ...page.lines,
     ];
-    TextSpan written(double scale) {
-      TextStyle at(TextStyle role) =>
-          role.sized(role.fontSize! * scale, color: BoardPaper.ink);
+    TextStyle named(double size) =>
+        type.headline.sized(size, color: BoardPaper.ink);
+    TextSpan written(double scale, double share, double width) {
+      final body = type.body.sized(
+        type.body.fontSize! * scale,
+        color: BoardPaper.ink,
+      );
+      final size = name == null
+          ? over
+          : math.min(
+              over * _larger * share,
+              (width - _round.horizontal - 1) / wideIn(name, named),
+            );
       return TextSpan(
-        style: at(type.headline),
+        style: named(size),
         children: [
           if (name != null) TextSpan(text: name),
           for (final (i, line) in told.indexed)
             TextSpan(
               text: i == 0 && name == null ? line : '\n$line',
-              style: at(type.body),
+              style: body,
             ),
         ],
       );
@@ -310,7 +358,6 @@ class CardFront extends StatelessWidget {
           room.maxWidth - 8 * unit,
           room.maxHeight - 8 * unit,
         );
-        final most = inside.height * 0.55;
         return Stack(
           clipBehavior: Clip.none,
           fit: StackFit.expand,
@@ -321,23 +368,36 @@ class CardFront extends StatelessWidget {
               child: Column(
                 children: [
                   Expanded(
-                    child: RawImage(
-                      image: portrait,
-                      width: inside.width,
-                      fit: BoxFit.cover,
-                      alignment: focus,
-                      filterQuality: FilterQuality.medium,
+                    child: Padding(
+                      padding: const EdgeInsets.only(top: Space.xs),
+                      child: FittedBox(
+                        child: ClipRect(
+                          child: Align(
+                            alignment: _seen,
+                            heightFactor: _share,
+                            child: RawImage(
+                              image: portrait,
+                              filterQuality: FilterQuality.medium,
+                            ),
+                          ),
+                        ),
+                      ),
                     ),
                   ),
                   ConstrainedBox(
-                    constraints: BoxConstraints(maxHeight: most),
+                    constraints: BoxConstraints(maxHeight: inside.height),
                     child: FittedBox(
                       fit: BoxFit.scaleDown,
                       child: Container(
                         width: inside.width,
                         padding: _round,
                         child: Text.rich(
-                          _fitting(context, written, inside.width, most),
+                          _fitting(
+                            context,
+                            (scale, share) =>
+                                written(scale, share, inside.width),
+                            inside,
+                          ),
                           textAlign: TextAlign.center,
                           textScaler: TextScaler.noScaling,
                         ),

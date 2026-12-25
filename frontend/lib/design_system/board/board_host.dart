@@ -351,7 +351,12 @@ class _BoardHostState extends State<BoardHost> {
         if (_laid && !_grounded)
           GroundScope(
             ground: GroundKind.night,
-            child: const IgnorePointer(child: LampAhead()),
+            child: IgnorePointer(
+              child: LayoutBuilder(
+                builder: (context, room) =>
+                    LampAhead(places: _placed(context, room.biggest)),
+              ),
+            ),
           ),
       ],
     ),

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
@@ -6,14 +7,16 @@ import 'package:flutter/widgets.dart';
 import '../../core/perf/perf.dart';
 import '../copy/copy.dart';
 import '../faces/face_content.dart';
+import '../feel/press.dart';
 import '../layout/space.dart';
 import '../primitives/hanging_lantern.dart';
 import '../primitives/hold_press.dart';
 import '../primitives/paper_mark.dart';
-import '../primitives/paper_scrap.dart';
 import '../primitives/screen_lantern.dart';
 import '../skin/skin.dart';
 import 'board_places.dart';
+import 'board_sign.dart';
+import 'board_type.dart';
 
 /// What the lamp of the board says, to a screen reader and with a scrap where a
 /// tap can help: it waits for something, or that is [lost]: it did not come, or
@@ -56,11 +59,11 @@ class _LampWordsState extends State<LampWords>
   @override
   Widget build(BuildContext context) {
     final places = widget.places;
-    final lamp = BoardShape.lampOn(places.size);
+    final again = TryAgain.placeOn(places, context.skin, widget.taken);
     return Stack(
       children: [
         Positioned.fromRect(
-          rect: lamp,
+          rect: places.bands.lamp,
           child: Semantics(
             container: true,
             liveRegion: true,
@@ -69,15 +72,11 @@ class _LampWordsState extends State<LampWords>
         ),
         if (widget.onRetry case final retry? when widget.lost)
           Positioned.fromRect(
-            rect: BoardShape.besideLamp(
-              places.size,
-              height: PaperScrap.touchHeight,
-              under: places.titleFoot,
-              taken: widget.taken,
-            ),
-            child: Align(
-              alignment: Alignment.centerRight,
-              child: PaperScrap(label: BannerCopy.tryAgain, onTap: retry),
+            rect: again.touch,
+            child: TryAgain(
+              places: places,
+              under: again.paper.top - again.touch.top,
+              onTap: retry,
             ),
           ),
       ],
@@ -85,10 +84,119 @@ class _LampWordsState extends State<LampWords>
   }
 }
 
+/// "Try again" on a paper left of the lamp, written as the names are, so it is
+/// never larger than they; a finger has more room than the paper shows.
+class TryAgain extends StatelessWidget {
+  const TryAgain({
+    super.key,
+    required this.places,
+    required this.under,
+    required this.onTap,
+  });
+
+  final BoardPlaces places;
+
+  /// How far its paper hangs under the edge of the finger's place.
+  final double under;
+  final VoidCallback onTap;
+
+  static const _pad = Space.md;
+  static const _gap = 4.0;
+
+  static TextStyle _style(BoardPlaces places, Skin skin) => skin
+      .typography
+      .nameSmall
+      .sized(places.names.size, color: BoardPaper.ink, height: 1);
+
+  /// Its paper and its place for a finger: beside the lamp, no higher than the
+  /// title's paper. The paper stands over a sign that would reach under it, and
+  /// neither covers anything that is [taken].
+  static ({Rect paper, Rect touch}) placeOn(
+    BoardPlaces places,
+    Skin skin,
+    Iterable<Rect> taken,
+  ) {
+    final lamp = places.bands.lamp;
+    final width =
+        acrossOf(BannerCopy.tryAgain, _style(places, skin)).ceilToDouble() +
+        2 * _pad;
+    final height = places.lineHeight;
+    final right = lamp.left - _gap;
+    final left = right - width;
+    var top = lamp.center.dy - height / 2;
+    var most = double.infinity;
+    for (final other in taken) {
+      final under = other.left < right + _gap && other.right > left - _gap;
+      if (under && other.bottom > lamp.top) {
+        most = math.min(most, other.top);
+        top = math.min(top, other.top - _gap - height);
+      }
+    }
+    final paper = Rect.fromLTWH(
+      left,
+      math.max(places.title.foot + _gap, top),
+      width,
+      height,
+    );
+    final foot = math.min(paper.center.dy + BoardPlaces.leastTap / 2, most);
+    return (
+      paper: paper,
+      touch: Rect.fromLTRB(left, foot - BoardPlaces.leastTap, right, foot),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final height = places.lineHeight;
+    return Semantics(
+      button: true,
+      label: BannerCopy.tryAgain,
+      excludeSemantics: true,
+      onTap: onTap,
+      child: Pressable(
+        builder: (context, press, _) => GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onTap,
+          child: Padding(
+            padding: EdgeInsets.only(top: under),
+            child: PressFade(
+              press: press,
+              to: context.skin.dimmed,
+              child: SizedBox(
+                height: height,
+                child: LayoutBuilder(
+                  builder: (context, room) => Stack(
+                    clipBehavior: Clip.none,
+                    fit: StackFit.expand,
+                    children: [
+                      signPaper(context.skin, Size(room.maxWidth, height)),
+                      Center(
+                        child: Text(
+                          BannerCopy.tryAgain,
+                          style: _style(places, context.skin),
+                          maxLines: 1,
+                          softWrap: false,
+                          textScaler: TextScaler.noScaling,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// The lamp of a board whose own pictures are still on their way: drawn, where
 /// the board's will hang, once the wait is long enough to see.
 class LampAhead extends StatefulWidget {
-  const LampAhead({super.key});
+  const LampAhead({super.key, required this.places});
+
+  final BoardPlaces places;
 
   @override
   State<LampAhead> createState() => _LampAheadState();
@@ -118,31 +226,29 @@ class _LampAheadState extends State<LampAhead>
   }
 
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, room) {
-      final lamp = BoardShape.lampOn(room.biggest);
-      return Stack(
-        children: [
-          if (_signed)
-            Positioned.fromRect(
-              rect: lamp,
-              child: Semantics(
-                container: true,
-                liveRegion: true,
-                label: SpokenCopy.working,
-                child: Center(
-                  child: HangingLantern(
-                    lit: true,
-                    cord: 0,
-                    size: lamp.width * 0.66,
-                  ),
+  Widget build(BuildContext context) {
+    final lamp = widget.places.bands.lamp;
+    return Stack(
+      children: [
+        if (_signed)
+          Positioned.fromRect(
+            rect: lamp,
+            child: Semantics(
+              container: true,
+              liveRegion: true,
+              label: SpokenCopy.working,
+              child: Center(
+                child: HangingLantern(
+                  lit: true,
+                  cord: 0,
+                  size: lamp.width * 0.66,
                 ),
               ),
             ),
-        ],
-      );
-    },
-  );
+          ),
+      ],
+    );
+  }
 }
 
 /// Counted as a wait by the app's measurements while it is mounted and [waits].

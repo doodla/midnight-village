@@ -1,15 +1,14 @@
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/widgets.dart';
 
 import '../copy/copy.dart';
 import '../layout/set_words.dart';
-import '../layout/space.dart';
-import '../primitives/clock_banner.dart';
-import '../primitives/countdown.dart';
 import '../skin/art_set.dart';
 import '../skin/skin.dart';
 import 'board_card.dart';
+import 'board_host.dart';
 import 'board_names.dart';
 import 'board_pictures.dart';
 import 'board_places.dart';
@@ -18,7 +17,11 @@ import 'board_type.dart';
 /// The colours of the board's paper pieces, as their files are painted.
 abstract final class BoardPaper {
   static const ink = Color(0xFF14152F);
-  static const disc = Color(0xFF1C1E4A);
+
+  /// The viewer's own sign: the words on its blue, and the disc under its token,
+  /// which is drawn dark on it. Amber is the main button's alone.
+  static const ownInk = Color(0xFFF3EAD8);
+  static const ownDisc = Color(0xFFECE4D0);
 }
 
 /// A friend's name as their sign writes it.
@@ -32,13 +35,21 @@ class BoardName {
     this.token,
   );
 
-  /// [name] measured for its sign: whole, on as many lines as [fit] gives, and
-  /// broken where the plan broke it, so no sign is wider than the board has
-  /// room for.
-  /// A single word too long for a line is parted inside it.
-  factory BoardName.of(String name, Skin skin, NameFit fit) {
-    final style = _style(skin, fit.size);
-    final room = fit.lines == 1 ? double.infinity : fit.line + NameFit.give;
+  /// [name] measured for its sign as [fit] says, on the lines [linesOf] gives
+  /// it. No sign is wider than the board has room for: a word too long for a
+  /// line is parted inside it.
+  factory BoardName.of(
+    String name,
+    Skin skin,
+    NameFit fit, {
+    bool own = false,
+  }) {
+    final style = _style(
+      skin,
+      fit.size,
+      own ? BoardPaper.ownInk : BoardPaper.ink,
+    );
+    final room = fit.line + NameFit.give;
     (double, int) lay(String words) =>
         SetWords(
           TextSpan(text: words, style: style),
@@ -53,7 +64,7 @@ class BoardName {
           );
         });
 
-    var written = name;
+    var written = _broken(name, skin).join('\n');
     var (width, lines) = lay(written);
     if (lines > fit.lines) {
       written = name.characters.join('\u200B');
@@ -68,6 +79,15 @@ class BoardName {
     );
   }
 
+  /// A name longer than this goes on two lines where it has a space.
+  static const _oneLine = 12;
+
+  /// The lines of [name]: broken between the words where that is narrowest.
+  static List<String> _broken(String name, Skin skin) {
+    if (name.characters.length <= _oneLine) return [name];
+    return _halves(name, (size) => _style(skin, size)) ?? [name];
+  }
+
   final String written;
   final double width;
   final TextStyle style;
@@ -76,52 +96,65 @@ class BoardName {
   /// How wide the token beside it is.
   final double token;
 
-  static TextStyle _style(Skin skin, double size) =>
-      skin.typography.nameSmall.sized(size, color: BoardPaper.ink, height: 1);
+  static TextStyle _style(
+    Skin skin,
+    double size, [
+    Color ink = BoardPaper.ink,
+  ]) => skin.typography.nameSmall.sized(size, color: ink, height: 1);
+
+  /// How each of [names] is written, whatever the size.
+  static List<NameLines> linesOf(Iterable<String> names, Skin skin) => [
+    for (final name in names)
+      if (_broken(name, skin) case final lines)
+        (
+          line: lines
+              .map((line) => wideIn(line, (size) => _style(skin, size)))
+              .reduce(math.max),
+          lines: lines.length,
+        ),
+  ];
 
   /// The longest of [names] in text sizes, as [BoardPlaces] counts it.
   static ({double whole, double line}) longest(
     Iterable<String> names,
     Skin skin,
-  ) {
-    var (whole, line) = (0.0, 0.0);
-    for (final name in names) {
-      final wide = _wide(name, (size) => _style(skin, size));
-      whole = math.max(whole, wide.whole);
-      line = math.max(line, wide.line);
-    }
-    return (whole: whole, line: line);
-  }
+  ) => (
+    whole: names
+        .map((name) => wideIn(name, (size) => _style(skin, size)))
+        .fold(0, math.max),
+    line: linesOf(names, skin).map((name) => name.line).fold(0, math.max),
+  );
 }
 
 /// How wide [words] are on one line, whatever the phone's text size.
-double _across(String words, TextStyle style) => SetWords.line(
+double acrossOf(String words, TextStyle style) => SetWords.line(
   words,
   style,
   scaler: TextScaler.noScaling,
   direction: TextDirection.ltr,
 ).width;
 
-/// How wide [words] are in text sizes: on one line, and the wider line of two,
-/// broken between the words where that is narrowest.
-({double whole, double line}) _wide(
-  String words,
-  TextStyle Function(double size) style,
-) {
-  const size = 100.0;
-  double width(String part) => _across(part, style(size)) / size;
+/// How wide [words] are on one line, in text sizes.
+double wideIn(String words, TextStyle Function(double size) style) =>
+    acrossOf(words, style(100)) / 100;
 
-  final whole = width(words);
-  var line = whole;
+/// [words] on two lines, broken between two of them where that is narrowest;
+/// null: there is only one.
+List<String>? _halves(String words, TextStyle Function(double size) style) {
+  var (least, halves) = (double.infinity, null as List<String>?);
   for (final gap in ' '.allMatches(words)) {
-    final broken = math.max(
-      width(words.substring(0, gap.start)),
-      width(words.substring(gap.end)),
-    );
-    line = math.min(line, broken);
+    final parts = [words.substring(0, gap.start), words.substring(gap.end)];
+    final wide = parts.map((part) => wideIn(part, style)).reduce(math.max);
+    if (wide < least) (least, halves) = (wide, parts);
   }
-  return (whole: whole, line: line);
+  return halves;
 }
+
+/// How wide [words] are on the narrowest two lines, or on the one there is.
+double wideInTwo(String words, TextStyle Function(double size) style) =>
+    (_halves(words, style) ?? [words])
+        .map((part) => wideIn(part, style))
+        .reduce(math.max);
 
 /// A friend's token and name on a strip of paper.
 class BoardSign extends StatelessWidget {
@@ -130,13 +163,15 @@ class BoardSign extends StatelessWidget {
     required this.name,
     required this.paper,
     required this.token,
+    this.own = false,
   });
 
   final BoardName name;
   final Widget paper;
-
-  /// The disc is alone while it is not here.
   final ArtImage? token;
+
+  /// The viewer's.
+  final bool own;
 
   @override
   Widget build(BuildContext context) => Stack(
@@ -150,15 +185,9 @@ class BoardSign extends StatelessWidget {
         top: 0,
         bottom: 0,
         child: Center(
-          child: DecoratedBox(
-            decoration: const BoxDecoration(
-              color: BoardPaper.disc,
-              shape: BoxShape.circle,
-            ),
-            child: Padding(
-              padding: EdgeInsets.all(name.token * 0.1),
-              child: BoardPicture(token, side: name.token * 0.8),
-            ),
+          child: SizedBox.square(
+            dimension: name.token,
+            child: BoardToken(token, own: own),
           ),
         ),
       ),
@@ -179,6 +208,86 @@ class BoardSign extends StatelessWidget {
       ),
     ],
   );
+}
+
+/// A friend's token as a round disc. Its picture is a square one, so only the
+/// disc in it is drawn; the disc is plain while that is not here.
+class BoardToken extends StatelessWidget {
+  const BoardToken(this.art, {super.key, this.own = false});
+
+  final ArtImage? art;
+
+  /// Dark on bone, for the viewer's own sign.
+  final bool own;
+
+  @override
+  Widget build(BuildContext context) => CustomPaint(
+    painter: TokenDisc(switch (art) {
+      final art? => BoardHost.picture(context, art),
+      null => null,
+    }, own: own),
+  );
+}
+
+class TokenDisc extends CustomPainter {
+  const TokenDisc(this.picture, {required this.own});
+
+  final ui.Image? picture;
+  final bool own;
+
+  /// How much of the picture's width the disc is: with its rim, and within it.
+  static const _rim = 0.95;
+  static const _within = 0.84;
+
+  static const _plain = Color(0xFF1C1E4A);
+
+  /// The picture's blue becomes the bone of the disc, its bone the ink.
+  static final _dark = _between(
+    (0.15, BoardPaper.ownDisc),
+    (0.72, BoardPaper.ink),
+  );
+
+  /// The colours for a picture's brightness, from one to the other.
+  static ColorFilter _between((double, Color) from, (double, Color) to) {
+    List<double> row(double Function(Color) part) {
+      final by = (part(to.$2) - part(from.$2)) / (to.$1 - from.$1);
+      final start = (part(from.$2) - by * from.$1) * 255;
+      return [0.3 * by, 0.59 * by, 0.11 * by, 0, start];
+    }
+
+    return ColorFilter.matrix([
+      ...row((color) => color.r),
+      ...row((color) => color.g),
+      ...row((color) => color.b),
+      0, 0, 0, 1, 0, //
+    ]);
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final middle = size.center(Offset.zero);
+    final paint = Paint()..color = own ? BoardPaper.ownDisc : _plain;
+    if (picture case final picture?) {
+      final scale = size.width / picture.width / (own ? _within : _rim);
+      final matrix = Matrix4.translationValues(middle.dx, middle.dy, 0)
+        ..scaleByDouble(scale, scale, 1, 1)
+        ..translateByDouble(-picture.width / 2, -picture.height / 2, 0, 1);
+      paint
+        ..color = const Color(0xFF000000)
+        ..shader = ui.ImageShader(
+          picture,
+          TileMode.clamp,
+          TileMode.clamp,
+          matrix.storage,
+          filterQuality: FilterQuality.medium,
+        );
+      if (own) paint.colorFilter = _dark;
+    }
+    canvas.drawCircle(middle, size.shortestSide / 2, paint);
+  }
+
+  @override
+  bool shouldRepaint(TokenDisc old) => old.picture != picture || old.own != own;
 }
 
 /// The plain strip for a sign of [size]: the painted one nearest to it.
@@ -226,7 +335,7 @@ class CenterSign extends StatelessWidget {
             child: Text(
               NightCopy.centerLabel,
               style: context.skin.typography.body.sized(
-                places.centerSignSize,
+                places.names.size,
                 color: BoardPaper.ink,
                 height: 1,
               ),
@@ -236,144 +345,6 @@ class CenterSign extends StatelessWidget {
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-/// The sign at the top of the village board: what everyone is doing now, and
-/// after a line the time left. The number has a place of its own, wide enough
-/// for minutes and for seconds, so a second going by changes the number and
-/// nothing else. With no [countdown] there is no place for one.
-///
-/// A title too long for its line takes two wherever that is larger, and is
-/// otherwise written smaller. A larger text size never makes it smaller.
-class BoardTitle extends StatelessWidget {
-  const BoardTitle({
-    super.key,
-    required this.places,
-    required this.title,
-    required this.countdown,
-  });
-
-  final BoardPlaces places;
-  final String title;
-  final Countdown? countdown;
-
-  /// The number's place: the widest a clock reads short of ten minutes. A
-  /// longer time is written a little smaller in it.
-  static double _slot(TextStyle style) =>
-      math.max(_across('0:00', style), _across(ClockBanner.format(48), style)) +
-      1;
-
-  @override
-  Widget build(BuildContext context) {
-    final type = context.skin.typography;
-    TextStyle written(double size) =>
-        type.screenTitle.sized(size, height: 1.1, color: BoardPaper.ink);
-    final before = places.big ? Space.lg : Space.md;
-    TextStyle figures(double scale) => type.timer.sized(
-      places.titleSize * scale * BoardPlaces.titleFigure,
-      height: 1,
-      color: BoardPaper.ink,
-    );
-    final slot = countdown == null ? 0.0 : _slot(figures(1));
-    final wide = _wide(title, written);
-    final height = places.titleHeight;
-
-    // The words and the number grow together, as far as the words gain by it.
-    var (size, lines, grown) = (0.0, 1, 1.0);
-    for (var step = 0; ; step++) {
-      final scale = math.min(1 + step * 0.05, places.titleScale);
-      final clock = countdown == null ? 0.0 : slot * scale + 2 * before;
-      double fits(double wide) => math.min(
-        places.titleSize * scale,
-        (places.titleWidest - 2 * before - clock - 1) / wide,
-      );
-      final one = fits(wide.whole);
-      final two = math.min(fits(wide.line), (height - Space.sm) / 2.2);
-      if (math.max(one, two) >= size) {
-        (size, lines, grown) = (math.max(one, two), one >= two ? 1 : 2, scale);
-      }
-      if (scale == places.titleScale) break;
-    }
-    final clock = countdown == null ? 0.0 : slot * grown + 2 * before;
-    final (style, figure) = (written(size), figures(grown));
-    final width =
-        (size * (lines == 1 ? wide.whole : wide.line)).ceilToDouble() + 1;
-    final sign = Size(width + 2 * before + clock, height);
-    final shape = PieceShape.nearest(PieceShape.titles, sign);
-    return Padding(
-      padding: EdgeInsets.only(top: places.titleTop),
-      child: Center(
-        child: SizedBox.fromSize(
-          size: sign,
-          child: Stack(
-            clipBehavior: Clip.none,
-            children: [
-              Positioned.fill(
-                child: RepaintBoundary(
-                  child: PieceAsset(shape: shape, name: 'title'),
-                ),
-              ),
-              Positioned(
-                left: before,
-                width: width,
-                top: 0,
-                bottom: 0,
-                child: RepaintBoundary(
-                  child: Semantics(
-                    header: true,
-                    child: Center(
-                      child: Text(
-                        title,
-                        style: style,
-                        textAlign: TextAlign.center,
-                        maxLines: lines,
-                        softWrap: lines > 1,
-                        textScaler: TextScaler.noScaling,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              if (countdown case final countdown?) ...[
-                Positioned(
-                  left: width + 2 * before,
-                  width: 1.5,
-                  top: sign.height * 0.16,
-                  bottom: sign.height * 0.16,
-                  child: ColoredBox(
-                    color: BoardPaper.ink.withValues(alpha: 0.4),
-                  ),
-                ),
-                Positioned(
-                  right: before,
-                  width: clock - 2 * before,
-                  top: 0,
-                  bottom: 0,
-                  child: ClockTick(
-                    countdown: countdown,
-                    builder: (context, reading) {
-                      final seconds = reading.seconds;
-                      if (seconds == null) return const SizedBox.expand();
-                      return FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text(
-                          ClockBanner.format(seconds),
-                          style: figure,
-                          maxLines: 1,
-                          softWrap: false,
-                          textScaler: TextScaler.noScaling,
-                        ),
-                      );
-                    },
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
       ),
     );
   }

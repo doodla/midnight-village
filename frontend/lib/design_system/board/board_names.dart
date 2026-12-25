@@ -3,6 +3,10 @@ import 'dart:ui';
 
 import 'board_places.dart';
 
+/// How a name is written, whatever the table: its widest line in text sizes, and
+/// on how many lines.
+typedef NameLines = ({double line, int lines});
+
 /// The room a name has on its sign, and the size it is written at: one for all
 /// the names of a table. The night's comes from [BoardPlaces.names]; a place
 /// with cells of its own gives its own.
@@ -14,8 +18,8 @@ class NameFit {
     required this.line,
   });
 
-  /// One line at the size wanted; or two, broken between words; or the larger
-  /// of the two where neither fits whole. Under `leastName` only so that no
+  /// One line at the size wanted, or [two] where a long name has several words:
+  /// the longest line then sets the size. Under `leastName` only so that no
   /// word is parted, and down to `leastWhole`: a word too long for that too is
   /// parted, and written smaller still where two lines cannot hold it.
   factory NameFit.of({
@@ -24,6 +28,7 @@ class NameFit {
     required double textScale,
     required double whole,
     required double broken,
+    bool two = false,
   }) {
     final big = size.height > 720;
     final wanted = friends <= 7 ? (big ? 20.0 : 16.0) : (big ? 16.0 : 14.0);
@@ -32,14 +37,11 @@ class NameFit {
       math.min(BoardPlaces.leastName * textScale, BoardPlaces.leastNameGrown),
     );
     final room = _room(size.width);
-    final one = room / (whole + 1);
-    if (one >= liked) return NameFit._at(liked, 1, size.width, whole);
-    final two = math.min(liked, room / (broken + 1));
-    if (one >= two && one >= BoardPlaces.leastWhole) {
-      return NameFit._at(one, 1, size.width, whole);
-    }
-    if (two >= BoardPlaces.leastWhole) {
-      return NameFit._at(two, 2, size.width, broken);
+    final lines = two ? 2 : 1;
+    final longest = two ? broken : whole;
+    final fits = math.min(liked, room / (longest + 1));
+    if (fits >= BoardPlaces.leastWhole) {
+      return NameFit._at(fits, lines, size.width, longest);
     }
     // Half a letter is lost where a word is parted.
     final parted = math.min(BoardPlaces.leastName, room / (whole / 2 + 2));
@@ -77,16 +79,24 @@ class NameFit {
   static const give = 0.5;
   static const rounding = give + 2;
 
-  /// The most room any name takes on its sign.
+  /// The most room any name takes on its sign, and one whose widest line is
+  /// [line] text sizes.
   double get widest => line + rounding;
+  double wide(double line) => line * size + rounding;
+
+  /// On how many lines [name] is written: one too long for its line is parted.
+  int linesOf(NameLines name) =>
+      name.line * size > line + give ? lines : name.lines;
 
   /// The token beside a name of this size.
   double get token => size + BoardPlaces.tokenMore;
 
-  /// These, then smaller ones for a board they are too large for.
+  /// These, then smaller ones for a board they are too large for. Under
+  /// `leastName` only where no card has a place otherwise.
   Iterable<NameFit> smaller() sync* {
     yield this;
-    for (var next = size - 0.5; next >= BoardPlaces.leastName; next -= 0.5) {
+    final first = (size * 2).ceil() / 2 - 0.5;
+    for (var next = first; next >= BoardPlaces.leastWhole; next -= 0.5) {
       yield NameFit(
         size: next,
         lines: lines,

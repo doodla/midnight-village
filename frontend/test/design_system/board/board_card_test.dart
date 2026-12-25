@@ -1,4 +1,4 @@
-import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
@@ -9,14 +9,6 @@ import 'package:midnight_village/design_system/board/bold_night.dart';
 
 import '../../helpers/sheet/sheet_data.dart';
 import 'bold_harness.dart';
-
-/// Every recorded turn of a night, by its file's name.
-List<String> _turns() => [
-  for (final file in Directory('../contract_samples/http/game').listSync())
-    if (file.uri.pathSegments.last case final name
-        when name.startsWith('me_choose_'))
-      name.replaceAll('.json', ''),
-]..sort();
 
 Future<TestGesture> _press(WidgetTester tester) =>
     tester.startGesture(tester.getCenter(find.byKey(BoldNight.ownKey)));
@@ -56,13 +48,14 @@ void main() {
   for (final (size, scale) in const [
     (Size(411, 915), 1.0),
     (Size(360, 640), 1.0),
+    (Size(411, 915), 2.0),
     (Size(360, 640), 2.0),
   ]) {
     testWidgets('the open card can be read on every recorded turn, on '
         '${size.width.round()} by ${size.height.round()}, text times $scale', (
       tester,
     ) async {
-      final turns = _turns();
+      final turns = recordedTurns();
       expect(turns, hasLength(greaterThan(10)));
       for (final turn in turns) {
         final board = BoldHarness(
@@ -83,12 +76,19 @@ void main() {
         final text = tester.renderObject<RenderParagraph>(words);
         final said = text.text.toPlainText();
         expect(said, said.trim(), reason: '$turn: no empty line');
+        final front = tester.getRect(find.byType(CardFront));
+        final written = tester.getRect(words);
+        expect(front.contains(written.topLeft), isTrue, reason: turn);
+        expect(front.contains(written.bottomRight), isTrue, reason: turn);
+        expect(text.didExceedMaxLines, isFalse, reason: turn);
+        final sizes = <double>[];
         final shrunk = tester.getRect(words).width / text.size.width;
         text.text.visitChildren((span) {
           if (span case TextSpan(
             text: final line?,
             style: TextStyle(:final fontSize?),
           ) when line.trim().isNotEmpty) {
+            sizes.add(fontSize * shrunk);
             expect(
               fontSize * shrunk,
               greaterThanOrEqualTo(13.9),
@@ -97,6 +97,22 @@ void main() {
           }
           return true;
         });
+        final name =
+            ((text.text as TextSpan).children!.single as TextSpan)
+                .style!
+                .fontSize! *
+            shrunk;
+        final card = tester.widget<CardFront>(find.byType(CardFront));
+        if (card.content.pages.first.name != null) {
+          expect(name, greaterThan(sizes.reduce(math.max)), reason: turn);
+        }
+        if (scale == 2) {
+          expect(
+            sizes.reduce(math.min),
+            greaterThan(16),
+            reason: '$turn: the words grow with the reader\'s text size',
+          );
+        }
         await finger.up();
         await tester.pump(const Duration(seconds: 1));
         await tester.pumpWidget(const SizedBox());

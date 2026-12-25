@@ -24,6 +24,7 @@ import 'board_hour.dart';
 import 'board_pictures.dart';
 import 'board_places.dart';
 import 'board_sign.dart';
+import 'board_title.dart';
 import 'board_words.dart';
 import 'frame_shown.dart';
 import 'kept.dart';
@@ -259,9 +260,16 @@ class _BoldNightState extends ConsumerState<BoldNight>
         inset: inset,
         longestName: longest.whole,
         longestLine: longest.line,
+        written: _waits ? null : BoardName.linesOf(names, skin),
       );
       _names = [
-        for (final name in names) BoardName.of(name, skin, _places.names),
+        for (final (i, name) in names.indexed)
+          BoardName.of(
+            name,
+            skin,
+            _places.names,
+            own: _friends[i].id == widget.selfId,
+          ),
       ];
     }
     return _places;
@@ -327,7 +335,10 @@ class _BoldNightState extends ConsumerState<BoldNight>
       onPointerUp: (_) => _open.lifted(),
       onPointerCancel: (_) => _open.lifted(),
       child: LayoutBuilder(
-        builder: (context, room) => _layer(context, _placed(room.biggest)),
+        // Whatever is built anew in here has the builder paint again: this
+        // keeps it to itself.
+        builder: (context, room) =>
+            RepaintBoundary(child: _layer(context, _placed(room.biggest))),
       ),
     ),
   );
@@ -339,15 +350,24 @@ class _BoldNightState extends ConsumerState<BoldNight>
   Widget _layer(BuildContext context, BoardPlaces places) => Stack(
     clipBehavior: Clip.none,
     children: [
-      if (widget.face case final face? when !_waits) ...[
+      if (widget.face != null && !_waits)
         ..._cloth((places, _back), () => _others(places).toList()),
+      if (_waits || _lost)
+        LampWords(
+          key: const ValueKey('lamp words'),
+          places: places,
+          lost: _lost,
+          waits: _waits,
+          taken: !_waits ? _taken(places) : const [],
+          onRetry: widget.onRetry,
+        ),
+      if (widget.face case final face? when !_waits)
         ..._yours((
           places,
           _back,
           _portrait,
           face,
         ), () => _own(places, face).toList()),
-      ],
       Positioned(
         key: const ValueKey('title'),
         left: 0,
@@ -362,14 +382,6 @@ class _BoldNightState extends ConsumerState<BoldNight>
           ),
         ),
       ),
-      if (_waits || _lost)
-        LampWords(
-          places: places,
-          lost: _lost,
-          waits: _waits,
-          taken: !_waits ? _taken(places) : const [],
-          onRetry: widget.onRetry,
-        ),
       if (widget.prompt case final prompt? when prompt.sleeps)
         BoardRests(places: places, yet: prompt.notYet, opened: _open.faced),
     ],
@@ -399,15 +411,17 @@ class _BoldNightState extends ConsumerState<BoldNight>
     for (var i = 0; i < last; i++) {
       yield still(places.cardAt(i), BoardPlaces.tilt(i), _cardBack);
     }
-    yield Positioned.fromRect(
-      rect: places.centerSign,
-      child: RepaintBoundary(
-        child: CenterSign(
-          places: places,
-          paper: signPaper(context.skin, places.centerSign.size),
+    if (places.centerSign case final sign?) {
+      yield Positioned.fromRect(
+        rect: sign,
+        child: RepaintBoundary(
+          child: CenterSign(
+            places: places,
+            paper: signPaper(context.skin, sign.size),
+          ),
         ),
-      ),
-    );
+      );
+    }
     for (var i = 0; i < last; i++) {
       yield Positioned.fromRect(
         rect: _signAt(places, i),
@@ -452,6 +466,7 @@ class _BoldNightState extends ConsumerState<BoldNight>
       child: RepaintBoundary(
         child: BoardSign(
           name: _names[friend],
+          own: own,
           paper: own
               ? BoardPiece(
                   BoardPictures.own(context.skin.art),
@@ -485,7 +500,14 @@ class _BoldNightState extends ConsumerState<BoldNight>
             builder: (context, faced, _) => HandCard(
               open: _open.way,
               back: back,
-              face: faced ? OwnFront(face, front, _portrait!) : null,
+              face: faced
+                  ? OwnFront(
+                      face,
+                      front,
+                      _portrait!,
+                      over: places.title.size * places.title.scale,
+                    )
+                  : null,
               sign: sign,
               signAt: _signAt(places, own),
               rest: places.cardAt(own),

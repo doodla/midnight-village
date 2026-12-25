@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:async';
 import 'dart:ui' as ui;
 
@@ -8,7 +9,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:midnight_village/design_system/board/board_host.dart';
 import 'package:midnight_village/design_system/board/board_hour.dart';
 import 'package:midnight_village/design_system/board/board_pictures.dart';
-import 'package:midnight_village/design_system/board/board_sign.dart';
+import 'package:midnight_village/design_system/board/board_title.dart';
 import 'package:midnight_village/design_system/board/bold_night.dart';
 import 'package:midnight_village/design_system/faces/night_report.dart';
 import 'package:midnight_village/design_system/night/choose_prompt.dart';
@@ -76,6 +77,10 @@ class BoldHarness {
 
   /// The pictures asked for, in order.
   final HeardBundle asked;
+
+  /// What the clock shows.
+  int seconds = 14;
+
   final keeps = <BoardKeep>[];
   var stills = 0;
   final sent = <List<NightPick>>[];
@@ -146,7 +151,7 @@ class BoldHarness {
       told: told ?? report.toldOn(prompt),
       onRetry: () => retries++,
       became: report.became,
-      countdown: Countdown.held(14),
+      countdown: Countdown.held(seconds),
       onChoose: (stage, picks) async {
         sent.add(picks);
         return ChooseAnswer.taken;
@@ -230,6 +235,14 @@ class BoldHarness {
   }
 }
 
+/// The name of [friend] on their sign, on however many lines.
+Finder findName(String friend) => find.byWidgetPredicate(
+  (widget) =>
+      widget is Text &&
+      widget.data?.replaceAll('\n', ' ').replaceAll('\u200B', '') == friend,
+  description: 'the sign of $friend',
+);
+
 /// Every file a widget asks for, in order.
 class HeardBundle extends CachingAssetBundle {
   HeardBundle({this.lost, this.losses = 1});
@@ -281,3 +294,18 @@ class HeardBundle extends CachingAssetBundle {
 /// The whole screen as pixels.
 Future<ui.Image> screenshot(WidgetTester tester) async =>
     (await tester.runAsync(() => captureImage(tester.binding.rootElement!)))!;
+
+/// Frames enough for pictures that have left to be let go of.
+Future<void> away(WidgetTester tester) async {
+  for (var i = 0; i < 60; i++) {
+    await tester.pump(const Duration(milliseconds: 20));
+  }
+}
+
+/// Every recorded turn of a night, by its file's name.
+List<String> recordedTurns() => [
+  for (final file in Directory('../contract_samples/http/game').listSync())
+    if (file.uri.pathSegments.last case final name
+        when name.startsWith('me_choose_'))
+      name.replaceAll('.json', ''),
+]..sort();
