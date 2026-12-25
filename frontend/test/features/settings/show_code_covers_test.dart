@@ -8,6 +8,7 @@ import 'package:midnight_village/design_system/primitives/face_up.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/design_system/primitives/setting_row.dart';
 import 'package:midnight_village/design_system/teach/learned_store.dart';
+import 'package:midnight_village/features/game/presentation/shell/table_shell.dart';
 import 'package:midnight_village/features/lobby/presentation/show_code_page.dart';
 import 'package:midnight_village/features/settings/presentation/settings_layer.dart';
 import 'package:midnight_village/features/settings/presentation/settings_opener.dart';
@@ -188,9 +189,14 @@ void main() {
   testWidgets('the night ends under the page: the dawn plays to its end there, '
       'and the page closes on the talk alone', (tester) async {
     final s = await _sheetOpen(tester, at: 'me_choose_prompt_seer');
+    // The screens', not the page's own.
     List<String> clocks() => [
       for (final clock in tester.widgetList<ClockBanner>(
-        find.byType(ClockBanner, skipOffstage: false),
+        find.descendant(
+          of: find.byType(TableShell, skipOffstage: false),
+          matching: find.byType(ClockBanner, skipOffstage: false),
+          skipOffstage: false,
+        ),
       ))
         clock.title,
     ];

@@ -332,7 +332,8 @@ The faces: `frontend/lib/design_system/faces/face_content.dart`.
 
 **Show the code** (the first row of the settings' sheet, on every screen of a table)
 - A friend who comes late scans the table's code from any phone, also in the middle of a game: a page with the picture, the
-  code and Close, and nothing of the game or of this player's card. Closed, the game is there and the settings are closed.
+  code and Close, under the stage's title and clock, so nobody's time runs out unseen. Nothing of this player is on it: at
+  night the title is `CommonCopy.nightTitle` on every phone, whatever its role or turn. Closed, the game is there and the settings are closed.
 - When the table's stage changes under it, `SettingsCopy.movingOn` comes on every phone at the same moment, whoever's turn
   it is, and stays until the page is closed.
 - Pass: "Scan it, or type the code."

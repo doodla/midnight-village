@@ -636,9 +636,10 @@ final screens = <String, Screen>{
         button(SettingsCopy.get),
         button(RoleSheetCopy.close),
       ],
-      // A page of its own: the picture, the code, and the slip once the table
-      // is at another stage.
+      // A page of its own: the title and clock of the stage under it, the
+      // picture, the code, and the slip once the table is at another stage.
       'the code shown, the table going on': [
+        headline(TalkCopy.headline),
         text(SettingsCopy.movingOn),
         button(RoleSheetCopy.close),
       ],

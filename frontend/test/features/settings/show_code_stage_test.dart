@@ -47,8 +47,8 @@ Future<void> _open(WidgetTester tester) async {
 /// All a player, or a reader, gets of the page.
 List<Object> _all(WidgetTester tester) => [
   for (final e
-      in find.descendant(of: _page, matching: find.byType(Text)).evaluate())
-    (e.widget as Text).data!,
+      in find.descendant(of: _page, matching: find.byType(RichText)).evaluate())
+    (e.widget as RichText).text.toPlainText(),
   for (final node in tester.semantics.simulatedAccessibilityTraversal())
     (node.label, node.rect.size),
 ];

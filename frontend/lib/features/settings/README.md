@@ -27,10 +27,16 @@ table its first row opens the table's code, for a friend who comes late.
   is no longer this phone's.
 - **Its slip, "The game is moving on", follows `TableStage` alone**: the table's game and the server's place in it, the same on every
   phone. Never let it hear of a turn, a card or a tap: a slip on one phone and not the next would say whose turn it is.
+- **It has the clock of the stage under it** (`ClockBanner`, where the screen has its own, so nothing jumps as it comes or goes): title and
+  deadline from the server's `/me/`, never from the screen, for a night board's title names the role's action and its clock
+  stops with the turn. So at night it is "The village sleeps" on every phone, also past 0. No banner at a waiting table, at the
+  end board, or before the game's first `/me/`; no number where the stage has no deadline.
+- **The screen under it is not drawn while the page is all there** (`UnderPage`, round `TableShell`), but goes on: one clock is on the phone,
+  and both are as the page fades.
 - **No face is up under it** (`PageOver`, beside `FacesUp`), for the phone is held out to somebody else as it closes: a night result
   that comes meanwhile, or lay under the sheet when the page opened, waits behind "You", as after the background. Under the sheet
   alone a result stays up.
-- **It asks for nothing and times nothing**: left open for hours it is as quiet as the screen under it.
+- **It asks for nothing and arms nothing**, also at 0: left open for hours it is as quiet as the screen under it.
 - **What lies under the open sheet is out of reach** for a finger and a screen reader. The sweep's rules leave it out by `FootTaken`
   (`inFront`, `frontend/test/helpers/in_front.dart`), and `underSettingsProblems` there holds that it really is.
 - **A double tap that closes it does nothing more**: for a double tap's length (300 ms) a tap where the closing one fell does

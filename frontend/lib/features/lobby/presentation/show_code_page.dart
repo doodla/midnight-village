@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 
 import '../../../design_system/copy/copy.dart';
 import '../../../design_system/layout/space.dart';
+import '../../../design_system/primitives/clock_banner.dart';
 import '../../../design_system/primitives/fit_line.dart';
 import '../../../design_system/primitives/foot_row.dart';
 import '../../../design_system/primitives/paper_card.dart';
@@ -18,28 +19,35 @@ import '../../../design_system/skin/skin.dart';
 
 /// "Show the code": the table's [code] and the picture of its [link], held up
 /// for a friend across the table, and Close, where the settings' own stands.
-/// Nothing of the game is on it but [movingOn]: a slip that says the table has
-/// gone on, and closes the page too. With no [link] (no web address known) it
-/// is the code alone, as on 02. It only draws what it is given.
+/// Of the game it has the [clock] of the stage under it, where that screen has
+/// its own, and [movingOn]: a slip that says the table has gone on, and closes
+/// the page too. Nothing on it is this player's own: it is held out to somebody
+/// else. With no [link] (no web address known) it is the code alone, as on 02.
+/// It only draws what it is given.
 class ShowCodePage extends StatelessWidget {
   const ShowCodePage({
     super.key,
     required this.code,
     required this.link,
     required this.movingOn,
+    this.clock,
     required this.onClose,
   });
 
   final String code;
   final Uri? link;
   final bool movingOn;
+
+  /// Null where the screen under it has none.
+  final ClockBanner? clock;
   final VoidCallback onClose;
 
   /// The picture's share of the phone's width, up to [Sizes.qrAcross].
   static const share = 2 / 3;
 
-  /// The slip's room over Close, kept free of the card before it comes.
-  static const _slipRoom = Sizes.finger + Space.sm;
+  /// The slip's room over Close, kept free of the card before it comes, with
+  /// a little air over it.
+  static const _slipRoom = Sizes.finger + Space.sm + Space.xs;
 
   @override
   Widget build(BuildContext context) {
@@ -50,11 +58,17 @@ class ShowCodePage extends StatelessWidget {
       dress: Dress.paper,
       fitsHeight: true,
       bleed: true,
+      topSlot: clock,
       body: Stack(
         children: [
           Positioned.fill(
             child: CustomSingleChildLayout(
-              delegate: _InTheMiddle(foot: closeTop),
+              delegate: _InTheMiddle(
+                // With no clock the frame starts its body this far under the
+                // safe top.
+                from: clock == null ? -Space.screenTop : Space.sm,
+                foot: closeTop,
+              ),
               child: FittedBox(
                 fit: BoxFit.scaleDown,
                 child: _Card(code: code, link: link),
@@ -156,14 +170,17 @@ class _Card extends StatelessWidget {
 }
 
 /// In the middle of what is over the button (which ends [foot] from the
-/// phone's bottom), and never on the slip's room.
+/// phone's bottom) and under [from], and never on the slip's room.
 class _InTheMiddle extends SingleChildLayoutDelegate {
-  const _InTheMiddle({required this.foot});
+  const _InTheMiddle({required this.from, required this.foot});
 
+  final double from;
   final double foot;
 
+  double get _top => math.max(0, from);
+
   double _room(Size size) =>
-      math.max(0, size.height - foot - ShowCodePage._slipRoom);
+      math.max(0, size.height - foot - ShowCodePage._slipRoom - _top);
 
   @override
   BoxConstraints getConstraintsForChild(BoxConstraints constraints) =>
@@ -174,17 +191,16 @@ class _InTheMiddle extends SingleChildLayoutDelegate {
 
   @override
   Offset getPositionForChild(Size size, Size child) {
-    // The frame starts its body this far under the safe top.
-    final middle = (size.height - foot - Space.screenTop) / 2;
+    final middle = (size.height - foot + from) / 2;
     return Offset(
       (size.width - child.width) / 2,
       (middle - child.height / 2).clamp(
-        0,
-        math.max(0, _room(size) - child.height),
+        _top,
+        _top + math.max(0, _room(size) - child.height),
       ),
     );
   }
 
   @override
-  bool shouldRelayout(_InTheMiddle old) => old.foot != foot;
+  bool shouldRelayout(_InTheMiddle old) => old.from != from || old.foot != foot;
 }

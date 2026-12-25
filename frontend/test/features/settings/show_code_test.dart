@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/layout/space.dart';
+import 'package:midnight_village/design_system/primitives/clock_banner.dart';
 import 'package:midnight_village/design_system/primitives/paper_card.dart';
 import 'package:midnight_village/design_system/primitives/paper_scrap.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
@@ -208,13 +209,20 @@ void main() {
           await _pass(tester, 600);
           expect(tester.getRect(_onPage), was);
 
-          // As it is drawn, not as it was laid out: the card may be shrunk.
+          // As it is drawn, not as it was laid out: the card may be shrunk, on
+          // a small phone by the clock over it.
           final side = tester.getRect(
             find.descendant(of: _page, matching: find.byType(QrPicture)),
           );
+          final whole = math.min<double>(300, size.width * 2 / 3);
           expect(
             side.width,
-            moreOrLessEquals(math.min(300, size.width * 2 / 3)),
+            size.height > 800
+                ? moreOrLessEquals(whole)
+                : inInclusiveRange(
+                    whole * (size.height < 600 ? 0.85 : 0.98),
+                    whole + 0.01,
+                  ),
           );
           expect(side.height, moreOrLessEquals(side.width));
 
@@ -223,15 +231,18 @@ void main() {
             find.descendant(of: _page, matching: find.byType(PaperCard)),
           );
           final slip = tester.getRect(_slip);
-          expect(card.top, greaterThan(24));
+          final clock = tester.getRect(
+            find.descendant(of: _page, matching: find.byType(ClockBanner)),
+          );
+          expect(card.top, greaterThan(clock.bottom));
           expect(card.bottom, lessThan(slip.top));
           expect(slip.bottom, lessThanOrEqualTo(was.top));
           expect(slip.left, greaterThanOrEqualTo(0));
           expect(slip.right, lessThanOrEqualTo(size.width));
           expect(tester.getRect(_onPage), was);
-          final middle = (24 + was.top) / 2;
-          if (size.height > 600) {
-            expect(card.center.dy, moreOrLessEquals(middle, epsilon: 1));
+          final middle = (clock.bottom + was.top) / 2;
+          if (size.height > 800) {
+            expect(card.center.dy, moreOrLessEquals(middle, epsilon: Space.sm));
           }
           expect(tester.takeException(), isNull);
           await s.close(tester);
@@ -466,9 +477,18 @@ void main() {
         node.label,
     ];
     final code = me['lobby_code'] as String;
-    expect(heard(), [TableCopy.scan, code, RoleSheetCopy.close]);
+    // The title and the time first, as on the screen under it.
+    expect(heard(), [
+      TalkCopy.headline,
+      '5:00',
+      TableCopy.scan,
+      code,
+      RoleSheetCopy.close,
+    ]);
     await _moves(tester, s, recordedMe('me_voting_unpicked'));
     expect(heard(), [
+      VoteCopy.headline,
+      '2:00',
       TableCopy.scan,
       code,
       SettingsCopy.movingOn,

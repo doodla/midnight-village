@@ -42,6 +42,28 @@ final _pagesSettings = <ScreenEntry>[
         scale: scale,
       ),
     }),
+  // A name picked and not given, the vote's clock on the page.
+  for (final (id, scale) in [
+    ('settings-code-vote', 1.0),
+    ('settings-code-vote-x2', 2.0),
+  ])
+    ..._rebuilt(id, null, {
+      '': _NoMain(
+        _sheet,
+        (tester) => _codeShown(tester, over: pumpVotePicked),
+        scale: scale,
+      ),
+    }),
+  // At a waiting table: no stage, so no clock.
+  ..._rebuilt('settings-code-table', null, {
+    '': _NoMain(_sheet, (tester) async {
+      await _openSettings(tester, pumpTableHost);
+      await pressLikeAFinger(tester, find.text(SettingsCopy.showCode));
+      for (var i = 0; i < 12; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+    }),
+  }),
 ];
 
 Future<void> _pumpEndHost(WidgetTester tester) =>
@@ -55,9 +77,13 @@ Future<void> _openSettings(WidgetTester tester, _Pump pump) async {
   }
 }
 
-Future<void> _codeShown(WidgetTester tester, {required bool movesOn}) async {
+Future<void> _codeShown(
+  WidgetTester tester, {
+  Future<ShellSetup> Function(WidgetTester tester) over = pumpNightBoard,
+  bool movesOn = false,
+}) async {
   late final ShellSetup setup;
-  await _openSettings(tester, (t) async => setup = await pumpNightBoard(t));
+  await _openSettings(tester, (t) async => setup = await over(t));
   await pressLikeAFinger(tester, find.text(SettingsCopy.showCode));
   await setup.settle(tester);
   if (!movesOn) return;

@@ -20,9 +20,17 @@ class FacesUp extends InheritedWidget {
 /// ([over]: "Show the code"). To a `HoldToReveal` it is what a route over its
 /// screen is: a face goes, none comes, and it does not come up again after.
 class PageOver extends InheritedWidget {
-  const PageOver({super.key, required this.over, required super.child});
+  const PageOver({
+    super.key,
+    required this.over,
+    this.whole = false,
+    required super.child,
+  });
 
   final bool over;
+
+  /// The page is all there: nothing of the screens shows through it.
+  final bool whole;
 
   /// Whether such a page, or another route (a dialog, a sheet, the next
   /// screen), lies over [context]'s.
@@ -31,7 +39,23 @@ class PageOver extends InheritedWidget {
       (context.dependOnInheritedWidgetOfExactType<PageOver>()?.over ?? false);
 
   @override
-  bool updateShouldNotify(PageOver old) => over != old.over;
+  bool updateShouldNotify(PageOver old) =>
+      over != old.over || whole != old.whole;
+}
+
+/// Round a screen a [PageOver] may lie over: while the page is [PageOver.whole]
+/// the screen is laid out and goes on, but is not drawn.
+class UnderPage extends StatelessWidget {
+  const UnderPage({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Offstage(
+    offstage:
+        context.dependOnInheritedWidgetOfExactType<PageOver>()?.whole ?? false,
+    child: child,
+  );
 }
 
 /// The faces up now; [changed] is never called while the tree is built.

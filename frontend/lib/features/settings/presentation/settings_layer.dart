@@ -191,6 +191,7 @@ class _SettingsLayerState extends ConsumerState<SettingsLayer>
             faces: _faces,
             child: PageOver(
               over: _page != null,
+              whole: _pageAlone,
               child: FootTaken(
                 taken: _open,
                 child: BackMute(
