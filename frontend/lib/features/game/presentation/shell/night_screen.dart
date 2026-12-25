@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -42,7 +43,11 @@ class NightScreen extends ConsumerWidget {
 
   /// The painted board ([BoldNight]) in place of today's: the one place the
   /// switch is read. It is its own wait, from before the first `/me/` on.
-  static const bold = boldBoard;
+  static bool get bold => (kDebugMode ? debugBold : null) ?? boldBoard;
+
+  /// The switch for a test, which no released build reads.
+  @visibleForTesting
+  static bool? debugBold;
 
   final String gameId;
 
