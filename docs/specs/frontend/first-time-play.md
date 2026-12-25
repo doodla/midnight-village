@@ -112,8 +112,8 @@ quote in this section that repeats a key's words. Words with no key (a pass line
   every phone sees a board in it. Her board re-arms when her look's answer arrives, under the face that opens
   by itself (section 7).
 - **Window 2** always runs; it closes when every present phone with a choice has chosen once (never before the
-  table's minimum), else when the table's extra night time after the deadline is over (the clock stays at zero); a
-  timeout's Drunk gets the seeded swap. Then every phone goes to 08.
+  table's minimum), else when the table's extra night time after the deadline is over (the clock stays at zero). Cards
+  tapped by then count unconfirmed; a Drunk who tapped none gets the seeded swap. Then every phone goes to 08.
 - **Extra time** (`DeckCopy.nightExtra`, the host's length on 03): at window 2's deadline those who still owe a choice
   get it, and the window closes as soon as the last has chosen. The deadline does not move: the clock stays at 0, taps
   and Choose go on. The title of a phone that owes a choice becomes `NightCopy.momentLeft` with what is missing
@@ -125,7 +125,7 @@ quote in this section that repeats a key's words. Words with no key (a pass line
   window: the same screen, picks kept. Back after a close: the current phase (08 sealed; the end board settled).
   A phone fetches 2 s after its local deadline, then every 5 s until the stage changes.
 
-**How the server reads a `choose`.** It takes the first valid action in tap order. `NightCopy.you` is never a valid target.
+**How the server reads a `choose`** (and, at the close, an unconfirmed `pick`). It takes the first valid action in tap order. `NightCopy.you` is never a valid target.
 
 | Prompt | The pick means |
 |---|---|

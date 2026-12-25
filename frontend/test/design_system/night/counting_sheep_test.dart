@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
+import 'package:midnight_village/design_system/faces/held_face.dart';
 import 'package:midnight_village/design_system/night/counting_sheep.dart';
 import 'package:midnight_village/design_system/night/night_pick.dart';
 import 'package:midnight_village/design_system/night/own_night_card.dart';
@@ -32,10 +33,15 @@ List<Rect> _places(WidgetTester tester) {
   ];
 }
 
-/// [viewer]'s phone at one table of [count], the same people in the same
-/// seats whoever looks: only what the phone is asked differs.
-Map<String, dynamic> _at(Viewer viewer, int count) {
-  final me = viewer.nightMe;
+/// The phones told who is with them: asked "Who's with you?" until they look.
+const _told = ['werewolf_pack', 'mason', 'minion'];
+
+Map<String, dynamic> _toldMe(String role) =>
+    recordedMe('me_choose_prompt_$role');
+
+/// [me]'s phone at one table of [count], the same people in the same seats
+/// whoever looks: only what the phone is asked differs.
+Map<String, dynamic> _at(Map<String, dynamic> me, int count) {
   final self = selfIn(me);
   final others = [
     for (final seat in NightSeat.seatsOf(me))
@@ -59,14 +65,17 @@ Map<String, dynamic> _at(Viewer viewer, int count) {
   return me;
 }
 
-Future<void> _pump(
+Future<BoardHarness> _pump(
   WidgetTester tester,
   Map<String, dynamic> me,
-  Size size,
-) async {
-  await BoardHarness(me, dress: Dress.paper).pump(tester);
+  Size size, {
+  int secondsLeft = 14,
+}) async {
+  final board = BoardHarness(me, dress: Dress.paper, secondsLeft: secondsLeft);
+  await board.pump(tester);
   tester.view.physicalSize = size;
   await tester.pump();
+  return board;
 }
 
 /// Every second point of [place] belongs to no tap: no card's, no name's.
@@ -96,13 +105,27 @@ void main() {
             'asked, under no tap of a card or a name: $table', (tester) async {
           tester.platformDispatcher.textScaleFactorTestValue = scale;
           addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-          final seen = <Viewer, List<Rect>>{};
-          for (final viewer in Viewer.values) {
-            await _pump(tester, _at(viewer, count), size);
+          final seen = <String, List<Rect>>{};
+          final phones = {
+            for (final viewer in Viewer.values) viewer.name: viewer.nightMe,
+            for (final role in _told) role: _toldMe(role),
+          };
+          for (final MapEntry(key: name, value: me) in phones.entries) {
+            await _pump(tester, _at(me, count), size);
             expect(find.byType(FaceDownCard), findsNWidgets(count + 3));
-            seen[viewer] = _places(tester);
-            seen[viewer]!.forEach(_expectNoTapOver);
+            if (_told.contains(name)) {
+              expect(button(tester).$1, NightCopy.whoIsWithYou);
+            }
+            seen[name] = _places(tester);
+            seen[name]!.forEach(_expectNoTapOver);
           }
+          await _pump(
+            tester,
+            _at(Viewer.robber.nightMe, count),
+            size,
+            secondsLeft: 0,
+          );
+          seen['a board kept past its window'] = _places(tester);
           expect(
             seen.values.map((places) => '$places').toSet(),
             hasLength(1),
@@ -114,7 +137,7 @@ void main() {
             '$table', (tester) async {
           tester.platformDispatcher.textScaleFactorTestValue = scale;
           addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-          await _pump(tester, _at(Viewer.robber, count), size);
+          await _pump(tester, _at(Viewer.robber.nightMe, count), size);
           final choosing = _places(tester);
           await tapCard(tester, tenNames[1].$1);
           await tester.pump(const Duration(seconds: 1));
@@ -124,6 +147,31 @@ void main() {
           await tester.pump(const Duration(seconds: 1));
           expect(find.text(NightCopy.chosen), findsOneWidget);
           expect(_places(tester), choosing);
+        });
+
+        testWidgets('the sheep stays where it stands from the wait to "Who\'s '
+            'with you?" to nothing to do: $table', (tester) async {
+          tester.platformDispatcher.textScaleFactorTestValue = scale;
+          addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+          final board = await _pump(
+            tester,
+            _at(Viewer.windowOneSleeper.nightMe, count),
+            size,
+          );
+          final waiting = _places(tester);
+          board.show(_at(_toldMe('mason'), count));
+          await tester.pumpWidget(board.build());
+          await tester.pump(const Duration(seconds: 1));
+          expect(button(tester).$1, NightCopy.whoIsWithYou);
+          expect(_places(tester), waiting);
+          await pressLikeAFinger(tester, find.byType(PrimaryButton));
+          await tester.pump(const Duration(seconds: 1));
+          expect(find.byType(HeldFace), findsOneWidget);
+          expect(_places(tester), waiting);
+          await pressAtLikeAFinger(tester, const Offset(10, 300));
+          await tester.pump(const Duration(seconds: 1));
+          expect(button(tester).$1, NightCopy.nothingToDo);
+          expect(_places(tester), waiting);
         });
       }
     }

@@ -51,6 +51,9 @@ class ThemePlayer {
   /// The variant a stage asked for.
   ThemeVariant? wanted;
 
+  /// How far into its beat [wanted] is joined, asked as it starts.
+  Duration Function()? into;
+
   Voice? _current;
   final _outgoing = <(Voice, double)>[];
   double? _t0;
@@ -69,6 +72,12 @@ class ThemePlayer {
   int _generation = 0;
 
   ThemeVariant? get playing => _current?.variant;
+
+  /// Whether [variant] is decoded: asked for, it starts now.
+  bool holds(ThemeVariant variant) {
+    final file = _set.theme[variant];
+    return file != null && _held.containsKey(_pathOf(file));
+  }
 
   /// Voices sounding now, the fading ones included (at most two).
   int get voices {
@@ -106,9 +115,8 @@ class ThemePlayer {
   void _switchTo(Clip clip, ThemeVariant variant, SoundFile file) {
     final old = _current;
     final fade = SoundTiming.seconds(
-      old == null
-          ? SoundTiming.themeIn
-          : file.tone.turn ?? SoundTiming.crossfade,
+      file.tone.turn ??
+          (old == null ? SoundTiming.themeIn : SoundTiming.crossfade),
     );
     if (old != null) _cutOutgoing();
     // The start is scheduled from the clock read at the moment of the call,
@@ -131,9 +139,17 @@ class ThemePlayer {
       fadeIn: fade,
       points: file.loop,
       tone: file.tone,
+      into: math.max(0, SoundTiming.seconds(into?.call() ?? Duration.zero)),
     );
     if (old == null) return;
-    _audible() ? _fadeOut(old, fade, at: at) : _backend.fadeOut(old, 0);
+    if (!_audible()) return _backend.fadeOut(old, 0);
+    // One that leaves fast (a heart) does, whatever comes after it.
+    final leave = _set.theme[old.variant]?.tone.leave;
+    _fadeOut(
+      old,
+      leave == null ? fade : math.min(fade, SoundTiming.seconds(leave)),
+      at: at,
+    );
   }
 
   /// Muted: out over [fade] seconds, and what was decoded let go of.
@@ -155,13 +171,13 @@ class ThemePlayer {
   /// The theme out over [fade] seconds; the next variant starts afresh.
   /// Nothing playing: nothing to do (a voice already fading out is left
   /// to end, never cut by a second ask).
-  void stop(double fade) {
+  void stop(double fade, {bool falls = false}) {
     final old = _current;
     _t0 = null;
     if (old == null) return;
     _cutOutgoing();
     _current = null;
-    if (_audible()) return _fadeOut(old, fade);
+    if (_audible()) return _fadeOut(old, fade, falls: falls);
     _backend.fadeOut(old, 0);
     _evict();
   }
@@ -185,10 +201,16 @@ class ThemePlayer {
     _held.clear();
   }
 
-  void _fadeOut(Voice voice, double fade, {double? at}) {
+  void _fadeOut(Voice voice, double fade, {double? at, bool falls = false}) {
     final from = at ?? _backend.now;
     _outgoing.add((voice, from + fade));
-    _backend.fadeOut(voice, fade, at: at, ended: () => _ended(voice));
+    _backend.fadeOut(
+      voice,
+      fade,
+      at: at,
+      falls: falls,
+      ended: () => _ended(voice),
+    );
   }
 
   /// Keeps at most two voices: a variant still fading out when a third is

@@ -390,6 +390,8 @@ class _HoldToRevealState extends State<HoldToReveal>
   void _fingerOff(PointerEvent event) {
     if (event.pointer != _finger) return;
     _finger = null;
+    // Its card can leave the screen under a finger, which lifts after.
+    if (!mounted) return;
     if (_gaveUp) setState(() => _gaveUp = false);
     final held = fingerTime(_landed, event.timeStamp);
     if (event is PointerUpEvent) _lasted = held;
@@ -398,14 +400,6 @@ class _HoldToRevealState extends State<HoldToReveal>
 
   void _lostFocus() {
     if (_shown == _Shown.activated) _hide();
-  }
-
-  double _clearOf(BuildContext context) {
-    final box = widget.clearOf?.currentContext?.findRenderObject();
-    if (box is! RenderBox || !box.hasSize) return 0;
-    final overlay = Overlay.of(context).context.findRenderObject();
-    return box.localToGlobal(Offset(0, box.size.height), ancestor: overlay).dy +
-        Space.sm;
   }
 
   @override
@@ -552,7 +546,7 @@ class _HoldToRevealState extends State<HoldToReveal>
     );
     final top = math.max(
       padding.top + HeldFace.topRoom(context, widget.face!),
-      _clearOf(context),
+      footOf(widget.clearOf, context),
     );
     final bottom = screen.height - padding.bottom - Space.sm;
     final aboveEnds = math.min(touch.dy - HoldToReveal.gap, bottom);
