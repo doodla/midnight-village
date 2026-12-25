@@ -35,6 +35,8 @@ import 'package:midnight_village/features/auth/domain/user.dart';
 import 'package:midnight_village/features/auth/presentation/auth_notifier.dart';
 import 'package:midnight_village/features/game/presentation/game_socket.dart';
 import 'package:midnight_village/features/lobby/data/home_service.dart';
+import 'package:midnight_village/core/web/name_page_stub.dart';
+import 'package:midnight_village/features/lobby/presentation/name_page_join.dart';
 import 'package:midnight_village/features/lobby/presentation/home_numbers.dart';
 import 'package:midnight_village/features/lobby/presentation/lobby_notifier.dart';
 import 'package:midnight_village/features/lobby/presentation/scan/code_scanner.dart';
@@ -225,6 +227,9 @@ class TableSetup {
     /// The app's own cover for a phone held sideways is over it ([Upright],
     /// inside [LostFingers], as `App` does).
     bool upright = false,
+
+    /// The web page's own name field lies over the app (a link's first open).
+    NamePage? namePage,
     void Function(TableSetup setup)? before,
   }) async {
     // ignore: invalid_use_of_visible_for_testing_member
@@ -370,6 +375,7 @@ class TableSetup {
             setup.scanners.add(camera);
             return camera;
           }),
+          namePageProvider.overrideWithValue(namePage),
           healTimingProvider.overrideWithValue(healTiming),
           networkReturnsProvider.overrideWithValue(setup._network.stream),
           noNetworkProvider.overrideWithValue(() => setup.noNetwork),
