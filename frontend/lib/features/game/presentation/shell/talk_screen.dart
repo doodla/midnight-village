@@ -151,13 +151,16 @@ class _TalkViewState extends ConsumerState<TalkView> {
   /// The note is held (or shown to a screen reader).
   var _held = false;
 
-  /// How many times the flap has stirred: once as the talk opens, or as what
-  /// lay over it goes, while My night was never opened. Never the night: a
-  /// role that woke and one that slept open alike.
+  /// How many times the flap has stirred: once as the talk is first in sight,
+  /// while My night was never opened. Never the night: a role that woke and
+  /// one that slept open alike.
   var _stirs = 0;
 
   /// No card showed where the night is kept.
   late var _untold = widget.card == null;
+
+  /// The talk was once in sight: whether the flap stirs is settled.
+  var _seen = false;
 
   /// The night's card is out of the envelope.
   late var _out = widget.card?.place != null;
@@ -216,8 +219,9 @@ class _TalkViewState extends ConsumerState<TalkView> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final covered = PageOver.covers(context);
-    if (_untold && !covered && !_learned) _stirs = 1;
+    if (_seen || PageOver.covers(context)) return;
+    _seen = true;
+    if (_untold && !_learned) _stirs = 1;
   }
 
   @override

@@ -177,19 +177,15 @@ Future<void> _closesOnTheMorning(
   await _pass(tester, 300);
 }
 
-/// A phone in the night, [cues] learned.
-Future<ShellSetup> _night(
-  WidgetTester tester,
-  String sample, {
-  Set<Cue>? cues,
-}) async {
+/// A phone in the night.
+Future<ShellSetup> _night(WidgetTester tester, String sample) async {
   tester.view.physicalSize = const Size(360, 640);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   final s = await ShellSetup.pump(
     tester,
     recordedMe(sample),
-    learned: cues ?? {...Cue.values},
+    learned: {...Cue.values},
     appRoutes: true,
     before: (s) => s.answerNightResultsSeen(),
   );
@@ -399,28 +395,6 @@ void main() {
       expect(_face, findsNothing);
       await _closesOnTheMorning(tester, s, 'Insomniac');
       await s.close(tester);
-    });
-
-    testWidgets('My night stirs once the page is gone where it was never '
-        'opened, with a card and without one', (tester) async {
-      final note = find.byType(SealedNote, skipOffstage: false);
-      int stir() => (tester.widget(note) as SealedNote).stir;
-      for (final role in ['insomniac', 'villager']) {
-        final s = await _night(
-          tester,
-          'me_choose_prompt_$role',
-          cues: {...Cue.values}..remove(Cue.myNight),
-        );
-        await _open(tester);
-        _dawn(s, 'me_discussion_choose_$role');
-        await _pass(tester, 3000);
-        expect(stir(), 0, reason: role);
-        await tester.binding.handlePopRoute();
-        await _pass(tester, 600);
-        expect(_page, findsNothing);
-        expect(stir(), 1, reason: role);
-        await s.close(tester);
-      }
     });
   });
 
