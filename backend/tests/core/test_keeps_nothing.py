@@ -66,6 +66,7 @@ WORD = {"keeps_nothing": True}
 NO_SEAT = 4004
 FULL: Answer = (400, "lobby_full")
 SHUT: Answer = (400, "lobby_closed")
+TAKE_OFF = "core:lobby-take-off"
 MARK, RENAME, DETAIL = "core:lobby-again", "core:lobby-rename", "core:lobby-detail"
 
 Work = Callable[[], Any]
@@ -521,6 +522,39 @@ class TestTheHostRole:
 
             assert table.lobby().effective_host_id == table.ids[OTHER]
 
+    @pytest.mark.uses_timers
+    @pytest.mark.parametrize("said", [True, False])
+    @pytest.mark.parametrize("seat", [OWNER, NEXT])
+    def test_a_line_that_just_went_quiet_does_not_lose_it_at_once(
+        self, seat: int, said: bool
+    ) -> None:
+        table = Friends(saying=(seat,) if said else ())
+        heard_from(table, seat, presence.stale_seconds() + 1)
+        if seat == NEXT:
+            act_as_host(table, NEXT)
+
+        host.register_lobby_connection(table.code, table.ids[OTHER], "a friend")
+
+        assert table.lobby().effective_host_id == table.ids[seat]
+
+    @pytest.mark.uses_timers
+    def test_an_old_game_does_not_make_the_one_who_sat_down_now_long_gone(self) -> None:
+        table = Friends(saying=(OWNER,))
+        game_id = table.play_to_results()
+        assert table.play_again().status_code == 200
+        PlayerRole.objects.filter(game_id=game_id, user_id=table.ids[OWNER]).update(
+            disconnected_at=clock.now() - timedelta(minutes=9), asked={}
+        )
+        gone(table, OWNER)
+        newcomer = comes_back(table, "Ana")
+        gone(table, newcomer)
+        host.check_lobby_presence(table.lobby().pk, table.ids[newcomer])
+        assert tap(table, OWNER, JOIN, WORD) == DONE  # the old tab, in front again
+
+        host.register_lobby_connection(table.code, table.ids[OTHER], "a friend")
+
+        assert table.lobby().effective_host_id == table.ids[OWNER]
+
     def test_no_other_seat_brings_it(self) -> None:
         table = Friends()
         gone(table, NEXT)
@@ -529,6 +563,57 @@ class TestTheHostRole:
         comes_back(table)
 
         assert self.roles(table) == (table.ids[OWNER], table.ids[OTHER])
+
+
+class TestTheHostTakesThemOff:
+    @pytest.mark.parametrize("seat", [OWNER, NEXT])
+    def test_a_tap_that_means_the_old_phone_leaves_the_new_one_alone(
+        self, seat: int
+    ) -> None:
+        table = Friends(saying=(seat,))
+        gone(table, seat)
+        tapper = OTHER if seat == OWNER else OWNER
+        old_stay = member(table, seat).joined_at.isoformat()
+        newcomer = comes_back(table, NAMES[seat])
+        if seat == OWNER:
+            act_as_host(table, OTHER)
+        before = in_order(table)
+
+        for place in (seat, newcomer):
+            body = {"user_id": table.ids[place], "joined_at": old_stay}
+            assert tap(table, tapper, TAKE_OFF, body) == DONE
+            assert in_order(table) == before
+
+        stay = member(table, newcomer).joined_at.isoformat()
+        body = {"user_id": table.ids[newcomer], "joined_at": stay}
+        assert tap(table, tapper, TAKE_OFF, body) == DONE
+        assert table.ids[newcomer] not in seated(table)
+        assert notes(table) is None
+
+    @pytest.mark.parametrize("seat", [OWNER, NEXT])
+    @pytest.mark.parametrize("off_first", [True, False])
+    def test_at_the_same_moment(self, seat: int, off_first: bool) -> None:
+        with recorded() as seen:
+            table = Friends(saying=(seat,))
+            gone(table, seat)
+            tapper = OTHER if seat == OWNER else OWNER
+            if seat == OWNER:
+                act_as_host(table, OTHER)
+            stay = member(table, seat).joined_at.isoformat()
+            body = {"user_id": table.ids[seat], "joined_at": stay}
+            newcomer = table.arrives(NAMES[seat])
+            both = [
+                lambda: tap(table, tapper, TAKE_OFF, body),
+                lambda: tap(table, newcomer, JOIN, WORD),
+            ]
+            answers = race(*(both if off_first else reversed(both)))
+
+        assert answers == [DONE, DONE]
+        assert table.ids[seat] not in seated(table)
+        assert table.ids[newcomer] in seated(table)
+        assert len(seated(table)) == len(NAMES)
+        assert len(notes(table)) == 1
+        assert not circles(seen.transactions)
 
 
 class TestSeveralGamesLater:

@@ -122,8 +122,11 @@ class _Presence:
             return float("inf")
         stamps = [member.disconnected_at, self.game_stamps.get(user_id)]
         known = [t for t in stamps if t is not None]
-        if not known and (since := keeps_nothing.noted_since(self._lobby, member)):
-            known = [since]
+        if since := keeps_nothing.noted_since(self._lobby, member):
+            rows = LobbySocket.objects.filter(lobby=self._lobby, user_id=user_id)
+            if not known and rows.exists():
+                return None  # their line went quiet: its presence check stamps it
+            known.append(since)
         if not known:
             return None
         return (now - max(known)).total_seconds()
