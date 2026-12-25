@@ -113,6 +113,7 @@ class GameMe {
     required this.window,
     required this.deadline,
     required this.stageStartedAt,
+    required this.nightExtraSeconds,
     required this.stage,
     required this.dealt,
     required this.finalRole,
@@ -161,6 +162,7 @@ class GameMe {
       stageStartedAt: stageStartedAt == null
           ? null
           : DateTime.parse(stageStartedAt),
+      nightExtraSeconds: me['night_extra_seconds'] as int,
       stage: me['stage'] as String?,
       dealt: serverRole(role['original_role']),
       finalRole: finalRole == null ? null : serverRole(finalRole),
@@ -226,6 +228,11 @@ class GameMe {
   /// When the timed stage open now began (`stage_started_at`), the same on
   /// every phone; null whenever [deadline] is.
   final DateTime? stageStartedAt;
+
+  /// The table's extra time (`night_extra_seconds`), the same on every phone
+  /// and in every stage: how long the night's second turn stays open past its
+  /// [deadline] for those who still owe a choice. 0: none.
+  final int nightExtraSeconds;
 
   /// The opaque name of the stage the game is in, which every stage-scoped
   /// request echoes; null when no stage takes requests (the results).
@@ -319,6 +326,7 @@ class GameMe {
     window: window,
     deadline: deadline,
     stageStartedAt: stageStartedAt,
+    nightExtraSeconds: nightExtraSeconds,
     stage: stage,
     dealt: dealt,
     finalRole: finalRole,

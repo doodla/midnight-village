@@ -70,6 +70,7 @@ class NightScreen extends ConsumerWidget {
       // An untimed window (a debug setting): no number. A kept turn's window
       // is over, however it ended: 0.
       countdown: clock == null || kept == null ? clock : Countdown.over,
+      extraSeconds: me.nightExtraSeconds,
       onChoose: (stage, picks) async =>
           (await notifier.choose(stage, picks)).forBoard,
       choose: switch (game?.tapOf(OutboxLane.choose)) {
