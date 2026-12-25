@@ -552,7 +552,8 @@ def classic_table(run: Recording) -> None:
         "Ana",
         "game",
         "game_results",
-        about="The game is over (Hunter chain).",
+        about="The game is over (Hunter chain). A socket opened behind the end "
+        "(``at``) is sent the same right after its ``me``.",
     )
 
     # -- results and after ------------------------------------------------
@@ -2848,6 +2849,7 @@ def record_all(run: Recording) -> None:
     # Last, in order, so nothing above moves (imported here: they use this module).
     from . import (
         asked_scenarios,
+        knock_scenarios,
         moved_scenarios,
         no_one_scenarios,
         pass_scenarios,
@@ -2863,3 +2865,4 @@ def record_all(run: Recording) -> None:
     no_one_scenarios.no_one_table(run)
     moved_scenarios.moved_table(run)
     rename_scenarios.rename_table(run)
+    knock_scenarios.knock_table(run)

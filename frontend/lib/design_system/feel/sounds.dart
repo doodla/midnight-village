@@ -56,7 +56,30 @@ abstract final class Sounds {
         const Tone(lowPass: 800, level: 0.7, turn: Duration(seconds: 4)),
       ),
       ThemeVariant.dawn: _tune(
-        const Tone(level: 0.63, leave: Duration(seconds: 3)),
+        const Tone(
+          turn: Duration(seconds: 1),
+          leave: Duration(milliseconds: 3500),
+        ),
+      ),
+      // Its low strings as a heart, from the tune's own beat (66 a minute).
+      ThemeVariant.heart: _tune(
+        const Tone(
+          lowPass: 1000,
+          level: 2,
+          turn: Duration(milliseconds: 20),
+          leave: Duration(milliseconds: 150),
+          pulse: Pulse(length: heart, slow: 60 / 66, quickest: 0.38),
+        ),
+      ),
+      // Its strings held under a bow that trembles, four to the beat; under the
+      // table's own loudness, for a table that argues.
+      ThemeVariant.vote: _tune(
+        const Tone(
+          lowPass: 1000,
+          level: 0.7,
+          turn: Duration(seconds: 1),
+          tremble: 4 * 66 / 60,
+        ),
       ),
     },
     board: {
@@ -69,7 +92,17 @@ abstract final class Sounds {
   );
 
   /// How long the tune stays once the talk has begun, before it leaves.
-  static const dawn = Duration(seconds: 6);
+  static const dawn = Duration(seconds: 4);
+
+  /// The longest the vote's music goes on over an end board that never says its
+  /// first card is turned.
+  static const overEnd = Duration(seconds: 8);
+
+  /// How long before a talk's clock runs out its heart begins ...
+  static const heart = Duration(seconds: 13);
+
+  /// ... and the most of a talk that it beats through.
+  static const heartShare = 0.25;
 
   /// The one tune, for every stage.
   static SoundFile _tune(Tone tone) => SoundFile(
@@ -106,6 +139,7 @@ abstract final class Sounds {
 
   static SoundEngine? _engine;
   static ThemeVariant? _wanted;
+  static Duration Function()? _into;
   static AppLifecycleListener? _lifecycle;
   static ThemeDriver? _driver;
 
@@ -135,7 +169,7 @@ abstract final class Sounds {
       _engine = engine;
       engine
         ..start()
-        ..theme(_tuneHere);
+        ..theme(_tuneHere, into: _into);
       if (watchLifecycle) {
         _lifecycle = AppLifecycleListener(
           onHide: () => engine.visible(false),
@@ -208,10 +242,19 @@ abstract final class Sounds {
   static ThemeVariant? get _tuneHere =>
       settings.value.soundsAt(_table) ? _wanted : null;
 
-  static void _theme(ThemeVariant? variant) {
+  static void _theme(ThemeVariant? variant, Duration Function()? into) {
     _wanted = variant;
-    _engineDo('theme $variant', (engine) => engine.theme(_tuneHere));
+    _into = into;
+    _engineDo(
+      'theme $variant',
+      (engine) => engine.theme(_tuneHere, into: into),
+    );
   }
+
+  /// The end board's first moment has come: a [hanged] card stamped (the vote's
+  /// music falls), or anything else (it fades). Nothing waits for it.
+  static void verdict({required bool hanged}) =>
+      _driver?.verdict?.call(hanged: hanged);
 
   /// This phone opened [table]: it is the one that plays there (unless it was
   /// turned off on this phone before: that is remembered).
@@ -235,7 +278,7 @@ abstract final class Sounds {
       'settings',
       (engine) => engine
         ..setMuted(_mutedAt(level))
-        ..theme(_tuneHere)
+        ..theme(_tuneHere, into: _into)
         ..setVolume(level.volume),
     );
   }
@@ -248,6 +291,7 @@ abstract final class Sounds {
     _lifecycle = null;
     _engine = null;
     _wanted = null;
+    _into = null;
     _driver = null;
     _table = null;
     _boarded.value = false;
@@ -271,13 +315,28 @@ final class ThemeDriver {
 
   /// The stage's piece of the theme; null lets it fade out. Asked before the
   /// first touch, it starts on that touch; the same one again does nothing.
-  /// Never throws, never waits.
-  void set(ThemeVariant? variant) {
-    if (_drives) Sounds._theme(variant);
+  /// Never throws, never waits. [into]: how far into its beat it is joined,
+  /// asked the moment it starts.
+  void set(ThemeVariant? variant, {Duration Function()? into}) {
+    if (_drives) Sounds._theme(variant, into);
+  }
+
+  /// Told of the end board's first moment ([Sounds.verdict]).
+  void Function({required bool hanged})? verdict;
+
+  /// No piece is wanted any more, and the one that plays falls.
+  void fall() {
+    if (!_drives) return;
+    Sounds._wanted = null;
+    Sounds._engineDo('fall', (engine) => engine.fall());
   }
 
   /// The piece this phone sounds now, if any.
   ThemeVariant? get playing => _drives ? Sounds._engine?.playing : null;
+
+  /// Whether [variant] would start now, with nothing to open, fetch or decode.
+  bool ready(ThemeVariant variant) =>
+      _drives && (Sounds._engine?.ready(variant) ?? false);
 
   /// A moment at rest: what [set] asked for may be opened, fetched and
   /// decoded now. False while it still waits for the page's first touch.

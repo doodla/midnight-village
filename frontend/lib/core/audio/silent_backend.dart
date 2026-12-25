@@ -71,6 +71,7 @@ class SilentBackend implements AudioBackend {
     required double fadeIn,
     LoopPoints? points,
     Tone tone = Tone.open,
+    double into = 0,
   }) => Voice(clip, variant);
 
   @override
@@ -79,6 +80,7 @@ class SilentBackend implements AudioBackend {
     double seconds, {
     double? at,
     void Function()? ended,
+    bool falls = false,
   }) => ended?.call();
 
   @override
