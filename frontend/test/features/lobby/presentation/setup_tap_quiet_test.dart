@@ -6,10 +6,11 @@ import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/layout/space.dart';
 import 'package:midnight_village/design_system/models/role.dart';
 import 'package:midnight_village/design_system/primitives/chips.dart';
-import 'package:midnight_village/design_system/primitives/dots.dart';
 import 'package:midnight_village/design_system/primitives/notice.dart';
 import 'package:midnight_village/design_system/primitives/role_card.dart';
+import 'package:midnight_village/features/lobby/domain/lobby_state.dart';
 import 'package:midnight_village/features/lobby/presentation/deck_screen.dart';
+import 'package:midnight_village/features/lobby/presentation/notes_line.dart';
 
 import '../../../helpers/contract/contract_samples.dart';
 import '../../../helpers/drawn_place.dart';
@@ -67,6 +68,26 @@ Future<({Set<String> built, Set<String> painted})> _wordsOver(
   return (built: built, painted: painted);
 }
 
+/// [lobby], an open table, with [here] at it.
+void _seat(Map<String, dynamic> lobby, int here) {
+  final people = (lobby['players'] as List).cast<Map<String, dynamic>>();
+  lobby['players'] = [
+    for (var i = 0; i < here; i++)
+      if (i < people.length)
+        people[i]
+      else
+        {
+          ...people.last,
+          'user': {
+            ...people.last['user'] as Map<String, dynamic>,
+            'id': 900 + i,
+            'display_name': 'Friend $i',
+          },
+        },
+  ];
+  lobby['seats_range'] = [here, 10];
+}
+
 void main() {
   /// 03 on the host's phone (Tia's table for eight with four here and a deck
   /// of her own, unless [sample] says another); the stand-in server keeps what
@@ -75,8 +96,10 @@ void main() {
     WidgetTester tester, {
     String sample = 'detail_seats_8_four_here',
     bool refusesFirst = false,
+    int? here,
   }) async {
     final lobby = v2Lobby(sample);
+    if (here != null) _seat(lobby, here);
     final setup = await TableSetup.pump(
       tester,
       lobby: lobby,
@@ -208,25 +231,18 @@ void main() {
     await setup.close(tester);
   });
 
-  testWidgets('03: a friend who joins and one who leaves move "N of M" and '
-      'the seats taken (the server takes the same range of numbers all the '
+  testWidgets('03: a friend who joins and one who leaves move "N of M" '
+      '(the server takes the same range of numbers all the '
       'while, so nothing else on the line changes)', (tester) async {
     final setup = await open(tester, sample: 'detail_seats_8_custom_alone');
     final lobby = setup.lobby!;
     final people =
         v2Lobby('detail_seats_8_four_here')['players'] as List<dynamic>;
 
-    void expectHere(int here) {
-      expect(
-        find.text(TableCopy.seated.fill({'d': here, 'n': 8})),
-        findsOneWidget,
-      );
-      final seats = tester.widgetList<SeatDot>(find.byType(SeatDot));
-      expect(
-        [for (final seat in seats) seat.taken],
-        [for (var i = 0; i < 8; i++) i < here],
-      );
-    }
+    void expectHere(int here) => expect(
+      find.text(TableCopy.seated.fill({'d': here, 'n': 8})),
+      findsOneWidget,
+    );
 
     expectHere(1);
     for (final here in [2, 3, 2]) {
@@ -290,60 +306,227 @@ void main() {
     await setup.close(tester);
   });
 
-  testWidgets('03: the count comes with the first card of an open table: what '
-      'is under it glides down to make room, it does not jump', (tester) async {
+  testWidgets('03: the first card of an open table brings the seats and the '
+      'count, and nothing moves for them: a second tap at once lands on the '
+      'card meant', (tester) async {
     tester.view
       ..devicePixelRatio = 1
-      ..physicalSize = const Size(390, 844);
+      ..physicalSize = const Size(360, 640);
     addTearDown(tester.view.reset);
     final setup = await open(tester, sample: 'detail_auto_deck_5');
-    expect(find.byType(DeckCount), findsNothing);
-    final under = {
-      // The seats come above it, with the number the deck is now for.
+    final page = {
       'a deck chip': find.text(DeckCopy.chips.first),
-      'a card': _card(RoleId.seer),
+      'a card': _card(RoleId.hunter),
       'a length': find.text(DeckCopy.talk),
+      'the count': find.byType(DeckCount),
     };
-    double top(Finder finder) => drawnPlace(tester, finder).top;
-    final from = under.map((what, finder) => MapEntry(what, top(finder)));
+    Map<String, double> tops() =>
+        page.map((what, at) => MapEntry(what, drawnPlace(tester, at).top));
+    final before = tops();
+    final meant = tester.getCenter(_card(RoleId.tanner));
 
-    final finger = await tester.startGesture(
-      tester.getCenter(_card(RoleId.hunter)),
-    );
+    await pressLikeAFinger(tester, _card(RoleId.hunter));
+    expect(tops(), before, reason: 'as it is tapped');
+    final finger = await tester.startGesture(meant);
     for (var i = 0; i < fingerFrames; i++) {
       await tester.pump(fingerFrame);
     }
     await finger.up();
-    await tester.pump();
-    expect(find.byType(DeckCount), findsOneWidget);
-    final to = under.map(
-      (what, finder) => MapEntry(what, tester.getRect(finder).top),
-    );
-    final last = {...from};
-    for (final MapEntry(key: what, value: finder) in under.entries) {
-      expect(to[what], greaterThan(from[what]! + 20), reason: 'room for it');
-      expect(
-        top(finder),
-        closeTo(from[what]!, 0.01),
-        reason: '$what: no jump in the first frame',
-      );
-    }
-    final onTheWay = <String>{};
-    const frame = Duration(milliseconds: 16);
-    for (var t = Duration.zero; t <= Motion.settle; t += frame) {
-      await tester.pump(frame);
-      for (final MapEntry(key: what, value: finder) in under.entries) {
-        final at = top(finder);
-        expect(at, inInclusiveRange(last[what]! - 0.01, to[what]! + 0.01));
-        if (at > from[what]! + 1 && at < to[what]! - 1) onTheWay.add(what);
-        last[what] = at;
-      }
-    }
-    expect(onTheWay, under.keys.toSet(), reason: 'seen between the two');
     await setup.settle(tester);
-    for (final MapEntry(key: what, value: finder) in under.entries) {
-      expect(top(finder), closeTo(to[what]!, 0.01));
+    expect(count(tester, RoleId.hunter), 1);
+    expect(count(tester, RoleId.tanner), 1);
+    expect(tops(), before, reason: 'and when the server has answered');
+    await setup.close(tester);
+  });
+
+  for (final (wide, high) in [(320, 568), (360, 640), (390, 844), (411, 869)]) {
+    testWidgets('03: the first card of an open table moves nothing, however '
+        'many are here and at every text size, at $wide', (tester) async {
+      tester.view
+        ..devicePixelRatio = 1
+        ..physicalSize = Size(wide.toDouble(), high.toDouble());
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final moved = <String>[];
+      for (var here = 3; here <= 10; here++) {
+        for (final text in [1.0, 1.15, 1.3, 1.6, 2.0]) {
+          tester.platformDispatcher.textScaleFactorTestValue = text;
+          final setup = await open(
+            tester,
+            sample: 'detail_auto_deck_5',
+            here: here,
+          );
+          double top(Finder at) => drawnPlace(tester, at).top;
+          final card = _card(RoleId.hunter);
+          final before = (top(card), top(find.byType(DeckCount)));
+          await pressLikeAFinger(tester, card);
+          await setup.settle(tester);
+          expect(count(tester, RoleId.hunter), 1);
+          final after = (top(card), top(find.byType(DeckCount)));
+          if (after != before) moved.add('$here here, x$text: $before $after');
+          await setup.close(tester);
+          await tester.pumpWidget(const SizedBox());
+        }
+      }
+      expect(moved, isEmpty);
+    });
+  }
+
+  for (final (wide, high) in [(360, 640), (390, 844), (411, 915), (430, 932)]) {
+    testWidgets('03: every role put in and taken out again, at the end of the '
+        'page, leaves the cards where they are, at $wide', (tester) async {
+      tester.view
+        ..devicePixelRatio = 1
+        ..physicalSize = Size(wide.toDouble(), high.toDouble());
+      addTearDown(tester.view.reset);
+      final setup = await open(tester);
+      final page = Scrollable.of(
+        tester.element(find.text(DeckCopy.talk)),
+      ).position;
+      final moved = <String>[];
+      for (final role in deckOrder) {
+        final minus = find.descendant(
+          of: _card(role),
+          matching: find.byIcon(Icons.remove),
+        );
+        while (count(tester, role) < 1) {
+          await tester.ensureVisible(_card(role));
+          await setup.settle(tester);
+          await pressLikeAFinger(tester, _card(role));
+          await setup.settle(tester);
+        }
+        page.jumpTo(page.maxScrollExtent);
+        await setup.settle(tester);
+        final at = tester.getCenter(minus);
+        if (at.dy < 0) continue;
+        final before = drawnPlace(tester, _card(role)).top;
+        await pressLikeAFinger(tester, minus);
+        await setup.settle(tester);
+        final after = drawnPlace(tester, _card(role)).top;
+        if (after != before) moved.add('${role.name} out: ${after - before}');
+      }
+      expect(moved, isEmpty);
+      await setup.close(tester);
+    });
+  }
+
+  testWidgets('03: "Try again" comes and goes, and no card moves for it, also '
+      'at the end of the page', (tester) async {
+    tester.view
+      ..devicePixelRatio = 1
+      ..physicalSize = const Size(390, 844);
+    addTearDown(tester.view.reset);
+    final setup = await open(tester);
+    final path = '/lobbies/${setup.code}/';
+    final page = Scrollable.of(
+      tester.element(find.text(DeckCopy.talk)),
+    ).position;
+    page.jumpTo(page.maxScrollExtent);
+    await setup.settle(tester);
+    ({double count, double talk}) tops() => (
+      count: drawnPlace(tester, find.byType(DeckCount)).top,
+      talk: drawnPlace(tester, find.text(DeckCopy.talk)).top,
+    );
+    final before = tops();
+    final card = _card(
+      [RoleId.tanner, RoleId.hunter, RoleId.drunk, RoleId.minion].firstWhere((
+        role,
+      ) {
+        final at = tester.getCenter(_card(role));
+        return count(tester, role) == 0 && at.dy > 60 && at.dy < before.count;
+      }),
+    );
+    final held = setup.http.hold(method: 'PATCH', path: path);
+    await pressLikeAFinger(tester, card);
+    setup.http.stopHolding(method: 'PATCH', path: path);
+    held.lose();
+    await setup.settle(tester);
+    expect(find.text(BannerCopy.tryAgain), findsOneWidget);
+    expect(tops(), before);
+    await pressLikeAFinger(tester, find.text(BannerCopy.tryAgain));
+    await setup.settle(tester);
+    expect(find.text(BannerCopy.tryAgain), findsNothing);
+    expect(tops(), before);
+    await setup.close(tester);
+  });
+
+  testWidgets('03: the lowest card in sight, tapped twice over the count: the '
+      'second tap does nothing, and the last row scrolls clear of the count', (
+    tester,
+  ) async {
+    tester.view
+      ..devicePixelRatio = 1
+      ..physicalSize = const Size(360, 640);
+    addTearDown(tester.view.reset);
+    final setup = await open(tester, sample: 'detail_auto_deck_5');
+    // Not a card's: the grid has a scroller of its own.
+    final page = Scrollable.of(
+      tester.element(find.text(DeckCopy.talk)),
+    ).position;
+    final foot = tester.getRect(find.byType(DeckCount));
+    final low = Offset(
+      tester.getCenter(_card(RoleId.hunter)).dx,
+      foot.top - 24,
+    );
+    page.jumpTo(
+      page.pixels + tester.getCenter(_card(RoleId.hunter)).dy - low.dy,
+    );
+    await setup.settle(tester);
+    final before = {
+      for (final card in tester.widgetList<RoleCard>(find.byType(RoleCard)))
+        card.role: card.count,
+    };
+
+    for (var tap = 0; tap < 2; tap++) {
+      final finger = await tester.startGesture(low);
+      for (var i = 0; i < fingerFrames; i++) {
+        await tester.pump(fingerFrame);
+      }
+      await finger.up();
+      await tester.pump();
+      expect(tester.getRect(find.byType(DeckCount)), foot);
     }
+    await setup.settle(tester);
+    expect(find.text(DeckCopy.headline), findsOneWidget, reason: 'still 03');
+    expect(
+      {
+        for (final card in tester.widgetList<RoleCard>(find.byType(RoleCard)))
+          if (card.count != before[card.role]) card.role,
+      },
+      {RoleId.hunter},
+    );
+
+    page.jumpTo(page.maxScrollExtent);
+    await setup.settle(tester);
+    expect(
+      tester.getRect(find.byType(NotesLine)).bottom,
+      lessThanOrEqualTo(tester.getRect(find.byType(DeckCount)).top),
+    );
+    await setup.close(tester);
+  });
+
+  testWidgets('03 on a low phone with a change not sent: the count and "Try '
+      'again" share one line, and a whole row of cards still shows', (
+    tester,
+  ) async {
+    tester.view
+      ..devicePixelRatio = 1
+      ..physicalSize = const Size(360, 640);
+    addTearDown(tester.view.reset);
+    final setup = await open(tester);
+    setup.http.answerEach(
+      method: 'PATCH',
+      path: '/lobbies/${setup.code}/',
+      answer: (_) => setup.answerPatch(const {}, status: 503),
+    );
+    await pressLikeAFinger(tester, _card(RoleId.hunter));
+    await setup.settle(tester);
+    final sign = tester.getRect(find.text(BannerCopy.tryAgain));
+    final count = tester.getRect(find.byType(DeckCount));
+    expect(count.top, lessThanOrEqualTo(sign.top));
+    expect(count.height, lessThanOrEqualTo(64));
+    final card = tester.getRect(_card(RoleId.hunter));
+    expect(count.top, greaterThan(card.height + Space.xl));
     await setup.close(tester);
   });
 
