@@ -8,6 +8,8 @@ import 'package:midnight_village/design_system/primitives/art_picture.dart';
 import 'package:midnight_village/design_system/primitives/face_down_card.dart';
 import 'package:midnight_village/design_system/primitives/hold_to_reveal.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
+import 'package:midnight_village/design_system/primitives/role_card.dart';
+import 'package:midnight_village/design_system/primitives/role_sheet_body.dart';
 import 'package:midnight_village/design_system/primitives/sky_stage.dart';
 import 'package:midnight_village/design_system/skin/skin_id.dart';
 import 'package:midnight_village/design_system/teach/learned_store.dart';
@@ -181,6 +183,26 @@ void main() {
       }
     }
   }
+
+  testWidgets('a finger on a card of the deck as the deal comes opens no role '
+      'over 04', (tester) async {
+    final s = await _atTable(tester);
+    final finger = await tester.startGesture(
+      tester.getCenter(find.byType(RoleCard).first),
+    );
+    await tester.pump(_ms * 60);
+    await _nightfall(tester, s, late: Duration.zero);
+    expect(find.byType(AtTableScreen), findsOneWidget, reason: 'going');
+    for (var ms = 0; ms < Motion.nightfall.inMilliseconds + 100; ms += 20) {
+      expect(find.byType(RoleSheetBody), findsNothing, reason: '$ms ms');
+      await tester.pump(_ms * 20);
+    }
+    expect(find.byType(AtTableScreen), findsNothing);
+    await finger.up();
+    await tester.pump(Motion.settle);
+    expect(find.byType(RoleSheetBody), findsNothing);
+    await s.close(tester);
+  });
 
   testWidgets('with reduce motion the nightfall is a cut: the card alone '
       'from its first frame', (tester) async {

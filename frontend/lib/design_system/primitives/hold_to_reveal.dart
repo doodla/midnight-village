@@ -405,8 +405,8 @@ class _HoldToRevealState extends State<HoldToReveal>
 
   @override
   Widget build(BuildContext context) {
-    // Told when the screen goes, only once a face is up.
-    if (_visible) LeavingScope.of(context);
+    // Only with a face up; one opened in the frame its screen goes hides now.
+    if (_visible && LeavingScope.of(context)) _hideQuietly();
     final theme = Theme.of(context).extension<Skin>();
     final skin = theme != null && context.dress.isPaper
         ? theme.dressedUp ?? theme

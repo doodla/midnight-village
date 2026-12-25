@@ -473,6 +473,33 @@ void main() {
     expect((going('table'), going('night')), (false, true));
   });
 
+  testWidgets('a screen in a switcher that itself goes is told so, and so is '
+      'one that is coming in there', (tester) async {
+    const inner = Key('inner');
+    Widget build(String outer, String stage) => _app(
+      outer,
+      {},
+      build: (outer) => outer == 'table'
+          ? SceneSwitcher<String>(
+              stage: stage,
+              changeBetween: (_, _) => PhaseChange.crossfade,
+              child: SizedBox.expand(key: ValueKey((inner, stage))),
+            )
+          : const SizedBox.expand(),
+    );
+    bool going(String stage) =>
+        LeavingScope.now(tester.element(find.byKey(ValueKey((inner, stage)))));
+    await tester.pumpWidget(build('table', 'one'));
+    expect(going('one'), isFalse);
+    await tester.pumpWidget(build('table', 'two'));
+    expect((going('one'), going('two')), (true, false));
+    await tester.pumpWidget(build('night', 'two'));
+    expect((going('one'), going('two')), (true, true));
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pumpWidget(build('table', 'two'));
+    expect(going('two'), isFalse);
+  });
+
   group('a slow frame that brings a screen eats none of the change', () {
     const slow = Duration(milliseconds: 300);
     const step = Duration(milliseconds: 20);

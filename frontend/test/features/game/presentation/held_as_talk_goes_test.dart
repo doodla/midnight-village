@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/primitives/deck_pile.dart';
+import 'package:midnight_village/design_system/primitives/hold_to_reveal.dart';
 import 'package:midnight_village/design_system/primitives/night_rail.dart';
 import 'package:midnight_village/design_system/primitives/role_sheet_body.dart';
 import 'package:midnight_village/design_system/primitives/sealed_note.dart';
@@ -91,12 +92,14 @@ void main() {
       );
       await tester.pump(_ms * 60);
       expect(find.byType(MyNightPanel), findsNothing);
-      await _through(
-        tester,
-        s,
-        finger,
-        () => expect(find.byType(MyNightPanel), findsNothing),
-      );
+      await _through(tester, s, finger, () {
+        expect(find.byType(MyNightPanel), findsNothing);
+        for (final hold in tester.widgetList<HoldPress>(
+          find.byType(HoldPress),
+        )) {
+          expect(hold.held, isFalse, reason: 'the hold itself is refused');
+        }
+      });
       await s.close(tester);
     });
 

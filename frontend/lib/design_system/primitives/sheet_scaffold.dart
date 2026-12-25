@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
+import '../feel/leaving.dart';
 import '../layout/space.dart';
 import '../skin/dress.dart';
 import '../skin/game_scopes.dart';
@@ -27,12 +28,14 @@ import 'screen_frame.dart';
 /// the screen's `ScreenFrame` (a widget its body holds, or a `Builder` in it;
 /// asserted, [FrameMark]): a State's own `context` is above the frame and
 /// misses the dress, ground and light it declares (the deck page's card sheet
-/// once came up plain on a paper page).
+/// once came up plain on a paper page). None opens from a screen that is going
+/// ([LeavingScope]): it would lie over the next.
 Future<T?> showSkinSheet<T>(
   BuildContext context, {
   required WidgetBuilder builder,
 }) {
   assert(FrameMark.under(context));
+  if (LeavingScope.now(context)) return Future.value();
   final scopes = GameScopes.capture(context);
   return showModalBottomSheet<T>(
     context: context,

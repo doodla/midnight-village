@@ -471,7 +471,7 @@ class _Layer extends StatelessWidget {
                 leaving: leaving,
                 pair: pair,
                 child: LeavingScope(
-                  leaving: !live,
+                  leaving: !live || LeavingScope.of(context),
                   child: FootGuardScope(guard: foot, child: child),
                 ),
               ),
