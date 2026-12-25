@@ -26,9 +26,13 @@ CATEGORIES = [
 ]
 
 
+# What is compiled and when, without the profiler: small enough for whole games.
+COMPILING = ["v8", "v8.wasm", "blink.user_timing", "__metadata"]
+
+
 class Capture:
-    def __init__(self, browser, path):
-        self.browser, self.path = browser, path
+    def __init__(self, browser, path, categories=CATEGORIES):
+        self.browser, self.path, self.categories = browser, path, categories
         self.cdp: Any = None
 
     async def start(self):
@@ -40,7 +44,7 @@ class Capture:
                 "traceConfig": {
                     "recordMode": "recordAsMuchAsPossible",
                     "traceBufferSizeInKb": 1500000,
-                    "includedCategories": CATEGORIES,
+                    "includedCategories": self.categories,
                 },
             },
         )

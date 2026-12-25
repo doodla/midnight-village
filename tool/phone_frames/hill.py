@@ -17,6 +17,8 @@ roles before its game, and from each tap to the next picture (quick_taps.py).
 `--sides <checkout A> <checkout B>` plays two builds in turns (A B B A ...), each on its
 own app and server, and says of each moment whether B is better, worse or no different
 (hill_sides.py; `--on` names the measure before the run). One checkout twice: the noise.
+`--twice` plays each game twice on one page and sets each moment's first time beside its
+second (hill_twice.py); `--trace` adds a traced game, for what was compiled.
 `--scene` plays a page that has its own entry point, without a server: hill_scene.py.
 `--again <folder>` prints a folder's games once more, playing nothing.
 Exit 0 every game counted, 3 fewer than asked, 2 none.
@@ -31,6 +33,7 @@ from pathlib import Path
 
 import hill_score as hill
 import hill_sides as sides
+import hill_twice as twice
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
@@ -74,17 +77,40 @@ def options(argv):
         choices=list(sides.JUDGED),
         help="the measure two sides are judged on, named before the run (work_ms)",
     )
+    a.add_argument(
+        "--twice",
+        action="store_true",
+        help="each game, Play again and the same game on the same page: each moment's"
+        " first time beside its second (no openings, no counting game)",
+    )
+    a.add_argument(
+        "--trace",
+        action="store_true",
+        help="with --twice: one traced game more a table, for what was compiled in each"
+        " moment's longest stretch",
+    )
     args = a.parse_args(argv)
+    if args.trace and not args.twice:
+        a.error("--trace goes with --twice")
+    if args.twice and args.sides:
+        a.error("--twice plays one build: not with --sides")
     try:
         for table in args.tables.split(","):
             if table and table != "openings":
-                hill.wanted(args.moments, table)
+                asked = hill.wanted(args.moments, table)
+                if args.twice and not set(asked) - set(hill.ONCE):
+                    a.error(f"{', '.join(asked)}: played once, so there is no second")
     except LookupError as e:
         a.error(str(e))
     for place in args.sides or []:
         if not (Path(place) / "frontend" / "pubspec.yaml").exists():
             a.error(f"{place} is no checkout: it has no frontend/pubspec.yaml")
     return args
+
+
+def tables_of(args):
+    tables = [t for t in args.tables.split(",") if t]
+    return [t for t in tables if not (args.twice and t == "openings")]
 
 
 def play(out, table, name, *more, place=None):
@@ -115,12 +141,13 @@ class Side:
         self.out, self.table, self.args, self.place = out, table, args, place
         self.said = f"{table} {out.name}" if place else table
         self.n, self.lost, self.spare = 0, 0, 1
-        self.more = ["--cpu", args.cpu, "--moments", args.moments]
+        self.asked = ["--moments", args.moments] + ["--twice"] * args.twice
+        self.more = ["--cpu", args.cpu, *self.asked]
         out.mkdir(parents=True, exist_ok=True)
 
     def mapped(self):
-        code = play(self.out, self.table, "map", "--map-only",
-                    "--moments", self.args.moments, place=self.place)  # fmt: skip
+        code = play(self.out, self.table, "map", "--map-only", *self.asked,
+                    place=self.place)  # fmt: skip
         if code:
             words = last_words(self.out, self.table, "map")
             print(f"[hill] {self.said}: not mapped: {words}")
@@ -153,11 +180,24 @@ class Side:
         play(self.out, self.table, name, *self.more, "--count", "--out", str(file),
              place=self.place)  # fmt: skip
 
+    def trace(self):
+        file = self.out / f"{self.table}-trace.json"
+        play(self.out, self.table, "trace", *self.more, "--compiling", "--trace",
+             str(chrome_of(file)), "--out", str(file), place=self.place)  # fmt: skip
+
+
+def chrome_of(file):
+    """Where Chrome's own trace of a traced game is kept."""
+    return file.with_suffix(".chrome.json")
+
 
 def play_table(out, table, args):
     side = Side(out, table, args)
     if side.mapped() and all(side.game() for _ in range(args.games)):
-        side.count()
+        if not args.twice:
+            side.count()
+        elif args.trace:
+            side.trace()
 
 
 def play_sides(out, table, args):
@@ -221,7 +261,7 @@ def counted(file):
 
 def read(out, table):
     """A table's games as numbers: {moments, games, proof, not counted, heaviest}."""
-    games, proof, left_out = [], [], []
+    games, proof, left_out, again = [], [], [], []
     for file in sorted(
         out.glob(f"{table}-g*.json"), key=lambda f: (len(f.name), f.name)
     ):
@@ -230,6 +270,8 @@ def read(out, table):
         raw = load(file)
         try:
             games.append(hill.game_of(raw))
+            if raw.get("twice"):
+                again.append(raw)
             proof.append(
                 {k: raw["ran"][k] for k in ("build", "own_thread", "isolated")}
             )
@@ -257,10 +299,25 @@ def read(out, table):
         sent = {n: c["uploaded_mb"] for n, c in counting[0].items() if c}
         if None not in sent.values():
             got["bytes_uploaded"] = {n: v * 1e6 for n, v in sent.items()}
+    if again:
+        got["twice"], got["compiled"] = twice.paired(again), compiled(out, table)
     got["worst_first"] = hill.worst_first(
         {n: t for n, t in got["moments"].items() if n != "friends sit down"}
     )
     return got
+
+
+def compiled(out, table):
+    """What the table's traced game compiled; None: no such game, or lost."""
+    file = out / f"{table}-trace.json"
+    raw = load(file)
+    if not raw or raw["lost"] or not chrome_of(file).exists():
+        return None
+    try:
+        return twice.compiling(raw, chrome_of(file))
+    except hill.NoNumber as e:
+        print(f"[hill] {table}: the trace is not read: {e}")
+        return None
 
 
 def said(table, got):
@@ -282,6 +339,10 @@ def said(table, got):
     if isinstance(sent, dict):
         sent = ", ".join(f"{k} {v / 1e6:.1f}" for k, v in sent.items()) + " MB"
     lines.append(f"  textures uploaded during a move (one counting game): {sent}")
+    if got.get("twice"):
+        lines.append(
+            "\n" + twice.text(table, got["twice"], got["games"], got["compiled"])
+        )
     return "\n".join(lines)
 
 
@@ -329,7 +390,7 @@ def main(argv):
     args = options(argv)
     out = Path(args.again or args.out or ROOT / "frontend" / "build" / "hill").resolve()
     out.mkdir(parents=True, exist_ok=True)
-    tables = [t for t in args.tables.split(",") if t]
+    tables = tables_of(args)
     if args.sides or (args.again and (out / "A").is_dir()):
         return main_sides(out, [t for t in tables if t != "openings"], args)
     if not args.again:

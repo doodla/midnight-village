@@ -141,7 +141,9 @@ class OnlySomeMoments(unittest.TestCase):
         hill_game = self.game_module()
 
         def last(moments):
-            return hill_game.last_step(SimpleNamespace(moments=moments, table="ten"))
+            return hill_game.last_step(
+                SimpleNamespace(moments=moments, table="ten", twice=False)
+            )
 
         self.assertEqual(last("card,night pick"), "g1 Troublemaker: night Swap")
         self.assertIsNone(last(""))

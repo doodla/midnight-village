@@ -4,6 +4,8 @@ its deck, the phone's games as host and its game as a guest. script.py plays the
 at night, read from the server's own registry, is the phone's in some game here.
 """
 
+import copy
+
 # The bots, in the order they sit down. The host bot makes the table of the join leg
 # and hosts the guest leg; the phone is GUEST there and "Host" in the host leg.
 NAMES = ["Bea", "Cal", "Dan", "Eve", "Fay", "Gus", "Hal", "Ivy", "Jon"]
@@ -48,6 +50,12 @@ class Table:
 
     def __str__(self):
         return self.about
+
+    def twice(self):
+        """This table with its games played over again, seat for seat."""
+        again = copy.copy(self)
+        again.games = self.games * 2
+        return again
 
     def cards(self):
         return [role for role, n in self.deck.items() for _ in range(n)]

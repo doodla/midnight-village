@@ -2,7 +2,7 @@
 
 What `.claude/` and GitHub enforce, and why. What a script does and refuses is in its own docstring
 or head comment; every tool in `tool/` is held by the test of its name in `.claude/guardrails/tests/`
-(a recipe of several files by the recipe's: `test_hill.py`, `test_hill_sides.py`, `test_hill_set_up.py`).
+(a recipe of several files by the recipe's: `test_hill.py`, `test_hill_*.py`).
 
 ## The commit gate: git's own hooks (`.claude/hooks/git/`)
 

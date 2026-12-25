@@ -2,7 +2,8 @@
 friends' phones connected, hill_page's notes taken. run.sh calls it in place of
 phone_frames.py (PHONE_FRAMES_DRIVER) and it takes the same arguments, but `--moments` is
 the score's (hill_score.MOMENTS: the game ends after the last of them), and `--count`: a
-counting game, whose times are not numbers.
+counting game, whose times are not numbers; `--twice`: the game, then Play again and the
+same game on the same page; `--compiling`: `--trace` keeps only what Chrome compiled.
 
 Its file (`--out`) holds the page's notes and the moments as they came; hill_score.py
 reads them. Exit 0 played, 2 not played, 3 a step lost.
@@ -20,7 +21,7 @@ import hill_score as hill
 import phone_frames as pf
 import script
 from build_ran import said
-from capture import Capture
+from capture import CATEGORIES, COMPILING, Capture
 from hill_page import COUNTS, NOTES, UPLOADS
 from moments import Plan, Run
 from report import save
@@ -64,6 +65,7 @@ async def play(args, measuring, boxes, last):
     api = args.api.rstrip("/") + "/api"
     args.seeded = Seeded(args.seed, args.dump)
     bots, at = pf.Bots(api, args.seeded), script.TABLES[args.table]
+    at = at.twice() if args.twice else at
     for name in at.bots():
         await bots.guest(name)
     async with async_playwright() as p:
@@ -75,7 +77,9 @@ async def play(args, measuring, boxes, last):
                 "--ignore-gpu-blocklist",
             ],
         )
-        capture = Capture(browser, args.trace) if measuring and args.trace else None
+        kept = COMPILING if args.compiling else CATEGORIES
+        tracing = measuring and args.trace
+        capture = Capture(browser, args.trace, kept) if tracing else None
         if capture:
             await capture.start()
         ctx, P = await pf.phone(browser, args, measuring)
@@ -95,7 +99,7 @@ async def play(args, measuring, boxes, last):
 
         async def noted():
             try:
-                await script.host_leg(run, table, at, 1)
+                await script.host_leg(run, table, at, len(at.games))
             finally:
                 if measuring:
                     notes.update(await P.page.evaluate(READ))
@@ -125,6 +129,7 @@ async def play(args, measuring, boxes, last):
         "width": args.width,
         "table": args.table,
         "moments": args.moments,
+        "twice": args.twice,
     }
 
 
@@ -134,10 +139,11 @@ def last_step(args):
     if asked[-1] == hill.MOMENTS[-1][0]:
         return None
     steps = script.names(1, args.table, played={"host"})
-    return [
+    last = [
         s["name"] for s in steps
         if s["kind"] in script.TIMED and hill.place(s["name"]) in asked
     ][-1]  # fmt: skip
+    return last.replace("g1 ", "g2 ", 1) if args.twice else last
 
 
 def count_uploads(worker):
@@ -158,6 +164,10 @@ READ = "() => ({hill: window.__hill, drawn: window.__hillDrawn || null})"
 def main():
     a = pf.options()
     a.add_argument("--count", action="store_true", help="count what each frame draws")
+    a.add_argument("--twice", action="store_true", help="the same game again after it")
+    a.add_argument(
+        "--compiling", action="store_true", help="trace only what is compiled"
+    )
     args = a.parse_args()
     args.width = args.width or pf.FILM_WIDTH
     boxes, last = {}, last_step(args)

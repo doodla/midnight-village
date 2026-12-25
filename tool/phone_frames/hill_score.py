@@ -38,6 +38,8 @@ BESIDE = ["first screen", " seated", " joins (socket)", "number of seats",
           "03 set-up", "Done -> 02"]  # fmt: skip
 # A moment only one table has; the others are played and scored without it.
 ONLY_AT = {"set-up": "eight"}
+# What a game played twice on one page has only the first time (hill_twice.py).
+ONCE = ("arrive", "set-up")
 
 MEASURES = ("on_time", "gap_ms", "touch_ms")
 BESIDES = ("gap_work", "gap_drawing", "gap_waiting", "handed_ms", "work_ms",
@@ -204,23 +206,34 @@ def proved(game):
         raise NoNumber(f"not the build players get in Chrome: {ran}")
 
 
-def game_of(game):
-    """{the score's moment: its figures} of one game (hill_game.py's file)."""
+def moments_of(game, nth):
+    """{the score's moment: its steps} the first or the second time it was played."""
+    steps = {}
+    for step in game["runs"][0]["moments"]:
+        if step["name"].startswith("g2 ") == (nth == 2):
+            steps.setdefault(place(step["name"]), []).append(step)
+    asked = wanted(game.get("moments", ""), game.get("table"))
+    asked = [n for n in asked if nth == 1 or n not in ONCE]
+    missing = [name for name in asked if name not in steps]
+    if missing:
+        raise NoNumber(f"not played: {', '.join(missing)}")
+    return {name: steps[name] for name in asked}
+
+
+def game_of(game, nth=1):
+    """{the score's moment: its figures} of one game (hill_game.py's file). `nth` 2: of
+    the second game on its page."""
     proved(game)
     page = game["runs"][0]["rec"]
     H = page["hill"]
     if abs(len(H["posts"]) - len(H["drawn"])) > 1:
         raise NoNumber(f"{len(H['posts'])} pictures asked, {len(H['drawn'])} drawn")
-    steps = {}
-    for step in game["runs"][0]["moments"]:
-        steps.setdefault(place(step["name"]), []).append(step)
-    asked = wanted(game.get("moments", ""), game.get("table"))
-    missing = [name for name in asked if name not in steps]
-    if missing:
-        raise NoNumber(f"not played: {', '.join(missing)}")
-    got = {name: moment_of(page, steps[name]) for name in asked}
-    joins = [s for s in steps.get(None, []) if "joins" in s["name"]]
-    got["friends sit down"] = moment_of(page, joins)
+    got = {name: moment_of(page, s) for name, s in moments_of(game, nth).items()}
+    if nth == 1:
+        joins = [
+            s for s in game["runs"][0]["moments"] if " joins (socket)" in s["name"]
+        ]
+        got["friends sit down"] = moment_of(page, joins)
     return got
 
 

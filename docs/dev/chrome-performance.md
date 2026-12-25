@@ -41,6 +41,10 @@ pixels), the processor slowed 1, 2, 4 or 6 times, the network slowed (150 ms add
   `--moments "card,night pick"` ends each game after the last of them.
   `--tables eight` (only when named) has a moment more, "set-up": before its game the host taps five roles in and the same
   five out, ten taps 150 ms apart by the clock; also from each tap to the next picture, whatever that picture shows.
+- **What the first time costs**: `just hill --twice` plays each game, Play again and the same game (same roles, seats and
+  cards) on one page: each moment's first time beside its second, own work and longest stretch, the largest difference
+  first. `--trace` adds a traced game: the pieces of code compiled inside each longest stretch, and their ms
+  (`tool/phone_frames/hill_twice.py`; what else differs the second time is said under the table).
 - **Two builds, which is better**: `just hill --sides <checkout A> <checkout B>` plays their games in turns and says of
   each moment whether B is better, worse or no different (`tool/phone_frames/hill_sides.py`: what decides, what is only
   told because this machine draws without a graphics chip). One checkout given twice shows the noise.
