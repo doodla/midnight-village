@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/feel/sounds.dart';
 import 'package:midnight_village/design_system/primitives/art_picture.dart';
+import 'package:midnight_village/design_system/primitives/asked_again.dart';
 
 import 'helpers/contract/contract_shape.dart';
 import 'helpers/finger.dart';
@@ -18,7 +19,7 @@ import 'helpers/test_fonts.dart';
 /// 2. Check every body a test registers on [MockHttpClient] against what the
 ///    server sends (`contract_samples/`, see `helpers/contract/`).
 /// 3. Fail a test that draws a picture that is missing or does not decode
-///    (`ArtPicture.debugBeforeDraw`, `debugOnError`).
+///    (`ArtPicture.debugBeforeDraw`, `AskedAgain.debugOnError`).
 /// 4. Fail a test that presses a main button with no frame between the
 ///    finger going down and up (`installFingerRule`, helpers/finger.dart).
 /// 5. Resolve golden paths against `test/design_system/`, so every golden
@@ -37,8 +38,8 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
       throw StateError('Picture is not a file in the app: ${image.path}');
     }
   };
-  ArtPicture.debugOnError = (image, error) {
-    throw StateError('Picture ${image.path} did not load: $error');
+  AskedAgain.debugOnError = (path, error) {
+    throw StateError('Picture $path did not load: $error');
   };
 
   installFingerRule();
