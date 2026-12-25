@@ -1,18 +1,43 @@
 part of 'night_board.dart';
 
+/// What the board is laid out from: nothing here changes with a tap.
+typedef _Table = ({
+  List<NightSeat> seats,
+  int selfId,
+  String? seatsLabel,
+  String? stripLabel,
+});
+
+/// Where a card stands: in [layout], and as the [wave]th of the cue's wave.
+typedef _Place = ({BoardLayout layout, int wave, bool teaching});
+
+/// What the taps have made of a card; [fidget]: a sleeper's latest on it.
+typedef _Card = ({
+  NightPick pick,
+  _Place at,
+  bool selected,
+  bool dimmed,
+  bool waves,
+  int? fidget,
+});
+
+/// What the button shows: [done] at rest, or [locked], or what it [asks].
+typedef _Choose = ({Words? done, Words? locked, Words? asks, ButtonTap? tap});
+
 /// The pieces the night board is put together from (the board itself, its
 /// labels and rule, the players' band, the strip, a player's card, a centre
 /// card, "You"): the half of [_NightBoardState] that draws. The other half,
 /// in night_board.dart, holds the picks, the fidgets and the screen around
 /// the board. One class in two files, so each can be read whole.
+///
+/// Each piece is built again only when what it shows changes ([PartOf]): a pick
+/// builds the cards it lifts, dims or lets down, not the board.
 mixin _NightBoardPieces on ConsumerState<NightBoard> {
   // What this half uses of the other, defined in [_NightBoardState].
-  abstract List<NightPick> _picks;
   bool get _opened;
   GlobalKey get _clock;
   void _putAway();
   void _tap(NightPick pick);
-  Widget _fidget(NightPick pick, Widget card);
 
   /// The board with, over it while a result is up by itself, the layer that
   /// takes the first touch (and Back) and puts it away. The board keeps its
@@ -48,10 +73,11 @@ mixin _NightBoardPieces on ConsumerState<NightBoard> {
   /// equal shares above the seats, between the rows, between them and the
   /// band and under the band, so no one gap is a dead band.
   Widget _board(
+    _Table table,
     BoardLayout layout,
-    Size room,
-    Widget Function(Widget card) wave,
-  ) {
+    Size room, {
+    required bool teaching,
+  }) {
     final spare = math.max(0.0, room.height - layout.used);
     // The board stands in the middle of the room: a share under the band
     // too, and the frame's gap under the clock banner counted in the first.
@@ -62,18 +88,24 @@ mixin _NightBoardPieces on ConsumerState<NightBoard> {
     );
     final share = (spare - first) / (layout.rows.length + 1);
     final others = [
-      for (final seat in widget.seats)
-        if (seat.id != widget.selfId) seat,
+      for (final seat in table.seats)
+        if (seat.id != table.selfId) seat,
     ];
-    final me = widget.seats.firstWhere((s) => s.id == widget.selfId);
+    final me = table.seats.firstWhere((s) => s.id == table.selfId);
     var at = 0;
     final rows = [
       for (final count in layout.rows)
-        [for (var i = 0; i < count; i++) others[at++]],
+        [for (var i = 0; i < count; i++) (others[at], at++)],
     ];
-    Widget seat(NightSeat seat, int row) => ChangePart(
+    // The wave runs over the seats, left to right and top to bottom, then the
+    // table's three, then "You".
+    _Place place(int wave) => (layout: layout, wave: wave, teaching: teaching);
+    Widget seat((NightSeat, int) of, int row) => ChangePart(
       name: ScreenPart.row(row),
-      child: SizedBox(width: layout.column, child: wave(_player(seat, layout))),
+      child: SizedBox(
+        width: layout.column,
+        child: _player(of.$1, place(of.$2)),
+      ),
     );
     // Below the board's own DressScope: `context` here is the dressed one (the
     // State's own context is above it and always reads the plain dress).
@@ -85,12 +117,13 @@ mixin _NightBoardPieces on ConsumerState<NightBoard> {
           // Room for the Seer's "1 player", empty on every other board.
           SizedBox(
             height: layout.seatLabelRoom,
-            child: widget.prompt.kind.seats == null
-                ? null
-                : Align(
-                    alignment: Alignment.topCenter,
-                    child: _label(widget.prompt.kind.seats!),
-                  ),
+            child: switch (table.seatsLabel) {
+              null => null,
+              final label => Align(
+                alignment: Alignment.topCenter,
+                child: _label(label),
+              ),
+            },
           ),
           for (final (i, row) in rows.indexed) ...[
             if (i > 0) SizedBox(height: BoardLayout.rowGap + share),
@@ -106,10 +139,12 @@ mixin _NightBoardPieces on ConsumerState<NightBoard> {
           // other board, in the middle of it.
           SizedBox(
             height: layout.ruleRoom,
-            child: widget.prompt.kind.seats == null ? null : _rule(context),
+            child: table.seatsLabel == null ? null : _rule(context),
           ),
           SizedBox(height: share / 2),
-          _band(context, me, layout, wave),
+          _band(context, table, me, [
+            for (var i = 0; i < 4; i++) place(others.length + i),
+          ]),
           SizedBox(height: share),
         ],
       ),
@@ -156,12 +191,14 @@ mixin _NightBoardPieces on ConsumerState<NightBoard> {
 
   /// In front of the player: their own card on its paper place, and the
   /// table's three cards, dropped at a slant on a strip of the table.
+  /// [places]: the three's, then "You"'s.
   Widget _band(
     BuildContext context,
+    _Table table,
     NightSeat me,
-    BoardLayout layout,
-    Widget Function(Widget card) wave,
+    List<_Place> places,
   ) {
+    final layout = places.first.layout;
     final skin = context.skin;
     const padding = EdgeInsets.symmetric(
       horizontal: BoardLayout.bandPaddingSide,
@@ -175,7 +212,7 @@ mixin _NightBoardPieces on ConsumerState<NightBoard> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: BoardLayout.placeGap,
           children: [
-            _you(me, layout, wave, padding),
+            _you(me, places.last, padding),
             _strip(
               context,
               part: _bandPart(layout),
@@ -194,9 +231,7 @@ mixin _NightBoardPieces on ConsumerState<NightBoard> {
                     height: layout.labelRoom,
                     child: Align(
                       alignment: Alignment.topCenter,
-                      child: _label(
-                        widget.prompt.kind.strip ?? NightCopy.centerLabel,
-                      ),
+                      child: _label(table.stripLabel ?? NightCopy.centerLabel),
                     ),
                   ),
                   Row(
@@ -207,7 +242,7 @@ mixin _NightBoardPieces on ConsumerState<NightBoard> {
                       for (var i = 0; i < 3; i++)
                         SizedBox(
                           width: layout.bandCell,
-                          child: wave(_center(i, layout)),
+                          child: _center(i, places[i]),
                         ),
                     ],
                   ),
@@ -242,50 +277,83 @@ mixin _NightBoardPieces on ConsumerState<NightBoard> {
         : Container(padding: padding, decoration: plain, child: child),
   );
 
-  /// A card that cannot join the pick being made sits dimmed (a sleeper's
-  /// board has no pick to make: nothing dims).
-  bool _dims(NightPick pick) =>
-      !widget.prompt.sleeps && widget.prompt.rule.dims(pick, _picks);
+  /// [face] as [card] stands: waving with the cue, and bobbing once for its
+  /// latest idle tap.
+  Widget _moving(_Card card, Widget face) => CueWave(
+    play: card.waves,
+    index: card.at.wave,
+    distance: CueWave.boardLift,
+    child: switch (card.fidget) {
+      final tap? => CueWave(
+        key: ValueKey(tap),
+        play: true,
+        index: 0,
+        distance: CueWave.boardLift,
+        child: face,
+      ),
+      null => face,
+    },
+  );
 
   /// A dimmed card says to a screen reader that a tap still switches the
   /// pick: dimmed here is not switched off.
-  String? _hint(NightPick pick) => _dims(pick) ? NightCopy.switchesPick : null;
+  static String? _hint(_Card card) =>
+      card.dimmed ? NightCopy.switchesPick : null;
 
-  Widget _player(NightSeat seat, BoardLayout layout) {
-    final pick = PlayerPick(seat.id);
-    return _fidget(
-      pick,
+  Widget _player(NightSeat seat, _Place at) => PartOf(
+    read: (_NightBoardState board) => (
+      name: seat.name,
+      token: seat.token,
+      card: board._cardOf(PlayerPick(seat.id), at),
+    ),
+    build: _playerCard,
+  );
+
+  Widget _playerCard(
+    BuildContext context,
+    ({String name, TokenId? token, _Card card}) shows,
+  ) {
+    final (:name, :token, :card) = shows;
+    final layout = card.at.layout;
+    return _moving(
+      card,
       FaceDownCard(
         size: FaceDownSize.board,
         cardWidth: layout.cardWidth,
         nameSize: layout.nameSize,
         nameHeight: layout.nameHeight,
-        owner: seat.token,
-        ownerName: seat.name,
-        selected: _picks.contains(pick),
-        dimmed: _dims(pick),
-        semanticLabel: seat.name,
-        semanticHint: _hint(pick),
-        onTap: () => _tap(pick),
+        owner: token,
+        ownerName: name,
+        selected: card.selected,
+        dimmed: card.dimmed,
+        semanticLabel: name,
+        semanticHint: _hint(card),
+        onTap: () => _tap(card.pick),
       ),
     );
   }
 
-  Widget _center(int index, BoardLayout layout) {
-    final pick = CenterPick(index);
-    return _fidget(
-      pick,
+  Widget _center(int index, _Place at) => PartOf(
+    read: (_NightBoardState board) =>
+        (index: index, card: board._cardOf(CenterPick(index), at)),
+    build: _centerCard,
+  );
+
+  Widget _centerCard(BuildContext context, ({int index, _Card card}) shows) {
+    final (:index, :card) = shows;
+    return _moving(
+      card,
       FaceDownCard(
         size: FaceDownSize.board,
-        cardWidth: layout.bandCard,
+        cardWidth: card.at.layout.bandCard,
         caption: centerName(index),
         tilt: Tilt.scatter(index),
-        selected: _picks.contains(pick),
-        dimmed: _dims(pick),
+        selected: card.selected,
+        dimmed: card.dimmed,
         tapExtra: BoardLayout.bandPadding,
         semanticLabel: centerName(index),
-        semanticHint: _hint(pick),
-        onTap: () => _tap(pick),
+        semanticHint: _hint(card),
+        onTap: () => _tap(card.pick),
       ),
     );
   }
@@ -293,20 +361,41 @@ mixin _NightBoardPieces on ConsumerState<NightBoard> {
   /// The player's own card on its paper place, face down ([OwnNightCard]):
   /// a tap anywhere on the place picks it, a hold anywhere on it shows
   /// [NightBoard.face].
-  Widget _you(
-    NightSeat seat,
-    BoardLayout layout,
-    Widget Function(Widget card) wave,
-    EdgeInsets padding,
+  Widget _you(NightSeat seat, _Place at, EdgeInsets padding) => ChangePart(
+    name: _bandPart(at.layout),
+    child: PartOf(
+      read: (_NightBoardState board) => (
+        token: seat.token,
+        face: board.widget.face,
+        became: board.widget.became,
+        opened: board._opened,
+        padding: padding,
+        card: board._cardOf(const SelfPick(), at),
+      ),
+      build: _yourCard,
+    ),
+  );
+
+  Widget _yourCard(
+    BuildContext context,
+    ({
+      TokenId? token,
+      FaceContent face,
+      bool became,
+      bool opened,
+      EdgeInsets padding,
+      _Card card,
+    })
+    shows,
   ) {
-    void pick() => _tap(const SelfPick());
-    final hold = TeachingHold(
+    final (:token, :face, :became, :opened, :padding, :card) = shows;
+    final layout = card.at.layout;
+    void pick() => _tap(card.pick);
+    return TeachingHold(
       target: NightCopy.you,
-      face: widget.face,
-      clearOf: widget.became || widget.face.pages.first.steps != null
-          ? _clock
-          : null,
-      open: _opened,
+      face: face,
+      clearOf: became || face.pages.first.steps != null ? _clock : null,
+      open: opened,
       onRevealChanged: (shown) {
         if (!shown) _putAway();
       },
@@ -328,24 +417,21 @@ mixin _NightBoardPieces on ConsumerState<NightBoard> {
         ),
         child: SizedBox(
           width: layout.bandCell,
-          child: wave(
-            _fidget(
-              const SelfPick(),
-              OwnNightCard(
-                cardWidth: layout.bandCard,
-                nameSize: layout.nameSize,
-                nameHeight: layout.youNameHeight,
-                tapExtra: BoardLayout.bandPadding,
-                owner: seat.token,
-                selected: _picks.contains(const SelfPick()),
-                teaching: teaching,
-                onTap: pick,
-              ),
+          child: _moving(
+            card,
+            OwnNightCard(
+              cardWidth: layout.bandCard,
+              nameSize: layout.nameSize,
+              nameHeight: layout.youNameHeight,
+              tapExtra: BoardLayout.bandPadding,
+              owner: token,
+              selected: card.selected,
+              teaching: teaching,
+              onTap: pick,
             ),
           ),
         ),
       ),
     );
-    return ChangePart(name: _bandPart(layout), child: hold);
   }
 }

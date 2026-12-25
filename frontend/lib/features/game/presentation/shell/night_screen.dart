@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../design_system/copy/copy.dart';
+import '../../../../design_system/faces/face_content.dart';
+import '../../../../design_system/night/choose_prompt.dart';
 import '../../../../design_system/night/night_board.dart';
 import '../../../../design_system/night/night_frame.dart';
 import '../../../../design_system/night/night_pick.dart';
@@ -69,6 +71,15 @@ class _NightScreenState extends ConsumerState<NightScreen> with OwnStage {
         NightScreen.boardOpen(me) == NightScreen.boardOpen(handed);
   }
 
+  (GameMe, FaceContent)? _face;
+
+  /// "You" on [prompt], [me]'s own: one object as long as [me] says the same,
+  /// so a tap on its way does not build "You" again (a face has no `==`).
+  FaceContent _faceOf(GameMe me, ChoosePrompt prompt) {
+    if (_face?.$1 != me) _face = (me, me.report.you(prompt));
+    return _face!.$2;
+  }
+
   @override
   Widget build(BuildContext context) {
     final NightScreen(:kept, :onKeep) = widget;
@@ -94,7 +105,7 @@ class _NightScreenState extends ConsumerState<NightScreen> with OwnStage {
       seats: me.seats,
       selfId: me.playerId,
       prompt: prompt,
-      face: me.report.you(prompt),
+      face: _faceOf(me, prompt),
       told: me.report.toldOn(prompt),
       became: me.report.became,
       took: me.report.tookOn(prompt, me.seats),
@@ -128,10 +139,12 @@ class NightWaitScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) => NightFrame(
     dress: Dress.paper,
-    title: CommonCopy.nightTitle,
-    countdown: stageCountdown(
-      ref.read(liveGameProvider(gameId).notifier),
-      deadline: deadline,
+    banner: NightBanner(
+      title: CommonCopy.nightTitle,
+      countdown: stageCountdown(
+        ref.read(liveGameProvider(gameId).notifier),
+        deadline: deadline,
+      ),
     ),
     body: const SizedBox.shrink(),
   );

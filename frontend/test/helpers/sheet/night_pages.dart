@@ -103,8 +103,10 @@ class WaitPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) => const NightFrame(
     dress: Dress.paper,
-    title: CommonCopy.nightTitle,
-    countdown: Countdown.held(19),
+    banner: NightBanner(
+      title: CommonCopy.nightTitle,
+      countdown: Countdown.held(19),
+    ),
     body: SizedBox.shrink(),
   );
 }

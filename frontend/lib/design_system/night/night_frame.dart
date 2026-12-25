@@ -15,10 +15,7 @@ class NightFrame extends StatelessWidget {
   const NightFrame({
     super.key,
     this.dress,
-    this.clock,
-    required this.title,
-    this.titleAtZero,
-    required this.countdown,
+    required this.banner,
     this.stripExtra = 0,
     required this.body,
     this.actions = const [],
@@ -27,15 +24,8 @@ class NightFrame extends StatelessWidget {
   /// `ScreenFrame.dress`; null: as the screen above it.
   final Dress? dress;
 
-  /// The clock banner's own key.
-  final Key? clock;
-  final String title;
-
-  /// What the banner says, aloud too, while the clock reads 0; null: [title].
-  final String? titleAtZero;
-
-  /// Null: no number (no deadline is known).
-  final Countdown? countdown;
+  /// The [NightBanner] across its top.
+  final Widget banner;
 
   /// Plain: how much taller than its layout the village strip is.
   final double stripExtra;
@@ -69,18 +59,7 @@ class NightFrame extends StatelessWidget {
         topSceneFrom: dressed ? null : villageFrom,
         topArtExtra: dressed ? 0 : stripExtra,
         topArtLayout: dressed ? TopArtLayout.scene : TopArtLayout.strip,
-        topSlot: ClockZero(
-          countdown: countdown,
-          builder: (context, ended) {
-            final late = ended ? titleAtZero : null;
-            return ClockBanner(
-              key: clock,
-              title: late ?? title,
-              titleHeard: late != null,
-              countdown: countdown,
-            );
-          },
-        ),
+        topSlot: banner,
         body: MediaQuery.withClampedTextScaling(
           maxScaleFactor: labelScale,
           child: body,
@@ -89,4 +68,40 @@ class NightFrame extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The night's clock banner: the turn's [title], and what it says once the
+/// clock stands at 0.
+class NightBanner extends StatelessWidget {
+  const NightBanner({
+    super.key,
+    this.clock,
+    required this.title,
+    this.titleAtZero,
+    required this.countdown,
+  });
+
+  /// The clock banner's own key.
+  final Key? clock;
+  final String title;
+
+  /// What the banner says, aloud too, while the clock reads 0; null: [title].
+  final String? titleAtZero;
+
+  /// Null: no number (no deadline is known).
+  final Countdown? countdown;
+
+  @override
+  Widget build(BuildContext context) => ClockZero(
+    countdown: countdown,
+    builder: (context, ended) {
+      final late = ended ? titleAtZero : null;
+      return ClockBanner(
+        key: clock,
+        title: late ?? title,
+        titleHeard: late != null,
+        countdown: countdown,
+      );
+    },
+  );
 }

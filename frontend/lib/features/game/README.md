@@ -43,8 +43,8 @@ bodies are `contract_samples/`. Each part's doc comments say how it works.
 - Each part of a screen hears only what it shows. The shell hears `ShellGame`; 04, 06, 08 and 09 hear the
   game themselves (`OwnStage`), in their own stage only, so a leaving screen stays as it was; inside them a
   `KeptPart` (`frontend/lib/design_system/primitives/kept_part.dart`) is built when its own record changes.
-  A new thing on a screen goes into its part's record. `fresh_game_test.dart`, `fresh_parts_test.dart` and
-  `ready_sign_test.dart` fail on a stale screen; `rebuilds_per_game_test.dart` counts what is built for
+  A new thing on a screen goes into its part's record. `fresh_game_test.dart`, `fresh_parts_test.dart`,
+  `ready_sign_test.dart` and `night_board_parts_test.dart` (a pick, Choose) fail on a stale screen; `rebuilds_per_game_test.dart` counts what is built for
   nothing against `rebuild_budget.json`.
 - Riverpod's own retry is off on the notifier (`noRetry`): it retries itself, and a rebuild
   would drop the taps in flight.

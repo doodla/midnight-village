@@ -14,6 +14,7 @@ import '../layout/space.dart';
 import '../primitives/clock_banner.dart';
 import '../primitives/face_down_card.dart';
 import '../primitives/fit_line.dart';
+import '../primitives/kept_part.dart';
 import '../primitives/sent_tap.dart';
 import '../primitives/paper_card.dart';
 import '../primitives/paper_piece.dart';
@@ -22,6 +23,7 @@ import '../primitives/primary_button.dart';
 import '../primitives/until_touched.dart';
 import '../primitives/screen_frame.dart';
 import '../primitives/text_backing.dart';
+import '../skin/art_set.dart' show TokenId;
 import '../skin/dress.dart';
 import '../skin/skin.dart';
 import '../skin/skin_tilt.dart';
@@ -178,7 +180,6 @@ class _NightBoardState extends ConsumerState<NightBoard>
   /// Doppelganger became never cover.
   @override
   final _clock = GlobalKey();
-  @override
   var _picks = <NightPick>[];
 
   /// A sleeper's idle taps: each card's latest one, which bobs it once.
@@ -217,9 +218,8 @@ class _NightBoardState extends ConsumerState<NightBoard>
   /// it lifts, so the dawn comes after the touch, not under the finger.
   var _lifting = false;
 
-  /// The last layout and what it was worked out from: the board is rebuilt
-  /// every second (the countdown) and on every tap, and measures its names
-  /// again only when the names, the room, the text or the skin change.
+  /// The last layout and what it was worked out from: the board measures its
+  /// names again only when the names, the room, the text or the skin change.
   (_LayoutKey, BoardLayout)? _layout;
 
   BoardLayout _layoutFor(_LayoutKey key, BoardLayout Function() solve) {
@@ -311,18 +311,18 @@ class _NightBoardState extends ConsumerState<NightBoard>
     setState(() => _picks = widget.prompt.rule.tap(_picks, pick));
   }
 
-  /// [card] bobbing once for its latest idle tap.
-  @override
-  Widget _fidget(NightPick pick, Widget card) => switch (_fidgets[pick]) {
-    final tap? => CueWave(
-      key: ValueKey(tap),
-      play: true,
-      index: 0,
-      distance: CueWave.boardLift,
-      child: card,
-    ),
-    null => card,
-  };
+  /// The card of [pick] standing [at] its place, as the taps have it.
+  _Card _cardOf(NightPick pick, _Place at) => (
+    pick: pick,
+    at: at,
+    selected: _picks.contains(pick),
+    // A card that cannot join the pick being made (a sleeper's board has no
+    // pick to make: nothing dims).
+    dimmed: !widget.prompt.sleeps && widget.prompt.rule.dims(pick, _picks),
+    // A sleeper is not taught to pick: nothing waves at it.
+    waves: at.teaching && !widget.prompt.sleeps,
+    fidget: _fidgets[pick],
+  );
 
   Future<void> _send() async {
     setState(() => _awaiting = true);
@@ -372,33 +372,44 @@ class _NightBoardState extends ConsumerState<NightBoard>
     notStored: widget.choose == ChooseState.notStored,
   );
 
-  Widget _button() {
+  _Choose get _choose {
     if (widget.prompt.sleeps) {
-      return const PrimaryButton.done(
-        label: NightCopy.nothingToDo,
-        againNames: true,
-      );
+      return (done: NightCopy.nothingToDo, locked: null, asks: null, tap: null);
     }
     if (_chosen) {
-      return PrimaryButton.done(
-        label: NightCopy.chosen,
-        againNames: true,
-        roomFor: _picks.isEmpty ? null : _asks,
+      return (
+        done: NightCopy.chosen,
+        locked: null,
+        asks: _picks.isEmpty ? null : _asks,
+        tap: null,
       );
     }
     final tap = _sentTap;
-    if (!_onItsWay && !widget.prompt.rule.fits(_picks)) {
+    final locked = _onItsWay || widget.prompt.rule.fits(_picks)
+        ? null
+        : _picks.isEmpty
+        ? NightCopy.chooseNone
+        : NightCopy.chooseMore;
+    return (done: null, locked: locked, asks: _asks, tap: tap);
+  }
+
+  Widget _button(BuildContext context, _Choose shows) {
+    final (:done, :locked, :asks, :tap) = shows;
+    if (done != null) {
+      return PrimaryButton.done(label: done, againNames: true, roomFor: asks);
+    }
+    if (locked != null) {
       return PrimaryButton.locked(
-        label: _picks.isEmpty ? NightCopy.chooseNone : NightCopy.chooseMore,
+        label: locked,
         onLockedTap: _replay.replay,
         slot: true,
         againNames: true,
       );
     }
     return PrimaryButton(
-      label: _asks,
+      label: asks!,
       againNames: true,
-      tap: tap,
+      tap: tap!,
       onPressed: () => unawaited(tap.again ? tryAgain(_send) : _send()),
       rises: true,
     );
@@ -409,7 +420,7 @@ class _NightBoardState extends ConsumerState<NightBoard>
     _tellKeep();
     final board = DressScope(
       dress: widget.dress ?? NightBoard.defaultDress,
-      child: Builder(builder: _screen),
+      child: PageOf(page: this, child: _page),
     );
     return Listener(
       onPointerDown: (_) => _fingerDown(),
@@ -419,79 +430,94 @@ class _NightBoardState extends ConsumerState<NightBoard>
     );
   }
 
-  Widget _screen(BuildContext context) {
+  /// The board is the screen: under the clock banner, the other seats in
+  /// balanced rows, and in front of the player their own card on its paper
+  /// place beside the table's three on their strip.
+  late final Widget _page = TeachOnce(
+    cue: Cue.nightChoose,
+    replay: _replay,
+    builder: (context, teaching) {
+      final body = Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: PartOf(
+              read: (_NightBoardState board) => (
+                seats: board.widget.seats,
+                selfId: board.widget.selfId,
+                seatsLabel: board.widget.prompt.kind.seats,
+                stripLabel: board.widget.prompt.kind.strip,
+              ),
+              build: (context, _Table table) =>
+                  _table(context, table, teaching: teaching),
+            ),
+          ),
+        ],
+      );
+      final button = PartOf(
+        read: (_NightBoardState board) => board._choose,
+        build: _button,
+      );
+      final banner = PartOf(
+        read: (_NightBoardState board) => (
+          title: board.widget.prompt.kind.title,
+          titleAtZero: board._titleAtZero,
+          countdown: board.widget.countdown,
+        ),
+        build: (context, shows) => NightBanner(
+          clock: _clock,
+          title: shows.title,
+          titleAtZero: shows.titleAtZero,
+          countdown: shows.countdown,
+        ),
+      );
+      return PartOf(
+        read: (_NightBoardState board) => board.widget.seats.length,
+        build: (context, seats) => NightFrame(
+          banner: banner,
+          stripExtra: _stripExtra(context, seats),
+          body: body,
+          actions: [button],
+        ),
+      );
+    },
+  );
+
+  Widget _table(BuildContext context, _Table table, {required bool teaching}) {
     final skin = context.skin;
     final dressed = context.dress.isPaper;
     final type = skin.typography;
-    final names = [for (final seat in widget.seats) seat.name];
+    final names = [for (final seat in table.seats) seat.name];
     final captions = [for (var i = 0; i < 3; i++) centerName(i)];
     final tilt = [
       for (var i = 0; i < 3; i++) skin.tilt.angle(Tilt.scatter(i)).abs(),
     ].reduce(math.max);
-
-    return TeachOnce(
-      cue: Cue.nightChoose,
-      replay: _replay,
-      builder: (context, teaching) {
-        var index = 0;
-        // A sleeper is not taught to pick: nothing waves at it.
-        Widget wave(Widget card) => CueWave(
-          play: teaching && !widget.prompt.sleeps,
-          index: index++,
-          distance: CueWave.boardLift,
-          child: card,
-        );
-        // The board is the screen: under the clock banner, the other
-        // seats in balanced rows, and in front of the player their own card
-        // on its paper place beside the table's three on their strip.
-        return NightFrame(
-          clock: _clock,
-          title: widget.prompt.kind.title,
-          titleAtZero: _titleAtZero,
-          countdown: widget.countdown,
-          stripExtra: _stripExtra(context),
-          body: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Expanded(
-                child: LayoutBuilder(
-                  builder: (context, room) {
-                    // The wave runs left to right, top to bottom, from 0
-                    // each time the board is laid out.
-                    index = 0;
-                    final layout = _layoutFor(
-                      _LayoutKey(
-                        names: names,
-                        room: room.biggest,
-                        scale: MediaQuery.textScalerOf(context).scale(1),
-                        type: type,
-                        tilt: tilt,
-                        plate: dressed ? 2 * FaceDownCard.nameBleed : 0,
-                      ),
-                      () => BoardLayout.solve(
-                        others: widget.seats.length - 1,
-                        names: names,
-                        you: NightCopy.you,
-                        captions: captions,
-                        room: room.biggest,
-                        nameStyle: type.nameSmall,
-                        captionStyle: type.caption,
-                        scaler: MediaQuery.textScalerOf(context),
-                        tilt: tilt,
-                        plate: dressed ? 2 * FaceDownCard.nameBleed : 0,
-                        labelBleed: dressed
-                            ? context.skin.parts.backingBleed.dy
-                            : 0,
-                      ),
-                    );
-                    return _board(layout, room.biggest, wave);
-                  },
-                ),
-              ),
-            ],
+    return LayoutBuilder(
+      builder: (context, room) {
+        final layout = _layoutFor(
+          _LayoutKey(
+            names: names,
+            room: room.biggest,
+            scale: MediaQuery.textScalerOf(context).scale(1),
+            type: type,
+            tilt: tilt,
+            plate: dressed ? 2 * FaceDownCard.nameBleed : 0,
           ),
-          actions: [_button()],
+          () => BoardLayout.solve(
+            others: table.seats.length - 1,
+            names: names,
+            you: NightCopy.you,
+            captions: captions,
+            room: room.biggest,
+            nameStyle: type.nameSmall,
+            captionStyle: type.caption,
+            scaler: MediaQuery.textScalerOf(context),
+            tilt: tilt,
+            plate: dressed ? 2 * FaceDownCard.nameBleed : 0,
+            labelBleed: dressed ? context.skin.parts.backingBleed.dy : 0,
+          ),
         );
+        return _board(table, layout, room.biggest, teaching: teaching);
       },
     );
   }
@@ -499,8 +525,8 @@ class _NightBoardState extends ConsumerState<NightBoard>
   /// A table of three has two cards a row as wide as the phone allows, and on a
   /// tall phone air to spare: the village strip takes some of it (it is only a
   /// picture; nothing a neighbour could read moves).
-  double _stripExtra(BuildContext context) {
-    if (widget.seats.length != NightBoard.smallTable) return 0;
+  double _stripExtra(BuildContext context, int seats) {
+    if (seats != NightBoard.smallTable) return 0;
     final height = MediaQuery.sizeOf(context).height;
     return ((height - NightBoard.tallPhone) * NightBoard.stripShare).clamp(
       0.0,

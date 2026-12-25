@@ -134,8 +134,9 @@ Element _shell(WidgetTester tester) => tester.element(
 const _twin = Key('the screen from scratch');
 
 /// Every part built again where it stands, nothing kept: the screen must not
-/// change by a word, a picture, a place or a colour. [when] names the moment,
-/// [settle] lets the screen come to rest first.
+/// change by a word, a picture, a place or a colour, at once or as it comes to
+/// rest: a card stale in what it eases to (a dimming) starts only now. [when]
+/// names the moment, [settle] lets the screen come to rest.
 Future<void> expectFresh(
   WidgetTester tester,
   String when,
@@ -143,12 +144,16 @@ Future<void> expectFresh(
 ) async {
   await settle();
   final before = screenDrawn(tester);
+  final besideClock = _drawnBy(_shell(tester), but: ClockBanner);
   tester.binding.buildOwner!.reassemble(tester.binding.rootElement!);
   await tester.pump();
+  final stale = 'Stale after "$when": a part hears less than it shows.';
+  expect(apart(before, screenDrawn(tester)), isEmpty, reason: stale);
+  await settle();
   expect(
-    apart(before, screenDrawn(tester)),
+    apart(besideClock, _drawnBy(_shell(tester), but: ClockBanner)),
     isEmpty,
-    reason: 'Stale after "$when": a part hears less than it shows.',
+    reason: stale,
   );
 }
 
