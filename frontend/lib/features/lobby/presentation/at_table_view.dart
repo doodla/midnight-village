@@ -60,6 +60,10 @@ class AtTableView extends StatelessWidget {
 
   bool get _host => lobby.hostId == viewerId;
 
+  /// A table nearly empty is about getting the others in: the picture and
+  /// the large code. Past that, who is here, the deck and Deal come first.
+  bool get _roomy => lobby.players.length <= Sizes.nearlyEmptyTable;
+
   @override
   Widget build(BuildContext context) => DressScope(
     dress: dress ?? AtTableView.defaultDress,
@@ -70,12 +74,6 @@ class AtTableView extends StatelessWidget {
     final skin = context.skin;
     final host = _host;
     final refused = lobby.dealRefused;
-    // A table nearly empty is about getting the others in: the picture and
-    // the large code. Past that, who is here, the deck and Deal come first.
-    final roomy = lobby.players.length <= Sizes.nearlyEmptyTable;
-    // Who sits, practice changes of the host's on their way included.
-    final present = lobby.seatedCount;
-    final seats = lobby.table.seats;
     // Back at the table asks first, for host and guest alike, with the
     // host's own "Stay" / "Leave"; a table that is gone goes home. Nothing
     // is asked while a deal or a leave is on its way.
@@ -85,7 +83,7 @@ class AtTableView extends StatelessWidget {
       // lantern lighting the table.
       mood: MoodKind.lantern,
       moodLight: MoodLight.high,
-      topArt: roomy && !context.dress.isPaper ? skin.art.table : null,
+      topArt: _roomy && !context.dress.isPaper ? skin.art.table : null,
       topArtLayout: TopArtLayout.banner,
       body: Builder(
         // Back asks from a context UNDER the frame (the sheet is lit as the
@@ -101,82 +99,7 @@ class AtTableView extends StatelessWidget {
               unawaited(_confirmLeave(context));
             }
           },
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: roomy ? Space.md : Space.sm,
-            children: [
-              // A guest waits for the host: said by the screen's shape, no
-              // sentence (playtest: Leave read as the one thing to do). Who
-              // deals is the loudest line; Leave is a quiet word at the foot.
-              if (!host)
-                Semantics(
-                  header: true,
-                  child: FitWords(
-                    TableCopy.hostDeals.fill({'host': lobby.hostName}),
-                    style: skin.typography.headline,
-                  ),
-                ),
-              _JoinCard(
-                code: lobby.code,
-                link: link,
-                onShare: onShare,
-                headline: host,
-                // Set for a number there is more to show (the places, the
-                // deck): the QR code at its scannable least.
-                compact: !roomy || seats != null,
-              ),
-              // At a number: who is here of it, an empty circle for each place
-              // not taken (compact, so the deck and Leave stay in view).
-              if (seats != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: Space.sm),
-                  child: SeatsLine(
-                    present: present,
-                    seats: seats,
-                    dots: SeatDots.empty,
-                  ),
-                ),
-              _Rows(
-                names: [for (final p in lobby.players) p.displayName],
-                rows: [
-                  for (final player in lobby.players)
-                    _Row(
-                      player: player,
-                      own: player.id == viewerId,
-                      // This phone is here: its own row is never dimmed.
-                      away:
-                          player.id != viewerId &&
-                          (!player.connected || away.contains(player.id)),
-                    ),
-                ],
-                spacing: roomy ? Space.md : Space.sm,
-              ),
-              // Fewer came: one tap sets the number to who is here.
-              if (host &&
-                  seats != null &&
-                  present >= minSeats &&
-                  present < seats)
-                Align(
-                  child: SecondaryButton(
-                    label: TableCopy.playWith.fill({'n': present}),
-                    size: ButtonSize.compact,
-                    onPressed: () => onPlayWith?.call(present),
-                  ),
-                ),
-              // The game as set up, face up for everyone; the host's opens 03.
-              _SetupPanel(lobby: lobby, host: host, onEdit: onEditDeck),
-              // A guest has no main button: Leave is a quiet word right under
-              // what there is to see, not alone at the foot of an empty screen.
-              if (!host)
-                Center(
-                  child: TextAction(
-                    label: CommonCopy.leave,
-                    busy: leaving,
-                    onPressed: onLeave,
-                  ),
-                ),
-            ],
-          ),
+          child: Kept(says: _bodySays, from: this, builder: _body),
         ),
       ),
       actions: [
@@ -223,6 +146,110 @@ class AtTableView extends StatelessWidget {
                 ),
                 Expanded(child: _dealButton()),
               ],
+            ),
+          ),
+      ],
+    );
+  }
+
+  /// All that [_body] draws from: the lobby but for what only the foot and
+  /// the way out read, so a tap on Start and its answer leave the body be.
+  Object get _bodySays => (
+    lobby.copyWith(
+      status: '',
+      startedGameId: null,
+      changesNotSent: false,
+      dealNotSent: false,
+      dealRefused: null,
+      rev: null,
+    ),
+    viewerId,
+    link,
+    away,
+    leaving,
+    (onShare == null, onEditDeck == null, onLeave == null),
+  );
+
+  Widget _body(BuildContext context, AtTableView Function() now) {
+    final skin = context.skin;
+    final host = _host;
+    final roomy = _roomy;
+    // Who sits, practice changes of the host's on their way included.
+    final present = lobby.seatedCount;
+    final seats = lobby.table.seats;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: roomy ? Space.md : Space.sm,
+      children: [
+        // A guest waits for the host: said by the screen's shape, no
+        // sentence (playtest: Leave read as the one thing to do). Who
+        // deals is the loudest line; Leave is a quiet word at the foot.
+        if (!host)
+          Semantics(
+            header: true,
+            child: FitWords(
+              TableCopy.hostDeals.fill({'host': lobby.hostName}),
+              style: skin.typography.headline,
+            ),
+          ),
+        _JoinCard(
+          code: lobby.code,
+          link: link,
+          onShare: onShare == null ? null : (link) => now().onShare?.call(link),
+          headline: host,
+          // Set for a number there is more to show (the places, the
+          // deck): the QR code at its scannable least.
+          compact: !roomy || seats != null,
+        ),
+        // At a number: who is here of it, an empty circle for each place
+        // not taken (compact, so the deck and Leave stay in view).
+        if (seats != null)
+          Padding(
+            padding: const EdgeInsets.only(top: Space.sm),
+            child: SeatsLine(
+              present: present,
+              seats: seats,
+              dots: SeatDots.empty,
+            ),
+          ),
+        _Rows(
+          names: [for (final p in lobby.players) p.displayName],
+          rows: [
+            for (final player in lobby.players)
+              _Row(
+                player: player,
+                own: player.id == viewerId,
+                // This phone is here: its own row is never dimmed.
+                away:
+                    player.id != viewerId &&
+                    (!player.connected || away.contains(player.id)),
+              ),
+          ],
+          spacing: roomy ? Space.md : Space.sm,
+        ),
+        // Fewer came: one tap sets the number to who is here.
+        if (host && seats != null && present >= minSeats && present < seats)
+          Align(
+            child: SecondaryButton(
+              label: TableCopy.playWith.fill({'n': present}),
+              size: ButtonSize.compact,
+              onPressed: () => now().onPlayWith?.call(present),
+            ),
+          ),
+        // The game as set up, face up for everyone; the host's opens 03.
+        _SetupPanel(
+          lobby: lobby,
+          host: host,
+          onEdit: onEditDeck == null ? null : () => now().onEditDeck?.call(),
+        ),
+        // A guest has no main button: Leave is a quiet word right under
+        // what there is to see, not alone at the foot of an empty screen.
+        if (!host)
+          Center(
+            child: TextAction(
+              label: CommonCopy.leave,
+              busy: leaving,
+              onPressed: onLeave == null ? null : () => now().onLeave?.call(),
             ),
           ),
       ],

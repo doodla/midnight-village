@@ -8,7 +8,9 @@ import 'package:midnight_village/design_system/faces/held_face.dart';
 import 'package:midnight_village/design_system/layout/space.dart';
 import 'package:midnight_village/design_system/primitives/hold_to_reveal.dart';
 import 'package:midnight_village/design_system/primitives/name_tag.dart';
+import 'package:midnight_village/design_system/primitives/player_row.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
+import 'package:midnight_village/design_system/primitives/qr_picture.dart';
 import 'package:midnight_village/design_system/primitives/screen_frame.dart';
 import 'package:midnight_village/design_system/teach/hold_cue.dart';
 import 'package:midnight_village/features/game/presentation/shell/your_card_screen.dart';
@@ -130,6 +132,27 @@ void main() {
     await tester.pump(HoldToReveal.flip);
     await tester.pump(HoldToReveal.flip);
     expect(face, findsNothing);
+    await s.close(tester);
+  });
+
+  testWidgets('a tap on Start and its answer change 02\'s foot alone: '
+      'nothing the table shows is built again', (tester) async {
+    final s = await _aboutToDeal(tester);
+    await s.settle(tester);
+    final built = <String>[];
+    debugOnRebuildDirtyWidget = (element, _) {
+      if (element.widget is PlayerRow || element.widget is QrPicture) {
+        built.add('${element.widget.runtimeType}');
+      }
+    };
+    await pressLikeAFinger(tester, find.byType(PrimaryButton).last);
+    for (var at = 0; at < 400; at += 16) {
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    debugOnRebuildDirtyWidget = null;
+    expect(find.byType(ScreenFrame), findsNWidgets(2), reason: 'dealt');
+    expect(built, isEmpty);
+    await tester.pump(Motion.nightfall);
     await s.close(tester);
   });
 
