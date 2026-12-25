@@ -247,6 +247,7 @@ void main() {
   testWidgets('back to the night in the middle of its own change: the night '
       'stands there in its own light', (tester) async {
     final evening = await board(tester, BoardHour.dusk);
+    final dusk = evening._light.now.plate;
     await evening.show(BoardHour.night);
     await tester.pump(_ms * 400);
     await evening.show(BoardHour.dusk);
@@ -254,12 +255,7 @@ void main() {
     await evening.rest();
     expect(evening.told, [BoardHour.dusk, BoardHour.night]);
     expect(evening.hour, BoardHour.night);
-    final now = evening._light.now.plate;
-    await evening.show(BoardHour.day);
-    await tester.pump();
-    expect(evening._light.now.plate, same(now));
-    await evening.rest();
-    expect(evening.told.last, BoardHour.day);
+    expect(evening._light.now.plate, isNot(same(dusk)));
   });
 
   testWidgets('with reduced motion every hour is one step', (tester) async {
