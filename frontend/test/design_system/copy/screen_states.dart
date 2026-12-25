@@ -428,7 +428,7 @@ final screens = <String, Screen>{
   ),
   '03 Deck': (
     // The set-up page: the number of players, the deck face up (role names
-    // are exempt; the count is digits), every length with its value. The
+    // are exempt), its count, every length with its value. The
     // Practice stepper, only for a host who held "Players", has its own
     // allowance ([stateAllowances]).
     states: {
@@ -436,8 +436,13 @@ final screens = <String, Screen>{
         open ? 'an open table' : 'set for a number': [
           headline(DeckCopy.headline),
           text(DeckCopy.players),
-          if (open) text(DeckCopy.any) else text(TableCopy.seated),
+          if (open) ...[
+            text(DeckCopy.any),
+            text(DeckCopy.here),
+          ] else
+            text(TableCopy.seated),
           for (final chip in DeckCopy.chips) button(chip),
+          text(DeckCopy.count),
           for (final length in _lengths) text(length),
           text(CommonCopy.seconds),
           text(DeckCopy.minutes),
@@ -469,6 +474,7 @@ final screens = <String, Screen>{
         text(TableCopy.seated),
         text(DeckCopy.practice),
         for (final chip in DeckCopy.chips) button(chip),
+        text(DeckCopy.count),
         for (final length in _lengths) text(length),
         text(CommonCopy.seconds),
         text(DeckCopy.minutes),
