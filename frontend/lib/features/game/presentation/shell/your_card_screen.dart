@@ -334,7 +334,6 @@ class _YourCardScreenState extends ConsumerState<YourCardScreen>
   );
 }
 
-/// What 04's frame and card show.
 typedef _Look = ({
   Countdown? countdown,
   NightReport report,
@@ -342,7 +341,6 @@ typedef _Look = ({
   bool tags,
 });
 
-/// What its button shows.
 typedef _Ready = ({bool ready, bool looked, Words? count, ButtonTap tap});
 
 /// No finger reaches [child] while [when]; a screen reader still can, which

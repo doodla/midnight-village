@@ -102,7 +102,6 @@ List<String> apart(List<Drawn> now, List<Drawn> fresh) {
   return all;
 }
 
-/// The screen up, as it is drawn and read aloud.
 List<Drawn> screenDrawn(WidgetTester tester) => _drawnBy(_shell(tester));
 
 /// What [of] draws, all but its clock, which counts by itself.

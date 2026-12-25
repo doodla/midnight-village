@@ -56,7 +56,6 @@ class WholeGame {
   LiveGameNotifier get notifier =>
       _app.read(liveGameProvider(setup.gameId).notifier);
 
-  /// The game as this phone has it.
   LiveGame get live => _app.read(liveGameProvider(setup.gameId)).value!;
 
   /// Plays it to its end board; [after] each moment, by its name, once the

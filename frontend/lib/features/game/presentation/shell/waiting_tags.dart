@@ -207,7 +207,6 @@ class BoardTags extends StatelessWidget {
   );
 }
 
-/// What one [NameTag] shows.
 typedef _Tag = ({
   String name,
   TokenId? token,

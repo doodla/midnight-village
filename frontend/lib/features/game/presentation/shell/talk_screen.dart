@@ -172,7 +172,6 @@ typedef _Table = ({
   NightReport report,
 });
 
-/// What the button on the cobbles shows.
 typedef _Ready = ({bool ready, Words? count, ButtonTap tap});
 
 /// How the board is shared out: the note's height, the tags, and the least

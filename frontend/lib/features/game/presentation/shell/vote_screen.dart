@@ -130,7 +130,6 @@ class _VoteScreenState extends ConsumerState<VoteScreen>
   );
 }
 
-/// What [VoteView] is handed of the game.
 typedef _Tapped = ({GameMe me, VoteChoice? pick, ButtonTap tap, bool notSent});
 
 /// 09 Vote (Shadow paper; the first-time play spec, 09): the clock banner, "Who
@@ -233,10 +232,8 @@ typedef _Vote = ({
   TagPlan? tags,
 });
 
-/// A choice with its name on the board.
 typedef _Named = ({VoteChoice choice, String name});
 
-/// What the plaque shows.
 typedef _Plaque = ({Words? count, _Named? pick, _Named? given, ButtonTap tap});
 
 class _VoteViewState extends State<VoteView> {
