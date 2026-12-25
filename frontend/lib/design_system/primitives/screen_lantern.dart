@@ -47,20 +47,21 @@ class ScreenLantern extends StatefulWidget {
   /// text grows. Every header that may lie under the lantern starts its
   /// words here or lower, whether or not the lantern is down.
   static double wordsTop(String words, TextStyle style, TextScaler scaler) {
-    final set = SetWords(
-      TextSpan(text: words, style: style),
-      direction: TextDirection.ltr,
+    final set = SetWords.line(
+      words,
+      style,
       scaler: scaler,
+      direction: TextDirection.ltr,
     );
-    final rise = set.ask(#rise, (painter) {
-      painter.layout();
-      return painter
-          .getBoxesForSelection(
-            TextSelection(baseOffset: 0, extentOffset: words.length),
-          )
-          .fold(0.0, (most, box) => math.max(most, -box.top));
-    });
-    return band + rise;
+    return band +
+        set.ask(#rise, (painter) {
+          painter.layout();
+          return painter
+              .getBoxesForSelection(
+                TextSelection(baseOffset: 0, extentOffset: words.length),
+              )
+              .fold(0.0, (most, box) => math.max(most, -box.top));
+        });
   }
 
   @override
