@@ -37,8 +37,8 @@ EndBanner endBannerOf(GameOutcome outcome, int viewerId) {
   final you = seats.where((s) => s.seat.id == viewerId).firstOrNull;
   final teams = outcome.result.winningTeams;
 
-  final first = _hanged(deaths, levelWithNoOne: _levelWithNoOne(seats, deaths));
-  final plain = _hanged(deaths, levelWithNoOne: false);
+  final first = _hanged(deaths, tied: _tied(seats, deaths));
+  final plain = _hanged(deaths, tied: false);
   final count = _count(deaths);
   final soleWinner = teams.length == 1 && seats.where((s) => s.won).length == 1;
   final second = _you(you, teams, soleWinner: soleWinner);
@@ -89,7 +89,9 @@ Deaths deathsOf(List<EndSeat> seats) => Deaths(
   ],
 );
 
-bool _levelWithNoOne(List<EndSeat> seats, Deaths deaths) {
+/// The vote was a tie: two or more hang, or No one had as many votes.
+bool _tied(List<EndSeat> seats, Deaths deaths) {
+  if (deaths.voted.length > 1) return true;
   final hanged = deaths.voted.firstOrNull?.seat.id;
   final forNoOne = seats.where((s) => s.votedNoOne).length;
   return hanged != null &&
@@ -97,16 +99,14 @@ bool _levelWithNoOne(List<EndSeat> seats, Deaths deaths) {
       forNoOne == seats.where((s) => s.votedFor == hanged).length;
 }
 
-String _hanged(Deaths deaths, {required bool levelWithNoOne}) {
+String _hanged(Deaths deaths, {required bool tied}) {
   if (deaths.nobody) return EndCopy.nobodyHanged;
   final names = _join([for (final s in deaths.voted) s.seat.name]);
   if (deaths.voted.isEmpty) {
     return EndCopy.hanged.fill({'names': names});
   }
   if (deaths.chosen.isEmpty) {
-    return (levelWithNoOne ? EndCopy.tieHangs : EndCopy.hanged).fill({
-      'names': names,
-    });
+    return (tied ? EndCopy.tieHangs : EndCopy.hanged).fill({'names': names});
   }
   return EndCopy.hangedToo.fill({
     'names': names,
