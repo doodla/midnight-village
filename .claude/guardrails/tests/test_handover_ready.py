@@ -149,6 +149,7 @@ class GitHubJudges(Piece):
             with mock.patch.object(self.run_, "holder", return_value=running):
                 code, said = self.draft()
                 self.assertEqual((code, opened.call_count), (3, 1), said)
+                self.assertIn("once it ends, `just handover", said)
                 path = self.run_.state_path(head)
                 state = self.run_.load(path)
                 state["steps"][0]["status"] = "waiting"

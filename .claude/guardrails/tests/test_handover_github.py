@@ -296,6 +296,15 @@ class TheWaitEnds(Asked):
         self.assertTrue(self.later())
         self.fails(step, "no full run on this commit")
 
+    def test_one_check_without_a_run_is_not_waited_for_because_another_has_one(self):
+        self.hub.runs = [run(20, DESCRIPTION)]
+        self.hub.jobs[20] = [job("PR description")]
+        step = self.step(["Widget Tests", "PR description"])
+        self.assertFalse(self.ask(self.state))
+        self.assertFalse(self.later(github.SILENT - 1))
+        self.assertTrue(self.later())
+        self.fails(step, "no full run on this commit")
+
     def test_no_answer_fails_and_one_lost_answer_does_not(self):
         self.hub.down = True
         step = self.step()
@@ -333,6 +342,7 @@ class TheWaitEnds(Asked):
             "still running": {"status": "in_progress", "conclusion": None},
             "cut off": {"status": "completed", "conclusion": "cancelled"},
             "green in the same moment": {},
+            "red in its fast checks": {"conclusion": "failure", "status": "completed"},
         }.items():
             with self.subTest(name):
                 self.setUp()
@@ -343,6 +353,8 @@ class TheWaitEnds(Asked):
                 self.hub.runs[0].update(change or run(1, BACKEND))
                 if not change:
                     self.hub.jobs[1] = [job("Backend Checks")]
+                if "red" in name:
+                    self.hub.jobs[1] = [job("Backend static", conclusion="failure")]
                 self.hub.pulls = [pull(7) | {"draft": True}]
                 self.assertTrue(self.later())
                 self.assertEqual(step["status"], handover_file.WAITING)

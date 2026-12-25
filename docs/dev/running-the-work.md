@@ -70,7 +70,8 @@ through the remote `send_message` tool. No other cloud sessions.
 **The order.** Push once, when you think the piece is done. `just handover <file> --draft <words>` opens the pull request
 as a draft and draws the pictures; GitHub runs only its fast checks on a draft. The one reading and the one play start
 together. Collect everything they find and mend it in one push. Mark it ready: GitHub runs the full round. Green, and the
-lead says yes: it merges. No second hand-over. Join main only when it clashes, or when Releases asks. While Releases
+lead says yes: it merges. No second hand-over, unless the mend changed a picture: GitHub's
+green decides, and `just handover <file>` says it if you ask. Join main only when it clashes, or when Releases asks. While Releases
 says GitHub's queue is full, only pieces in its next two groups push; the others collect commits.
 
 **Never wait for another piece to land.** Two on the same page: build the second on the first one's branch at once and

@@ -409,14 +409,19 @@ def main(argv: list[str]) -> int:
         print(
             f"\nhandover: attached to the background run on this commit (pid {running['pid']})."
         )
-        state = handover_run.load(path) or state
+        now = {"pull": state["pull"], "draft": state["draft"]}
+        held = handover_run.load(path) or state
+        state = held | now
         if opens:
             try:
-                open_draft(
-                    state, opens
-                )  # the run goes on without it; the next call asks
+                open_draft(state, opens)
             except handover_github.Doubt as doubt:
                 print(f"\nhandover: the pull request was not opened: {doubt}.")
+        if any(state[k] != held.get(k) for k in now):
+            print(
+                "\nhandover: that run began before the pull request was as it is now:"
+                f" once it ends, `just handover {target}` again."
+            )
         handover_file.write(state, [target])
     else:
         if running:

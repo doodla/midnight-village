@@ -58,7 +58,7 @@ COMMANDS = """\
   just piece-check             while building: fast checks and the tests your change reaches
   just screens 390 strict      every state, strict (also 360)
   just copy-page               every word a player reads, on one page
-  just handover <file>         LAST: the only way to hand over (checks, pictures, the file)
+  just handover <file>         fast checks, pictures and the file a reviewer reads; --draft <words> opens the draft
   just heavy --status          who holds a slot of the heavy queue, who waits
   (all from the repo root)"""
 

@@ -264,17 +264,20 @@ class Asking:
             names = {n for s in mine for n in s["github"]}
             runs = self.proved.runs_on(state["head"], EVENT)
             heard = read(self.proved, state["head"], state["branch"], names, runs)
-            if not any(what == "red" for what, _ in heard.values()):
-                # what was one pull request into this base, marked ready, may not be any more
-                base = state["onto"].split("/", 1)[1]
+            # what was one pull request into this base, marked ready, may not be any more
+            base = state["onto"].split("/", 1)[1]
+            try:
                 _, state["draft"] = pull_request(
                     state["branch"], base, state["head"], self.proved.api
                 )
-                if state["draft"]:
-                    for step in mine:
-                        step["status"] = WAITING
-                        step.pop("first_failure", None)
-                    return True
+            except Doubt:
+                if not any(what == "red" for what, _ in heard.values()):
+                    raise
+            if state.get("draft"):  # a red on it is no answer either
+                for step in mine:
+                    step["status"] = WAITING
+                    step.pop("first_failure", None)
+                return True
             if all(what == "passed" for what, _ in heard.values()):
                 # GitHub tests the piece joined with main as main was when the runs began
                 state["tested"] = min(r["created_at"] for r in runs)
@@ -282,7 +285,8 @@ class Asking:
             said = heard
         except Exception as doubt:  # noqa: BLE001 (an unread answer never ends the run)
             why = in_words(doubt)
-        if any(what != "waiting" or more for what, more in said.values()):
+        # one check with no run at all is silence, whatever the others say
+        if said and all(what != "waiting" or more for what, more in said.values()):
             self.heard = now
         settled = [self.settle(s, said, why, now) for s in mine]
         return any(settled)
