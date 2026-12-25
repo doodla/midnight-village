@@ -151,7 +151,7 @@ class RoleSheetPage extends StatelessWidget {
                 size: ButtonSize.compact,
               ),
             ],
-            child: const RoleSheetBody(RoleId.troublemaker),
+            child: const RoleSheetBody(RoleId.troublemaker, inGame: null),
           ),
         ),
       ),
