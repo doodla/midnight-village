@@ -171,9 +171,11 @@ final _you = <String, (NightPrompt, List<Object>)>{
 
 /// What a board of [prompt] asks for with nothing picked: its button, and the
 /// line at 0 (the app reads it from the prompt's shapes).
-(Words, Words) _asked(NightPrompt prompt) => prompt.kind == 'troublemaker'
-    ? (NightCopy.chooseTwo, NightCopy.momentTwo)
-    : (NightCopy.chooseNone, NightCopy.momentNone);
+(Words, Words) _asked(NightPrompt prompt) => switch (prompt.kind) {
+  'troublemaker' => (NightCopy.chooseTwo, NightCopy.momentTwo),
+  'seer' => (NightCopy.chooseCards, NightCopy.momentCards),
+  _ => (NightCopy.chooseNone, NightCopy.momentNone),
+};
 
 /// The buttons a board of [prompt] shows: waiting for a pick, the picks
 /// whole (what will happen), passing, and chosen; a sleeper's is quiet (and

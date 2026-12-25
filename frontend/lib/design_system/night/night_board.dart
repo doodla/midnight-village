@@ -54,10 +54,11 @@ part 'night_board_pieces.dart';
 ///   does not select. "You" alone (do nothing) is always a choice. The picks
 ///   are always that, one of the rule's shapes or the start of one, so a
 ///   slip cannot waste the turn.
-/// - The button: "Choose a card" (or "Choose 2 cards") and "Choose 1 more" are
-///   locked (a tap replays the wave over the cards), then "Choose {cards}", or "Keep my
-///   card" for "You" alone; pressed, it stays down under those words, the
-///   picks lifted, and is "Chosen" once the server has them.
+/// - The button: "Choose a card" ("Choose 2 cards", "Choose cards") and
+///   "Choose 1 more" are locked (a tap replays the wave over the cards), then
+///   "Choose {cards}", or "Keep my card" for "You" alone; pressed, it stays
+///   down under those words, the picks lifted, and is "Chosen" once the
+///   server has them.
 /// - A board with nothing to choose ([ChoosePrompt.sleeps]) asks nothing: no
 ///   button, "Nothing to do" quiet in its place; a tap on a card bobs it
 ///   (a fidget, cover for anyone who wants it) and picks or sends nothing.
@@ -355,9 +356,11 @@ class _NightBoardState extends ConsumerState<NightBoard>
   }
 
   /// What the button and the line at 0 ask for with nothing picked.
-  ({Words button, Words line}) get _asked => widget.prompt.rule.takesTwo
-      ? (button: NightCopy.chooseTwo, line: NightCopy.momentTwo)
-      : (button: NightCopy.chooseNone, line: NightCopy.momentNone);
+  ({Words button, Words line}) get _asked => switch (widget.prompt.rule.count) {
+    1 => (button: NightCopy.chooseNone, line: NightCopy.momentNone),
+    2 => (button: NightCopy.chooseTwo, line: NightCopy.momentTwo),
+    _ => (button: NightCopy.chooseCards, line: NightCopy.momentCards),
+  };
 
   /// What Choose says it does with the picks.
   Words get _asks {

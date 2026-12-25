@@ -35,7 +35,7 @@ Future<void> _atZero(
   }
 }
 
-/// 06 at 0, nothing tapped: "Choose a card."
+/// 06 at 0, nothing tapped: "Choose cards."
 Future<void> pumpMomentLeft(WidgetTester tester) =>
     _atZero(tester, sheet.recordedMe('me_choose_prompt_seer'));
 

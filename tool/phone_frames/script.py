@@ -119,6 +119,7 @@ def night_shows():
     return [
         say("NightCopy.chooseNone"),
         say("NightCopy.chooseTwo"),
+        say("NightCopy.chooseCards"),
         say("NightCopy.choose"),
         say("NightCopy.nothingToDo"),
         say("CommonCopy.nightTitle"),

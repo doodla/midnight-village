@@ -80,13 +80,14 @@ void main() {
     expect(_taps(rule, [PlayerPick(ben.id), _left]), [_left]);
   });
 
-  test('only a prompt whose every shape is two cards takes two', () {
+  test('the cards every shape takes: two for the Troublemaker, no one count '
+      'for the Seer, one for the rest', () {
     for (final sample in _prompts) {
-      expect(
-        _rule(sample).takesTwo,
-        sample.contains('troublemaker'),
-        reason: sample,
-      );
+      expect(_rule(sample).count, switch (sample) {
+        'me_choose_prompt_troublemaker' => 2,
+        'me_choose_prompt_seer' || 'me_choose_doppelganger_followup' => null,
+        _ => 1,
+      }, reason: sample);
     }
   });
 

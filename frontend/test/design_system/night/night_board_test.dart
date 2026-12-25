@@ -139,8 +139,8 @@ void main() {
       'shapes, and a screen reader hears the same', (tester) async {
     for (final (viewer, words) in [
       (Viewer.troublemaker, 'Choose 2 cards'),
-      (Viewer.seer, 'Choose a card'),
-      (Viewer.doppelgangerFollowUp, 'Choose a card'),
+      (Viewer.seer, 'Choose cards'),
+      (Viewer.doppelgangerFollowUp, 'Choose cards'),
       (Viewer.robber, 'Choose a card'),
       (Viewer.drunk, 'Choose a card'),
       (Viewer.loneWerewolf, 'Choose a card'),
@@ -166,10 +166,31 @@ void main() {
     expect(button(tester), (NightCopy.chooseTwo, ButtonPhase.locked));
   });
 
-  testWidgets('the button follows the picks: "Choose a card", "Choose 1 '
+  testWidgets('the button keeps its height from nothing picked to one center '
+      'card picked, at every text size', (tester) async {
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    for (final size in const [Size(320, 568), Size(360, 640), Size(390, 844)]) {
+      for (final scale in [1.0, 1.6, 2.0]) {
+        tester.view
+          ..devicePixelRatio = 1
+          ..physicalSize = size;
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        await BoardHarness.of(Viewer.seer).pump(tester);
+        double height() => tester.getSize(find.byType(PrimaryButton)).height;
+        final before = height();
+        expect(button(tester).$1, NightCopy.chooseCards);
+        await tapCard(tester, NightCopy.left);
+        expect(button(tester).$1, NightCopy.chooseMore);
+        expect(height(), before, reason: '$size, text x$scale');
+      }
+    }
+  });
+
+  testWidgets('the button follows the picks: "Choose cards", "Choose 1 '
       'more", then what it will send', (tester) async {
     await BoardHarness.of(Viewer.seer).pump(tester);
-    expect(button(tester), (NightCopy.chooseNone, ButtonPhase.locked));
+    expect(button(tester), (NightCopy.chooseCards, ButtonPhase.locked));
     await tapCard(tester, NightCopy.left);
     expect(button(tester), (NightCopy.chooseMore, ButtonPhase.locked));
     await tapCard(tester, NightCopy.right);
@@ -570,7 +591,7 @@ void main() {
     await tester.pump();
     expect(find.byType(HeldFace), findsNothing);
     expect(lifted(tester), isEmpty);
-    expect(button(tester), (NightCopy.chooseNone, ButtonPhase.locked));
+    expect(button(tester), (NightCopy.chooseCards, ButtonPhase.locked));
     await tapCard(tester, NightCopy.left);
     await tapCard(tester, NightCopy.middle);
     await _choose(tester);
@@ -608,7 +629,7 @@ void main() {
         'chosen 2', (tester) async {
       final armed = BoardHarness.of(Viewer.doppelgangerFollowUp);
       await armed.pump(tester);
-      expect(button(tester), (NightCopy.chooseNone, ButtonPhase.locked));
+      expect(button(tester), (NightCopy.chooseCards, ButtonPhase.locked));
 
       final me = Viewer.doppelgangerFollowUp.nightMe;
       (me['action_prompt'] as Map)

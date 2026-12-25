@@ -115,9 +115,9 @@ quote in this section that repeats a key's words. Words with no key (a pass line
 - **Extra time** (`DeckCopy.nightExtra`, the host's length on 03): at window 2's deadline those who still owe a choice
   get it, and the window closes as soon as the last has chosen. The deadline does not move: the clock stays at 0, taps
   and Choose go on. The title of a phone that owes a choice becomes `NightCopy.momentLeft` with what is missing
-  (`NightCopy.momentNone`, or `NightCopy.momentTwo` where every pick is two cards; then `NightCopy.momentMore`;
-  nothing after a whole pick); every other phone stays as it is. The phone reads the length from its own `/me/`
-  (`night_extra_seconds`, always sent): at 0
+  (`NightCopy.momentNone`, `NightCopy.momentTwo` where every pick is two cards, `NightCopy.momentCards` where picks
+  differ in size; then `NightCopy.momentMore`; nothing after a whole pick); every other phone stays as it is. The
+  phone reads the length from its own `/me/` (`night_extra_seconds`, always sent): at 0
   no line shows and the window closes at the deadline. A server without this length has no row on 03.
 - **Drops and missed closes.** A lost socket puts out that phone's lantern; no other phone changes or
   names it; a stage waits the grace period only for a phone that still owes it something. Back in the same
