@@ -12,7 +12,6 @@ import '../feel/phase_change.dart';
 import '../feel/press.dart';
 import '../layout/space.dart';
 import '../primitives/clock_banner.dart';
-import '../primitives/countdown.dart' show ClockZero;
 import '../primitives/face_down_card.dart';
 import '../primitives/fit_line.dart';
 import '../primitives/sent_tap.dart';
@@ -23,9 +22,7 @@ import '../primitives/primary_button.dart';
 import '../primitives/until_touched.dart';
 import '../primitives/screen_frame.dart';
 import '../primitives/text_backing.dart';
-import '../skin/art_set.dart' show LayeredSceneId;
 import '../skin/dress.dart';
-import '../skin/ground.dart';
 import '../skin/skin.dart';
 import '../skin/skin_tilt.dart';
 import '../skin/skin_type.dart';
@@ -35,6 +32,7 @@ import '../teach/teach_once.dart';
 import '../teach/teaching_hold.dart';
 import 'board_layout.dart';
 import 'choose_prompt.dart';
+import 'night_frame.dart';
 import 'night_pick.dart';
 import 'own_night_card.dart';
 
@@ -159,19 +157,6 @@ class NightBoard extends ConsumerStatefulWidget {
 
   /// How far this turn's choose has come, as the caller holds it.
   final ChooseState choose;
-
-  /// The board's words (the title, the seconds, the names and captions)
-  /// grow with the text size up to this: the cards are what the board
-  /// shows, and larger words would leave no room for them.
-  static const labelScale = 1.3;
-
-  /// The button's words grow further, as far as a held face's.
-  static const buttonScale = 1.6;
-
-  /// The strip of the night village behind the title shows the picture from
-  /// this row of pixels down: its roofs and spire, clear of the moon above,
-  /// which would sit under the seconds.
-  static const villageFrom = 360.0;
 
   /// The strip behind the title grows with the height a phone has beyond
   /// [tallPhone], by [stripShare] of it, to at most [stripMost], at a table of
@@ -459,73 +444,53 @@ class _NightBoardState extends ConsumerState<NightBoard>
         // The board is the screen: under the clock banner, the other
         // seats in balanced rows, and in front of the player their own card
         // on its paper place beside the table's three on their strip.
-        return MediaQuery.withClampedTextScaling(
-          maxScaleFactor: NightBoard.buttonScale,
-          child: ScreenFrame(
-            ground: GroundKind.night,
-            fitsHeight: true,
-            // Dressed up the village is the mood behind the whole screen.
-            topScene: dressed ? null : LayeredSceneId.nightVillage,
-            topSceneFrom: dressed ? null : NightBoard.villageFrom,
-            topArtExtra: dressed ? 0 : _stripExtra(context),
-            topArtLayout: dressed ? TopArtLayout.scene : TopArtLayout.strip,
-            topSlot: ClockZero(
-              countdown: widget.countdown,
-              builder: (context, ended) {
-                final late = ended ? _titleAtZero : null;
-                return ClockBanner(
-                  key: _clock,
-                  title: late ?? widget.prompt.kind.title,
-                  titleHeard: late != null,
-                  countdown: widget.countdown,
-                );
-              },
-            ),
-            body: MediaQuery.withClampedTextScaling(
-              maxScaleFactor: NightBoard.labelScale,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Expanded(
-                    child: LayoutBuilder(
-                      builder: (context, room) {
-                        // The wave runs left to right, top to bottom, from 0
-                        // each time the board is laid out.
-                        index = 0;
-                        final layout = _layoutFor(
-                          _LayoutKey(
-                            names: names,
-                            room: room.biggest,
-                            scale: MediaQuery.textScalerOf(context).scale(1),
-                            type: type,
-                            tilt: tilt,
-                            plate: dressed ? 2 * FaceDownCard.nameBleed : 0,
-                          ),
-                          () => BoardLayout.solve(
-                            others: widget.seats.length - 1,
-                            names: names,
-                            you: NightCopy.you,
-                            captions: captions,
-                            room: room.biggest,
-                            nameStyle: type.nameSmall,
-                            captionStyle: type.caption,
-                            scaler: MediaQuery.textScalerOf(context),
-                            tilt: tilt,
-                            plate: dressed ? 2 * FaceDownCard.nameBleed : 0,
-                            labelBleed: dressed
-                                ? context.skin.parts.backingBleed.dy
-                                : 0,
-                          ),
-                        );
-                        return _board(layout, room.biggest, wave);
-                      },
-                    ),
-                  ),
-                ],
+        return NightFrame(
+          clock: _clock,
+          title: widget.prompt.kind.title,
+          titleAtZero: _titleAtZero,
+          countdown: widget.countdown,
+          stripExtra: _stripExtra(context),
+          body: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: LayoutBuilder(
+                  builder: (context, room) {
+                    // The wave runs left to right, top to bottom, from 0
+                    // each time the board is laid out.
+                    index = 0;
+                    final layout = _layoutFor(
+                      _LayoutKey(
+                        names: names,
+                        room: room.biggest,
+                        scale: MediaQuery.textScalerOf(context).scale(1),
+                        type: type,
+                        tilt: tilt,
+                        plate: dressed ? 2 * FaceDownCard.nameBleed : 0,
+                      ),
+                      () => BoardLayout.solve(
+                        others: widget.seats.length - 1,
+                        names: names,
+                        you: NightCopy.you,
+                        captions: captions,
+                        room: room.biggest,
+                        nameStyle: type.nameSmall,
+                        captionStyle: type.caption,
+                        scaler: MediaQuery.textScalerOf(context),
+                        tilt: tilt,
+                        plate: dressed ? 2 * FaceDownCard.nameBleed : 0,
+                        labelBleed: dressed
+                            ? context.skin.parts.backingBleed.dy
+                            : 0,
+                      ),
+                    );
+                    return _board(layout, room.biggest, wave);
+                  },
+                ),
               ),
-            ),
-            actions: [_button()],
+            ],
           ),
+          actions: [_button()],
         );
       },
     );

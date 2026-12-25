@@ -56,7 +56,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from change_base import MAIN
-from live_proof import LIVE_CHECK, Doubt, NotYet, Proof
+from live_proof import Doubt, NotYet, Proof
 from release_note import release_note
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -85,6 +85,7 @@ ACTIONS_APP = "github-actions"  # a check posted any other way is not believed
 CHECKS_WAIT = 45 * 60  # Flutter's checks take 10 to 20 minutes on main
 HEALTH_WAIT = 15 * 60  # a server build takes a few minutes
 POLL = 30
+UNKNOWN_SHAPE = (KeyError, TypeError, ValueError, AttributeError, IndexError)
 
 # Injected by the tests: no network there.
 sleep = time.sleep
@@ -345,27 +346,27 @@ def check_runs(sha: str) -> list[dict]:
         page += 1
 
 
-def short_way(sha: str, plans: dict[str, Plan], say=print) -> bool | None:
-    """True: proved, no need to wait. False: wait for main. None: wait, and ask again."""
-
+def proof() -> Proof:
     def get(path: str) -> object:
         status, body = ask_github(path)
         if status != 200:
             raise Doubt(f"GitHub answered {status} to {path.split('?')[0]}")
         return body
 
-    repo = os.environ.get("GITHUB_REPOSITORY", "")
+    return Proof(git, get, os.environ.get("GITHUB_REPOSITORY", ""), required_checks())
+
+
+def short_way(sha: str, plans: dict[str, Plan], say=print) -> bool | None:
+    """True: proved, no need to wait. False: wait for main. None: wait, and ask again."""
     try:
-        proof = Proof(git, get, repo, required_checks())
-        how = proof.prove(sha, plans["server"].holds, plans["app"].holds, FLOOR)
+        how = proof().prove(sha, plans["server"].holds, plans["app"].holds, FLOOR)
     except NotYet as doubt:
         say(f"the short way is not open yet: {doubt}. Waiting for main's checks.")
         return None
     except Doubt as doubt:
         say(f"not the short way: {doubt}. Waiting for main's checks.")
         return False
-    except (KeyError, TypeError, ValueError, AttributeError, IndexError) as error:
-        # an answer of an unknown shape proves nothing
+    except UNKNOWN_SHAPE as error:
         say(f"not the short way: {error!r}. Waiting for main's checks.")
         return False
     say(
@@ -484,11 +485,11 @@ def merges(side: str, older: str, newer: str) -> list[str]:
 
 def last_proven() -> str:
     """The commit of the newest live check that passed; '' when that cannot be read."""
-    status, body = ask_github(
-        f"actions/workflows/{LIVE_CHECK}/runs?branch=main&event=push&status=success&per_page=1"
-    )
-    runs = body.get("workflow_runs") if status == 200 and isinstance(body, dict) else []
-    commit = runs[0].get("head_sha", "") if runs else ""
+    try:
+        passed = (run["head_sha"] for run, works in proof().tries() if works)
+        commit = next(passed, "")
+    except (Doubt, *UNKNOWN_SHAPE):
+        return ""
     return commit if commit and have(commit) else ""
 
 

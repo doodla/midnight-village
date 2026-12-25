@@ -11,7 +11,8 @@ It catches the embarrassing things in seconds; GitHub is the wall. On through
 what git is about to commit, however it was typed.
 
 - `pre-commit` (and `pre-merge-commit`, for a merge git commits by itself): the instruction links in the
-  staged text, then the fast checks the commit's paths need.
+  staged text, then the fast checks the commit's paths need; a join with main, only for files that
+  differ from both sides.
 - `commit-msg`: the subject reads `type(scope): description`.
 
 Which checks a path needs, what already passed and the 100 s stop: the comments of
@@ -129,14 +130,14 @@ Every hook command starts from `$CLAUDE_PROJECT_DIR`: a session in `backend/` or
 The settings are the owner's, not a change's: a piece edits them only when that is its task.
 They run on the machine's own `python3` on purpose (0.03 s a call against 0.25 s through uv), so their code
 parses as Python 3.11 and every file they import as 3.12 (`test_guardrails.py`, `test_python_floor.py`).
-A guard is a reminder, not a wall (GitHub is). `git_guard.py` and `runner.py` block the call when they crash;
+A guard is a reminder, not a wall (GitHub is). `git_guard.py` and `runner.py` block the call when they crash (and `git_guard.py` when git does not answer in time);
 `poll_guard.py`, `builder_context.py` and `lead_state.py` let it go on.
 
 | Event | Script |
 |---|---|
 | PreToolUse Agent, Task, Workflow; `mcp__` tools | `.claude/guardrails/runner.py`: repo agents only, model and effort pinned; no connector for a subagent |
 | PreToolUse Bash | `.claude/hooks/git_guard.py` (what skips the commit gate; a merge into main by hand instead of `just release`, `merge_rules.py`), `.claude/hooks/poll_guard.py` (sleep loops, long waits) |
-| PreToolUse Read; PreCompact | `.claude/hooks/builder_context.py`, builders only: a long file read whole gets 150 lines; compaction keeps the piece |
+| PreToolUse Read; PreCompact | `.claude/hooks/builder_context.py`, builders only: a long file read whole gets 150 lines; compaction keeps the piece, and what git answers in time |
 | SessionStart startup, resume, compact | `.claude/hooks/session-start.sh`: the commit gate on, Postgres up, warns when behind its base or a hand-over died |
 | SessionStart, UserPromptSubmit | `.claude/hooks/lead_state.py`: the lead's notes back in context, only for the session that ran `tool/lead_mode.py on` |
 | PostToolUse Edit, Write | `.claude/hooks/post-edit-format.sh` |
