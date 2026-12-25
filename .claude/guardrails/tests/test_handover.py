@@ -218,7 +218,7 @@ def tip(steps, pictures=None, found=None, states=("09-vote",), stopped=""):
         "changed": ["frontend/lib/x.dart"],
         "states": list(states),
         "why_all": "",
-        "bound": 270,
+        "bound": 200,
         "pictures": pictures,
         "run": {"stopped": stopped},
         "found": found

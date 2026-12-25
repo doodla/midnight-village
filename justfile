@@ -112,7 +112,7 @@ replay *args:
 # The queue every heavy command goes through. (tool/heavy.py: a few at once, the rest wait their
 # turn and say where they are. The recipes that are heavy (tests, builds, screens, phone-frames,
 # the harness) use it themselves; the long ones run as jobs for a helper (tool/jobs.py).
-# `--start <command>` runs any command as a job; `--ask [job]` answers in pieces under 4.5 minutes.
+# `--start <command>` runs any command as a job; `--ask [job]` answers in pieces under 3.5 minutes.
 # The command runs in the folder you are in, its quotes kept.
 # Usage: just heavy <command...> | --status [job] | --start <command...> | --ask [job] | --again <job> | --cancel <job>
 [no-cd]
@@ -143,7 +143,7 @@ piece-check *args:
 # the fast checks now (stopping at the first failure), the slow steps once per commit in the
 # background, with the screens beside main on contact sheets. The hand-over file fills in and
 # says READY only when every step passed on the commit it names (tool/handover.py).
-# `--wait` blocks for the slow steps in pieces under 4.5 minutes; `--plan` says what it would run.
+# `--wait` blocks for the slow steps in pieces under 3.5 minutes; `--plan` says what it would run.
 handover *args:
     @tool/handover.py {{args}}
 

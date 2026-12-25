@@ -248,7 +248,7 @@ def report(state: dict, path: Path, target: Path, said: str) -> int:
             f"handover: {target} fills in as each ends and says READY only when all have"
             f" passed on {state['head'][:9]}. The run's log: {path.parent / 'background.log'}."
             f" To block: `just handover --wait {target}` (answers within"
-            f" {foreground.FOREGROUND_SECONDS} s, so give the Bash tool timeout 300000;"
+            f" {foreground.FOREGROUND_SECONDS} s, so give the Bash tool timeout {foreground.CALL_LIMIT_MS};"
             " exit 3 means still running: run it again)."
         )
         return 3
