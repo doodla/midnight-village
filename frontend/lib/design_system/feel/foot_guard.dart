@@ -129,7 +129,8 @@ extension on FrameTiming {
 /// over when it is done. Read before its hit test, which is not told of it.
 abstract final class _Fingers {
   /// Later than this is no finger but a clock gone wrong: the button answers.
-  static const _latest = Duration(seconds: 3);
+  /// (A stuck phone has handed one over four seconds late.)
+  static const _latest = Duration(seconds: 10);
 
   static var late = Duration.zero;
 

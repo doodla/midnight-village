@@ -292,21 +292,23 @@ void main() {
       });
     }
 
-    testWidgets('one that landed before the change and is heard after its '
-        'half second is let go$how', (tester) async {
-      final table = _Table(tester, change: TableChanges.dawn, still: still);
-      await table.show('last');
-      const nowhere = Offset(100, 100);
-      await _finger(tester, nowhere, landed: await _now(tester));
-      await tester.pump(const Duration(seconds: 3));
-      final at = await _now(tester);
-      await tester.pump(_ms * 50);
-      await table.show('next');
-      table.presses.clear();
-      await tester.pump(_ms * 600);
-      await _finger(tester, tester.getCenter(table.button), landed: at);
-      expect(table.presses, isEmpty);
-    });
+    for (final (stuck, heard) in [(50, 600), (3800, 1600)]) {
+      testWidgets('one that landed $stuck ms before the change and is heard '
+          '$heard after it is let go$how', (tester) async {
+        final table = _Table(tester, change: TableChanges.dawn, still: still);
+        await table.show('last');
+        const nowhere = Offset(100, 100);
+        await _finger(tester, nowhere, landed: await _now(tester));
+        await tester.pump(const Duration(seconds: 3));
+        final at = await _now(tester);
+        await tester.pump(_ms * stuck);
+        await table.show('next');
+        table.presses.clear();
+        await tester.pump(_ms * heard);
+        await _finger(tester, tester.getCenter(table.button), landed: at);
+        expect(table.presses, isEmpty);
+      });
+    }
 
     testWidgets('one that landed after the half second is heard, however '
         'late$how', (tester) async {
@@ -361,7 +363,7 @@ void main() {
     tester,
   ) async {
     final table = await _played(tester);
-    await tester.pump(const Duration(seconds: 3));
+    await tester.pump(const Duration(seconds: 10));
     await _finger(
       tester,
       tester.getCenter(table.button),
