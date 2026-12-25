@@ -244,14 +244,28 @@ class EndFootBand extends StatelessWidget {
             ),
           ),
         ],
-        SizedBox(height: between),
         if (slip != null && !paired) ...[
-          EndRead.foot.part(slip),
           SizedBox(height: between),
+          EndRead.foot.part(slip),
         ],
+        SizedBox(height: between - (foot.host ? 0 : _taller(context))),
         EndRead.foot.part(foot.host ? _hostRow() : _guestRow()),
       ],
     );
+  }
+
+  /// How much taller a guest's Play again is than the host's, because it can
+  /// lie down: out of the air over it, so the board has the same room.
+  static double _taller(BuildContext context) {
+    const size = ButtonSize.large;
+    final words = SetWords.of(
+      context,
+      EndCopy.playAgain,
+      size.label(context.skin.typography),
+    ).lineHeight;
+    final plain = math.max(size.primaryHeight, words + 2 * Space.sm);
+    final sunk = context.ground.elevation.primary.edge;
+    return math.max(0, size.heightOf(sunk: sunk) - plain);
   }
 
   /// "Leave" for the host's phone and this phone's alike: the table goes on
