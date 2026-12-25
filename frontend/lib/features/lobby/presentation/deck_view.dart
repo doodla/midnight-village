@@ -202,10 +202,13 @@ class DeckViewState extends State<DeckView> {
           ],
         ),
       ),
-      actions: [
-        // Always there, over "Done": a count that came with the first card
-        // changed moved the cards from under the next tap.
-        Nudge(
+      // Always there, over "Done": a count that came with the first card
+      // changed moved the cards from under the next tap. As wide as the cards.
+      overFoot: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: Space.gutter - FootRow.edge,
+        ),
+        child: Nudge(
           key: _nudge,
           child: _Part(
             read: (page) => (
@@ -220,6 +223,8 @@ class DeckViewState extends State<DeckView> {
             ),
           ),
         ),
+      ),
+      actions: [
         // An action, always "Done": a host who only changed a timer leaves
         // at once. With the wrong number of cards the first tap shows the
         // count (the page is not left to a table that cannot start by
