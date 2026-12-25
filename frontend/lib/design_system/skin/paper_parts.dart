@@ -25,6 +25,7 @@ class PaperParts {
     this.bannerDepth = 4.5,
     this.bannerStep = 13,
     this.clockCandle = 28,
+    this.sheep = 23,
     this.plaqueDepth = 3.4,
     this.plaqueStep = 7,
     this.markScale = 1.4,
@@ -169,6 +170,11 @@ class PaperParts {
   /// banner's right padding inside the torn edge. Art: the same at every
   /// text size.
   final double clockCandle;
+
+  /// The night's sheep, feet to tuft: it stands on the clock banner's top
+  /// edge, inside the sky a screen with no inset has above it (30). Art: the
+  /// same at every text size.
+  final double sheep;
 
   /// The plaque (the primary button's amber paper): its torn edge.
   final double plaqueDepth;

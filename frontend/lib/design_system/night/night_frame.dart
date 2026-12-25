@@ -1,11 +1,14 @@
 import 'package:flutter/widgets.dart';
 
+import '../layout/space.dart';
 import '../primitives/clock_banner.dart';
 import '../primitives/countdown.dart' show ClockZero;
 import '../primitives/screen_frame.dart';
 import '../skin/art_set.dart' show LayeredSceneId;
 import '../skin/dress.dart';
 import '../skin/ground.dart';
+import '../skin/skin.dart';
+import 'counting_sheep.dart';
 
 /// The night's frame, with no cards on it: the village behind the whole
 /// screen and the clock banner across its top. The board (06, `NightBoard`)
@@ -78,6 +81,7 @@ class NightFrame extends StatelessWidget {
               title: late ?? title,
               titleHeard: late != null,
               countdown: countdown,
+              behind: const _SheepOnBanner(),
             );
           },
         ),
@@ -87,6 +91,37 @@ class NightFrame extends StatelessWidget {
         ),
         actions: actions,
       ),
+    );
+  }
+}
+
+/// The sheep on the clock banner's top edge, just inside its left pin,
+/// looking at the right one: on every phone, whoever sleeps or chooses. It
+/// stands behind the torn paper, its feet on the line of the deepest tear, so
+/// the paper hides them and no gap shows under them.
+class _SheepOnBanner extends StatelessWidget {
+  const _SheepOnBanner();
+
+  @override
+  Widget build(BuildContext context) {
+    final parts = context.skin.parts;
+    final height = parts.sheep;
+    final inset =
+        Space.md +
+        parts.pinSize +
+        Space.xs +
+        CountingSheep.widthFor(height) / 2;
+    return LayoutBuilder(
+      builder: (context, box) {
+        Offset feet(double x) => Offset(
+          x,
+          (x - box.maxWidth / 2) * parts.bannerAngle + parts.bannerDepth,
+        );
+        return CountingSheep(
+          ends: (feet(inset), feet(box.maxWidth - inset)),
+          height: height,
+        );
+      },
     );
   }
 }

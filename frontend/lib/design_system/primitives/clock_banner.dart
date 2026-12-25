@@ -48,6 +48,7 @@ class ClockBanner extends StatelessWidget {
     required this.countdown,
     this.titleHeard = false,
     this.semanticLabel,
+    this.behind,
   });
 
   /// The screen's headline.
@@ -61,6 +62,10 @@ class ClockBanner extends StatelessWidget {
 
   /// Read out instead of the number.
   final String? semanticLabel;
+
+  /// Dressed up: drawn behind the paper, in the paper's box, and moving with
+  /// it. It may reach out of the box; the banner is the same with or without.
+  final Widget? behind;
 
   /// The title grows with the text size up to this: the banner is the same
   /// height on every screen at a text size, and never takes the room of
@@ -151,20 +156,34 @@ class ClockBanner extends StatelessWidget {
               ),
         child: ChangePart(
           name: ScreenPart.header,
-          child: PaperBanner(
-            id: #clock,
-            padding: const EdgeInsets.fromLTRB(
-              Space.lg,
-              _paperTop,
-              Space.lg,
-              Space.md,
+          child: _over(
+            dressed ? behind : null,
+            PaperBanner(
+              id: #clock,
+              padding: const EdgeInsets.fromLTRB(
+                Space.lg,
+                _paperTop,
+                Space.lg,
+                Space.md,
+              ),
+              child: _line,
             ),
-            child: _line,
           ),
         ),
       ),
     );
   }
+
+  static Widget _over(Widget? behind, Widget paper) => behind == null
+      ? paper
+      : Stack(
+          clipBehavior: Clip.none,
+          fit: StackFit.passthrough,
+          children: [
+            Positioned.fill(child: behind),
+            paper,
+          ],
+        );
 
   /// The paper above the title's line, inside [titleTop].
   static const _paperTop = Space.sm;

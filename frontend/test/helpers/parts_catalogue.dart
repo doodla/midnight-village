@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/models/role.dart';
+import 'package:midnight_village/design_system/night/counting_sheep.dart';
 import 'package:midnight_village/design_system/feel/sounds.dart';
 import 'package:midnight_village/design_system/primitives/busy_glow.dart';
 import 'package:midnight_village/design_system/primitives/clock_banner.dart';
@@ -550,6 +551,18 @@ final List<PartSample> partsCatalogue = [
     'PaperLantern',
     PartState.rest,
     (c) => const PaperLantern(width: 20, lit: 1),
+  ),
+  PartSample(
+    'CountingSheep',
+    PartState.rest,
+    (c) => SizedBox(
+      width: 60,
+      height: 30,
+      child: CountingSheep(
+        ends: const (Offset(20, 28), Offset(40, 28)),
+        height: c.skin.parts.sheep,
+      ),
+    ),
   ),
   // ---- Scanner
   PartSample(
