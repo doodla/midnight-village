@@ -4,12 +4,12 @@ import 'package:material_ui/material_ui.dart';
 
 import '../copy/copy.dart';
 import '../feel/press.dart';
+import '../layout/set_words.dart';
 import '../layout/space.dart';
 import '../skin/art_set.dart';
 import '../skin/dress.dart';
 import '../skin/dress_style.dart';
 import '../skin/skin.dart';
-import 'coiled_rope.dart';
 import 'fit_line.dart';
 import 'name_tag.dart';
 import 'paper_mark.dart';
@@ -46,8 +46,9 @@ import 'you_tag.dart';
 ///   when one votes; No one and a practice player, whom the server plays, are
 ///   never waited for and have none.
 ///
-/// [VoteSlip.noOne] is the board's last row: night-blue paper with bone
-/// words, "No one", and a [CoiledRope] where the sigil sits.
+/// [VoteSlip.noOne] is the board's last row, a choice like any other: the same
+/// paper and ink, "No one", and a coiled rope on the sigil's dark disc
+/// ([PlayerToken.noOne]). It never has an hourglass.
 class VoteSlip extends StatefulWidget {
   const VoteSlip({
     super.key,
@@ -119,20 +120,10 @@ class VoteSlip extends StatefulWidget {
     bool practice = false,
   }) {
     if (practice) return 0;
-    final left = TextPainter(
-      text: TextSpan(text: CommonCopy.left, style: _leftStyle(context)),
-      textDirection: TextDirection.ltr,
-      textScaler: MediaQuery.textScalerOf(context),
-      maxLines: 1,
-    )..layout();
+    final left = SetWords.of(context, CommonCopy.left, _leftStyle(context));
     final width = left.width.ceilToDouble();
-    left.dispose();
     return size.gap + math.max(width, _signOf(size));
   }
-
-  /// How far No one's night-blue is lit from the board's panel toward the
-  /// moon, so the slip stands off the board it lies on.
-  static const noOneLight = 0.15;
 
   @override
   State<VoteSlip> createState() => _VoteSlipState();
@@ -237,12 +228,7 @@ class _VoteSlipState extends State<VoteSlip> with TickerProviderStateMixin {
     final skin = context.skin;
     final ground = context.ground;
     const part = PaperPart.scrap;
-    final night = w.noOne && !red;
-    final ink = red
-        ? ground.onDanger
-        : night
-        ? skin.night.text
-        : PaperPiece.inkOf(context, part);
+    final ink = red ? ground.onDanger : PaperPiece.inkOf(context, part);
     final style = w.size.nameStyle(skin.typography).copyWith(color: ink);
     final tokenSize = w.size.token.size;
     final seal = tokenSize * VoteSlip.sealShare;
@@ -250,7 +236,7 @@ class _VoteSlipState extends State<VoteSlip> with TickerProviderStateMixin {
       clipBehavior: Clip.none,
       children: [
         if (w.noOne)
-          CoiledRope(size: tokenSize)
+          PlayerToken.noOne(size: w.size.token)
         else
           PlayerToken(w.token, size: w.size.token, ringColor: ink),
         // Stamped inside the sigil's lower right corner, so it never hangs
@@ -299,15 +285,7 @@ class _VoteSlipState extends State<VoteSlip> with TickerProviderStateMixin {
       pressed: w.dimmed,
       press: AnimationMax(press, _stamp.dip),
       lifted: w.picked,
-      fill: red
-          ? ground.danger
-          : night
-          ? Color.lerp(
-              skin.night.panel,
-              skin.night.quietText,
-              VoteSlip.noOneLight,
-            )
-          : null,
+      fill: red ? ground.danger : null,
       duration: Motion.within(context, Motion.quick),
       child: ConstrainedBox(
         constraints: BoxConstraints(minHeight: w.size.height + w.stretch),

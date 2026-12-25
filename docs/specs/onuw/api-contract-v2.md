@@ -71,8 +71,8 @@ clamps them. Forced deals and seeds are DEBUG only (`403` in production; `docs/d
 ## 4. `GET /onuw/games/<id>/me/`
 
 The caller's own view, the same keys in every phase (`contract_samples/http/game/`). What it holds of the caller
-alone: the dealt role (the final role and the night's data only at the results), its own prompt, its own night
-results, its own ready flag, its own vote. Of everyone else: names, tokens, seats, and counts. Never a teammate in
+alone: the dealt role (the final role and the night's data only at the results), its own prompt (`picks`: its own
+tapped, unconfirmed cards, a key every phone has), its own night results, its own ready flag, its own vote. Of everyone else: names, tokens, seats, and counts. Never a teammate in
 a prompt. `night_extra_seconds` is the table's, the same for all in every stage. `404` for an unknown game, `403`
 for someone who does not play in it.
 
@@ -103,6 +103,13 @@ the close applies the role's default (`made_by_server`).
 **Answers.** Every choose answers `200` with the caller's own `night_results` exactly as `/me/` would list them and
 its `chooses_left`. `chosen` names the prompt it answers: lower than the server's count is a resend (the same 200,
 nothing stored), equal a new choose, higher `400`.
+
+**A tapped card counts.** `{"action_type": "pick", "picks", "chosen", "stage", "asked"}` (`asked` required) tells the
+server what is tapped, before the `choose`: `200 {"status": "picked", "picks"}`; `[]` takes it back. The newest by
+`asked` is kept, unread, and the close reads it as the choose it would have been (a phone gone too; in window 1 a
+tapped look is copied and its follow-up is the default). Incomplete, it is a timeout. A `choose` replaces it, whatever
+its `asked`; a pick after it is `409 already_chosen`. Until the close it is no choose: no event, no count, no sign of
+life, no earlier close.
 
 **Closing.** Window 2 closes when every present phone WITH a choice has chosen (one inside its grace holds it),
 never before the minimum, else when the table's extra night time (`night_extra_seconds`: 0 to 60, default 10) after
@@ -196,9 +203,9 @@ Very late is a new tap: after "Play again" a `start` deals (403 if the host role
 given, or null if the player is not in it. If no longer so, nothing changes: `409 game_dealt`. `404`, `not_in_lobby`
 and the host's `403` come first. Left out, nothing is asked. Another type: `400`; an unreadable body: `400`, `415`.
 
-**A late request (`asked`).** A settings `PATCH`, `practice`, `vote` and `ready` may carry `asked`: when the tap was
+**A late request (`asked`).** A settings `PATCH`, `practice`, `vote` and `ready` may, and a night `pick` must, carry `asked`: when the tap was
 made, by that phone's own clock, always rising. The server compares it only with the highest `asked` it judged for the
-same thing (in a game: and stage) from the same player, also one that changed nothing (not one refused for another
+same thing (in a game: and stage; a `pick`: and `chosen`) from the same player, also one that changed nothing (not one refused for another
 reason), never with its own clock and never between two people. An older one changes nothing: `409 stale_request` with
 `newest`, always the caller's own number, also when it repeats the vote that stands. An equal one is the same tap and
 gets the same answer. The app sends it with every `vote` and `ready`. A phone whose NEWEST tap is answered stale may
@@ -212,7 +219,7 @@ make a second one: `backend/apps/core/too_late.py`.
 
 ## 10. Accepted tells and limits
 
-- Who taps at night: only a phone with a choice sends a `choose` (product owner, 20 November 2026: a friendly game).
+- Who taps at night: only a phone with a choice sends a `choose` or a `pick` (product owner, 20 November 2026: a friendly game).
   It shows who had something to choose, never what.
 - Window 2 still open after its deadline: somebody still has a choice, never who or what.
 - Only an armed Doppelganger's phone sends a second choose in window 1, and reads `/me/` after her look.
