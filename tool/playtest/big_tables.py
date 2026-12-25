@@ -65,3 +65,27 @@ EVENINGS["ten"] = table_of(10, 3)
 # Everyone but Ada for no one: the fun lane saw the lower tags slide behind the foot.
 EVENINGS["seven_none"] = table_of(7, 0)
 EVENINGS["seven_none"]["games"][0]["votes"] |= dict.fromkeys(EIGHT[1:7])
+
+# What the banner says when the vote ties: two hanged, three, a tied Hunter who shoots
+# Cal, one with no tie, and one tied with no one.
+SIX = ["Ada", "Bea", "Cal", "Idris", "Henk", "Eve"]
+
+
+def tied(votes, idris="Villager"):
+    kinds = ["Seer", "Villager", "Werewolf", idris, "Villager", "Insomniac"]
+    acts = {"Ada": "Bea", "Cal": 1}
+    centre = ["Werewolf", "Drunk", "Robber"]
+    said = dict(zip(SIX, votes, strict=True))
+    return g(dict(zip(SIX, kinds, strict=True)), centre, acts, said)
+
+
+EVENINGS["ties"] = {
+    "players": SIX,
+    "games": [
+        tied(["Idris", "Idris", "Henk", "Henk", "Ada", None]),
+        tied(["Idris", "Idris", "Henk", "Henk", "Ada", "Ada"]),
+        tied(["Idris", "Idris", "Henk", "Cal", "Ada", "Henk"], "Hunter"),
+        tied(["Idris", "Idris", "Idris", "Henk", "Idris", "Ada"]),
+        tied(["Idris", "Idris", None, None, "Ada", "Bea"]),
+    ],
+}

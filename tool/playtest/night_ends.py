@@ -9,8 +9,10 @@ import time
 from datetime import datetime
 
 from evenings import EVENINGS, FIVE, LENGTHS
+from glass import Film, amber, guard_lines, night_foot
 from holds import BUSY
 from own_taps import ACTS
+from PIL import Image
 from seats import Fault
 
 
@@ -28,6 +30,22 @@ async def to_the_night(t, roles, centre, seconds=30):
         await asyncio.sleep(0.3)
     await asyncio.sleep(2)
     return datetime.fromisoformat((await t.me(t.host))["deadline"]).timestamp()
+
+
+async def ready_up(t, p):
+    """Look at the card and press Ready, as a player does until it took: a phone that
+    speaks keeps the card up, and it may lie over the button."""
+    card = await p.tap("Your card, hidden", 60)
+    foot = await p.wait("^Ready", 30, on=True)
+    for _ in range(6):
+        await asyncio.sleep(0.7)
+        await p.tap("^Ready", 30)
+        await asyncio.sleep(1.2)
+        me = await t.me(p)
+        if me["ready"] or me["current_wave"] == 2:
+            return card, foot
+        await p.touch(card["x"] + card["w"] / 2, card["y"] + card["h"] / 2)
+    raise Fault(f"BENCH: {p.name}'s Ready did not go out")
 
 
 async def at_dawn(t):
@@ -123,6 +141,64 @@ async def too_late(t):
             f"{p.name} ({roles[p.name]}) confirms {ends - at:.2f} s before the end: "
             f"{sent}; the screen said {said}; My night {(await p.text())[-6:]}"
         )
+
+    await t.every(one)
+
+
+async def moment_more(t, missed):
+    """The night's clock is at zero and some still owe a choice: do they get their moment,
+    does each late choice count, and does the talk begin with the last one? With `missed`
+    one of them never chooses, so the extra time has to end it."""
+    names = [p.name for p in t.phones]
+    kinds = ["Seer", "Robber", "Troublemaker", "Villager", "Drunk"]
+    roles = dict(zip(names, kinds, strict=True))
+    ada, bea, cal, dan, eve = names
+    ends = await to_the_night(t, roles, ["Werewolf", "Werewolf", "Villager"], 20)
+    picked = {ada: [bea], bea: [ada], cal: [ada, dan], eve: ["Left"]}
+    late = {ada: 1.0, bea: 3.0, cal: 5.0, eve: 7.0}  # s after zero
+    if missed:
+        del late[eve]
+    began = {}
+
+    async def one(p):
+        cards = picked.get(p.name, [])
+        if p.name == cal:  # half a choice before zero, the rest after it
+            await p.pick(cards[0])
+        await asyncio.sleep(max(0, ends + 0.6 - time.time()))
+        said = list((await p.text())[:4])
+        await p.page.screenshot(path=f"{p.folder}/{p.name}-g{p.round}-at-zero.png")
+        done = "chooses nothing"
+        if p.name in late:
+            await asyncio.sleep(max(0, ends + late[p.name] - 0.5 - time.time()))
+            for card in cards[1:] if p.name == cal else cards:
+                await p.pick(card)
+            box = await p.wait(rf"^\w[\w ]* {', '.join(cards)}$", 10)
+            at = time.time()
+            await p.touch(box["x"] + box["w"] / 2, box["y"] + box["h"] / 2)
+            await asyncio.sleep(2.5)  # a busy machine answered after 1.3 s
+            sent = [
+                f"{k[-12:]} {when - ends:+.1f}"
+                for when, k, _ in p.heard
+                if when > at and "/action/" in k and not k.startswith("asked")
+            ]
+            done = f"chooses at {at - ends:+.1f}: {sent}"
+        while time.time() < ends + 25 and p.name not in began:
+            if (await t.me(p))["phase"] != "night":
+                began[p.name] = time.time() - ends
+            await asyncio.sleep(0.2)
+        await asyncio.sleep(1)
+        await p.shot("after the night")
+        if await p.says("^Close$"):
+            await p.tap("^Close$")
+        await p.tap("^My night")
+        await asyncio.sleep(1.5)
+        await p.shot("my night")
+        t.verdicts.append(
+            f"{p.name} ({roles[p.name]}): at zero sees {said}; {done}; the talk at "
+            f"{began.get(p.name, 99):+.1f}; My night {(await p.text())[-5:]}"
+        )
+        if p.name in late and " 200" not in done:
+            t.fault(f"{p.name}: a choice in the extra time was not taken: {done}")
 
     await t.every(one)
 
@@ -238,3 +314,142 @@ for word, act in (
 ):
     ACTS[word] = act
     EVENINGS[word] = {"players": FIVE, "games": [], "tables": (word,)}
+for word, missed in (("moment_more", False), ("moment_missed", True)):
+    ACTS["moment_more"] = moment_more
+    EVENINGS[word] = {
+        "players": FIVE,
+        "games": [],
+        "tables": ("moment_more", missed),
+    }
+
+
+async def ready_again(t, gaps):
+    """The night comes under three fingers. The last to press Ready presses the same spot
+    again, `gaps` s after that (or, from 10 on, less 10 after the night is on the glass):
+    nothing may be picked. A wanted tap on a friend's card in the night's first half
+    second counts; and a hold on one's own card opens it."""
+    names = [p.name for p in t.phones]
+    kinds = ["Drunk", "Robber", "Troublemaker", "Insomniac", "Werewolf"]
+    roles = dict(zip(names, kinds, strict=True))
+    await t.deal(roles, ["Werewolf", "Villager", "Seer"], LENGTHS)
+    last, taps, holds, *rest = t.phones
+    tabs, foot, said = {}, {}, {}
+
+    async def silent(p):
+        page = await p.ctx.new_page()
+        said[p.name] = guard_lines(page)
+        await page.add_init_script(BUSY)
+        await page.goto(p.app, wait_until="commit")
+        film = Film(page, night_foot)
+        tabs[p.name] = page, (await p.ctx.new_cdp_session(page)).send, film
+        await p.page.goto("about:blank")  # one page a phone: this machine is small
+        await asyncio.sleep(12)
+        await film.roll()
+
+    async def finger(p, kind, x, y):
+        at = [{"x": x, "y": y, "radiusX": 6, "radiusY": 6, "force": 1}]
+        event = {"type": kind, "touchPoints": at if kind == "touchStart" else []}
+        await tabs[p.name][1]("Input.dispatchTouchEvent", event)
+
+    async def press(p, x, y, hold=0.05):
+        await finger(p, "touchStart", x, y)
+        await asyncio.sleep(hold)
+        await finger(p, "touchEnd", x, y)
+        return (await tabs[p.name][0].evaluate("__landed"))[-1]
+
+    def middle(box):
+        return box["x"] + box["w"] / 2, box["y"] + box["h"] / 2
+
+    async def shot(p, what):
+        file = f"{p.folder}/{p.name}-g{p.round}-{what}.png"
+        await tabs[p.name][0].screenshot(path=file)
+        return Image.open(file)
+
+    async def look(p):
+        if p is last:
+            card = await p.tap("Your card, hidden", 60)
+            foot[p.name] = await p.wait("^Ready", 30, on=True)
+        else:
+            card, foot[p.name] = await ready_up(t, p)
+        if p in rest:
+            await p.page.goto("about:blank")
+            return
+        await silent(p)
+        if p is last:
+            await press(p, *middle(card), hold=2)
+            await asyncio.sleep(1.5)
+
+    await t.every(look)
+    small = last.page.viewport_size["height"] < 700
+    friend, own = ((142, 190), (78, 470)) if small else ((133, 225), (70, 712))
+    left = (160, 470) if small else (172, 712)
+    x, y = middle(foot[last.name])
+    wait = random.uniform(0.02, 0.35)  # after the night is on the glass
+
+    async def again():
+        film, landed = tabs[last.name][2], []
+        first = await press(last, x, y)
+        for gap in gaps:
+            since = await film.shown() + gap - 10 if gap >= 10 else first + gap
+            await asyncio.sleep(max(0, since - time.time()))
+            landed.append(await press(last, x, y))
+        night = await film.shown()
+        await asyncio.sleep(3)
+        lit = amber(await shot(last, "2-night"))
+        when = [f"{at - night:+.2f}" for at in landed]
+        t.verdicts.append(f"Ready again {when} s from the night on the glass: {lit}")
+        await press(last, *left)
+        await asyncio.sleep(1.5)
+        if not amber(await shot(last, "3-one-tapped")):  # the test's own proof
+            t.fault(f"BENCH? {last.name}: a tap on Left later did not pick it")
+        return lit, [f"{at - night:+.2f}" for at in landed]
+
+    async def wanted():
+        night = await tabs[taps.name][2].shown()
+        await asyncio.sleep(max(0, night + wait - time.time()))
+        at = await press(taps, *friend) - night
+        await asyncio.sleep(3)
+        return at, amber(await shot(taps, "wanted"))
+
+    async def hold():
+        night = await tabs[holds.name][2].shown()
+        await asyncio.sleep(max(0, night + wait - time.time()))
+        await finger(holds, "touchStart", *own)
+        at = (await tabs[holds.name][0].evaluate("__landed"))[-1] - night
+        await asyncio.sleep(2.5)
+        await shot(holds, "held")
+        await finger(holds, "touchEnd", *own)
+        await asyncio.sleep(2)
+        await shot(holds, "let-go")
+        return at
+
+    (lit, when), (tapped, counted), held = await asyncio.gather(
+        again(), wanted(), hold()
+    )
+    t.verdicts.append(
+        f"Ready again {when} s from the night on the glass: a pick {lit}; a wanted "
+        f"tap at {tapped:+.2f} s counted {counted}; a hold at {held:+.2f} s; {said}"
+    )
+    if lit:
+        t.fault(f"{last.name}: Ready again {when} s picked a card")
+    if not counted:
+        t.fault(f"{taps.name}: a wanted tap {tapped:+.2f} s in did not count")
+
+
+ACTS["ready_again"] = ready_again
+AGAIN: list[tuple[float, ...]] = [
+    (0.15,),
+    (0.4,),
+    (0.8,),
+    (10.02,),
+    (10.1,),
+    (10.2,),
+    (10.3,),
+]
+AGAIN += [(0.2, 0.32), (0.5, 0.62), (10.05, 10.17), (10.15, 10.27)]
+for i, gaps in enumerate(AGAIN):
+    EVENINGS[f"ready_again_{i}"] = {
+        "players": FIVE,
+        "games": [],
+        "tables": ("ready_again", gaps),
+    }

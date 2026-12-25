@@ -24,6 +24,7 @@ import night_ends  # noqa: F401 (its evenings)
 import own_taps
 import play_again  # noqa: F401 (its evenings)
 import reckon
+import through_dawn  # noqa: F401 (its evenings)
 from line import Line
 from lost import all_gone, gone, just_before, landed, last, still_open, table_taps
 from playwright.async_api import async_playwright
@@ -255,11 +256,11 @@ async def talk(t, p):
 async def vote(t, p, target):
     await p.wait("^Pick a name", 40)
     await p.shot("vote")
-    await p.tap(f"^{target or 'No one'}\\b")
+    await p.tap_name(target or "No one")
     if (p.name, "name picked") in t.plan:
         await t.at(p, "name picked")
         if await p.says("^Pick a name"):  # the pick was not kept
-            await p.tap(f"^{target or 'No one'}\\b")
+            await p.tap_name(target or "No one")
     if (p.name, "vote") in t.plan:
         await asyncio.sleep(
             3
@@ -338,6 +339,7 @@ async def ended(t, game):
         banner = " / ".join(
             x for x in await p.text() if "hanged" in x or "win" in x or "lose" in x
         )
+        t.note(f"{p.name}'s banner: {banner}")
         said = "You win" in banner or "You and" in banner
         if said != (p.name in won) or not banner:
             t.fault(

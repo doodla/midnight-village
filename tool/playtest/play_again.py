@@ -8,7 +8,9 @@ import re
 import time
 
 from evenings import EVENINGS, FIVE, g, small
-from own_taps import ACTS, back, gone
+from glass import Film, guard_lines, lobby_foot
+from holds import BUSY
+from own_taps import ACTS, back, gone, table_of
 from seats import Fault
 
 
@@ -231,7 +233,113 @@ async def mind_changed(t, line_first, deal):
     await stayer.shot("after one more tap")
 
 
+async def second_thoughts(t):
+    """Guests say Play again and press once more, thinking they must: at once, after 7 s,
+    after 7 s and then again as the button says so. What does every phone show, and who
+    is at the table when the host goes on?"""
+    once, twice, late, back_in = t.phones[1:5]
+    spot = {p.name: await p.wait("^Play again", 60) for p in t.phones[1:5]}
+
+    async def press(p):
+        box = spot[p.name]
+        await p.touch(box["x"] + box["w"] / 2, box["y"] + box["h"] / 2)
+
+    async def says(p):
+        words = await p.text()
+        return [w for w in words if re.search("^Play again|^Go again|You're in", w)]
+
+    async def double(p):
+        """Two taps at several paces, in a second tab that never speaks: to the table's own
+        tabs, which do, a tap is a screen reader's, and those are never held back. Each
+        touch goes at its time, not waiting for the one before (that took up to 0.8 s);
+        sent in one go the app took both as one press, even 0.5 s apart."""
+        page = await p.ctx.new_page()
+        said = []
+        page.on(
+            "request",
+            lambda r: (
+                "/again/" in r.url
+                and r.method == "POST"
+                and said.append("true" in (r.post_data or ""))
+            ),
+        )
+        await page.add_init_script(
+            "window.downs = []; addEventListener('pointerdown', "
+            "(e) => window.downs.push(e.timeStamp), true)"
+        )
+        await page.goto(p.app, wait_until="commit")
+        await asyncio.sleep(15)
+        touch, box = (await p.ctx.new_cdp_session(page)).send, spot[p.name]
+        point = {"x": box["x"] + box["w"] / 2, "y": box["y"] + box["h"] / 2}
+
+        async def fingers(*downs):
+            began = time.time()
+            steps = [
+                (at + more, kind)
+                for at in downs
+                for more, kind in ((0, "Start"), (0.05, "End"))
+            ]
+
+            async def step(after, kind):
+                await asyncio.sleep(max(0, began + after - time.time()))
+                points = [point] if kind == "Start" else []
+                event = {"type": f"touch{kind}", "touchPoints": points}
+                await touch(
+                    "Input.dispatchTouchEvent", event | {"timestamp": began + after}
+                )
+
+            await asyncio.gather(*(step(*one) for one in steps))
+            await asyncio.sleep(2)
+
+        for gap in (0.1, 0.16, 0.22, 0.27, 0.5, 0.7):
+            said.clear()
+            await page.evaluate("() => { window.downs = []; }")
+            await fingers(0, gap)
+            downs = await page.evaluate("() => window.downs")
+            t.verdicts.append(
+                f"{p.name}'s fingers land {[round(d - downs[0]) for d in downs]} ms, "
+                f"sent {said}"
+            )
+            await page.screenshot(path=f"{p.folder}/{p.name}-double-{gap}.png")
+            if said != ([True] if gap < 0.3 else [True, False]):
+                t.fault(f"{p.name}: two taps {gap} s apart sent {said}")
+            if said and said[-1]:
+                await fingers(0)  # taken back: the next pair starts afresh
+        await fingers(0)  # and marked in the end
+        await page.close()
+
+    async def one(p, waits):
+        for i, wait in enumerate(waits):
+            await asyncio.sleep(wait)
+            await (double(p) if p is twice else press(p))
+            await asyncio.sleep(1.5)
+            await p.shot(f"after press {i + 1}")
+            t.verdicts.append(f"{p.name}, after press {i + 1}: {await says(p)}")
+
+    await asyncio.gather(
+        one(once, [0]),
+        one(twice, [0]),
+        one(late, [0, 5.5]),
+        one(back_in, [0, 5.5, 3]),
+    )
+    await t.host.shot("the marks")
+    marks = [w for w in await t.host.text() if "again" in w.lower() or "in" == w[-2:]]
+    t.verdicts.append(f"the host sees {marks}")
+    await t.host.tap("^Play again")
+    await asyncio.sleep(4)
+    for p in t.phones:
+        await p.shot("the host went on")
+        words = await p.text()
+        listed = [
+            q.shown for q in t.phones if any(w.startswith(q.shown) for w in words)
+        ]
+        t.verdicts.append(f"{p.name}: {words[0]!r}, lists {listed}")
+        if "Scan to join" not in words or len(listed) < len(t.phones):
+            t.fault(f"{p.name} is not at a full table: {words[:12]}")
+
+
 ACTS |= {
+    "second_thoughts": second_thoughts,
     "again_together": again_together,
     "goes_along": goes_along,
     "late_story": late_story,
@@ -246,6 +354,9 @@ EVENINGS["still_watching"] = {
 EVENINGS["again_together"] = EVENINGS["still_watching"] | {
     "tables": ("again_together",)
 }
+EVENINGS["second_thoughts"] = EVENINGS["still_watching"] | {
+    "tables": ("second_thoughts",)
+}
 EVENINGS["late_story"] = EVENINGS["still_watching"] | {"tables": ("late_story",)}
 SIX = [*FIVE, "Fay"]
 ROLES, _, *REST = small(SIX, "Bea", "Cal")
@@ -257,3 +368,114 @@ for deal in (False, True):
         EVENINGS[f"mind_changed_{word}{'_deal' * deal}"] = AT_SIX | {
             "tables": ("mind_changed", line_first, deal)
         }
+
+
+TICKS = """
+window.__ticks = [];
+(function tick() {
+  __ticks.push((performance.timeOrigin + performance.now()) / 1000);
+  requestAnimationFrame(tick);
+})();
+"""
+
+
+async def host_twice(t, answer, then):
+    """The host presses Play again on the end board, the server answers `answer` s late,
+    and the finger presses the same spot `then` s after the lobby is on the glass. Up to
+    half a second it was the old button that was meant: no game starts. From 0.6 s on it is
+    a wanted Start. Where none was wanted, a press 5 s later must start the game."""
+    host = t.host
+    box = await host.wait("^Play again", 30, on=True)
+    page, heard, starts, news = await host.ctx.new_page(), [], [], []
+
+    async def slowly(route):
+        got = await route.fetch()
+        await asyncio.sleep(answer)
+        await route.fulfill(response=got)
+
+    def answered(r):
+        if r.url.endswith("/play-again/") and r.request.method == "POST":
+            heard.append(time.time())
+        if re.search("/(start|games)/$", r.url) and r.request.method == "POST":
+            starts.append((time.time(), r.url.split("/api")[-1], r.status))
+
+    def frame(f):  # the lobby by the open line, which no answer holds up
+        if '"waiting"' in str(f):
+            news.append(time.time())
+
+    page.on("websocket", lambda ws: ws.on("framereceived", frame))
+    page.on("response", answered)
+    said = guard_lines(page)
+    if answer:
+        await page.route("**/play-again/", slowly)
+    await page.add_init_script(BUSY + TICKS)
+    await page.goto(host.app, wait_until="commit")
+    for p in t.phones:  # one page a phone: this machine is small
+        await p.page.goto("about:blank")
+    await asyncio.sleep(12)
+    film = Film(page, lobby_foot, f"{host.folder}/film")
+    await film.roll()
+    await asyncio.sleep(2)
+    send = (await host.ctx.new_cdp_session(page)).send
+    x, y = box["x"] + box["w"] / 2, box["y"] + box["h"] / 2
+
+    async def press():
+        at = [{"x": x, "y": y, "radiusX": 6, "radiusY": 6, "force": 1}]
+        for kind, points in (("touchStart", at), ("touchEnd", [])):
+            event = {"type": kind, "touchPoints": points}
+            await send("Input.dispatchTouchEvent", event)
+            await asyncio.sleep(0.05 if points else 0)
+        return (await page.evaluate("__landed"))[-1]
+
+    async def dealt():
+        return (await table_of(t, host))["status"] == "in_game"
+
+    file = f"{host.folder}/{host.name}-g{host.round}-again"
+    await page.screenshot(path=f"{file}-0.png")
+    film.mark()
+    news.clear()
+    first = await press()
+    lobby = await film.shown()
+    await asyncio.sleep(max(0, lobby + then - time.time()))
+    second = await press() - lobby
+    await page.screenshot(path=f"{file}-1-after-second.png")
+    await asyncio.sleep(5)
+    await page.screenshot(path=f"{file}-2-later.png")
+    began, later = await dealt(), None
+    if not began:
+        await press()
+        await asyncio.sleep(5)
+        later = await dealt()
+        await page.screenshot(path=f"{file}-3-control.png")
+    ticks = [tick - first for tick in await page.evaluate("__ticks")]
+    ticks = [round(tick, 2) for tick in ticks if 0 < tick < lobby - first + 0.3]
+    after = {
+        "the app's frames": ticks,
+        "the lobby's news on the open line": [round(n - first, 2) for n in news[:2]],
+        "the answer": [round(n - first, 2) for n in heard],
+        "the lobby on the glass": round(lobby - first, 2),
+        "the second press": round(lobby + second - first, 2),
+        "Start sent": [(round(n - first, 2), status) for n, _, status in starts],
+        "the film's zero": round(film.zero - first, 2),
+    }
+    t.verdicts.append(
+        f"seconds after the first press: {after}; the second press {second:+.2f} s from "
+        f"the lobby's first picture: a game began {began}; 5 s later: {later}; {said}"
+    )
+    if second < 0.5 and began:
+        t.fault(f"a second press {second:+.2f} s after the lobby showed began a game")
+    if second >= 0.6 and not began:
+        t.fault(f"a wanted Start {second:+.2f} s after the lobby showed did nothing")
+    if later is False:
+        t.fault("BENCH? a press 5 s later began no game either")
+
+
+ACTS["host_twice"] = host_twice
+TWICE = [(0.35, 0.02), (0.35, 0.2), (0.45, 0.02), (0.45, 0.2), (0.7, 0.1), (1.5, 0.1)]
+TWICE += [(0.45, 0.65), (0, 0.65)]
+for i, (answer, then) in enumerate(TWICE):
+    EVENINGS[f"host_twice_{i}"] = {
+        "players": FIVE[:4],
+        "games": [g(*small(FIVE[:4], "Bea", "Cal"))],
+        "tables": ("host_twice", answer, then),
+    }

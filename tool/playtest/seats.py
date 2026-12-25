@@ -264,6 +264,24 @@ class Phone:
         await self.touch(box["x"] + box["w"] / 2, box["y"] + box["h"] / 2)
         return box
 
+    async def tap_name(self, word):
+        """Tap a name on the voting list, scrolled to where it lies below the edge."""
+        for _ in range(4):
+            box = await self.wait(f"^{word}\\b", on=True)
+            foot = await self.says("^Pick a name|^Vote for")
+            if not foot or box["y"] + box["h"] / 2 < foot["y"] - 60:
+                break
+            x, y = box["x"] + box["w"] / 2, foot["y"] - 90
+            moves = [
+                ("touchMove" if i else "touchStart", y - i * 18) for i in range(12)
+            ]
+            for kind, at in [*moves, ("touchEnd", None)]:
+                event = {"type": kind, "touchPoints": [{"x": x, "y": at}] if at else []}
+                await self.cdp.send("Input.dispatchTouchEvent", event)
+                await asyncio.sleep(0.03)
+            await asyncio.sleep(1)
+        await self.tap(f"^{word}\\b")
+
     async def pick(self, word):
         """Tap a card once its picture is up, as a player would; did the words answer?"""
         await self.wait(f"^{word}(,|$)", on=True)

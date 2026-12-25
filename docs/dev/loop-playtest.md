@@ -88,14 +88,27 @@ All at normal speed on the WebAssembly build, 411 x 915, unless a line says othe
 | 48 | The sleeping button on the JavaScript build, e7f59988, 2 games, 10 fingers, the test now notes when a finger lands and when it is heard | A finger landing 1.2 s before to 0.1 s after the first morning picture, heard 1.7 s and more after it (the page stood still), sends Ready: 9 of 9. Told to touch; how often a real phone stands still that long is not known |
 | 49 | Play again goes along (23f32536) on the JavaScript build, and on WebAssembly with phones slowed 4 times, 4 games each | Holds, 8 of 8 |
 | 50 | A first short hold on the night's card at normal text, 475adff3, 30 fingers, a busy machine | 25 open within a second, 5 at 1.7 to 4.1 s; as at text 1.6 (4 of 15): slow drawing, not the text size |
-| 51 | The restless fingers (round 47) with rules for a fault (stuck, untrue, unseen, blind, left open), on real old versions | Finds all three old mended faults the hand had found (a late tap that becomes Ready 1 time in 80, a lost tap shown as given 23, a hold on a busy phone that shows nothing 7), none of them on main |
+| 51 | The restless fingers (round 47) with rules for a fault, on real old versions | Finds the three old mended faults the hand had found, none of them on main |
 | 52 | The sleeping button on WebAssembly, phones slowed 4 times, e7f59988, 10 fingers landing 1.1 s before to 0.1 s after the first morning picture | Holds: 10 of 10 let go, the same press 3 s later counts |
-| 53 | The early tap mended by the finger's own time (claude/loop-touch-9, 108e1d19), JavaScript build, 10 fingers landing 1.0 s before to 0.3 s after the first morning picture | 5 let go; 3 heard more than 10 s after landing still count (known limit); 2 heard 6.1 and 8.5 s after landing still count: told to touch |
+| 53 | The early tap mended by the finger's own time (claude/loop-touch-9, 108e1d19), JavaScript build, 10 fingers landing 1.0 s before to 0.3 s after the first morning picture | 5 let go; 5 heard 6 s or more after landing still count. Left on purpose: a finger heard that late is this bench under load, not a table |
+| 54 | The restless fingers made fit for a blind exam: 300 evenings on main 823f5a84; then d9bdb36b, #622 (9e5b95d9), ce79fb1b, 8608d1c9 | Four false alarms mended in the test; then 1000 evenings, one kind of alarm (a finger lifted after its card is gone, twice on #622), silent on ce79fb1b with its cure |
+| 55 | The new end board (claude/loop-reveal-4, 88f3bc94) at 360x780 with 5, 6, 7 and 10 players and a table of swaps; at 360x640 with 5, 6 and 7 | Words, own lines and winners right. But: nobody hanged and five votes at 360x780, two of them cut through the names; at 360x640 the living Werewolf opens without a name (5 and 6 players). Two guests in What happened stay as the host goes on, 4 of 4 |
+| 56 | A guest's Play again pressed twice: main with #642 at eight gaps (widget test); claude/loop-touch-12 (db107c46) at a real table of five, two games | Main: every second tap took the mark back. Mended: it stays down with a check; a press 7 s later still takes it back, and says so |
+| 57 | The end board as its cut votes were being mended (eadf12bfe) | Nobody hanged at 360x780: two of five votes still cut. Ten players at 360x640: all whole and named, everyone could vote |
+| 58 | A true double tap on Play again (8608d1c9), a real finger in a second tab, WebAssembly, 2 games, six gaps each | Holds: 0.10 to 0.27 s apart counts once, 8 of 8; 0.5 and 0.7 s apart takes it back, 4 of 4 |
+| 59 | The night's extra time (#623, main d9bdb36b): friends who choose 1.6 to 7.4 s after zero, half a choice made before it, one who never chooses, 4 games | Holds: 14 of 14 late choices taken, the talk begins within 2 s of the last (a busy machine); who never chooses gets a card by chance and the talk begins after the ten seconds |
+| 60 | The blind exam of the restless fingers: ten faults an examiner hid, one at a time, 300 evenings each | Not passed: 3 of 10 (4 were asked), no false alarm. They stay a tool for hunting, not a check |
+| 61 | The end board after its cut votes (claude/loop-reveal-8, 11a6190c): five endings, six players, 411x915 | Clean: every vote and name whole, 30 of 30 phones |
+| 62 | A finger on the own card as the night ends (#657, 54900390): held on, let go as it comes, two fingers, a quick tap, a slow morning, a locked phone; 15 phones | No card stays open. Not settled: a Seer who chooses in the last 2 seconds |
+| 63 | The host presses Play again, the answer is 0.35 to 0.7 s late, and the same spot is pressed again 0.02 to 0.2 s after the lobby's first picture (#660, 1521661e), filmed | Fault: the second press starts a game, 4 of 4 on film: the half second was counted from before the lobby could be seen |
 
 Faults of the bench that looked like the game's: on a busy machine the picture comes seconds after the words, so a
 card tapped by its words alone was not drawn yet and the tap was lost; the bench now waits for the picture.
 A tap in a tab that speaks is a screen reader's: what holds only a finger back lets it through (9 of 9 at sunrise),
-so a real finger needs a second tab that never speaks (`dawn_finger`).
+so a real finger needs a second tab that never speaks (`dawn_finger`, `second_thoughts`). Two taps sent in one go
+become one press, whatever the game does: they need real time between them, and a slow pair that must count twice.
+What a finger meets is what is on the glass, not what was said or worked out: `Film` watches the pictures and gives the
+time of the first one that shows the new screen. The look is the server's "night" too (window 0).
 
 How the line is cut decides the numbers (`tool/playtest/line.py`): old connections dead for good (`deal_cut_`,
 `deal_quiet_`), going on after a short drop (`deal_kept_`), or dropped by the browser on a new network, as Chrome does
