@@ -98,8 +98,8 @@ class HealTiming {
 @Riverpod(keepAlive: true)
 HealTiming healTiming(Ref ref) => const HealTiming();
 
-/// The clock the app compares server deadlines with when the server's own
-/// (its `Date` header) cannot be read. Tests set it.
+/// The phone's own clock. Server deadlines are compared with it only when an
+/// answer came whose time (the server's own) cannot be read. Tests set it.
 @Riverpod(keepAlive: true)
 DateTime Function() clock(Ref ref) => DateTime.now;
 
