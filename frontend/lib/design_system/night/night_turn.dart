@@ -37,8 +37,19 @@ enum TurnStep {
 /// The night's two turns.
 enum NightHalf { first, second }
 
-/// Where the card is that a turn's answer brings up.
-enum TurnResult { none, coming, up, putAway }
+/// Where the card is that holds what a turn showed.
+enum TurnResult {
+  none,
+  coming,
+
+  /// Told with nothing chosen (a team): the player looks for themselves
+  /// ([NightTurn.look]), whether the news was there from the start or came
+  /// during the turn. The phone is not told whether it was looked at (the
+  /// server first hears so at the talk), so after a reload it waits again.
+  waits,
+  up,
+  putAway,
+}
 
 /// What the server has said of a turn, and how far the phone's choose is.
 @immutable
@@ -178,7 +189,8 @@ class NightTurn {
   /// meanwhile, on its way and lost by turns: the step does not follow that.
   final bool _toldLost;
 
-  /// None, up or put away; what is only [TurnResult.coming] is in [result].
+  /// None, up or put away; [TurnResult.coming] and [TurnResult.waits] are
+  /// read off the news in [result].
   final TurnResult _card;
 
   ChoosePrompt get prompt => news.prompt;
@@ -224,8 +236,14 @@ class NightTurn {
             news.choose != ChooseState.lost &&
             (_chosen || _onItsWay) =>
       TurnResult.coming,
+    TurnResult.none when _tellsTeam(news) => TurnResult.waits,
     final card => card,
   };
+
+  /// Told to a player who had nothing to choose, and of no card: a look at a
+  /// card (the Insomniac's) comes up by itself.
+  static bool _tellsTeam(NightNews news) =>
+      news.told && news.prompt.sleeps && news.move == null;
 
   /// What the turn did, from this player's own report alone: null until the
   /// server has told it, and for a turn that did nothing. Of two seats with
@@ -288,6 +306,10 @@ class NightTurn {
 
   NightTurn triedAgain() => again ? _with(again: false) : this;
 
+  /// A look at what waits.
+  NightTurn look() =>
+      result == TurnResult.waits ? _with(card: TurnResult.up) : this;
+
   /// A touch on the open card.
   NightTurn putAway() =>
       _card == TurnResult.up ? _with(card: TurnResult.putAway) : this;
@@ -305,7 +327,7 @@ class NightTurn {
           ? fresh._with(card: TurnResult.up)
           : fresh;
     }
-    final cameTold = now.told && !news.told;
+    final cameTold = now.told && !news.told && !_tellsTeam(now);
     final toldLost = switch (now.choose) {
       ChooseState.lost => true,
       ChooseState.sending => _toldLost,

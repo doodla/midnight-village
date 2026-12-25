@@ -133,7 +133,7 @@ void main() {
         expect(turn.step, TurnStep.idle);
         expect(turn.complete, isFalse);
         expect(turn.move, isNull);
-        expect(turn.result, TurnResult.none);
+        expect(turn.result, turn.told ? TurnResult.waits : TurnResult.none);
       });
     }
 
@@ -306,6 +306,90 @@ void main() {
           .hear(_news({...me, 'night_results': did}));
       expect(turn.picks, isEmpty);
       expect(turn.move, isNull);
+    });
+  });
+
+  group('told with nothing chosen', () {
+    Map<String, dynamic> untold(Map<String, dynamic> me) => {
+      ...me,
+      'night_results': [
+        for (final entry in me['night_results'] as List)
+          if ((entry as Map)['wave'] == 1) entry,
+      ],
+    };
+
+    final teams = <String, Map<String, dynamic>>{
+      for (final role in ['werewolf_pack', 'mason', 'minion'])
+        role: recordedMe('me_choose_prompt_$role'),
+      'a lone Mason': {
+        ...recordedMe('me_choose_prompt_mason'),
+        'night_results': _results('me_discussion_choose_mason_lone'),
+      },
+      for (final role in [RoleId.werewolf, RoleId.mason])
+        'the Doppelganger who copied ${role.name}': nightOver(role),
+    };
+
+    for (final MapEntry(key: name, value: me) in teams.entries) {
+      test('$name: it waits for a look, there from the start or come '
+          'during the turn', () {
+        final before = _turn(untold(me));
+        expect(before.result, TurnResult.none);
+        final came = before.hear(_news(me));
+        expect(came.result, TurnResult.waits);
+        expect(came, _turn(me));
+
+        final up = came.look();
+        expect(up.result, TurnResult.up);
+        expect(up.look(), up);
+        final away = up.putAway();
+        expect(away.result, TurnResult.putAway);
+        expect(away.look(), away);
+        expect(
+          away.hear(_news(me, over: true)).result,
+          TurnResult.putAway,
+          reason: 'more news of the turn does not make it wait again',
+        );
+        expect(_turn(me).result, TurnResult.waits, reason: 'after a reload');
+      });
+    }
+
+    test('there is nothing to look at before it is told', () {
+      final turn = _turn(recordedMe('me_choose_prompt_villager'));
+      expect(turn.look(), turn);
+    });
+
+    test('the Insomniac\'s card never waits: it comes up by itself', () {
+      final me = recordedMe('me_choose_prompt_insomniac');
+      final told = {
+        ...me,
+        'night_results': _results('me_discussion_choose_insomniac'),
+      };
+      expect(_turn(me).hear(_news(told)).result, TurnResult.up);
+      expect(_turn(told).result, TurnResult.none);
+    });
+
+    test('what the Doppelganger\'s own look brought comes up by itself, the '
+        'team her new role is told with it', () {
+      final look = recordedMe('me_choose_prompt_doppelganger_look');
+      final asked = lookAnswered(RoleId.minion);
+      final turn = _turn(
+        {...look, 'stage': asked['stage']},
+      ).tap(_seat(look, copiedName(RoleId.minion))).choose().hear(_news(asked));
+      expect(turn.told, isTrue);
+      expect(turn.result, TurnResult.up);
+      expect(turn.putAway().result, TurnResult.putAway);
+    });
+
+    test('a choice made is never one that waits, passed or not', () {
+      final me = recordedMe('me_choose_prompt_werewolf_lone');
+      for (final sample in [
+        'me_discussion_choose_werewolf_lone',
+        'me_talk_untimed',
+      ]) {
+        final told = _news({...me, 'night_results': _results(sample)});
+        expect(NightTurn(told).result, TurnResult.none, reason: sample);
+        expect(_turn(me).hear(told).result, TurnResult.up, reason: sample);
+      }
     });
   });
 
