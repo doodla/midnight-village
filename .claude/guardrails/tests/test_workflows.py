@@ -56,7 +56,7 @@ WEEKLY = ["guards-weekly.yml"]
 # Watches main's own runs and keeps the one "main is red" issue: not a check on anything.
 WATCHING = ["main-red.yml"]
 # The release's own: the rule's rehearsal and the watch on live (test_release_workflows.py).
-RELEASE = ["live-rehearsal.yml", "live-watch.yml"]
+RELEASE = ["live-rehearsal.yml", "live-watch.yml", "drafts-rehearsal.yml"]
 WORKFLOWS = [
     w
     for w in ALL_WORKFLOWS

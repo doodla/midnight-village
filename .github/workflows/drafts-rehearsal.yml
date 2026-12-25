@@ -1,0 +1,132 @@
+# A rehearsal, never merged: how GitHub shows required names while a pull request is a draft.
+# Trivial jobs under names of their own, only for the base branch rehearsal/drafts-base.
+# Walked through by a script (walk.py); each way below is one answer to "GitHub counts a
+# skipped required check as passed".
+name: Drafts Rehearsal
+run-name: ${{ github.event.pull_request.draft && 'DRAFT' || 'FULL' }} ${{ github.event.action }}
+
+on:
+  pull_request:
+    branches: ["rehearsal/drafts-base"]
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
+
+permissions: {}
+
+# as in the two real files: a newer event of the same pull request stops the run before it
+concurrency:
+  group: drafts-rehearsal-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # as in the real files: skipped on every pull request, and all others need it
+  proof:
+    name: Rehearsal proof
+    if: ${{ github.event_name == 'push' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - run: echo never
+
+  # runs on a draft too ("Analyze and Format")
+  fast:
+    name: Rehearsal fast
+    needs: [proof]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - run: echo fast
+
+  # A: skipped on a draft, under another name
+  a-plain:
+    name: ${{ github.event.pull_request.draft && 'Rehearsal A plain (not on a draft)' || 'Rehearsal A plain' }}
+    if: ${{ !github.event.pull_request.draft }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - run: echo plain
+
+  a-needs:
+    name: Rehearsal A needs${{ github.event.pull_request.draft && ' (not on a draft)' || '' }}
+    needs: [proof]
+    if: ${{ !cancelled() && !github.event.pull_request.draft }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - run: echo needs
+
+  a-matrix:
+    name: Rehearsal A matrix ${{ matrix.width }}${{ github.event.pull_request.draft && ' (not on a draft)' || '' }}
+    needs: [proof]
+    if: ${{ !cancelled() && !github.event.pull_request.draft }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    strategy:
+      fail-fast: false
+      matrix:
+        width: [360, 390]
+    steps:
+      - run: echo ${{ matrix.width }}
+
+  # B: the parts are skipped on a draft; the job that sums them up always runs, red then
+  b-parts:
+    name: Rehearsal B part ${{ matrix.part }} of 2
+    needs: [proof]
+    if: ${{ !cancelled() && !github.event.pull_request.draft }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2]
+    steps:
+      - run: sleep 20  # long enough to be stopped halfway
+
+  b-sum:
+    name: Rehearsal B sum
+    needs: [proof, b-parts]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - env:
+          DRAFT: ${{ github.event.pull_request.draft }}
+          PARTS: ${{ needs.b-parts.result }}
+        run: |
+          if [ "$DRAFT" != "false" ]; then echo "draft: full round not run"; exit 1; fi
+          echo "the parts together: $PARTS"
+          [ "$PARTS" = "success" ]
+
+  # C: starts on a draft and ends red in its first step
+  c-plain:
+    name: Rehearsal C plain
+    needs: [proof]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - env:
+          DRAFT: ${{ github.event.pull_request.draft }}
+        run: |
+          if [ "$DRAFT" != "false" ]; then echo "draft: full round not run"; exit 1; fi
+      - run: echo plain
+
+  # W: as A, but still waiting for another job when a round is stopped: is it "skipped" then?
+  w-waiting:
+    name: Rehearsal W waiting${{ github.event.pull_request.draft && ' (not on a draft)' || '' }}
+    needs: [proof, b-parts]
+    if: ${{ !cancelled() && !github.event.pull_request.draft }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - run: echo waited
+
+  # Z: the mistake itself, on purpose: the script must call this one out
+  z-mistake:
+    name: Rehearsal Z mistake
+    needs: [proof]
+    if: ${{ !cancelled() && !github.event.pull_request.draft }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - run: echo mistake
