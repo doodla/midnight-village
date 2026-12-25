@@ -26,6 +26,10 @@ import '../layout/space.dart';
 /// Everything else on the screen answers from the first frame, and so does
 /// the foot after a screen that had none, once a half second begun is over.
 ///
+/// And a press whose finger is still down as its screen goes does nothing on
+/// its lift, wherever on that screen it was ([gone]). Only a press: a hold
+/// that has the finger keeps it, and so does a sheet over both screens.
+///
 /// Told of a new screen by `SceneSwitcher`, asked by the foot itself where a
 /// finger lands: nothing is rebuilt or drawn for it. A screen reader and the
 /// keyboard aim at a named button, never at a place: they are not held back.
@@ -64,6 +68,16 @@ class FootGuard {
 
   static Stopwatch _start() =>
       GestureBinding.instance.samplingClock.stopwatch()..start();
+
+  /// The fingers down on a button of the screen now, each its tap to be.
+  final pressing = <int>{};
+
+  /// The screen on the phone has gone: whatever its buttons were pressed for
+  /// went with it.
+  void gone() {
+    pressing.forEach(GestureBinding.instance.cancelPointer);
+    pressing.clear();
+  }
 
   /// The player pressed a button and it did something.
   void acted() => _acted = _start();

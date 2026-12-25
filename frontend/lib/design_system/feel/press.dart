@@ -7,6 +7,7 @@ import 'package:flutter/widgets.dart';
 
 import '../layout/space.dart';
 import 'control_taps.dart';
+import 'foot_guard.dart';
 import 'press_layer.dart';
 import 'press_paint.dart';
 
@@ -101,6 +102,7 @@ class _PressableState extends State<Pressable>
   /// The finger that pressed (the first one down; others are ignored), and
   /// where on the screen it landed.
   int? _pointer;
+  FootGuard? _guard;
   Offset _from = Offset.zero;
 
   /// Reduce motion: which down the next frame draws, and whether the lift
@@ -151,6 +153,10 @@ class _PressableState extends State<Pressable>
     if (_pointer != null || widget.held) return;
     _pointer = event.pointer;
     _from = event.position;
+    // Read where the finger lands: the screen may change under it.
+    if (!widget.holds) {
+      _guard = FootGuardScope.of(context)?..pressing.add(event.pointer);
+    }
     if (_reduced) {
       _press.value = 1;
       _drawn = false;
@@ -190,7 +196,7 @@ class _PressableState extends State<Pressable>
   }
 
   void _release() {
-    _pointer = null;
+    _letGo();
     if (!mounted) return;
     if (_reduced) {
       // Down and up before a frame: the frame still draws it down.
@@ -225,8 +231,13 @@ class _PressableState extends State<Pressable>
     }
   }
 
-  void _stayDown() {
+  void _letGo() {
+    _guard?.pressing.remove(_pointer);
     _pointer = null;
+  }
+
+  void _stayDown() {
+    _letGo();
     _liftKept = false;
     if (_reduced || _press.value == 1) {
       _press.value = 1; // Down already: nothing left to run.
@@ -237,6 +248,7 @@ class _PressableState extends State<Pressable>
 
   @override
   void dispose() {
+    _guard?.pressing.remove(_pointer);
     _press.dispose();
     super.dispose();
   }

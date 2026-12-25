@@ -44,7 +44,7 @@ export '../feel/phase_change.dart' show PhaseChange;
 ///   touch is the press of what it lands on, now drawn whole. The next change
 ///   plays from the settled screen.
 /// - The arriving screen's foot takes no press meant for the last one's
-///   ([FootGuard]).
+///   ([FootGuard]), and a press still down as its screen goes is let go.
 /// - Reduce motion ([Motion.within]): a cut.
 class SceneSwitcher<T> extends StatefulWidget {
   const SceneSwitcher({
@@ -209,6 +209,7 @@ class _SceneSwitcherState<T> extends State<SceneSwitcher<T>>
   @override
   void didUpdateWidget(SceneSwitcher<T> old) {
     super.didUpdateWidget(old);
+    if (old.stage != widget.stage) _foot.gone();
     // A waiting frame has nothing a hand was on its way to: what lands on it
     // is still the change that brought the frame.
     if (old.stage != widget.stage && !old.held) {

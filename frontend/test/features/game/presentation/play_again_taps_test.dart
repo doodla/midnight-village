@@ -37,6 +37,7 @@ Future<(ShellSetup, Offset)> _atTheEnd(
     resultsMeFor(recordedResults('results'), viewer: viewer, host: 'Ana'),
     learned: Cue.values.toSet(),
     disableAnimations: still,
+    upright: true,
     before: (s) => s.answerResults(recordedResults('results')),
   );
   await s.settle(tester);
@@ -133,5 +134,24 @@ void main() {
         await s.close(tester);
       });
     }
+
+    testWidgets('a guest\'s finger down on Leave as the host plays again '
+        'does not leave on its lift$how', (tester) async {
+      final (s, _) = await _atTheEnd(tester, viewer: 'Ben', still: still);
+      final leave = find.descendant(
+        of: find.byType(EndBoardView),
+        matching: find.text(EndCopy.leave),
+      );
+      final finger = await tester.startGesture(tester.getCenter(leave.last));
+      await tester.pump(_ms * 100);
+      _backAtTheTable(s, host: false);
+      s.ws.addServerEvent(ContractSamples.map('ws/game/play_again'));
+      await _toTheLobby(tester);
+      await finger.up();
+      await s.settle(tester);
+      expect(s.http.requests.where((r) => r.path.endsWith('/leave/')), isEmpty);
+      expect(s.screenOn(tester), AppScreen.table);
+      await s.close(tester);
+    });
   }
 }
