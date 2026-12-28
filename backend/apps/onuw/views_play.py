@@ -49,6 +49,13 @@ from .voting import (
 logger = logging.getLogger(__name__)
 
 
+def _game_and_membership(game_id: str, user_id: int) -> tuple[Game, bool]:
+    # Distinguish 404 and 403 in one trip. Services reread the game under lock.
+    seats = PlayerRole.objects.filter(game_id=OuterRef("pk"), user_id=user_id)
+    game = Game.objects.only("id").annotate(is_player=Exists(seats)).get(id=game_id)
+    return game, game.is_player  # ty: ignore[missing-attribute]
+
+
 class NightActionView(APIView):
     """A phone's ``pick`` and ``choose`` for the open night window."""
 
@@ -72,7 +79,7 @@ class NightActionView(APIView):
         older than the newest one judged gets 409 ``stale_request``, and once the
         prompt has had its choose 409 ``already_chosen``. Nobody else is told."""
         try:
-            game = Game.objects.get(id=game_id)
+            game, is_player = _game_and_membership(game_id, request.user.id)
         except Game.DoesNotExist, ValueError, ValidationError:
             return Response(
                 {"detail": "Game not found."},
@@ -95,7 +102,7 @@ class NightActionView(APIView):
         stage, refusal = _stage_of(request)
         if refusal is not None:
             return refusal
-        if not PlayerRole.objects.filter(game=game, user=request.user).exists():
+        if not is_player:
             return Response(
                 {"detail": "You are not a player in this game."},
                 status=status.HTTP_403_FORBIDDEN,
@@ -267,14 +274,7 @@ class VoteView(APIView):
     def post(self, request: Request, game_id: str) -> Response:
         # Look up game
         try:
-            # Only the id is passed on. The service reads the current game
-            # under lock. Keep 404 and 403 distinct in a single round trip.
-            seats = PlayerRole.objects.filter(game_id=OuterRef("pk"), user=request.user)
-            game = (
-                Game.objects.only("id")
-                .annotate(is_player=Exists(seats))
-                .get(id=game_id)
-            )
+            game, is_player = _game_and_membership(game_id, request.user.id)
         except Game.DoesNotExist, ValueError, ValidationError:
             return Response(
                 {"detail": "Game not found."},
@@ -305,7 +305,7 @@ class VoteView(APIView):
             return stage_refusal
 
         # Check player membership (403) before delegating to service
-        if not game.is_player:  # ty: ignore[missing-attribute]
+        if not is_player:
             return Response(
                 {"detail": "You are not a player in this game."},
                 status=status.HTTP_403_FORBIDDEN,

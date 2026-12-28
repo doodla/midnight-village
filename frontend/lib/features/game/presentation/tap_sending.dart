@@ -1,3 +1,4 @@
+import '../../../core/healing/healing.dart';
 import '../../../core/perf/perf.dart';
 import '../../../core/requests/resending.dart';
 import '../data/stage_requests.dart';
@@ -81,7 +82,9 @@ class TapSending extends Resending<StageReply, TapOutcome> {
   @override
   Duration get firstWait {
     if (request case VoteRequest(:final lock) when socket != null) {
-      final limit = Duration(milliseconds: lock ? 250 : 450);
+      final limit = lock
+          ? HealTiming.voteLockFallback
+          : HealTiming.votePickFallback;
       if (limit < super.firstWait) return limit;
     }
     return super.firstWait;

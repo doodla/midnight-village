@@ -89,7 +89,7 @@ class AuthenticatedClient {
 
   final _readsOut = <RepeatableRead<Object?>>{};
 
-  Future<Response<T>> get<T>(String path) {
+  Future<Response<T>> get<T>(String path, {bool retryOnSilence = true}) {
     final read = RepeatableRead<T>(
       (asking) => inThisTask(
         () => _dio.get<T>(
@@ -102,7 +102,11 @@ class AuthenticatedClient {
     _readsOut.add(read);
     // A silent connection need not produce a resume or network event.
     // Race the original once, without holding the screen until Dio times out.
-    read.start(healthyRead);
+    if (retryOnSilence) {
+      read.start(healthyRead);
+    } else {
+      read.ask();
+    }
     return read.answer.whenComplete(() {
       read.stopRetry();
       _readsOut.remove(read);

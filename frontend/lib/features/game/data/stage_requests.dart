@@ -96,6 +96,8 @@ sealed class StageRequest {
 /// Both transports send the same route suffix and body. Copies keep the
 /// original phone time even when they go over a different transport.
 extension StageCommand on StageRequest {
+  String get socketLabel => 'game socket $kind';
+
   String get kind => switch (this) {
     ChooseRequest() => 'action',
     ReadyRequest() => 'ready',

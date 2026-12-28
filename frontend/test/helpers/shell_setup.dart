@@ -200,6 +200,8 @@ class ShellSetup {
   }) {
     final client = AuthenticatedClient.forTesting(dio: http.dio);
     return ProviderScope(
+      // Each simulated phone owns its providers, including held requests.
+      key: ObjectKey(this),
       overrides: [
         devicePreferencesProvider.overrideWithValue(DevicePreferences()),
         learnedCuesProvider.overrideWith(() => SheetLearned(learned)),

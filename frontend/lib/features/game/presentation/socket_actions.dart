@@ -70,7 +70,7 @@ class SocketActions {
   }
 
   Future<StageReply> send(Door door, int id, StageRequest request, int? asked) {
-    door.require('game socket ${request.kind}');
+    door.require(request.socketLabel);
     final reply = _pending[id] = Completer<StageReply>();
     final message = jsonEncode({
       'type': 'action',

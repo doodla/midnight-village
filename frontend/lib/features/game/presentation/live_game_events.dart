@@ -186,7 +186,7 @@ mixin _LiveGameEvents on _$LiveGameNotifier, _LiveGameSending, _LiveGameTaps {
     // read once over HTTP so this phone can still see the vote or reveal.
     if (connection == WebSocketConnectionState.disconnected &&
         !_wasDisconnected) {
-      _slowReconnect = Timer(const Duration(milliseconds: 300), () {
+      _slowReconnect = Timer(HealTiming.slowReconnect, () {
         _healEverything(table: !_reopenedOnResume);
       });
     }

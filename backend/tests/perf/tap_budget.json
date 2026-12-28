@@ -346,7 +346,7 @@
       "own_views": 0
     },
     "POST /onuw/games/{game_id}/action/ [w1] (Doppelganger hand)": {
-      "queries": 20,
+      "queries": 19,
       "lock_span": 15,
       "sends": 0,
       "redis_trips": 0,
@@ -354,7 +354,7 @@
       "own_views": 0
     },
     "POST /onuw/games/{game_id}/action/ [w2]": {
-      "queries": 17,
+      "queries": 16,
       "lock_span": 7,
       "sends": 0,
       "redis_trips": 0,
@@ -362,7 +362,7 @@
       "own_views": 0
     },
     "POST /onuw/games/{game_id}/action/ [w2] (Doppelganger hand)": {
-      "queries": 17,
+      "queries": 16,
       "lock_span": 7,
       "sends": 0,
       "redis_trips": 0,
@@ -370,7 +370,7 @@
       "own_views": 0
     },
     "POST /onuw/games/{game_id}/action/ [w2] (one gone)": {
-      "queries": 12,
+      "queries": 11,
       "lock_span": 7,
       "sends": 0,
       "redis_trips": 0,
@@ -378,7 +378,7 @@
       "own_views": 0
     },
     "POST /onuw/games/{game_id}/action/ [w2] (one gone) closes": {
-      "queries": 38,
+      "queries": 37,
       "lock_span": 20,
       "sends": 2,
       "redis_trips": 2,
@@ -386,8 +386,8 @@
       "own_views": 10
     },
     "POST /onuw/games/{game_id}/action/ [w2] (pick)": {
-      "queries": 9,
-      "lock_span": 5,
+      "queries": 7,
+      "lock_span": 4,
       "sends": 0,
       "redis_trips": 0,
       "publishes": 0,
