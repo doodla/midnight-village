@@ -157,6 +157,15 @@ mixin _LiveGameSending on _$LiveGameNotifier {
             if (tap.request is! VoteRequest) socket?.cancel(tap.id);
             return _service.send(door, gameId, tap.request, asked: sentAs);
           });
+          if (tap.request case final VoteRequest vote
+              when reply.answer == ChooseAnswer.taken &&
+                  !vote.accepts(reply.body, viaSocket: viaSocket)) {
+            // Replay a broken socket answer via HTTP. If HTTP cannot
+            // confirm the tap either, reconcile with the private view.
+            return StageReply(
+              viaSocket ? ChooseAnswer.notSent : ChooseAnswer.stale,
+            );
+          }
           if (viaSocket && reply.answer == ChooseAnswer.taken) {
             countVote(VoteRoute.accepted);
           }
@@ -315,10 +324,6 @@ mixin _LiveGameSending on _$LiveGameNotifier {
       switch (request) {
         ReadyRequest(:final ready) =>
           body != null && body.containsKey('ready') && body['ready'] != ready,
-        VoteRequest(:final targetId) =>
-          body != null &&
-              body.containsKey('target_player_id') &&
-              body['target_player_id'] != targetId,
         _ => false,
       };
 

@@ -56,6 +56,24 @@ void main() {
     });
   }
 
+  test('an expired action token stops ballot probes on the live socket', () {
+    play(() {
+      final wire = channels.single;
+      offer();
+      phone.answerPost('/vote/', 'game/vote_locked');
+      unawaited(phone.notifier.lockVote(29));
+      wait(0);
+      wire.addOffContractEvent({
+        ...ContractSamples.map('ws/game/action_reply_refused'),
+        'status': 401,
+      });
+      wait(1500);
+      expect(phone.posts('/vote/'), 1);
+      expect(wire.sentMessages, hasLength(1), reason: 'only the vote');
+      expect(channels, hasLength(1));
+    });
+  });
+
   test('a hanging reconnect reads once, then catches up after opening', () {
     final opening = Completer<void>.sync();
     play(() {

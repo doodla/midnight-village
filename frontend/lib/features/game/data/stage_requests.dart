@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../../design_system/night/choose_prompt.dart';
 import '../../../design_system/night/night_pick.dart';
+import '../domain/stage_progress.dart';
 
 export '../../../design_system/night/night_pick.dart' show ChooseAnswer;
 
@@ -177,6 +178,41 @@ final class VoteRequest extends StageRequest {
   /// The player; null for no one.
   final int? targetId;
   final bool lock;
+
+  /// A successful response must describe this exact tap. An omitted
+  /// target is not a vote for no one. Validate progress before the outbox
+  /// stops retrying, so a broken count cannot strand a confirmed tap.
+  bool accepts(Map<String, dynamic>? body, {required bool viaSocket}) {
+    // Older HTTP servers answered a lock with just its status. Negotiated
+    // action sockets have always echoed the exact target.
+    if (!viaSocket &&
+        lock &&
+        body?.length == 1 &&
+        body?['status'] == 'submitted') {
+      return true;
+    }
+    if (body == null ||
+        !body.containsKey('target_player_id') ||
+        body['target_player_id'] != targetId) {
+      return false;
+    }
+    if (!lock) {
+      return body['status'] == 'picked' &&
+          !body.containsKey('locked') &&
+          !body.containsKey('progress');
+    }
+    if (body['status'] != 'submitted' || body['locked'] != true) return false;
+    if (!body.containsKey('progress')) return true;
+    final progress = body['progress'];
+    if (progress is! Map<String, dynamic>) return false;
+    try {
+      return StageProgress.fromJson(progress).stage == ProgressStage.vote;
+    } on FormatException {
+      return false;
+    } on TypeError {
+      return false;
+    }
+  }
 
   @override
   Map<String, Object?> toJson() => {

@@ -3,14 +3,14 @@ import 'dart:convert';
 
 import '../../../core/config/env.dart';
 import '../../../core/requests/player_request.dart';
-import '../../../core/websocket/websocket_channel.dart';
+import '../../../core/websocket/reconnecting_websocket.dart';
 import '../data/stage_requests.dart';
 
 /// The game socket offers actions on each connection. Only the first send
 /// uses that offer. TapSending owns all timeouts, retries and replacement by
 /// a newer tap. Its id is unique for the lifetime of this game socket.
 class SocketActions {
-  WebSocketChannelInterface? _channel;
+  ReconnectingWebSocket? _channel;
   final _pending = <int, Completer<StageReply>>{};
   bool _playerChanged = false;
 
@@ -23,6 +23,9 @@ class SocketActions {
   }
 
   void disconnect() {
+    // A 401 or a change of player revokes the offer while the underlying
+    // socket can remain open through results. Restore its ordinary heartbeat.
+    _channel?.probeWhenQuiet = false;
     _channel = null;
     for (final id in _pending.keys.toList()) {
       cancel(id);
@@ -35,7 +38,7 @@ class SocketActions {
 
   void receive(
     Map<String, dynamic> frame,
-    WebSocketChannelInterface? Function() channel,
+    ReconnectingWebSocket? Function() channel,
   ) {
     if (!Env.gameSocketActions || _playerChanged) return;
     if (frame['type'] == 'actions') {

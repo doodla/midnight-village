@@ -15,6 +15,7 @@ import 'package:midnight_village/features/game/presentation/live_game.dart';
 import '../../../helpers/contract/contract_samples.dart';
 import '../../../helpers/contract/server_json.dart';
 import '../../../helpers/live_game_setup.dart';
+import '../../../helpers/mock_http_client.dart';
 import '../../../helpers/mock_websocket.dart';
 
 typedef Json = Map<String, dynamic>;
@@ -186,6 +187,51 @@ void main() {
         time.elapse(timing.doubtAfter * 2);
         expect(s.posts('/vote/'), 1);
         expect(s.game.settledMe.myVote, MyVote.local(29, locked: true));
+      });
+    });
+  }
+
+  for (final (name, target, body) in [
+    ('empty', 29, <String, dynamic>{}),
+    ('another target', 30, ContractSamples.map('http/game/vote_locked')),
+    ('a pick', 29, ContractSamples.map('http/game/vote_repicked')),
+    (
+      'missing target',
+      null,
+      ContractSamples.map('http/game/vote_no_one')..remove('target_player_id'),
+    ),
+    (
+      'invalid count',
+      29,
+      {
+        ...ContractSamples.map('http/game/vote_locked'),
+        'progress': <String, dynamic>{},
+      },
+    ),
+  ]) {
+    test('a 200 lock reply with $name needs evidence from HTTP', () {
+      play(() {
+        final path = '/onuw/games/${s.gameId}/vote/';
+        s.http.answer(
+          'POST',
+          path,
+          withValues(ContractSamples.map('http/game/vote_locked'), {
+            'target_player_id': target,
+          }),
+        );
+        final held = s.http.hold(method: 'POST', path: path);
+        unawaited(s.notifier.lockVote(target));
+        settle();
+        wire.addOffContractEvent({
+          ...ContractSamples.map('ws/game/action_reply_vote'),
+          'body': body,
+        });
+        settle();
+        expect(s.posts('/vote/'), 1);
+        expect(s.game.settledMe.myVote, isNull);
+        held.releaseAll();
+        settle();
+        expect(s.game.settledMe.myVote, MyVote.local(target, locked: true));
       });
     });
   }

@@ -606,9 +606,12 @@ void main() {
         final target = setup.game.server.seats
             .firstWhere((s) => s.id != setup.game.server.playerId)
             .id;
-        setup
-          ..failGet('/onuw/games/${setup.gameId}/me/')
-          ..answerPost('/vote/', 'game/vote_locked');
+        setup.failGet('/onuw/games/${setup.gameId}/me/');
+        setup.http.answer(
+          'POST',
+          '/onuw/games/${setup.gameId}/vote/',
+          withValues(answerOf('vote_locked'), {'target_player_id': target}),
+        );
         // Each sending hangs as long as a request waits, then fails.
         final posts = hold(setup, 'vote');
         unawaited(setup.notifier.lockVote(target));
