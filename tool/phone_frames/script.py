@@ -16,7 +16,7 @@ bringing it back to 02. Each game: the deal, 04 (hold the card, Ready), the nigh
 phone's turn, whatever its role, and a touch on its result), the talk (hold My night, Ready to vote), the vote (a
 pick, Vote for), the end board's reveal, the next game.
 
-phone-frames (no film) plays the join and host legs of `four` as it always has. A film
+phone-frames plays the join and host legs by default. `--guest` selects only the guest leg. A film
 (`--film`) plays the host and guest legs and adds moments that only a reader of the
 frames needs: the first seconds of 01, the clock on each screen that has one, the card
 held while the night opens.
@@ -127,8 +127,17 @@ def filming(run):
     return bool(getattr(run.args, "film", ""))
 
 
-def legs(table, film):
+GUEST_TABLES = ", ".join(name for name, seats in TABLES.items() if seats.guest)
+
+
+def legs(table, film, guest=False):
     """The legs a run plays when no moment is named."""
+    if guest:
+        if not TABLES[table].guest:
+            raise LookupError(
+                f"{table} has no guest game; choose a guest table ({GUEST_TABLES})"
+            )
+        return {"guest"}
     if not film:
         return {"join", "host"}
     return {"host", "guest"} if TABLES[table].guest else {"host"}
@@ -477,15 +486,16 @@ def names(games=3, table="four", film=False, played=None):
         return asyncio.run(walk())
 
 
-def pick(wanted, games, table="four", film=False):
+def pick(wanted, games, table="four", film=False, guest=False):
     """The moments named by `wanted` (comma-separated, each a case-insensitive part of
     a name), and the fewest games that reach them all. A word that names nothing is a
     LookupError that lists the names."""
-    every = names(max(len(TABLES[table].games), games), table, film)
+    played = legs(table, film, guest)
+    every = names(max(len(TABLES[table].games), games), table, film, played)
     timed = [m for m in every if m["kind"] in TIMED]
     if not wanted:
         chosen = [m for m in timed if _game(m) <= games]
-        return chosen, games
+        return chosen, 1 if guest else games
     chosen, missing = [], []
     for word in [w.strip() for w in wanted.split(",") if w.strip()]:
         hits = [m for m in timed if word.lower() in m["name"].lower()]
@@ -501,7 +511,7 @@ def pick(wanted, games, table="four", film=False):
         )
     order = [m["name"] for m in every]
     chosen.sort(key=lambda m: order.index(m["name"]))
-    return chosen, max(_game(m) for m in chosen)
+    return chosen, 1 if guest else max(_game(m) for m in chosen)
 
 
 def _game(moment):
@@ -558,9 +568,12 @@ def plain(name):
     return PLAIN.get(name.split(": ", 1)[-1], name)
 
 
-def describe(table=None):
+def describe(table=None, guest=False, film=False):
     """Every table's moments (or one table's): what a film plays, every kind, and
     which of them phone-frames (no film) leaves out."""
+    if guest:
+        table = table or "four"
+        return listing(names(1, table, film, legs(table, film, guest)))
     out = [
         "The moments of each table, in order, as `--moments` names the timed ones (a"
         "\npart of a name is enough: 'hold the card' is each game's hold; with"
@@ -585,5 +598,10 @@ def describe(table=None):
 if __name__ == "__main__":
     a = argparse.ArgumentParser(description="the moments of each table")
     a.add_argument("--table", default="", choices=["", *TABLES])
+    a.add_argument("--guest", action="store_true")
+    a.add_argument("--film", default="")
     known, _ = a.parse_known_args()
-    print(describe(known.table or None))
+    try:
+        print(describe(known.table or None, known.guest, bool(known.film)))
+    except LookupError as e:
+        a.error(str(e))

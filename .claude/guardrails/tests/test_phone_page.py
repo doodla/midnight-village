@@ -123,6 +123,40 @@ class Memory(unittest.TestCase):
         self.assertNotIn("LIBRARY_MEMORY()", page_probe.RECORDER)
 
 
+class GuestOnly(unittest.TestCase):
+    def test_guest_alone_without_a_film(self):
+        args = phone_frames.options().parse_args(["--guest", "--table", "owners"])
+        plan, legs, games = phone_frames.planned(args)
+        self.assertEqual((legs, games), ({"guest"}, 1))
+        self.assertIsNone(plan.names)
+        listing = phone_frames.script.describe("owners", guest=True)
+        self.assertIn("guest Troublemaker: the host plays again -> 02", listing)
+        self.assertNotIn("g1 Minion", listing)
+        args.moments = "09 pick Bea"
+        plan, legs, games = phone_frames.planned(args)
+        self.assertEqual(plan.names, {"guest Troublemaker: 09 pick Bea"})
+        self.assertEqual(plan.last, "guest Troublemaker: 09 pick Bea")
+        self.assertEqual((legs, games), ({"guest"}, 1))
+
+    def test_eight_seats_with_a_bot_host(self):
+        args = phone_frames.options().parse_args(["--guest", "--table", "eight"])
+        self.assertEqual(phone_frames.planned(args)[1:], ({"guest"}, 1))
+        listing = phone_frames.script.describe("eight", guest=True)
+        self.assertIn("guest: 02 Gus joins", listing)
+        self.assertIn("guest Troublemaker: the host deals", listing)
+
+    def test_guest_without_script_is_refused(self):
+        args = phone_frames.options().parse_args(["--guest", "--table", "wakers"])
+        with self.assertRaisesRegex(LookupError, "no guest game"):
+            phone_frames.planned(args)
+
+    def test_film_still_includes_host_unless_guest_only(self):
+        args = phone_frames.options().parse_args(["--film", "out"])
+        self.assertEqual(phone_frames.planned(args)[1], {"host", "guest"})
+        args.guest = True
+        self.assertEqual(phone_frames.planned(args)[1], {"guest"})
+
+
 class Pages(unittest.TestCase):
     def opened(self, measuring):
         """(the page's scripts, what its context was asked for, what its session was)"""

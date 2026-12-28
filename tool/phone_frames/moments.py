@@ -420,8 +420,11 @@ class Run:
             await P.want(final)
             before = await self.before(final) if screen else None
             wall = time.time()
-            # A screen reader's hold is a tap ("Activate to show").
-            await P.touch(box["x"] + box["w"] * at[0], box["y"] + box["h"] * at[1])
+            # Hold long enough for Flutter to distinguish a physical hold
+            # from a reader activation, just as in the measured pass.
+            await P.touch(
+                box["x"] + box["w"] * at[0], box["y"] + box["h"] * at[1], hold
+            )
             if await P.seen(20) is None and not tolerate:
                 raise LookupError(
                     f"{name}: none of {final} showed after the tap: {await P.text()}"
@@ -433,6 +436,10 @@ class Run:
                 await self.quiet(most=most, name=name)
                 await P.put_down(pattern, box, at)
             await self.quiet(most=most, name=name)
+            if hold >= checks.HOLD_CHECKED:
+                # A face still up hides the button. Never save that empty
+                # crop as the answer to a successful hold.
+                await P.find(pattern, timeout=3)
             await self.record(name, wall, final, before)
             await self.note(name)
             self._done(name)

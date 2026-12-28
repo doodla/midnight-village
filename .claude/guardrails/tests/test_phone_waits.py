@@ -316,6 +316,17 @@ class AnotherBuild(unittest.TestCase):
 
 
 class HeldReference(unittest.TestCase):
+    def test_an_open_face_cannot_be_saved_as_a_button_reference(self):
+        phone = mock.AsyncMock()
+        phone.find.side_effect = [{"x": 10, "y": 20, "w": 100, "h": 40}, LookupError()]
+        run = moments.Run(mock.Mock(dump=False), phone, None, {}, False)
+        run.quiet = mock.AsyncMock()
+        run.record = mock.AsyncMock()
+        with self.assertRaises(LookupError):
+            asyncio.run(run.tap("hold", "hidden", ["Ready"], hold=3.5))
+        phone.touch.assert_awaited_once_with(60, 40, 3.5)
+        run.record.assert_not_awaited()
+
     def test_wait_for_the_face_before_closing_and_for_the_cover_before_cropping(self):
         phone = mock.AsyncMock()
         phone.find.return_value = {"x": 10, "y": 20, "w": 100, "h": 40}

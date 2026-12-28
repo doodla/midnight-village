@@ -3,7 +3,7 @@
 One phone (headless Chrome: Android's user agent, touch, `--width` x 915 CSS px at
 2.625 device pixels, the release web build players get: build_kind.sh) plays the game in
 `script.py` at one of its tables (`--table`: a guest opening a link; a host setting up,
-then its games; with a film, a guest's whole game with a bot hosting) while bots, as
+then its games; with a film or `--guest`, a guest's whole game with a bot hosting) while bots, as
 many as the table has seats, fill it over the API.
 
 The profile: CPU slowed `--cpu` times (4 by default: Chrome's "mid-tier mobile",
@@ -454,6 +454,11 @@ def options():
         default="",
         help="measure only these (comma-separated parts of their names; `--list`)",
     )
+    a.add_argument(
+        "--guest",
+        action="store_true",
+        help=f"play only the guest's single game with a bot hosting ({script.GUEST_TABLES})",
+    )
     a.add_argument("--list", action="store_true", help="print the moments and stop")
     a.add_argument(
         "--dpr", type=float, default=2.625, help="device pixels per point (2.625)"
@@ -496,8 +501,12 @@ def planned(args):
     """(the plan, the legs to play, the games to play) for `--moments` and `--games`."""
     film = bool(args.film)
     if not args.moments:
-        return Plan(), script.legs(args.table, film), args.games
-    chosen, games = script.pick(args.moments, args.games, args.table, film)
+        return (
+            Plan(),
+            script.legs(args.table, film, args.guest),
+            1 if args.guest else args.games,
+        )
+    chosen, games = script.pick(args.moments, args.games, args.table, film, args.guest)
     names = [m["name"] for m in chosen]
     return Plan(names, names[-1]), {m["leg"] for m in chosen}, games
 
@@ -505,10 +514,10 @@ def planned(args):
 def main():
     args = options().parse_args()
     args.width = phone_width(args.width, args.film)
-    if args.list:
-        print(script.describe(args.table))
-        sys.exit(0)
     try:
+        if args.list:
+            print(script.describe(args.table, args.guest, bool(args.film)))
+            sys.exit(0)
         plan, legs, games = planned(args)
     except LookupError as e:
         print(f"[phone-frames] {e}", file=sys.stderr)
