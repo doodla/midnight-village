@@ -117,6 +117,8 @@ void main() {
     await tester.pumpWidget(_part(probe, held: true, onContact: shade));
     await tester.tapAt(point);
     expect(contacts, 3, reason: 'only active presses get a shade');
+    // Let the field recorder finish the pointer-up task without advancing time.
+    await tester.pump(Duration.zero);
   });
 
   testWidgets('held: the finger lifts and the part stays down, with no frame '
@@ -175,6 +177,7 @@ void main() {
     await _frames(tester, Motion.press);
     expect(probe.value, 1);
     await finger.up();
+    await tester.pump(Duration.zero);
   });
 
   testWidgets('a lift releases with a small settle, then rests', (
@@ -226,6 +229,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(probe.value, 0);
     await finger.up();
+    await tester.pump(Duration.zero);
   });
 
   testWidgets('just past the edge but within the slop it stays down (the tap '
@@ -294,6 +298,7 @@ void main() {
     await finger.up();
     expect(probe.value, 0);
     expect(tester.binding.transientCallbackCount, 0);
+    await tester.pump(Duration.zero);
   });
 
   testWidgets('a press rebuilds nothing: not the builder, not the child', (
@@ -323,6 +328,7 @@ void main() {
     await tester.pump();
     expect(probe.value, greaterThan(0));
     await finger.up();
+    await tester.pump(Duration.zero);
   });
 
   testWidgets('turned off it does not press, and turning off releases', (
@@ -343,6 +349,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(probe.value, 0);
     await finger.up();
+    await tester.pump(Duration.zero);
   });
 
   testWidgets('a second finger does not take over the press', (tester) async {
