@@ -68,15 +68,19 @@ class DeckViewState extends State<DeckView> {
   /// with that same count again goes. Null while the count is right.
   int? _shownAt;
 
+  // The grid reads one projection per update, not a new map of every role
+  // for each card. Actions still read the live deck in _change.
+  late Map<RoleId, int> _displayCards = lobby.tableCards;
+
   /// The deck has held a Doppelganger since the page was opened: its length
   /// has a row.
   late bool _doppelganger = _holdsDoppelganger;
-  bool get _holdsDoppelganger =>
-      lobby.tableCards.containsKey(RoleId.doppelganger);
+  bool get _holdsDoppelganger => _displayCards.containsKey(RoleId.doppelganger);
 
   @override
   void didUpdateWidget(DeckView oldWidget) {
     super.didUpdateWidget(oldWidget);
+    _displayCards = lobby.tableCards;
     _doppelganger |= _holdsDoppelganger;
     if ((lobby.deckOff ?? 0) == 0) _shownAt = null;
   }

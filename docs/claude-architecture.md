@@ -86,6 +86,10 @@ The release tools' tests judge from a clone that holds only what a real one woul
 The live watch's test reads the real `tool/deployed_check.py`, so a failure it words differently is still named, with each word `tool/deployed_deep.py` may add.
 Each step's line in the log ends with its seconds; what the watch is handed does not carry them.
 
+**Phone replays.** `test_phone_page.py` checks that a guest-only replay follows the guest's controls and deal.
+`test_phone_waits.py` checks that the card is covered again before the tool saves a reference image of Ready.
+It also keeps each captured picture and heap sample in a single measurement window. A window without a sample has no reading.
+
 **A hold behind a switch.** `test_tap_hold_parts.py` wants every hold in the app touched by `just tap-hold`, also one that only a build
 with a switch on shows: its part in `tool/tap_hold/parts.py` names the switch, and `tool/tap_hold/run.sh` plays a second game on such a build. It releases nothing.
 

@@ -24,42 +24,24 @@ typedef PressBuilder =
       Widget? child,
     );
 
-/// The one press of the kit (`docs/design/feel.md`, principle 1): the frame
-/// a finger lands, the part shows it is down; it comes back up on the lift,
-/// on a cancel, and when the finger slides off.
+/// A part presses as the finger lands and rises on lift, cancel or slide
+/// away (docs/design/feel.md, principle 1). Its [Listener] watches the
+/// pointer without entering the gesture arena or delaying the detector.
 ///
-/// It watches the pointer only (a [Listener]): it never takes the tap, never
-/// joins the gesture arena and never delays an event. What a tap, a long
-/// press or a hold commits stays with the detector inside it (an `InkWell`,
-/// a `GestureDetector`, `HoldToReveal`), which fires exactly when it would
-/// without it.
+/// Touch gets full depth on the first frame. Other pointers start one frame
+/// into [Motion.press] and follow [Motion.curve]. Release uses [Motion.quick]
+/// and [Motion.land] for a slight spring past rest. Reduced motion cuts
+/// between states with no travel. Even a tap released before the first
+/// frame gets one frame down.
 ///
-/// Down: a touch gets the full press on the first frame, even if the
-/// next frame comes after the lift. Other pointers start one frame into
-/// [Motion.press] and go the rest of the way on [Motion.curve].
-/// Up: back to rest over [Motion.quick] on
-/// [Motion.land], so the paper springs a little past rest (under a tenth: the
-/// value dips just under 0) and settles. With reduce motion it is a cut: 1
-/// on the frame the finger lands, 0 on the lift, nothing in between, and the
-/// part shows the state with no travel ([PressSink] moves nothing then). A
-/// tap down and up before a frame is drawn still gets its one pressed frame:
-/// the lift is kept until that frame is done (a frame, never a time).
+/// [PressHandedOver] gives the finger to a hold once its face shows.
+/// Locked buttons still press to explain what is missing. Set [enabled]
+/// false for parts that must stay still, such as dimmed vote rows.
+/// [held] keeps a pending tap down. Only [onAgain] can take another tap
+/// on that part, as when taking back Ready.
 ///
-/// Under a hold that has taken the finger ([PressHandedOver]) its press is
-/// given back: the hold's face is the answer (another finger still presses).
-///
-/// A part that cannot act yet (a locked button) keeps [enabled]: its press
-/// still answers and its words say what is missing. Only a part that must
-/// not move at all (a dimmed vote row) turns [enabled] off.
-///
-/// [held] keeps it down after the lift, for a tap still on its way: it stays
-/// as the finger left it, at rest there (nothing runs), takes no other press,
-/// and comes up as from a lift when [held] ends. Where a tap on it while it is
-/// down means something (08's Ready, taken back), [onAgain] hears that finger.
-///
-/// While it is pressed or settling it is its own repaint boundary
-/// ([PressLayer]): a press repaints the pressed part only. At rest it is
-/// none, so the part is drawn exactly as it would be without it.
+/// [PressLayer] isolates repaints while pressed or settling and removes
+/// the boundary at rest.
 class Pressable extends StatefulWidget {
   const Pressable({
     super.key,

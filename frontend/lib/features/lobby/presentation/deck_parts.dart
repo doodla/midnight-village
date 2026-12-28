@@ -408,36 +408,49 @@ class _Grid extends StatelessWidget {
     builder: (context, room) {
       final name = _widestName(context);
       final columns = room.maxWidth >= 3 * name + 2 * _gap ? 3 : 2;
-      return GridView.count(
-        crossAxisCount: columns,
-        shrinkWrap: true,
-        physics: const NeverScrollableScrollPhysics(),
-        mainAxisSpacing: Space.mdPlus,
-        crossAxisSpacing: _gap,
-        childAspectRatio: RoleCard.gridCellAspect,
+      // The page already scrolls and every role is laid out. Keep a
+      // boundary per card without a second viewport or keep-alive layer.
+      final width = (room.maxWidth - (columns - 1) * _gap) / columns;
+      return Column(
+        spacing: Space.mdPlus,
         children: [
-          for (final role in deckOrder)
-            _Part(
-              read: (page) => page.lobby.tableCards[role] ?? 0,
-              build: (context, count) => RoleCard(
-                role: role,
-                count: count,
-                lit: count > 0,
-                onTap: () => onAdd(role),
-                // From this widget's own context: under the page's frame, so
-                // the sheet is lit and dressed as the page is.
-                onLongPress: () => unawaited(
-                  showRoleSheet(context, role, deck: _deckNow(context)),
-                ),
-                onRemove: () => onRemove(role),
-                removeLabel: SpokenCopy.takeOut.fill({
-                  'role': role.displayName,
-                }),
-              ),
+          for (var start = 0; start < deckOrder.length; start += columns)
+            Row(
+              spacing: _gap,
+              children: [
+                for (
+                  var i = start;
+                  i < start + columns && i < deckOrder.length;
+                  i++
+                )
+                  SizedBox(
+                    width: width,
+                    height: width / RoleCard.gridCellAspect,
+                    child: IndexedSemantics(
+                      index: i,
+                      child: RepaintBoundary(child: _cell(deckOrder[i])),
+                    ),
+                  ),
+              ],
             ),
         ],
       );
     },
+  );
+
+  Widget _cell(RoleId role) => _Part(
+    read: (page) => page._displayCards[role] ?? 0,
+    build: (context, count) => RoleCard(
+      role: role,
+      count: count,
+      lit: count > 0,
+      onTap: () => onAdd(role),
+      // Open the sheet under the frame so it shares the page's skin.
+      onLongPress: () =>
+          unawaited(showRoleSheet(context, role, deck: _deckNow(context))),
+      onRemove: () => onRemove(role),
+      removeLabel: SpokenCopy.takeOut.fill({'role': role.displayName}),
+    ),
   );
 }
 

@@ -318,14 +318,7 @@ class DeckleBorder extends ShapeBorder {
     final line = side.style != BorderStyle.none && side.width > 0;
     if (!grain && !line) return;
     final parts = _parts(rect);
-    if (grain) {
-      parts.paint(
-        canvas,
-        (fill, _) => fill == null
-            ? PaperGrain.paintOver(canvas, rect)
-            : PaperGrain.paintIn(canvas, rect, fill),
-      );
-    }
+    if (grain) PaperGrain.paintParts(canvas, rect, parts);
     if (!line) return;
     final stroke = Paint()
       ..style = PaintingStyle.stroke

@@ -54,6 +54,7 @@ from page_probe import (
     WIDTH,
     Page,
     phone_width,
+    watched,
 )
 from report import BUDGETS, markdown, measure, over_budget, save, table
 from seeded import SEED, Seeded, seeds
@@ -307,30 +308,6 @@ async def leg(run, ctx, play_it):
     await run.collect()
     await ctx.close()
     return more, lost
-
-
-def watched(page, me, seen, tokens):
-    """The phone's own account, table and game, and its token, as its requests go."""
-
-    async def seen_response(resp):
-        if resp.request.method != "POST" or resp.status != 201:
-            return
-        if resp.url.endswith("/auth/guest/"):
-            me.update((await resp.json())["user"])
-        elif resp.url.endswith("/api/lobbies/"):
-            seen["code"] = (await resp.json())["code"]
-        elif resp.url.endswith("/start/"):
-            seen["game"] = (await resp.json())["game_id"]
-
-    page.on("response", seen_response)
-    page.on(
-        "request",
-        lambda req: (
-            tokens.__setitem__("h", req.headers["authorization"])
-            if "authorization" in req.headers
-            else None
-        ),
-    )
 
 
 async def play(args, measuring, boxes, plan, legs, games, film=None):

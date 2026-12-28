@@ -344,6 +344,10 @@ class HeldReference(unittest.TestCase):
 
 
 class DrawingSamples(unittest.TestCase):
+    def test_unavailable_heaps_do_not_look_like_zero_memory(self):
+        rec = {"mem": [[3, 0, 0], [8, 0, 0]]}
+        self.assertEqual(report.drawing(rec, 0, 10), {"memory_samples": 2})
+
     def test_moments_share_no_samples_and_missing_data_is_not_zero(self):
         self.assertEqual(report.drawing({}, 0, 10), {})
         rec = {

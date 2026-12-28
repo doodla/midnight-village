@@ -27,6 +27,20 @@ const _edge = Color(0xFF6E5F4A);
 const _ratios = [1.0, 2.0, 2.625, 3.0];
 
 void main() {
+  test('four edge bands share one grain shader, released after painting', () {
+    const shape = DeckleBorder(seed: 77, grain: true);
+    final canvas = TestRecordingCanvas();
+    shape.paint(canvas, const Rect.fromLTWH(16, 16, 344, 72));
+    final bands = [
+      for (final call in canvas.invocations)
+        if (call.invocation.memberName == #drawPath)
+          (call.invocation.positionalArguments.last as Paint).shader!,
+    ];
+    expect(bands, hasLength(4));
+    expect(bands.toSet(), hasLength(1));
+    expect(bands.first.debugDisposed, isTrue);
+  });
+
   group('a torn piece painted in parts is the whole piece', () {
     for (final (name, angle, scale, most) in [
       ('flat', 0.0, 1.0, _resting),

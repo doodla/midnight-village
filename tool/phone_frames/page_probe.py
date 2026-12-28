@@ -519,3 +519,27 @@ def changes(shots, since, box=None, scale=1.0, threshold=24, width=WIDTH):
             out.append((round(t - since, 3), round(share, 3)))
         prev = cur
     return out
+
+
+def watched(page, me, seen, tokens):
+    """The phone's own account, table and game, and its token, as its requests go."""
+
+    async def seen_response(resp):
+        if resp.request.method != "POST" or resp.status != 201:
+            return
+        if resp.url.endswith("/auth/guest/"):
+            me.update((await resp.json())["user"])
+        elif resp.url.endswith("/api/lobbies/"):
+            seen["code"] = (await resp.json())["code"]
+        elif resp.url.endswith("/start/"):
+            seen["game"] = (await resp.json())["game_id"]
+
+    page.on("response", seen_response)
+    page.on(
+        "request",
+        lambda req: (
+            tokens.__setitem__("h", req.headers["authorization"])
+            if "authorization" in req.headers
+            else None
+        ),
+    )
