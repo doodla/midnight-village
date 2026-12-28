@@ -189,7 +189,7 @@ void main() {
       tester.getCenter(find.byType(Pressable)),
     );
     expect(probe.value, 1);
-    expect(probe.press.isCompleted, isTrue);
+    expect(tester.binding.transientCallbackCount, 0);
     await finger.up();
     await tester.pump();
     expect(probe.value, 1);
