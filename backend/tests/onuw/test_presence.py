@@ -938,6 +938,18 @@ def presence_checks(night: Night, name: str) -> list[tuple[float, Any]]:
 
 
 class TestSocketRowsAndHeartbeats:
+    def test_registering_the_same_channel_refreshes_one_socket(self, make_night):
+        night = make_night(ROLES)
+        night.start()
+        args = (night.game.id, night.users["seer"].id, "reconnected")
+        with night.committed():
+            assert game_presence.register_connection(*args)
+            assert not game_presence.register_connection(*args)
+        assert socket_rows(night, "seer") == 1
+        with night.committed():
+            assert game_presence.unregister_connection(*args)
+        assert socket_rows(night, "seer") == 0
+
     def test_a_fresh_row_is_connected_and_a_stale_one_is_not(self, make_night) -> None:
         night = make_night(ROLES)
         night.start()

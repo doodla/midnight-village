@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import threading
 from contextlib import AsyncExitStack, asynccontextmanager
 from unittest.mock import patch
@@ -11,7 +12,7 @@ from django.test import override_settings
 
 import pytest
 from channels.db import database_sync_to_async
-from rest_framework.test import APIClient
+from channels.testing import HttpCommunicator
 from rest_framework_simplejwt.exceptions import ExpiredTokenError
 
 from apps.core.models import User
@@ -19,6 +20,7 @@ from apps.onuw import game_presence
 from apps.onuw.groups import player_group
 from apps.onuw.models import Phase, PlayerRole, SocketPresence
 from apps.onuw.protocol import stage_token
+from config.asgi import application
 from tests.onuw.seating import seat_game
 from tests.sockets import dialled, heard, news_so_far, signed, up_to_the_beat
 
@@ -52,18 +54,30 @@ async def send(socket, frame):
             return reply
 
 
-@database_sync_to_async
-def over_http(game, user, frame):
-    client = APIClient()
-    client.credentials(HTTP_AUTHORIZATION=f"Bearer {signed(user)}")
-    response = client.post(
-        f"/api/onuw/games/{game.id}/{frame['kind']}/", frame["body"], format="json"
+async def over_http(game, user, frame):
+    # Exercise the deployed ASGI handler, including middleware and DRF rendering.
+    data = json.dumps(frame["body"]).encode()
+    client = HttpCommunicator(
+        application,
+        "POST",
+        f"/api/onuw/games/{game.id}/{frame['kind']}/",
+        body=data,
+        headers=[
+            (b"host", b"testserver"),
+            (b"authorization", f"Bearer {signed(user)}".encode()),
+            (b"content-type", b"application/json"),
+            (b"content-length", str(len(data)).encode()),
+        ],
     )
+    response = await client.get_response()
+    await client.wait()
+    headers = {name.lower() for name, _ in response["headers"]}
+    assert {b"server-now", b"server-timing"} <= headers
     return {
         "type": "action_reply",
         "id": frame["id"],
-        "status": response.status_code,
-        "body": response.json(),
+        "status": response["status"],
+        "body": json.loads(response["body"]),
     }
 
 

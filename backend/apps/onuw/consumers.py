@@ -28,7 +28,7 @@ logger = logging.getLogger(__name__)
 # one thread. A reconnect burst can then block unrelated tables and even
 # dispatch of private replies. Keep each game's presence changes in order,
 # including cleanup queued while registration is still finishing on cancel.
-_PRESENCE_WORKERS = 4
+_PRESENCE_WORKERS = 2
 
 
 async def _presence_job[T](game_id: object, work: Callable[[], T]) -> T:

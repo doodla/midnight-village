@@ -11,6 +11,7 @@ from typing import Any
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.db.models import Exists, OuterRef
 
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
@@ -266,7 +267,14 @@ class VoteView(APIView):
     def post(self, request: Request, game_id: str) -> Response:
         # Look up game
         try:
-            game = Game.objects.get(id=game_id)
+            # Only the id is passed on. The service reads the current game
+            # under lock. Keep 404 and 403 distinct in a single round trip.
+            seats = PlayerRole.objects.filter(game_id=OuterRef("pk"), user=request.user)
+            game = (
+                Game.objects.only("id")
+                .annotate(is_player=Exists(seats))
+                .get(id=game_id)
+            )
         except Game.DoesNotExist, ValueError, ValidationError:
             return Response(
                 {"detail": "Game not found."},
@@ -297,7 +305,7 @@ class VoteView(APIView):
             return stage_refusal
 
         # Check player membership (403) before delegating to service
-        if not PlayerRole.objects.filter(game=game, user=request.user).exists():
+        if not game.is_player:  # ty: ignore[missing-attribute]
             return Response(
                 {"detail": "You are not a player in this game."},
                 status=status.HTTP_403_FORBIDDEN,

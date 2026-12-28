@@ -85,7 +85,8 @@ a backend test set-up (conftest) and the app's `pubspec` files: the description 
 | `ALLOWED_HOSTS` | comma-separated. The settings add `VERCEL_URL` and `VERCEL_PROJECT_PRODUCTION_URL` themselves; every other address people use must be listed, or Django answers 400. Set today: `midnight-village-anthelion.vercel.app`, `midnight-village-api.vercel.app`, `midnight-village-git-main-anthelion.vercel.app` and the app's host `midnight-village-app-anthelion.vercel.app` (the socket origin check uses this list). Applies from the next build. |
 | `CORS_ALLOWED_ORIGINS` | comma-separated origins of the app |
 | `CSRF_TRUSTED_ORIGINS` | comma-separated (admin only) |
-| `DB_CONN_MAX_AGE` | optional, default `0` |
+| `DB_CONN_MAX_AGE` | optional, default `0`. A nonzero value disables the instance pool. |
+| `DB_POOL_SIZE` | maximum reusable connections per process, default `16`. Set to `0` to disable. |
 | `DB_SSLMODE` | optional, default `require` |
 | `ONUW_TIMER_QUEUE_TOPIC` | optional, default `onuw-timers` |
 | `CRON_SECRET` | the timer sweep's secret (`Authorization: Bearer ...`); unset = the sweep refuses everything |
@@ -146,10 +147,18 @@ even if each phone is keeping up. The worker queue holds 512 messages and each p
 buffer holds 100. An “over capacity” log means messages were dropped. Check the reveal and
 results on each phone even when every individual vote got a private reply.
 
-On each server instance, game socket registration and cleanup use four single-thread workers.
+On each server instance, game socket registration and cleanup use two single-thread workers.
 The same game uses the same worker for both tasks so a cancellation cannot unregister a socket
 before its registration finishes. Database row locks still coordinate separate instances.
-Include up to four extra concurrent database connections per instance in sizing the pool.
+
+A process allows six socket actions at once and four handshake reads. Each ASGI event
+loop runs up to six HTTP POST handlers at once. Django runs the synchronous middleware,
+view and response rendering together on the request thread. These jobs share a pool of
+up to 16 database connections per process, including reads and timers. The pool starts empty, checks connections before reuse,
+uses a five-second checkout timeout and shrinks when idle (15-second idle setting).
+Keep the pooled provider URL. Check the provider connection budget across all instances,
+including overlapping deployments. Verify a vote after an idle function resumes and check
+for pool timeouts. To disable local reuse set `DB_POOL_SIZE=0` with `DB_CONN_MAX_AGE=0`.
 
 For a staging rehearsal, split ten tables across two instances and interrupt connections
 while players change picks. Reconnect to the other instance and replay the same picks over

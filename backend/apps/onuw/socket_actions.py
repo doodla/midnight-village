@@ -21,6 +21,7 @@ from rest_framework.response import Response
 from apps.core import frames, timers
 from apps.core.asked import MOST
 from apps.core.channel_layer import RequestAllowanceMiddleware
+from apps.core.middleware import socket_pool
 
 from . import views_play
 
@@ -72,9 +73,9 @@ async def reply(text: str | None, game_id: str, token: str) -> dict[str, Any] | 
             request_id, 400, {"code": "bad_request", "detail": "Expected a choose."}
         )
     try:
-        status, body = await database_sync_to_async(_post, thread_sensitive=False)(
-            game_id, token, kind, data
-        )
+        status, body = await database_sync_to_async(
+            _post, thread_sensitive=False, executor=socket_pool("actions", 6)
+        )(game_id, token, kind, data)
     except Exception:
         # No request body, credential or internal exception on the wire. The
         # phone can still retry the identical action via HTTP.
