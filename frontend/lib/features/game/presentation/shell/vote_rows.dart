@@ -180,6 +180,11 @@ class _VoteRowsState extends State<VoteRows> {
   (List<String>, Set<int>, Size, TextScaler)? _measured;
   late _Layout _layout;
 
+  // One immutable subtree per visible choice. A timer tick or another
+  // player's vote should leave the rest of the ballot alone. CueWave
+  // stays outside so a fresh teaching cue can still reach every row.
+  final _rows = <(Object, Widget)>[];
+
   _Layout _layoutFor(BuildContext context, Size room) {
     final seats = widget.seats;
     final practice = widget.practice;
@@ -255,6 +260,8 @@ class _VoteRowsState extends State<VoteRows> {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) widget.onFits?.call(_layout.fits);
       });
+      final count = widget.seats.length + 1;
+      if (_rows.length > count) _rows.length = count;
       final rows = Padding(
         padding: _inset,
         child: Column(
@@ -296,6 +303,25 @@ class _VoteRowsState extends State<VoteRows> {
     final picked = choice == widget.pick;
     final sealed = choice == widget.sealed;
     final stamped = choice == (widget.sent ?? widget.sealed);
+    final practice = seat != null && widget.practice.contains(seat.id);
+    final state = widget.states[seat?.id] ?? TagState.plain;
+    final inputs = (
+      choice,
+      seat?.name,
+      seat?.token,
+      practice,
+      state,
+      size,
+      stretch,
+      picked,
+      sealed,
+      stamped,
+    );
+    if (index < _rows.length && _rows[index].$1 == inputs) {
+      return _rows[index].$2;
+    }
+
+    // Retained taps read the current callbacks through State.widget.
     // The picked slip stays a button (it reads as selected); a tap on it
     // changes nothing. A tick each time the pick moves; none for a tap the
     // phone declines.
@@ -319,8 +345,8 @@ class _VoteRowsState extends State<VoteRows> {
             name: seat.name,
             size: size,
             stretch: stretch,
-            practice: widget.practice.contains(seat.id),
-            state: widget.states[seat.id] ?? TagState.plain,
+            practice: practice,
+            state: state,
             picked: picked,
             sealed: sealed,
             stamped: stamped,
@@ -328,11 +354,17 @@ class _VoteRowsState extends State<VoteRows> {
           );
     // The room a lift needs sits above every row (lifted or not), so the
     // gaps stay even and a pick rises into it ([PlayerRow] moves the paper).
-    return Padding(
+    final child = Padding(
       padding: EdgeInsets.only(
         top: VoteRows._lift + (seat == null ? VoteRows.overNoOne : 0),
       ),
       child: ChangePart(name: ScreenPart.row(index), child: row),
     );
+    if (index == _rows.length) {
+      _rows.add((inputs, child));
+    } else {
+      _rows[index] = (inputs, child);
+    }
+    return child;
   }
 }

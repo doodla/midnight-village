@@ -299,6 +299,7 @@ class _EndBoardViewState extends State<EndBoardView>
 
   (Object, double, double, List<String>)? _fit;
   (Object, EndBoardPlan)? _plan;
+  EndBoardWindow? _board;
   (Object, double)? _least;
   final _own = OwnLinePlan();
 
@@ -588,12 +589,17 @@ class _EndBoardViewState extends State<EndBoardView>
         if (mounted) _night.laidOut.value = plan.atNight;
       });
     }
-    // What holds still in the reveal is its own layer, painted once, and
-    // settled it keeps it.
-    return RepaintBoundary(
-      child: EndRead.board.part(
-        EndBoardWindow(plan: plan, scrollController: widget.scrollController),
-      ),
-    );
+    // A change in the controls need not rebuild every card. The window
+    // and its children listen to marks, reveal and night changes themselves.
+    final board = _board;
+    if (board == null ||
+        !identical(board.plan, plan) ||
+        !identical(board.scrollController, widget.scrollController)) {
+      _board = EndBoardWindow(
+        plan: plan,
+        scrollController: widget.scrollController,
+      );
+    }
+    return RepaintBoundary(child: EndRead.board.part(_board!));
   }
 }

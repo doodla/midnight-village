@@ -286,10 +286,16 @@ void main() {
             setup.answerPost('/vote/', 'game/vote_picked');
             unawaited(setup.notifier.pickVote(30));
             time.elapse(Duration.zero);
+            final picked = setup.game;
+            expect(picked.me, same(picked.me));
+            expect(picked.settledMe.myVote, isNull);
             setup.answerPost('/vote/', 'game/vote_locked');
             unawaited(setup.notifier.lockVote(29));
             time.elapse(Duration.zero);
             expect(posts.length, 2);
+            expect(picked.me.myVote, MyVote.local(30, locked: false));
+            expect(setup.game.me.myVote, MyVote.local(29, locked: true));
+            expect(setup.game.settledMe.myVote, isNull);
 
             // Only the lock can repeat, even after hearing the server.
             if (heard) {

@@ -195,6 +195,32 @@ void main() {
   final ben = sheet.fiveSeats[1].name;
   final ana = sheet.fiveSeats.first.name;
 
+  testWidgets('only changed slips rebuild on picks and clock ticks', (
+    tester,
+  ) async {
+    await _pump(tester, _tableOf(3, {}));
+    var builds = 0;
+    final previous = debugOnRebuildDirtyWidget;
+    debugOnRebuildDirtyWidget = (element, builtOnce) {
+      previous?.call(element, builtOnce);
+      if (element.widget is VoteSlip) builds++;
+    };
+    addTearDown(() => debugOnRebuildDirtyWidget = previous);
+
+    await pressLikeAFinger(tester, _row(ben));
+    await tester.pump();
+    final first = builds;
+    builds = 0;
+    await pressLikeAFinger(tester, _row(cleo));
+    await tester.pump();
+    final moved = builds;
+    builds = 0;
+    tester.state<_HostState>(find.byType(_Host)).tick();
+    await tester.pump();
+    expect([first, moved, builds], [1, 2, 0]);
+    expect(_rowOf(tester, cleo).picked, isTrue);
+  });
+
   group('choosing', () {
     testWidgets('a finger sinks the slip the frame it lands, and it comes '
         'back when the finger lifts', (tester) async {

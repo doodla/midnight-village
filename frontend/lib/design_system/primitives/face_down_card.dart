@@ -24,6 +24,7 @@ import 'fit_line.dart';
 import 'card_back_paper.dart';
 import 'player_token.dart';
 import 'text_backing.dart';
+import 'retained_art.dart';
 
 part 'face_down_card_press.dart';
 part 'face_down_card_words.dart';
@@ -232,11 +233,38 @@ class FaceDownCard extends StatefulWidget {
   State<FaceDownCard> createState() => _FaceDownCardState();
 }
 
-class _FaceDownCardState extends State<FaceDownCard> with _FaceDownCardWords {
+class _FaceDownCardState extends State<FaceDownCard>
+    with _FaceDownCardWords, RetainedDrawing<FaceDownCard> {
   FaceDownSize get size => widget.size;
 
+  // The retained gesture and accessibility action always use the latest
+  // handler. Only enabling or disabling it changes the card.
+  void _tap() => widget.onTap?.call();
+
   @override
-  Widget build(BuildContext context) {
+  bool sameDrawing(FaceDownCard previous) =>
+      (previous.onTap == null) == (widget.onTap == null) &&
+      previous.size == widget.size &&
+      previous.owner == widget.owner &&
+      previous.ownerName == widget.ownerName &&
+      previous.caption == widget.caption &&
+      previous.selected == widget.selected &&
+      previous.dimmed == widget.dimmed &&
+      previous.tapExtra == widget.tapExtra &&
+      previous.hold == widget.hold &&
+      previous.tilt == widget.tilt &&
+      previous.cardWidth == widget.cardWidth &&
+      previous.cardHeight == widget.cardHeight &&
+      previous.nameSize == widget.nameSize &&
+      previous.nameHeight == widget.nameHeight &&
+      previous.youName == widget.youName &&
+      previous.asks == widget.asks &&
+      previous.lifts == widget.lifts &&
+      previous.semanticLabel == widget.semanticLabel &&
+      previous.semanticHint == widget.semanticHint;
+
+  @override
+  Widget draw(BuildContext context) {
     // A pick is `quick`, and no time at all under reduce motion.
     final duration = Motion.within(context, Motion.quick);
     return Semantics(
@@ -248,7 +276,7 @@ class _FaceDownCardState extends State<FaceDownCard> with _FaceDownCardWords {
       button: widget.onTap != null,
       selected: widget.selected,
       excludeSemantics: widget.semanticLabel != null,
-      onTap: widget.semanticLabel != null ? widget.onTap : null,
+      onTap: widget.semanticLabel != null && widget.onTap != null ? _tap : null,
       // Its own layer: a lift or a dip moves this card's picture, and never
       // repaints the paper round it (`paint_cache_test.dart`).
       child: RepaintBoundary(
@@ -258,7 +286,7 @@ class _FaceDownCardState extends State<FaceDownCard> with _FaceDownCardWords {
         child: Pressable(
           enabled: widget.onTap != null,
           builder: (context, press, _) => GestureDetector(
-            onTap: widget.onTap,
+            onTap: widget.onTap == null ? null : _tap,
             behavior: HitTestBehavior.opaque,
             child: AnimatedContainer(
               duration: duration,
