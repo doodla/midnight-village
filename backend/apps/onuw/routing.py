@@ -13,7 +13,7 @@ class GameAuth(JWTAuthMiddleware):
 
     def lookup(self, scope, user_id):
         game_id = scope["url_route"]["kwargs"]["game_id"]
-        user = User.objects.get(id=user_id, onuw_roles__game_id=game_id)
+        user = User.objects.get(id=user_id, is_active=True, onuw_roles__game_id=game_id)
         scope["verified_seat"] = (game_id, user.pk)
         return user
 

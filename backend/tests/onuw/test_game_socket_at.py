@@ -222,12 +222,17 @@ def _another_table() -> Seated:
     return seat_game({"Eve": "Seer", "Flo": "Werewolf", "Gil": "Robber"})
 
 
-async def test_an_account_switched_off_is_read_nothing_on_either_way() -> None:
+@pytest.mark.parametrize("options", [b"&at=none", b"&at=none&actions=1"])
+async def test_an_account_switched_off_cannot_subscribe_to_game_updates(
+    options: bytes,
+) -> None:
     game, users, _host = await in_db(_seat)(FOUR, Phase.DISCUSSION, 0)
     ben = users["Ben"]
     await in_db(User.objects.filter(pk=ben.pk).update)(is_active=False)
     assert (await in_db(_read)(game, ben)).status_code == 401
-    assert "me" not in _kinds(await _opened(game, ben, b"&at=none"))
+    socket = dialled(_path(game), signed(ben), options)
+    assert await socket.connect(timeout=10) == (False, 4003)
+    await socket.disconnect()
 
 
 async def test_a_player_taken_out_while_the_socket_opens_gets_no_view() -> None:
