@@ -64,6 +64,7 @@ FALLBACKS = ("wasm_start_failed",)
 RESTARTS = ("died", "reloaded", "discarded")
 STALL_COUNTS = ("tasks", "frames")
 FAILED_COUNTS = ("no_answer", "server_error")
+VOTE_COUNTS = ("socket", "accepted", "fallback", "http")
 LOST_COUNTS = ("lost", "landed")
 ENV_NUMBERS = (
     "pixel_ratio",
@@ -242,6 +243,12 @@ def clean(raw: Any) -> tuple[dict[str, Any], str] | None:
     }
     if failed := _map(raw.get("failed"), vocabulary.request, _tally(FAILED_COUNTS)):
         summary["failed"] = failed
+    if routes := _map(
+        raw.get("vote_transport"),
+        lambda name: name in ("pick", "lock"),
+        _tally(VOTE_COUNTS),
+    ):
+        summary["vote_transport"] = routes
     if lost := _map(raw.get("lost_taps"), vocabulary.lost_tap, _tally(LOST_COUNTS)):
         summary["lost_taps"] = lost
     if errors := _map(raw.get("errors"), vocabulary.screen, _errors):

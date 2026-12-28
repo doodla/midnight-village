@@ -33,7 +33,7 @@ import '../../../helpers/truncated_text.dart';
 
 // 09 choosing and giving (feel.md, "The micro-interactions"): a finger on a slip sinks it
 // the frame it lands, a pick lifts it, a vote stamps a seal on it and the red
-// runs from it over the slip while the others stay as they were, a tick and a light
+// appears on confirmation while the other slips stay as they were, a tick and a light
 // knock go with the pick and the vote (the vote is the day's, under its night
 // sky: `OpenDay`), reduce motion cuts every move, and a name is whole at ten
 // players on the narrowest phone.
@@ -165,8 +165,7 @@ Rect _bounds(Iterable<Offset> points) {
   );
 }
 
-/// A stamp from the tap to its end, the answer there at once: the seal down,
-/// then the red.
+/// Allow the seal and paper to settle after the answer.
 final _stampLength = Motion.press + Motion.quick + Motion.press;
 
 Future<void> _stampDone(WidgetTester tester) async {
@@ -259,7 +258,7 @@ void main() {
       final finger = await tester.startGesture(tester.getCenter(_row(ben)));
       await tester.pump();
       await finger.up();
-      await tester.pump();
+      await tester.pump(Duration.zero);
       expect(_paperTop(tester, ben), lessThan(rest), reason: 'one frame');
     });
 
@@ -347,11 +346,13 @@ void main() {
         await tester.pump(
           t == 0 ? Duration.zero : const Duration(milliseconds: 17),
         );
-        // Bone and red lie over each other while the red runs: each whole.
+        // One opaque paper with the matching ink, even on the first frame.
         final papers = find.descendant(
           of: _row(cleo),
           matching: find.byType(PaperPiece),
         );
+        expect(papers, findsOneWidget);
+        expect(_paintedPaper(tester, cleo), _groundOf(tester, cleo).danger);
         for (final piece in papers.evaluate()) {
           final on = find.byElementPredicate((e) => e == piece);
           final ink = tester
@@ -387,7 +388,7 @@ void main() {
     ) async {
       await _pump(tester, unpicked, reduce: true);
       await lock(tester);
-      await tester.pump();
+      await tester.pump(Duration.zero);
       expect(_paintedPaper(tester, cleo), _groundOf(tester, cleo).danger);
       final seal = tester.widget<Opacity>(
         find.descendant(of: _rowSeal, matching: find.byType(Opacity)).first,
@@ -786,7 +787,7 @@ void main() {
       await pressLikeAFinger(tester, voteRow(cleo));
       await tester.pump();
       await pressLikeAFinger(tester, find.byType(PrimaryButton).last);
-      await tester.pump();
+      await tester.pump(Duration.zero);
       expect(picks, hasLength(1), reason: 'the tap still goes to the phone');
       expect(locks, hasLength(1));
       expect(buzzes, isEmpty);

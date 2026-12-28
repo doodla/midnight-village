@@ -179,14 +179,21 @@ def register_connection(
         SocketPresence.objects.filter(game=game, user_id=user_id).exclude(
             last_seen__gte=presence.cutoff()
         ).delete()
-        SocketPresence.objects.update_or_create(
-            channel_name=channel_name,
-            defaults={
-                "user_id": user_id,
-                "game": game,
-                "connected_at": Now(),
-                "last_seen": Now(),
-            },
+        # A reconnect should not hold the vote's game lock through a
+        # lookup, nested savepoints and an insert. Channel names are unique.
+        SocketPresence.objects.bulk_create(
+            [
+                SocketPresence(
+                    channel_name=channel_name,
+                    user_id=user_id,
+                    game=game,
+                    connected_at=Now(),
+                    last_seen=Now(),
+                )
+            ],
+            update_conflicts=True,
+            unique_fields=["channel_name"],
+            update_fields=["user", "game", "connected_at", "last_seen"],
         )
         basics._after_commit(
             lambda: presence.ensure_check_timer("game", game_id, user_id)
@@ -351,7 +358,8 @@ def unregister_connection(
         if age is not None and age <= presence.stale_seconds():
             presence.look_again("game", game.id, user_id, age)
             return False
-        left.delete()
+        if age is not None:  # Only stale rows remain.
+            left.delete()
         basics._cancel_after_commit(presence.check_key("game", game.id, user_id))
         _game_went_offline(game, pr, user_id)
         return True

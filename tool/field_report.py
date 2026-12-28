@@ -179,6 +179,11 @@ def trouble(part: dict[str, Any]) -> list[str]:
         out.append(
             f"  (in {n} summar{'y' if n == 1 else 'ies'} of {part['summaries']})"
         )
+    for kind, n in ((part.get("vote_transport") or {}).get("by") or {}).items():
+        out.append(
+            f"  vote {kind}: {n['socket']} socket attempts, {n['accepted']} socket confirmations, "
+            f"{n['fallback']} switched to HTTP, {n['http']} started on HTTP"
+        )
     for kind, n in ((part.get("lost_taps") or {}).get("by") or {}).items():
         never = max(n["lost"] - n["landed"], 0)
         out.append(

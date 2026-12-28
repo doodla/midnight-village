@@ -532,7 +532,7 @@ void main() {
       expect(setup.meFetches, 2);
     });
 
-    test('a pick then a lock: the lock goes after the pick', () async {
+    test('a lock leaves before the pick returns', () async {
       final setup = await phone('me_voting_picked');
       setup.answerPost('/vote/', 'game/vote_repicked'); // echoes 29
       final posts = setup.http.hold(
@@ -541,10 +541,13 @@ void main() {
       );
       final pick = setup.notifier.pickVote(29);
       expect(setup.game.me.myVote, const MyVote.local(29, locked: false));
-      expect(await setup.notifier.lockVote(29), isA<Queued>());
+      final lock = setup.notifier.lockVote(29);
       expect(setup.game.me.myVote, const MyVote.local(29, locked: true));
       setup.answerPost('/vote/', 'game/vote_locked');
       await setup.settle();
+      expect(setup.posts('/vote/'), 2);
+      posts.release(1);
+      await lock;
       posts.release();
       await pick;
       await setup.settle();

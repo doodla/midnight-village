@@ -85,7 +85,8 @@ a backend test set-up (conftest) and the app's `pubspec` files: the description 
 | `ALLOWED_HOSTS` | comma-separated. The settings add `VERCEL_URL` and `VERCEL_PROJECT_PRODUCTION_URL` themselves; every other address people use must be listed, or Django answers 400. Set today: `midnight-village-anthelion.vercel.app`, `midnight-village-api.vercel.app`, `midnight-village-git-main-anthelion.vercel.app` and the app's host `midnight-village-app-anthelion.vercel.app` (the socket origin check uses this list). Applies from the next build. |
 | `CORS_ALLOWED_ORIGINS` | comma-separated origins of the app |
 | `CSRF_TRUSTED_ORIGINS` | comma-separated (admin only) |
-| `DB_CONN_MAX_AGE` | optional, default `0` |
+| `DB_CONN_MAX_AGE` | optional, default `0`. A nonzero value disables the instance pool. |
+| `DB_POOL_SIZE` | maximum reusable connections per process, default `16`. Set to `0` to disable. |
 | `DB_SSLMODE` | optional, default `require` |
 | `ONUW_TIMER_QUEUE_TOPIC` | optional, default `onuw-timers` |
 | `CRON_SECRET` | the timer sweep's secret (`Authorization: Bearer ...`); unset = the sweep refuses everything |
@@ -116,6 +117,38 @@ harness endpoints answer 403.
 Not yet seen on the live server: a socket closed at the function's maximum duration mid-game,
 a silent death noticed by the presence check, the longest queue delay (the 3600 s phase limit),
 a cold start after a long idle, many tables at once.
+
+## Game action rollout
+
+Deploy the server first. Verify the opening beat and `actions` offer, then deploy the app.
+For HTTP only, redeploy with `ONUW_SOCKET_ACTIONS=0` (takes effect on reconnect) or build the
+app with `--dart-define=GAME_SOCKET_ACTIONS=false`.
+
+Run required checks, PostgreSQL socket tests and the full harness including `socket_votes_test.dart`
+and `ui_game_test.dart`. Verify HTTP works with socket actions off. Drop a reply and check for
+one successful HTTP replay with the original tap time. Test idle resume, backgrounding and a
+network change during voting on iOS and Android against preview.
+
+### Simultaneous reconnects
+
+Split ten tables across two instances. Disconnect during pick changes, reconnect to the other
+instance while replaying over HTTP, send older picks late and lock together. Measure both the
+HTTP reply and the new socket offer. Require matching votes on every phone and in storage,
+one reveal and result per listener, private replies and confirmation only for committed votes.
+Redis buffers 512 messages per worker across tables and 100 per phone. An “over capacity”
+log means dropped messages and blocks release.
+
+Each process allows six socket actions, four handshake reads and two presence workers.
+A game's registration and cleanup share a worker. Row locks coordinate instances.
+Each ASGI loop permits six concurrent POSTs. Reads and timers share the same database pool,
+which starts empty, checks connections on checkout, waits up to five seconds and shrinks
+after 15 seconds idle. Keep the pooled provider URL and check capacity across overlapping
+deployments. Watch for checkout timeouts.
+
+After rollout, compare picks and locks by device with `just field-report --commit <sha>`.
+`socket` and `http` count initial attempts, `fallback` the first switch to HTTP and `accepted`
+successful socket replies. Counts can span summaries. A newer tap, stage or state can
+supersede a pending reply. Check tallies and lost taps too. No target or identifier is recorded.
 
 ## Request limits
 

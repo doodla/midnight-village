@@ -500,8 +500,13 @@ void main() {
       await _connectEveryone(t);
       final alice = t.player('Alice'), carol = t.player('Carol');
       final aliceWire = t.gameWire(alice);
-      final extra = await t.connectExtraGame(carol);
+      // The upgrade can finish before the server counts the socket. Wait
+      // for the initial arrival on Alice's stream before measuring drops,
+      // and for the second registration before closing either connection.
+      await _presence(aliceWire, carol, true);
       final mark = aliceWire.mark;
+      final extra = await t.connectExtraGame(carol);
+      await extra.waitForEvent('beat', timeout: eventTimeout);
 
       await extra.close();
       await t.dropGame(carol);
@@ -509,8 +514,9 @@ void main() {
       // The returning phone is the barrier: the server handled both closes
       // before it handled this connect, so a presence event for the first close
       // (the bug) would already be in Alice's events.
+      final afterDrop = aliceWire.mark;
       await t.connectGame(carol);
-      await _presence(aliceWire, carol, true, after: mark);
+      await _presence(aliceWire, carol, true, after: afterDrop);
       expect(
         [
           for (final e in aliceWire.events.skip(mark))

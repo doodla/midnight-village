@@ -18,6 +18,7 @@ Environment (no secrets in the repo):
 * ``CORS_ALLOWED_ORIGINS``     comma-separated origins of the app
 * ``CSRF_TRUSTED_ORIGINS``     comma-separated origins (admin only)
 * ``DB_CONN_MAX_AGE``          optional, default 0
+* ``DB_POOL_SIZE``             optional, default 16 (0 disables reuse)
 """
 
 import os
@@ -37,6 +38,17 @@ def _database_from_url(url: str) -> dict:
     parsed = urlparse(url)
     if parsed.scheme not in ("postgres", "postgresql"):
         raise ValueError("DATABASE_URL must be a postgres:// URL")
+    age = int(os.environ.get("DB_CONN_MAX_AGE", "0"))
+    size = int(os.environ.get("DB_POOL_SIZE", "16"))
+    options = {"sslmode": os.environ.get("DB_SSLMODE", "require")}
+    if size > 0 and not age:
+        # Reuse connections within a burst. Leave an idle instance empty.
+        options["pool"] = {
+            "min_size": 0,
+            "max_size": size,
+            "max_idle": 15,
+            "timeout": 5,
+        }
     return {
         "ENGINE": "django.db.backends.postgresql",
         "NAME": parsed.path.lstrip("/"),
@@ -44,10 +56,9 @@ def _database_from_url(url: str) -> dict:
         "PASSWORD": unquote(parsed.password or ""),
         "HOST": parsed.hostname or "",
         "PORT": str(parsed.port or 5432),
-        # Instances are short-lived and the URL is a pooled endpoint: do not
-        # hold connections between requests unless asked to.
-        "CONN_MAX_AGE": int(os.environ.get("DB_CONN_MAX_AGE", "0")),
-        "OPTIONS": {"sslmode": os.environ.get("DB_SSLMODE", "require")},
+        "CONN_MAX_AGE": age,
+        "CONN_HEALTH_CHECKS": "pool" in options,
+        "OPTIONS": options,
     }
 
 
@@ -85,7 +96,13 @@ CHANNEL_LAYERS = {
         # RESP2, as before redis-py 8: its RESP3 default opens each connection with
         # HELLO 3 and CLIENT MAINT_NOTIFICATIONS, an extra round trip Upstash does
         # not list.
-        "CONFIG": {"hosts": [{"address": os.environ["REDIS_URL"], "protocol": 2}]},
+        "CONFIG": {
+            # All tables on a worker share one Redis queue. Allow a burst of
+            # 10 simultaneous reveals and reconnects with room for presence
+            # updates. Each phone's local buffer stays at 100.
+            "channel_capacity": {"specific.*!*": 512},
+            "hosts": [{"address": os.environ["REDIS_URL"], "protocol": 2}],
+        },
     },
 }
 

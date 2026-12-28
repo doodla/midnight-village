@@ -16,10 +16,9 @@ typedef WebSocketChannelFactory = WebSocketChannelInterface Function(Uri uri);
 
 /// Production WebSocket client with automatic exponential-backoff reconnection.
 ///
-/// On disconnect or failed connection attempt, [ReconnectingWebSocket] waits
-/// [initialBackoff] before retrying. Each failed attempt doubles the wait up
-/// to [maxBackoff]. On a successful connection, the backoff resets to
-/// [initialBackoff].
+/// An established connection gets one immediate retry. Opening failures
+/// and repeated drops start at [initialBackoff] and failures double the wait
+/// up to [maxBackoff].
 ///
 /// JWT is re-read from [tokenStorage] on every connection attempt so that
 /// a token refreshed by [AuthInterceptor] is always used.
@@ -86,6 +85,7 @@ class ReconnectingWebSocket implements WebSocketChannelInterface {
   final _firstOpen = Completer<void>();
 
   Duration _currentBackoff;
+  DateTime? _lastImmediate;
   bool _disposed = false;
 
   Timer? _reconnectTimer;
@@ -147,6 +147,7 @@ class ReconnectingWebSocket implements WebSocketChannelInterface {
   /// ([_openTimeout]): the server reads its database between accepting and
   /// its first beat. Null: this server sends none.
   Duration? get _patience {
+    if (_probing) return _quiet + _reply;
     // A server test reads the next line (backend/tests/app_socket.py).
     if (_beatEvery != null) return _beatEvery! * 2.5;
     return expectsBeat && !_beatless ? _openTimeout : null;
@@ -171,11 +172,41 @@ class ReconnectingWebSocket implements WebSocketChannelInterface {
     _watch(_patience);
   }
 
+  // An active ballot cannot wait for the ordinary heartbeat. Only probe
+  // after a quiet stretch. Any frame proves the connection is still alive.
+  static const _quiet = Duration(milliseconds: 500);
+  static const _reply = Duration(milliseconds: 900);
+  bool _probing = false;
+
+  set probeWhenQuiet(bool enabled) {
+    if (_disposed || enabled == _probing) return;
+    _probing = enabled;
+    _watch(_patience);
+  }
+
+  void _probe(Duration remaining) {
+    _silence = Timer(remaining, () => _dropCurrent?.call());
+    try {
+      send('{"type":"ping"}');
+    } catch (_) {
+      _dropCurrent?.call();
+    }
+  }
+
   /// The silence watchdog, due in [due] (none: no beat known, or paused).
   void _watch(Duration? due) {
     _silence?.cancel();
     _silence = null;
     if (due == null || _paused || _dropCurrent == null) return;
+    if (_probing) {
+      final delay = due - _reply;
+      if (delay <= Duration.zero) {
+        _probe(due);
+      } else {
+        _silence = Timer(delay, () => _probe(_reply));
+      }
+      return;
+    }
     _silence = Timer(due, () {
       logger.w('WebSocket silent for too long: opening it again');
       if (!_heardBeat && ++_beatlessInARow >= 2) {
@@ -249,7 +280,7 @@ class ReconnectingWebSocket implements WebSocketChannelInterface {
     if (patience == null || last == null || _dropCurrent == null) return false;
     final quiet = _now().difference(last);
     final every = _beatEvery;
-    if (quiet >= (every == null ? patience : every * 1.2)) {
+    if (quiet >= (_probing || every == null ? patience : every * 1.2)) {
       _reopenCurrent?.call();
       return true;
     }
@@ -353,8 +384,11 @@ class ReconnectingWebSocket implements WebSocketChannelInterface {
     _channelSubscription = null;
     unawaited(_currentChannel?.close() ?? Future.value());
     _currentChannel = null;
-    unawaited(_messageController.close());
-    unawaited(_stateController.close());
+    // A synchronous listener may dispose us during its own callback.
+    scheduleMicrotask(() {
+      unawaited(_messageController.close());
+      unawaited(_stateController.close());
+    });
   }
 
   // ---------------------------------------------------------------------------
@@ -363,13 +397,12 @@ class ReconnectingWebSocket implements WebSocketChannelInterface {
 
   Future<void> _doConnect({required bool isReconnect}) async {
     if (_disposed) return;
+    final attempt = ++_attempt;
     _emitState(WebSocketConnectionState.connecting);
-
     final token = await _tokenStorage.accessToken;
-    if (_disposed) return;
+    if (_disposed || attempt != _attempt) return;
 
     final uri = _buildUri(token);
-    final attempt = ++_attempt;
     var over = false;
 
     // This attempt's connection is gone (it never opened, or it closed): once.
@@ -410,7 +443,7 @@ class ReconnectingWebSocket implements WebSocketChannelInterface {
           Perf.recorder.socketMessage(_url, event);
           _learn(event); // a beat may teach the pace first
           _heard();
-          _messageController.add(event);
+          if (!_isPong(event)) _messageController.add(event);
         }
       },
       onError: (Object _) => lost(),
@@ -477,13 +510,39 @@ class ReconnectingWebSocket implements WebSocketChannelInterface {
     _emitState(WebSocketConnectionState.connected);
   }
 
+  bool _isPong(dynamic event) {
+    if (event is! String || event.length > 64 || !event.contains('"pong"')) {
+      return false;
+    }
+    try {
+      final frame = jsonDecode(event);
+      return frame is Map && frame['type'] == 'pong';
+    } on FormatException {
+      return false;
+    }
+  }
+
   void _onChannelClosed() {
+    final open = _dropCurrent != null;
     _endConnection();
     _emitState(WebSocketConnectionState.disconnected);
+    // One immediate attempt per interval, even if a server repeatedly
+    // accepts then closes. A failed opening still triggers the HTTP read
+    // on "reconnecting". An immediate success only needs the "connected" read.
+    final last = _lastImmediate;
+    if (open &&
+        !_paused &&
+        _currentBackoff != Duration.zero &&
+        (last == null || _now().difference(last) >= _initialBackoff)) {
+      _lastImmediate = _now();
+      unawaited(_doConnect(isReconnect: true));
+      return;
+    }
     _scheduleReconnect();
   }
 
   void _endConnection() {
+    _probing = false;
     _silence?.cancel();
     _silence = null;
     _dropCurrent = null;

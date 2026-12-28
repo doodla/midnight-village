@@ -47,6 +47,7 @@ from .summary import (
     STALL_COUNTS,
     TAP_COUNTS,
     TAP_LEGS,
+    VOTE_COUNTS,
 )
 
 MOST_ROWS = 30
@@ -248,6 +249,7 @@ def _parts(rows: list[Any], most: int, latest: int) -> dict[str, Any]:
         for path, e in requests.items()
     ]
     request_rows.sort(key=lambda r: (-r["n"], r["path"]))
+    votes = _tallies(rows, "vote_transport", VOTE_COUNTS)
     return {
         "taps": tap_rows[:most],
         "screens": screen_rows[:most],
@@ -256,6 +258,7 @@ def _parts(rows: list[Any], most: int, latest: int) -> dict[str, Any]:
         "requests": request_rows[:most],
         "cold": {**cold_counts, "latest": cold_latest},
         "failed": _tallies(rows, "failed", FAILED_COUNTS),
+        **({"vote_transport": votes} if votes["summaries_with_any"] else {}),
         "lost_taps": _tallies(rows, "lost_taps", LOST_COUNTS),
         "errors": _errors(rows, most),
         "stalls": _stalls(rows),

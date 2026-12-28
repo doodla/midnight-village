@@ -1,0 +1,8 @@
+{
+  "type": "action_reply",
+  "id": 1,
+  "status": 200,
+  "body": {
+    "night_results_seen": 1
+  }
+}

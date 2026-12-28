@@ -69,6 +69,13 @@ class FieldRecorder implements PerfRecorder {
   final screens = <ScreenRecord>[];
   final frames = <String, FrameStats>{};
   final lostTaps = LostTaps();
+  final voteRoutes = <String, Map<String, int>>{};
+
+  @override
+  void voteRoute(VoteRoute route, {required bool lock}) {
+    final counts = voteRoutes[lock ? 'lock' : 'pick'] ??= {};
+    counts[route.name] = (counts[route.name] ?? 0) + 1;
+  }
 
   /// The frames drawn while a change of screen moved, per declared change
   /// (`PhaseChange.name`): kept here, not sent (the server's summary has no
@@ -135,6 +142,7 @@ class FieldRecorder implements PerfRecorder {
     screens.clear();
     frames.clear();
     lostTaps.clear();
+    voteRoutes.clear();
     moves.clear();
     _moving.clear();
     _down.clear();
