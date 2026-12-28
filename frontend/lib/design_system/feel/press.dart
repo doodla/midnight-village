@@ -67,6 +67,7 @@ class Pressable extends StatefulWidget {
     this.holds = false,
     this.held = false,
     this.onAgain,
+    this.onContact,
   });
 
   /// The part drawn with its press; [child] is passed through untouched.
@@ -92,6 +93,9 @@ class Pressable extends StatefulWidget {
   /// that finger lifts, slides off or is cancelled; null, nothing hears it.
   final ValueChanged<bool>? onAgain;
 
+  /// Optional contact feedback for a new press. Returns its cancellation.
+  final VoidCallback? Function(BuildContext)? onContact;
+
   @override
   State<Pressable> createState() => _PressableState();
 }
@@ -107,6 +111,7 @@ class _PressableState extends State<Pressable>
   /// The finger that pressed (the first one down; others are ignored), and
   /// where on the screen it landed.
   int? _pointer;
+  VoidCallback? _clearContact;
   Offset _from = Offset.zero;
 
   /// Reduce motion: which down the next frame draws, and whether the lift
@@ -161,6 +166,8 @@ class _PressableState extends State<Pressable>
       widget.onAgain!(true);
       return;
     }
+    _clearContact?.call();
+    _clearContact = widget.onContact?.call(context);
     if (_reduced) {
       _press.value = 1;
       _drawn = false;
@@ -194,12 +201,15 @@ class _PressableState extends State<Pressable>
   void _end(PointerEvent event) {
     if (event.pointer != _pointer) return;
     if (event is PointerUpEvent && mounted) {
+      _clearContact = null;
       ControlTaps.instance.lifted(context);
     }
     _release();
   }
 
   void _release() {
+    _clearContact?.call();
+    _clearContact = null;
     _pointer = null;
     if (!mounted) return;
     if (widget.held) {
@@ -251,6 +261,7 @@ class _PressableState extends State<Pressable>
 
   @override
   void dispose() {
+    _clearContact?.call();
     _press.dispose();
     super.dispose();
   }

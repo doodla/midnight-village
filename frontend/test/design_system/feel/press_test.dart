@@ -30,6 +30,7 @@ Widget _part(
   bool enabled = true,
   bool holds = false,
   bool held = false,
+  VoidCallback? Function(BuildContext)? onContact,
 }) {
   final child = Builder(
     builder: (context) {
@@ -45,6 +46,7 @@ Widget _part(
           size: _box,
           child: Pressable(
             enabled: enabled,
+            onContact: onContact,
             holds: holds,
             held: held,
             builder: (context, press, child) {
@@ -83,6 +85,40 @@ bool _paintsMoved(WidgetTester tester) {
 }
 
 void main() {
+  testWidgets('contact answers immediately, cancels on slide or interruption, '
+      'and leaves a quick tap visible', (tester) async {
+    var contacts = 0;
+    var cancels = 0;
+    VoidCallback shade(BuildContext context) {
+      contacts++;
+      return () => cancels++;
+    }
+
+    final probe = _Probe();
+    await tester.pumpWidget(_part(probe, onContact: shade));
+    final point = tester.getCenter(find.byType(Pressable));
+    final first = await tester.startGesture(point);
+    expect(contacts, 1, reason: 'before pumping any frames');
+    final second = await tester.startGesture(point);
+    expect(contacts, 1);
+    await second.up();
+    await first.moveBy(const Offset(100, 0));
+    expect(cancels, 1);
+    await first.up();
+    await (await tester.startGesture(point)).cancel();
+    expect(cancels, 2);
+
+    await tester.tapAt(point);
+    expect(contacts, 3);
+    expect(cancels, 2, reason: 'the shade expires on its own after a tap');
+
+    await tester.pumpWidget(_part(probe, enabled: false, onContact: shade));
+    await tester.tapAt(point);
+    await tester.pumpWidget(_part(probe, held: true, onContact: shade));
+    await tester.tapAt(point);
+    expect(contacts, 3, reason: 'only active presses get a shade');
+  });
+
   testWidgets('held: the finger lifts and the part stays down, with no frame '
       'asked for, until it is let go', (tester) async {
     final probe = _Probe();

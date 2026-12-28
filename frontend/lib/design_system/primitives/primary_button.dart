@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../copy/copy.dart';
+import '../feel/contact_stub.dart'
+    if (dart.library.js_interop) '../feel/contact_web.dart';
 import '../feel/foot_guard.dart';
 import '../feel/phase_change.dart';
 import '../feel/press.dart';
@@ -422,6 +424,9 @@ class _PrimaryButtonState extends State<PrimaryButton> with _ButtonStatus {
         onFocus: (value) => setState(() => _focused = value),
         child: Pressable(
           enabled: widget.phase != ButtonPhase.done,
+          onContact: _acts && ChangePart.within(context) == ScreenPart.foot
+              ? (context) => contactShade(context, skin.shape.radius)
+              : null,
           held: widget.tap.held || _staysDown(widget),
           onAgain: phase == ButtonPhase.on && _acts
               ? (finger) => setState(() => _again = finger)
