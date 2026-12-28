@@ -85,6 +85,10 @@ abstract class Resending<R, O> {
   @protected
   bool goesAgain(R reply) => true;
 
+  /// Can the first unanswered sending be repeated without a reconnect?
+  @protected
+  bool get retryOnSilence => false;
+
   /// The phone itself says it is on no network: the player is told sooner. It
   /// goes again all the same.
   @protected
@@ -256,7 +260,12 @@ abstract class Resending<R, O> {
 
   void _aged() {
     _young = false;
-    if (_owed) {
+    if (retryOnSilence && !offline) {
+      // A queued vote replaces this one, even if a socket event also
+      // asked for a retry. Only the first attempt gets a timer-only retry.
+      _onStuck();
+      if (!isLast && (_owed || _sent == 1)) _send(onSign: _owed);
+    } else if (_owed) {
       _send(onSign: true);
     } else {
       _onStuck();

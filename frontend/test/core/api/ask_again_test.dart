@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:dio/dio.dart';
+import 'package:fake_async/fake_async.dart';
 import 'package:flutter/widgets.dart' show AppLifecycleState;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -20,9 +21,8 @@ import '../../helpers/contract/contract_samples.dart';
 import '../../helpers/contract/server_json.dart';
 import '../../helpers/mock_http_client.dart';
 
-// A read left out on a dead connection is asked again as the app comes back
-// (`AuthenticatedClient.askAgain`, `askAgainOnReturn`): the first answer is
-// everyone's, a write is never sent twice.
+// A read left out on a dead connection is asked again even if the app
+// stays open. The first answer wins. This never repeats a write.
 
 const _path = '/me/table/';
 const _refresh = '/auth/token/refresh/';
@@ -45,6 +45,70 @@ void main() {
     wall = wall.add(away);
     client.askAgain();
   }
+
+  for (final winner in [0, 1]) {
+    test('one retry without a network signal, request ${winner + 1} wins', () {
+      fakeAsync((time) {
+        void advance(Duration by) {
+          wall = wall.add(by);
+          time.elapse(by);
+        }
+
+        const delay = AuthenticatedClient.healthyRead;
+        const tick = Duration(milliseconds: 1);
+        final held = http.hold(method: 'GET', path: _path);
+        Object? answer;
+        unawaited(
+          client.get<Map<String, dynamic>>(_path).then<void>((response) {
+            answer = response.data;
+          }),
+        );
+        advance(delay - tick);
+        expect(held.length, 1);
+        advance(tick);
+        expect(held.length, 2);
+        expect(http.requests.last.uri.toString(), '$_path?again=2');
+
+        advance(delay * 3);
+        expect(held.length, 2);
+        held.release(winner);
+        time.elapse(Duration.zero);
+        expect(answer, serverMyTable());
+        held.releaseAll();
+        time.elapse(Duration.zero);
+      });
+    });
+  }
+
+  test('a recovery request uses up the automatic second try', () {
+    fakeAsync((time) {
+      final held = http.hold(method: 'GET', path: _path);
+      unawaited(client.get<Map<String, dynamic>>(_path));
+      time.elapse(Duration.zero);
+      backAfter(const Duration(minutes: 5));
+      time.elapse(Duration.zero);
+      expect(held.length, 2);
+
+      wall = wall.add(AuthenticatedClient.timeout);
+      time.elapse(AuthenticatedClient.timeout);
+      expect(held.length, 2);
+      held.releaseAll();
+      time.elapse(Duration.zero);
+    });
+  });
+
+  test('closing the client cancels the retry and lets the read finish', () {
+    fakeAsync((time) {
+      final held = http.hold(method: 'GET', path: _path);
+      unawaited(client.get<Map<String, dynamic>>(_path));
+      time.elapse(Duration.zero);
+      client.close();
+      time.elapse(AuthenticatedClient.timeout);
+      expect(held.length, 1);
+      held.releaseAll();
+      time.elapse(Duration.zero);
+    });
+  });
 
   test('asked again, the newer answer is the read\'s', () async {
     http.hold(method: 'GET', path: _path);

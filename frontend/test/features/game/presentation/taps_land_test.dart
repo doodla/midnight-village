@@ -269,6 +269,61 @@ void main() {
   );
 
   group('a newer tap', () {
+    for (final heard in [false, true]) {
+      test(
+        'heard server: $heard. A queued vote goes before any copy of the pick, '
+        'then once more while both answers hang',
+        () {
+          fakeAsync((time) {
+            const timing = HealTiming();
+            final setup = LiveGameSetup.create(
+              recordedMe('me_voting_unpicked'),
+              timing: timing,
+            );
+            unawaited(setup.load());
+            time.elapse(const Duration(seconds: 1));
+            final posts = hold(setup, 'vote');
+            setup.answerPost('/vote/', 'game/vote_picked');
+            unawaited(setup.notifier.pickVote(30));
+            time.elapse(Duration.zero);
+            setup.answerPost('/vote/', 'game/vote_locked');
+            unawaited(setup.notifier.lockVote(29));
+            time.elapse(Duration.zero);
+            expect(posts.length, 1);
+
+            // A read while the pick is out would normally cause a repeat.
+            if (heard) {
+              unawaited(setup.notifier.refresh());
+              time.elapse(Duration.zero);
+            }
+            time.elapse(timing.doubtAfter);
+            final sent = bodies(setup, 'vote');
+            expect(sent, hasLength(2));
+            expect(sent.last['lock'], isTrue);
+            expect(sent.last['target_player_id'], 29);
+            expect(sent.last['asked'], greaterThan(sent.first['asked'] as int));
+            const tick = Duration(milliseconds: 1);
+            time.elapse(timing.doubtAfter - tick);
+            expect(posts.length, 2);
+            time.elapse(tick);
+            expect(posts.length, 3);
+            expect(bodies(setup, 'vote').last, sent.last);
+            time.elapse(timing.doubtAfter * 2);
+            expect(posts.length, 3, reason: 'only one extra copy');
+
+            posts.release(2);
+            time.elapse(Duration.zero);
+            expect(setup.game.tapOf(OutboxLane.vote), TapState.landed);
+            posts.releaseAll();
+            time.elapse(timing.lostAfter);
+            expect(setup.game.settledMe.myVote, MyVote.local(29, locked: true));
+            expect(setup.posts('/vote/'), 3);
+            setup.dispose();
+          });
+        },
+      );
+    }
+
     test('a pick without an answer does not hold the vote given behind it: '
         'back on the line the vote alone goes', () async {
       final setup = await phone(recordedMe('me_voting_unpicked'));

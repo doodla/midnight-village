@@ -69,6 +69,11 @@ class TapSending extends Resending<StageReply, TapOutcome> {
   /// left: it is not sent again. What is still out says how it ended.
   void drop(DeclineReason reason) => dropWith(Declined(reason));
 
+  // A vote can hang for 20 seconds on the web with no event to wake it.
+  // Copies keep the stage and tap time, so a late one cannot move a newer vote.
+  @override
+  bool get retryOnSilence => request is VoteRequest;
+
   @override
   bool isAnswer(StageReply reply) => reply.answer != ChooseAnswer.notSent;
 
