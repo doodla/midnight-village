@@ -424,6 +424,8 @@ class _Grid extends StatelessWidget {
                   i++
                 )
                   SizedBox(
+                    // A reflow must never hand an active press to another role.
+                    key: ValueKey(deckOrder[i]),
                     width: width,
                     height: width / RoleCard.gridCellAspect,
                     child: IndexedSemantics(

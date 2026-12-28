@@ -8,6 +8,33 @@ import 'package:midnight_village/features/lobby/presentation/deck_screen.dart';
 import '../../../../test_screens/table_fixtures.dart';
 
 void main() {
+  testWidgets('a held role cannot turn into another role on reflow', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 844);
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await pumpDeckGrid(tester);
+    final cards = find.descendant(
+      of: find.byType(DeckView),
+      matching: find.byType(RoleCard),
+    );
+    final held = tester.element(cards.at(3));
+    final finger = await tester.startGesture(tester.getCenter(cards.at(3)));
+    // The first card in the second row changes from role 3 to role 2.
+    tester.view.physicalSize = const Size(320, 844);
+    tester.platformDispatcher.textScaleFactorTestValue = 1.6;
+    await tester.pump();
+    expect(
+      tester.getTopLeft(cards.at(2)).dy,
+      greaterThan(tester.getTopLeft(cards.first).dy),
+    );
+    expect(tester.element(cards.at(2)), isNot(same(held)));
+    await finger.up();
+    await tester.pump();
+  });
+
   for (final (width, scale, columns) in [(390.0, 1.0, 3), (320.0, 1.6, 2)]) {
     testWidgets('the $columns-column role grid shares the page scroller', (
       tester,
