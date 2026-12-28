@@ -6,6 +6,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
 import '../layout/space.dart';
+import 'contact_stub.dart' if (dart.library.js_interop) 'contact_web.dart';
 import 'control_taps.dart';
 import 'press_layer.dart';
 import 'press_paint.dart';
@@ -168,7 +169,12 @@ class _PressableState extends State<Pressable>
       return;
     }
     _clearContact?.call();
-    _clearContact = widget.onContact?.call(context);
+    final contact = widget.onContact;
+    _clearContact = contact != null
+        ? contact(context)
+        : event.kind == PointerDeviceKind.touch
+        ? contactInk(context, event.position)
+        : null;
     if (_reduced) {
       _press.value = 1;
       _drawn = false;
