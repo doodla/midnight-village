@@ -259,11 +259,12 @@ void main() {
     });
   });
 
-  test('the queued lock replaces an unanswered pick before fallback', () {
+  test('a lock skips a missing pick reply and ignores a late refusal', () {
     play(() {
       unawaited(s.notifier.pickVote(30));
+      settle();
       unawaited(s.notifier.lockVote(29));
-      time.elapse(timing.doubtAfter);
+      settle();
       expect(wire.sentMessages, hasLength(2));
       expect((command(1)['body'] as Map)['lock'], true);
       reply('vote', 2);

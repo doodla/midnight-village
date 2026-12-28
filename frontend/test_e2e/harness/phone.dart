@@ -228,8 +228,8 @@ class Phone {
     );
     expect((await api(oracle))['vote_locked']['${alice.userId}'], isFalse);
     await shoot('vote-picked');
-    if (ui.voteWire case final wire?) {
-      // Do not queue the lock yet: it would supersede the lost pick.
+    if (ui.voteWire case final wire? when wire.fault == VoteFault.pickReply) {
+      // Do not give the vote yet: it would supersede the lost pick.
       await ui.pumpUntil(
         () => wire.replayAnswered,
         reason: 'HTTP replay of the unanswered pick',
@@ -237,7 +237,19 @@ class Phone {
       );
     }
 
-    await tapButton(until: () => button.phase == ButtonPhase.done);
+    if (ui.voteWire?.fault == VoteFault.lockRequest) {
+      await tapButton(until: () => text(BannerCopy.confirming));
+      expect(button.phase, isNot(ButtonPhase.done));
+      expect(text(VoteCopy.voteFor.fill({'name': accuse})), isTrue);
+      await shoot('vote-confirming');
+      await ui.pumpUntil(
+        () => button.phase == ButtonPhase.done,
+        reason: 'lock recovered over HTTP',
+      );
+      expect(text(BannerCopy.confirming), isFalse);
+    } else {
+      await tapButton(until: () => button.phase == ButtonPhase.done);
+    }
     await api(
       () => pollUntil(
         () async => (await oracle())['vote_locked']['${alice.userId}'] == true,

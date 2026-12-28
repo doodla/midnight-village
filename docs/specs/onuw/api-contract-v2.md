@@ -231,6 +231,8 @@ A vote or night choice never appears in a group event because of this transport.
 Without an offer the phone sends HTTP immediately. A dropped connection, failed send, expired
 credential or server failure allows HTTP recovery. If no answer arrives in two seconds the
 current request goes over HTTP with its original body. A queued newer tap takes priority.
+A vote lock includes its target and sends immediately, superseding pending picks and earlier locks.
+Only the current request may retry or update the displayed vote.
 The request id matches a reply only. Section 9 governs duplicate delivery, including a commit
 whose reply never arrived. A refusal such as a wrong stage remains a refusal. A stale clock
 uses the same correction as HTTP. On reconnect the phone reconciles with the server and

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../copy/copy.dart';
@@ -20,6 +22,8 @@ import 'primary_button_words.dart';
 // A caller that makes this button can name what its label is.
 export '../copy/copy.dart' show Words;
 export 'primary_button_kinds.dart';
+
+part 'button_status.dart';
 
 /// The one main action of a screen: lantern amber with a hard shadow (and an
 /// ink edge on day grounds), pressed down while held, when [phase] is ready.
@@ -252,7 +256,7 @@ class PrimaryButton extends StatefulWidget {
   State<PrimaryButton> createState() => _PrimaryButtonState();
 }
 
-class _PrimaryButtonState extends State<PrimaryButton> {
+class _PrimaryButtonState extends State<PrimaryButton> with _ButtonStatus {
   /// Keyboard focus (web): the paper lifts, no outline; one that is down stays
   /// down and is lit.
   var _focused = false;
@@ -315,18 +319,6 @@ class _PrimaryButtonState extends State<PrimaryButton> {
           widget.phase == ButtonPhase.quiet ||
           widget.phase == ButtonPhase.on);
 
-  /// Its words are "Try again" in place of its own.
-  bool get _lost => widget.tap.again;
-
-  Words get _tries => widget.tries ?? widget.label;
-
-  /// The line under its words: under "Try again" what it tries, never a count.
-  String? get _under => !_lost
-      ? widget.detail
-      : widget.roomForDetail || widget.againNames
-      ? _tries
-      : null;
-
   VoidCallback? get _onTap => switch (widget.phase) {
     _ when widget.tap.held => null,
     ButtonPhase.ready => widget.busy ? null : widget.onPressed,
@@ -334,15 +326,6 @@ class _PrimaryButtonState extends State<PrimaryButton> {
     ButtonPhase.locked => widget.onLockedTap,
     ButtonPhase.waiting || ButtonPhase.done => null,
   };
-
-  /// What its value says: that its tap is on its way, that it is pressed.
-  String? get _value => widget.busy || widget.tap.held
-      ? SpokenCopy.working
-      : _staysDown(widget)
-      ? SpokenCopy.pressed(_lost ? null : widget.detail)
-      : _lost
-      ? null
-      : widget.detail;
 
   @override
   Widget build(BuildContext context) {
@@ -419,8 +402,12 @@ class _PrimaryButtonState extends State<PrimaryButton> {
     return Semantics(
       button: true,
       enabled: _acts,
-      label: _lost ? SpokenCopy.again(_tries) : widget.label,
-      liveRegion: _lost && !widget.tap.held,
+      label: _slow
+          ? _tries
+          : _lost
+          ? SpokenCopy.again(_tries)
+          : widget.label,
+      liveRegion: _slow || (_lost && !widget.tap.held),
       hint: phase == ButtonPhase.on && _acts && !_lost
           ? widget.tries
           : widget.reason,
@@ -498,9 +485,7 @@ class _PrimaryButtonState extends State<PrimaryButton> {
                                             : null),
                                     hangs: stays,
                                     child: ButtonLabel(
-                                      _lost
-                                          ? BannerCopy.tryAgain
-                                          : widget.label,
+                                      _title,
                                       style: style.copyWith(color: ink),
                                       checked:
                                           phase == ButtonPhase.on ||

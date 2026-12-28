@@ -598,20 +598,49 @@ void main() {
       await s.close(tester);
     });
 
-    testWidgets('while the vote is on its way a name takes no tap', (
+    testWidgets(
+      'a draft during confirmation stays local until explicitly changed',
+      (tester) async {
+        final s = await openSent(tester, screen);
+        final answers = holdAnswers(s, screen);
+        s.answerPost('/vote/', 'game/vote_locked');
+        await pressLikeAFinger(tester, sentButton.last);
+        await pressLikeAFinger(tester, voteRow('Ben'));
+        await tester.pump();
+        expect(row(tester, 'Ben').picked, isTrue);
+        expect(buttonSays('Change to Ben'), isTrue);
+        expect(s.posts('/vote/'), 1);
+        answers.releaseAll();
+        await s.settle(tester);
+        expect(s.posts('/vote/'), 1);
+        expect(row(tester, 'Cleo').sealed, isTrue);
+        expect(buttonSays('Change to Ben'), isTrue);
+        await s.close(tester);
+      },
+    );
+
+    testWidgets('a changed vote beats a late answer to the original', (
       tester,
     ) async {
       final s = await openSent(tester, screen);
       final answers = holdAnswers(s, screen);
       s.answerPost('/vote/', 'game/vote_locked');
       await pressLikeAFinger(tester, sentButton.last);
+      final first = (s.lastBody('/vote/') as Map)['asked'] as int;
       await pressLikeAFinger(tester, voteRow('Ben'));
-      expectHeld(tester, screen);
-      expect(row(tester, 'Ben').picked, isFalse);
+      await tester.pump();
+      _answerWith(s, screen, 'vote_locked', {'target_player_id': 28});
+      await pressLikeAFinger(tester, sentButton.last);
+      await tester.pump();
+      expect(s.posts('/vote/'), 2);
+      expect((s.lastBody('/vote/') as Map)['asked'], greaterThan(first));
+      answers.release(1);
+      await s.settle(tester);
+      expect(row(tester, 'Ben').sealed, isTrue);
       answers.releaseAll();
       await s.settle(tester);
-      expect(s.posts('/vote/'), 1);
-      expect(row(tester, 'Cleo').sealed, isTrue);
+      expect(row(tester, 'Ben').sealed, isTrue);
+      expect(row(tester, 'Cleo').sealed, isFalse);
       await s.close(tester);
     });
 
@@ -672,7 +701,8 @@ void main() {
       s.answerPost('/vote/', 'game/vote_locked');
       await pressLikeAFinger(tester, voteRow('Cleo'));
       expect((s.lastBody('/vote/') as Map)['target_player_id'], 29);
-      expect(plaqueOf(tester).phase, ButtonPhase.done);
+      expect(plaqueOf(tester).phase, ButtonPhase.ready);
+      expect(plaqueOf(tester).tap.held, isTrue);
       expect(row(tester, 'Cleo').sealed, isTrue);
       answers.releaseAll();
       stopHolding(s, screen);

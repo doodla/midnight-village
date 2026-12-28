@@ -97,6 +97,25 @@ void main() {
     });
   });
 
+  test('discarding a session cancels outstanding read retries', () {
+    fakeAsync((time) {
+      final held = http.hold(method: 'GET', path: _path);
+      final owner = Provider((ref) => askAgainOnReturn(ref, client));
+      final container = ProviderContainer(
+        overrides: [
+          networkReturnsProvider.overrideWithValue(const Stream.empty()),
+        ],
+      );
+      unawaited(container.read(owner).get<Map<String, dynamic>>(_path));
+      time.elapse(Duration.zero);
+      container.dispose();
+      time.elapse(AuthenticatedClient.timeout);
+      expect(held.length, 1);
+      held.releaseAll();
+      time.elapse(Duration.zero);
+    });
+  });
+
   test('closing the client cancels the retry and lets the read finish', () {
     fakeAsync((time) {
       final held = http.hold(method: 'GET', path: _path);

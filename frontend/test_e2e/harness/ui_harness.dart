@@ -499,7 +499,7 @@ class _OriginChannel implements WebSocketChannelInterface {
 
   @override
   void send(dynamic data) {
-    _wire?.sent(data);
+    if (_wire?.forward(data) == false) return;
     _channel.sink.add(data);
   }
 

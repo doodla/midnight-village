@@ -271,7 +271,7 @@ void main() {
   group('a newer tap', () {
     for (final heard in [false, true]) {
       test(
-        'heard server: $heard. A queued vote goes before any copy of the pick, '
+        'heard server: $heard. A lock leaves immediately without repeating the pick, '
         'then once more while both answers hang',
         () {
           fakeAsync((time) {
@@ -289,14 +289,13 @@ void main() {
             setup.answerPost('/vote/', 'game/vote_locked');
             unawaited(setup.notifier.lockVote(29));
             time.elapse(Duration.zero);
-            expect(posts.length, 1);
+            expect(posts.length, 2);
 
-            // A read while the pick is out would normally cause a repeat.
+            // Only the lock can repeat, even after hearing the server.
             if (heard) {
               unawaited(setup.notifier.refresh());
               time.elapse(Duration.zero);
             }
-            time.elapse(timing.doubtAfter);
             final sent = bodies(setup, 'vote');
             expect(sent, hasLength(2));
             expect(sent.last['lock'], isTrue);
@@ -325,14 +324,13 @@ void main() {
     }
 
     test('a pick without an answer does not hold the vote given behind it: '
-        'back on the line the vote alone goes', () async {
+        'even without a network event', () async {
       final setup = await phone(recordedMe('me_voting_unpicked'));
       setup.answerPost('/vote/', 'game/vote_locked');
       final posts = hold(setup, 'vote');
       final pick = setup.notifier.pickVote(29);
       await setup.settle();
-      expect(await setup.notifier.lockVote(29), const Queued());
-      setup.networkBack();
+      unawaited(setup.notifier.lockVote(29));
       await setup.settle();
       final sent = bodies(setup, 'vote');
       expect(sent, hasLength(2));
@@ -356,7 +354,7 @@ void main() {
       final posts = hold(setup, 'vote');
       unawaited(setup.notifier.pickVote(29));
       await setup.settle();
-      expect(await setup.notifier.lockVote(29), const Queued());
+      unawaited(setup.notifier.lockVote(29));
       posts.lose();
       await setup.settle();
       expect([for (final b in bodies(setup, 'vote')) b['lock']], [false, true]);

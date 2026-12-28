@@ -93,7 +93,12 @@ mixin _LiveGameSending on _$LiveGameNotifier {
       leg: Leg.queued,
     );
     final box = _game.outbox;
-    if (box.current(lane)?.leg == Leg.inFlight &&
+    // Every explicit vote carries the target and a newer tap time. A
+    // delayed pick cannot undo a lock and an older lock cannot undo a
+    // newer one, even when the socket and HTTP requests cross.
+    final confirms = request is VoteRequest && request.lock;
+    if (!confirms &&
+        box.current(lane)?.leg == Leg.inFlight &&
         !(_sendings[lane]?.stuck ?? true)) {
       _setOutbox(box.withQueued(item));
       return const Queued();

@@ -2,9 +2,12 @@ import 'dart:convert';
 
 import 'package:dio/dio.dart';
 
-/// Observe just the test phone's votes. The server sees a real pick and
-/// answers it, but this phone never gets that first reply.
+/// Lose a saved pick's reply, or lose the lock before it reaches the server.
+enum VoteFault { pickReply, lockRequest }
+
 class VoteWire {
+  VoteWire(this.fault);
+  final VoteFault fault;
   late Future<void> Function() disconnect;
   int offers = 0;
   final votes = <int, Map<String, dynamic>>{};
@@ -13,11 +16,19 @@ class VoteWire {
   final posts = <Object?>[];
   bool replayAnswered = false;
 
-  void sent(dynamic data) {
+  bool forward(dynamic data) {
     final frame = jsonDecode(data as String) as Map;
     if (frame['type'] == 'action' && frame['kind'] == 'vote') {
-      votes[frame['id'] as int] = frame['body'] as Map<String, dynamic>;
+      final id = frame['id'] as int;
+      final body = votes[id] = frame['body'] as Map<String, dynamic>;
+      if (fault == VoteFault.lockRequest &&
+          body['lock'] == true &&
+          dropped == null) {
+        dropped = id;
+        return false;
+      }
     }
+    return true;
   }
 
   bool pass(dynamic data) {
@@ -27,7 +38,9 @@ class VoteWire {
       final id = frame['id'] as int;
       if (votes.containsKey(id)) {
         replies[id] = frame;
-        if (dropped == null && votes[id]!['lock'] == false) {
+        if (fault == VoteFault.pickReply &&
+            dropped == null &&
+            votes[id]!['lock'] == false) {
           dropped = id;
           return false;
         }
