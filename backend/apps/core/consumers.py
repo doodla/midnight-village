@@ -9,8 +9,10 @@ from typing import Any
 
 from django.conf import settings
 
+from autobahn.exception import Disconnected
 from channels.consumer import get_handler_name
 from channels.db import database_sync_to_async
+from channels.exceptions import StopConsumer
 from channels.generic.websocket import (
     AsyncJsonWebsocketConsumer,
 )
@@ -57,8 +59,17 @@ class TolerantJsonWebsocketConsumer(AsyncJsonWebsocketConsumer):
         return []
 
     async def __call__(self, scope, receive, send):
+        async def to_phone(message):
+            # A group event can win dispatch just after the peer closed, before
+            # websocket.disconnect. Daphne raises Disconnected, ASGI 2.4 uses
+            # OSError. Only translate failures of the actual transport send.
+            try:
+                await send(message)
+            except (Disconnected, OSError) as error:
+                raise StopConsumer from error
+
         try:
-            return await super().__call__(scope, receive, send)
+            return await super().__call__(scope, receive, to_phone)
         except asyncio.CancelledError:
             hurry()
             raise

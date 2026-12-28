@@ -176,7 +176,20 @@ mixin _LiveGameEvents on _$LiveGameNotifier, _LiveGameSending, _LiveGameTaps {
     _reloadOutcome();
   }
 
+  Timer? _slowReconnect;
+
   void _onConnection(WebSocketConnectionState? connection) {
+    if (connection != WebSocketConnectionState.connecting) {
+      _slowReconnect?.cancel();
+    }
+    // A fast repair only reads once it opens. If the replacement handshake stalls,
+    // read once over HTTP so this phone can still see the vote or reveal.
+    if (connection == WebSocketConnectionState.disconnected &&
+        !_wasDisconnected) {
+      _slowReconnect = Timer(const Duration(milliseconds: 300), () {
+        _healEverything(table: !_reopenedOnResume);
+      });
+    }
     ref
         .read(socketHealthProvider)
         .report(
@@ -225,6 +238,10 @@ mixin _LiveGameEvents on _$LiveGameNotifier, _LiveGameSending, _LiveGameTaps {
         event.data,
         () => ref.read(gameWebSocketProvider(gameId)),
       );
+      if (event.data['type'] == 'actions') {
+        ref.read(gameWebSocketProvider(gameId))?.probeWhenQuiet =
+            _actions.available && state.value?.server.phase == GamePhase.voting;
+      }
       return;
     }
     // Play again says where this phone sits: back at the table, at once.

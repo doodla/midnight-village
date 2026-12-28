@@ -152,7 +152,9 @@ mixin _LiveGameSending on _$LiveGameNotifier {
               triedHttp = true;
               countVote(socket == null ? VoteRoute.http : VoteRoute.fallback);
             }
-            socket?.cancel(tap.id);
+            // The socket may still answer before the HTTP copy. Both
+            // carry the same vote. The first definitive answer ends the tap.
+            if (tap.request is! VoteRequest) socket?.cancel(tap.id);
             return _service.send(door, gameId, tap.request, asked: sentAs);
           });
           if (viaSocket && reply.answer == ChooseAnswer.taken) {

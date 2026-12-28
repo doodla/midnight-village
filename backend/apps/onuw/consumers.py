@@ -3,7 +3,6 @@
 import asyncio
 import logging
 from collections.abc import Callable
-from concurrent.futures import ThreadPoolExecutor
 from functools import partial
 from typing import TYPE_CHECKING, Any
 
@@ -13,8 +12,9 @@ from django.core.exceptions import ValidationError
 from channels.db import database_sync_to_async
 
 from apps.core import timers
+from apps.core.channel_layer import BatchingRedisChannelLayer
 from apps.core.consumers import TidyStep, TolerantJsonWebsocketConsumer
-from apps.core.middleware import query_values
+from apps.core.middleware import handshake_worker, query_values, socket_pool
 
 from . import groups, presence, socket_actions
 
@@ -28,10 +28,7 @@ logger = logging.getLogger(__name__)
 # one thread. A reconnect burst can then block unrelated tables and even
 # dispatch of private replies. Keep each game's presence changes in order,
 # including cleanup queued while registration is still finishing on cancel.
-_PRESENCE_WORKERS = tuple(
-    ThreadPoolExecutor(max_workers=1, thread_name_prefix=f"presence-{i}")
-    for i in range(4)
-)
+_PRESENCE_WORKERS = 4
 
 
 async def _presence_job[T](game_id: object, work: Callable[[], T]) -> T:
@@ -41,7 +38,8 @@ async def _presence_job[T](game_id: object, work: Callable[[], T]) -> T:
         finally:
             timers.release_connections()
 
-    worker = _PRESENCE_WORKERS[hash(str(game_id)) % len(_PRESENCE_WORKERS)]
+    slot = hash(str(game_id)) % _PRESENCE_WORKERS
+    worker = socket_pool(f"presence-{slot}", 1)
     return await database_sync_to_async(run, thread_sensitive=False, executor=worker)()
 
 
@@ -80,6 +78,7 @@ class GameConsumer(TolerantJsonWebsocketConsumer):
     # Set before the row is written: a connection that ends meanwhile takes it out.
     _presence_counted = False
     _action_token: str | None = None
+    _joining: asyncio.Task[None] | None = None
 
     async def connect(self):
         self.game_id = self.scope["url_route"]["kwargs"]["game_id"]
@@ -90,8 +89,9 @@ class GameConsumer(TolerantJsonWebsocketConsumer):
             await self.close(code=4003)
             return
 
-        is_player = await self._is_player(self.game_id, user.id)
-        if not is_player:
+        # Direct ASGI callers may supply a user without going through GameAuth.
+        seat = (self.game_id, user.id)
+        if self.scope.get("verified_seat") != seat and not await self._is_player(*seat):
             await self.close(code=4003)
             return
 
@@ -103,17 +103,31 @@ class GameConsumer(TolerantJsonWebsocketConsumer):
             await self.close(code=4000)
             return
 
-        # Join both groups
-        await self.channel_layer.group_add(self.game_group, self.channel_name)
-        await self.channel_layer.group_add(self.player_group, self.channel_name)
+        if isinstance(self.channel_layer, BatchingRedisChannelLayer):
+            await self.channel_layer.join_game(
+                self.game_group, self.player_group, self.channel_name
+            )
+        else:
+            await self.channel_layer.group_add(self.game_group, self.channel_name)
+            await self.channel_layer.group_add(self.player_group, self.channel_name)
 
         await self.accept()
 
-        # Presence: count this socket (a player may have several open). After
-        # accept, so the group already includes this client and it hears its
-        # own "connected" event.
-        self._presence_counted = True
-        view, results = await _presence_job(self.game_id, self._register_presence)
+        if settings.ONUW_SOCKET_ACTIONS and query_values(self.scope, "actions") == [
+            "1"
+        ]:
+            self._action_token = self.scope.get("authenticated_token")
+
+        if self._action_token:
+            # Membership and both subscriptions are already in place. Do the
+            # private catch-up first, then let actions use their normal views
+            # without queuing behind other seats' presence and host changes.
+            view, results = await database_sync_to_async(
+                self._opening, thread_sensitive=False, executor=handshake_worker()
+            )()
+        else:
+            self._presence_counted = True
+            view, results = await _presence_job(self.game_id, self._register_presence)
         # Before the first beat: its token would send a phone that is behind to
         # read ``/me/`` over HTTP, which may hang on the line that just died.
         if view is not None:
@@ -123,15 +137,22 @@ class GameConsumer(TolerantJsonWebsocketConsumer):
         # The first beat at once: the phone learns the pace (and the table's
         # token) from the start, so the first interval is watched too.
         await self._send_beat()
-        if settings.ONUW_SOCKET_ACTIONS and query_values(self.scope, "actions") == [
-            "1"
-        ]:
-            self._action_token = self.scope.get("authenticated_token")
-            if self._action_token:
-                await self.send_json(socket_actions.CAPABILITY)
+        if self._action_token:
+            await self.send_json(socket_actions.CAPABILITY)
+            # Only now may a registration failure close the socket. Nothing
+            # else in connect sends a frame after this point.
+            self._presence_counted = True
+            self._joining = asyncio.create_task(self._join())
         self._heartbeat_task = asyncio.ensure_future(
             presence.heartbeat_loop(self._send_beat, self._beat_db)
         )
+
+    async def _join(self):
+        try:
+            await _presence_job(self.game_id, self._count_presence)
+        except Exception:
+            logger.exception("Game socket registration failed for %s", self.game_id)
+            await self.close(code=1011)
 
     def tidy_steps(self) -> list[TidyStep]:
         steps: list[TidyStep] = []
@@ -141,6 +162,10 @@ class GameConsumer(TolerantJsonWebsocketConsumer):
                 partial(self._leave_group, self.player_group),
             ]
         steps.append(self._stop_heartbeat)
+        if self._joining is not None:
+            # Drain a pending registration before deleting its row. A failed
+            # registration may have already written one.
+            steps.append(self._wait_for_join)
         # Only a socket that was counted can be uncounted (a rejected connection
         # is tidied up too).
         if self._presence_counted:
@@ -148,6 +173,10 @@ class GameConsumer(TolerantJsonWebsocketConsumer):
                 partial(_presence_job, self.game_id, self._unregister_presence)
             )
         return steps
+
+    async def _wait_for_join(self):
+        if self._joining is not None:
+            await self._joining
 
     async def receive(self, text_data=None, bytes_data=None, **kwargs):
         if self._action_token:
@@ -203,14 +232,23 @@ class GameConsumer(TolerantJsonWebsocketConsumer):
                 message[key] = event[key]
         await self.send_json(message)
 
+    _revealed = False
+    _results_sent = False
+
     async def vote_reveal(self, event):
         """Broadcast: all votes revealed simultaneously."""
+        if self._revealed or self._results_sent:
+            return
+        self._revealed = True
         await self.send_json(
             {
                 "type": "vote_reveal",
                 "votes": event["votes"],
             }
         )
+
+        if "final_data" in event:
+            await self.game_results({"data": event["final_data"]})
 
     async def player_presence(self, event):
         """Broadcast: a player's connection changed (public information)."""
@@ -277,6 +315,17 @@ class GameConsumer(TolerantJsonWebsocketConsumer):
 
     async def game_results(self, event):
         """Broadcast: game results after vote resolution."""
+        if self._results_sent:
+            return
+        # A group frame can go missing during a burst of disconnects. The
+        # committed results already include every vote. Preserve reveal
+        # order for live listeners, without replaying it on an opening read.
+        if not self._revealed and event.get("type") == "game.results":
+            players = event["data"].get("results", {}).get("players")
+            if players:
+                votes = {str(p["player_id"]): p["vote_target_id"] for p in players}
+                await self.vote_reveal({"votes": votes})
+        self._results_sent = True
         await self.send_json(
             {
                 "type": "game_results",
@@ -286,21 +335,34 @@ class GameConsumer(TolerantJsonWebsocketConsumer):
 
     # ── Helpers ─────────────────────────────────────────────────────────────
 
-    def _register_presence(self) -> tuple[dict[str, Any] | None, dict[str, Any] | None]:
-        """Count this socket. Returns what a phone behind the table is sent first: the
-        player's own view (``_view_at_opening``) and, at the end, the results."""
-        from . import beat, game_presence
+    def _count_presence(self):
+        from . import game_presence
 
-        # The token is read first: a read that fails leaves nothing counted.
-        self._beat_token = beat.token(self.game_id)
         if game_presence.register_connection(
             self.game_id, self.user_id, self.channel_name
         ):
             _host_presence(self.game_id, self.user_id, True)
-        read = self._view_at_opening()
-        if read is None:
-            return None, None
-        return read.body, self._results_at_opening(read)
+
+    def _register_presence(self) -> tuple[dict[str, Any] | None, dict[str, Any] | None]:
+        """For read-only sockets the opening beat also acknowledges registration."""
+        return self._opening(count=True)
+
+    def _opening(
+        self, *, count: bool = False
+    ) -> tuple[dict[str, Any] | None, dict[str, Any] | None]:
+        from . import beat
+
+        try:
+            self._beat_token = beat.token(self.game_id)
+            if count:
+                self._count_presence()
+            read = self._view_at_opening()
+            if read is None:
+                return None, None
+            return read.body, self._results_at_opening(read)
+        finally:
+            if not count:
+                timers.release_connections()
 
     def _view_at_opening(self) -> MyRead | None:
         """The body of ``GET /me/`` when the table is at a later stage than the one
@@ -361,6 +423,8 @@ class GameConsumer(TolerantJsonWebsocketConsumer):
         the token for the next frame and, from the game's oldest fresh socket,
         the game's lazy repair (``repair.py``: a lost timer or practice move must
         not wait for a phone to read)."""
+        if self._joining is not None and not self._joining.done():
+            return  # Never re-register while the opening write is in flight.
         # Not thread-sensitive: a pool thread does the beat and releases its
         # database connection, so nothing stays open between beats and the beats
         # never queue behind (or close the connection of) other consumers' work.

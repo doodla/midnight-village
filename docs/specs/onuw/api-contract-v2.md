@@ -229,14 +229,21 @@ status and response body. No other socket, even a second phone for that player, 
 A vote or night choice never appears in a group event because of this transport.
 
 Without an offer the phone sends HTTP immediately. A dropped connection, failed send, expired
-credential or server failure allows HTTP recovery. If no answer arrives in two seconds the
-current request goes over HTTP with its original body. A queued newer tap takes priority.
+credential or server failure allows immediate HTTP recovery. A silent socket gets 250 ms to
+answer a vote lock, 450 ms for a pick, or two seconds for another command. The current request
+then goes over HTTP with its original body. For votes either reply may win. A newer tap takes priority.
 A vote lock includes its target and sends immediately, superseding pending picks and earlier locks.
 Only the current request may retry or update the displayed vote.
 The request id matches a reply only. Section 9 governs duplicate delivery, including a commit
 whose reply never arrived. A refusal such as a wrong stage remains a refusal. A stale clock
 uses the same correction as HTTP. On reconnect the phone reconciles with the server and
 waits for a fresh offer before sending another socket command.
+
+An established connection gets one immediate reconnect attempt, with backoff on repeated failures.
+During voting on a negotiated socket, 500 ms without a frame prompts `{"type":"ping"}`.
+The private reply is `{"type":"pong"}`, with no gameplay or presence write. Any incoming frame
+proves liveness. After another 900 ms of silence the foreground client replaces the socket.
+The ordinary server heartbeat and player disconnect grace period are unchanged.
 
 ## 9. Sending a request twice
 

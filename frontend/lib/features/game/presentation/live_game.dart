@@ -133,6 +133,7 @@ class LiveGameNotifier extends _$LiveGameNotifier
     ref.onDispose(() {
       health.report(SocketHealth.game(gameId), up: false);
       _events?.cancel();
+      _slowReconnect?.cancel();
       _healTimer?.cancel();
       _retryTimer?.cancel();
       _outcomeTimer?.cancel();
@@ -340,6 +341,10 @@ class LiveGameNotifier extends _$LiveGameNotifier
 
   @override
   void _afterApply(GameMe me, {bool told = false}) {
+    if (_actions.available) {
+      ref.read(gameWebSocketProvider(gameId))?.probeWhenQuiet =
+          me.phase == GamePhase.voting;
+    }
     _armHealing(me);
     _service.askAhead(me);
     final table = ref.read(myTableProvider.exists)

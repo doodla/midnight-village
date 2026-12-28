@@ -45,8 +45,7 @@ void main() {
       s = LiveGameSetup.create(
         recordedMe(me),
         timing: timing,
-        channels: (_) =>
-            wire = MockWebSocketChannel(acceptsSends: acceptsSends),
+        channels: (_) => wire = _AnswerProbes(acceptsSends: acceptsSends),
       );
       unawaited(s.load());
       settle();
@@ -166,7 +165,7 @@ void main() {
         switch (fault) {
           case 'silence':
             const tick = Duration(milliseconds: 1);
-            time.elapse(timing.doubtAfter - tick);
+            time.elapse(const Duration(milliseconds: 250) - tick);
             expect(s.posts('/vote/'), 0);
             time.elapse(tick);
           case 'drop':
@@ -190,6 +189,39 @@ void main() {
       });
     });
   }
+
+  test('a slow socket lock can still beat the fallback POST', () {
+    play(() {
+      s.answerPost('/vote/', 'game/vote_locked');
+      final held = s.http.hold(
+        method: 'POST',
+        path: '/onuw/games/${s.gameId}/vote/',
+      );
+      unawaited(s.notifier.lockVote(29));
+      time.elapse(const Duration(milliseconds: 260));
+      expect(s.posts('/vote/'), 1);
+      expect(s.game.tapOf(OutboxLane.vote), TapState.sending);
+      reply('vote', 1);
+      settle();
+      expect(s.game.settledMe.myVote, MyVote.local(29, locked: true));
+      held.releaseAll();
+      settle();
+      expect(s.posts('/vote/'), 1);
+      expect(s.game.settledMe.myVote, MyVote.local(29, locked: true));
+    });
+  });
+
+  test('a silent pick has one fallback after 450 ms', () {
+    play(() {
+      s.answerPost('/vote/', 'game/vote_picked');
+      unawaited(s.notifier.pickVote(29));
+      time.elapse(const Duration(milliseconds: 449));
+      expect(s.posts('/vote/'), 0);
+      time.elapse(const Duration(milliseconds: 1));
+      expect(s.posts('/vote/'), 1);
+      expect(s.lastBody('/vote/'), command()['body']);
+    });
+  });
 
   test('a throwing socket falls back immediately', () {
     play(() {
@@ -305,4 +337,19 @@ void main() {
       expect(playerRequestsOut.value, 1);
     });
   });
+}
+
+/// These cases exercise missing command replies on a living socket.
+/// Silent connections have their own tests in vote_probe_test.
+class _AnswerProbes extends MockWebSocketChannel {
+  _AnswerProbes({required super.acceptsSends});
+
+  @override
+  void send(dynamic data) {
+    if (data == '{"type":"ping"}') {
+      scheduleMicrotask(() => addOffContractEvent('{"type":"pong"}'));
+      return;
+    }
+    super.send(data);
+  }
 }

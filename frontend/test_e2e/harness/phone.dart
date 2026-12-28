@@ -237,19 +237,9 @@ class Phone {
       );
     }
 
-    if (ui.voteWire?.fault == VoteFault.lockRequest) {
-      await tapButton(until: () => text(BannerCopy.confirming));
-      expect(button.phase, isNot(ButtonPhase.done));
-      expect(text(VoteCopy.voteFor.fill({'name': accuse})), isTrue);
-      await shoot('vote-confirming');
-      await ui.pumpUntil(
-        () => button.phase == ButtonPhase.done,
-        reason: 'lock recovered over HTTP',
-      );
-      expect(text(BannerCopy.confirming), isFalse);
-    } else {
-      await tapButton(until: () => button.phase == ButtonPhase.done);
-    }
+    // A lost lock can now recover before the slow-answer message appears.
+    await tapButton(until: () => button.phase == ButtonPhase.done);
+    expect(text(BannerCopy.confirming), isFalse);
     await api(
       () => pollUntil(
         () async => (await oracle())['vote_locked']['${alice.userId}'] == true,

@@ -46,6 +46,8 @@ async def reply(text: str | None, game_id: str, token: str) -> dict[str, Any] | 
         return None
     try:
         frame = json.loads(text)
+        if frame == {"type": "ping"}:
+            return {"type": "pong"}
         if (
             not isinstance(frame, dict)
             or frame.keys() != {"type", "id", "kind", "body"}

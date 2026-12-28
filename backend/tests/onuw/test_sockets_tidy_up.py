@@ -16,6 +16,7 @@ from typing import Any, NamedTuple
 from unittest.mock import patch
 
 import pytest
+from autobahn.exception import Disconnected
 from channels.db import database_sync_to_async
 from channels.layers import InMemoryChannelLayer, get_channel_layer
 from channels.testing import WebsocketCommunicator
@@ -356,3 +357,28 @@ async def test_slow_registration_does_not_block_an_open_sockets_reveal() -> None
             release.set()
             await joining.disconnect(timeout=5)
             await listener.disconnect(timeout=5)
+
+
+@pytest.mark.parametrize("closed", [Disconnected, BrokenPipeError])
+async def test_a_broadcast_that_crosses_a_phone_close_tidies_up(kind, closed):
+    game, (_, ben, _) = await _table()
+    socket = _socket(kind, game, ben)
+    consumer = socket.application
+    gone = asyncio.Event()
+
+    async def crossing(scope, receive, send):
+        async def to_phone(message):
+            if gone.is_set() and message["type"] == "websocket.send":
+                raise closed("phone closed")
+            await send(message)
+
+        await consumer(scope, receive, to_phone)
+
+    socket.application = crossing
+    await _open(socket)
+    gone.set()
+    layer = get_channel_layer()
+    for group in list(layer.groups):
+        await layer.group_send(group, {"type": "player_left", "player_id": 0})
+    await asyncio.wait_for(asyncio.shield(socket.future), 3)
+    assert await _left(kind, ben) == NOTHING

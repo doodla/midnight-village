@@ -89,6 +89,11 @@ abstract class Resending<R, O> {
   @protected
   bool get retryOnSilence => false;
 
+  /// A short first wait can race a silent socket against HTTP without
+  /// shortening the window for subsequent HTTP retries.
+  @protected
+  Duration get firstWait => _timing.doubtAfter;
+
   /// A failed first sending over a different transport can switch at once.
   @protected
   bool get fallbackOnFailure => false;
@@ -214,7 +219,7 @@ abstract class Resending<R, O> {
     _onSign = onSign;
     _young = _newestOut = true;
     _out++;
-    _youngTimer = Timer(_timing.doubtAfter, _aged);
+    _youngTimer = Timer(_sent == 0 ? firstWait : _timing.doubtAfter, _aged);
     unawaited(_answerTo(++_sent));
   }
 

@@ -76,6 +76,17 @@ class TapSending extends Resending<StageReply, TapOutcome> {
   @override
   bool get retryOnSilence => request is VoteRequest || socket != null;
 
+  // Give a lock priority over a tentative pick. A missing pick may be
+  // superseded by the player's confirmation before we need to replay it.
+  @override
+  Duration get firstWait {
+    if (request case VoteRequest(:final lock) when socket != null) {
+      final limit = Duration(milliseconds: lock ? 250 : 450);
+      if (limit < super.firstWait) return limit;
+    }
+    return super.firstWait;
+  }
+
   /// The first sending alone may use the game socket. The outbox owns
   /// fallback and timing, so a queued tap still takes precedence.
   final SocketActions? socket;

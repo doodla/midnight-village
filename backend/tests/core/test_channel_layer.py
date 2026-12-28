@@ -63,9 +63,12 @@ def test_every_socket_hears_a_batch_in_order_even_one_in_two_groups(redis_url):
         new, old = _layers(redis_url)
         try:
             # Three phones on the game; Ana's socket also hears her own group.
-            for channel in ("ana", "ben", "cleo"):
+            for channel in ("ben", "cleo"):
                 await new.group_add("game_1", channel)
-            await new.group_add("player_ana", "ana")
+            await new.join_game("game_1", "player_ana", "ana")
+            for group in ("game_1", "player_ana"):
+                key = new._group_key(group)
+                assert await new.connection(0).ttl(key) > 0
             await new.group_send_many(
                 [
                     ("game_1", {"type": "t", "text": "progress"}),

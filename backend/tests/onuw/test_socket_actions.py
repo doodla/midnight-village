@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import threading
 from contextlib import AsyncExitStack, asynccontextmanager
 from unittest.mock import patch
 
@@ -14,8 +15,9 @@ from rest_framework.test import APIClient
 from rest_framework_simplejwt.exceptions import ExpiredTokenError
 
 from apps.core.models import User
+from apps.onuw import game_presence
 from apps.onuw.groups import player_group
-from apps.onuw.models import Phase, PlayerRole
+from apps.onuw.models import Phase, PlayerRole, SocketPresence
 from apps.onuw.protocol import stage_token
 from tests.onuw.seating import seat_game
 from tests.sockets import dialled, heard, news_so_far, signed, up_to_the_beat
@@ -283,3 +285,102 @@ async def test_eight_concurrent_voters_with_identical_http_fallback_reveal_once(
         assert [
             row.vote_target_id async for row in game.player_roles.order_by("seat")
         ] == [user.id for user in seats[1:] + seats[:1]]
+
+
+async def test_voting_and_pings_work_while_registration_is_blocked():
+    """Wait for a real vote reply before unblocking the registration worker."""
+    game, users, ana = await database_sync_to_async(seat_game)(
+        ROLES, phase=Phase.VOTING
+    )
+    started, release = asyncio.Event(), threading.Event()
+    loop = asyncio.get_running_loop()
+    register = game_presence.register_connection
+
+    def stall(*args):
+        loop.call_soon_threadsafe(started.set)
+        assert release.wait(10)
+        return register(*args)
+
+    with patch.object(game_presence, "register_connection", stall):
+        async with phone(game, ana) as socket:
+            try:
+                await asyncio.wait_for(started.wait(), 3)
+                assert await send(socket, {"type": "ping"}) == {"type": "pong"}
+                invalid = await send(socket, {"type": "ping", "id": 1})
+                assert invalid["type"] == "error"
+                vote = action(
+                    "vote",
+                    {
+                        "stage": stage_token(game),
+                        "target_player_id": users["Ben"].id,
+                        "lock": True,
+                        "asked": 10,
+                    },
+                )
+                assert (await send(socket, vote))["status"] == 200
+                row = await PlayerRole.objects.aget(game=game, user=ana)
+                assert row.has_acted and row.vote_target_id == users["Ben"].id
+            finally:
+                release.set()
+    assert not await SocketPresence.objects.filter(game=game, user=ana).aexists()
+
+
+async def test_failed_registration_closes_the_negotiated_socket_and_cleans_up():
+    game, _, ana = await database_sync_to_async(seat_game)(ROLES, phase=Phase.VOTING)
+    register = game_presence.register_connection
+
+    def fail(*args):
+        register(*args)
+        raise RuntimeError("registration broke after writing")
+
+    with patch.object(game_presence, "register_connection", fail):
+        socket = dialled(f"/ws/game/{game.id}/", signed(ana), b"&actions=1")
+        await up_to_the_beat(socket)
+        assert (await heard(socket))["type"] == "actions"
+        while True:
+            message = await socket.receive_output(timeout=3)
+            if message["type"] == "websocket.close":
+                assert message["code"] == 1011
+                break
+        await socket.disconnect()
+    assert not await SocketPresence.objects.filter(game=game, user=ana).aexists()
+
+
+async def test_missed_vote_reaches_its_player_before_the_first_offer():
+    game, users, _ = await database_sync_to_async(seat_game)(ROLES, phase=Phase.VOTING)
+    ben = users["Ben"]
+    socket = dialled(f"/ws/game/{game.id}/", signed(ben), b"&actions=1&at=discussion.0")
+    try:
+        opening = await up_to_the_beat(socket)
+        assert [event["type"] for event in opening] == ["me", "beat"]
+        assert opening[0]["me"]["player_id"] == ben.id
+        assert opening[0]["me"]["stage"] == stage_token(game)
+        assert (await heard(socket))["type"] == "actions"
+    finally:
+        await socket.disconnect()
+
+
+async def test_cancelled_while_joining_drains_registration_before_removing_the_row():
+    game, _, ana = await database_sync_to_async(seat_game)(ROLES, phase=Phase.VOTING)
+    started, release = asyncio.Event(), threading.Event()
+    loop = asyncio.get_running_loop()
+    register = game_presence.register_connection
+
+    def stall(*args):
+        loop.call_soon_threadsafe(started.set)
+        assert release.wait(10)
+        return register(*args)
+
+    with patch.object(game_presence, "register_connection", stall):
+        socket = dialled(f"/ws/game/{game.id}/", signed(ana), b"&actions=1")
+        try:
+            await up_to_the_beat(socket)
+            assert (await heard(socket))["type"] == "actions"
+            await asyncio.wait_for(started.wait(), 3)
+            socket.future.cancel()
+            await asyncio.sleep(0)
+        finally:
+            release.set()
+        with pytest.raises(asyncio.CancelledError):
+            await socket.future
+    assert not await SocketPresence.objects.filter(game=game, user=ana).aexists()

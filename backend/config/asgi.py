@@ -17,7 +17,6 @@ os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings.development")
 # is populated before importing code that may import ORM models.
 django_asgi_app = get_asgi_application()
 
-from apps.core.middleware import JWTAuthMiddleware  # noqa: E402
 from apps.core.routing import SocketRouter  # noqa: E402
 from apps.core.routing import websocket_urlpatterns as core_ws  # noqa: E402
 
@@ -32,8 +31,6 @@ run_startup_recovery()
 application = ProtocolTypeRouter(
     {
         "http": django_asgi_app,
-        "websocket": AllowedHostsOriginValidator(
-            JWTAuthMiddleware(SocketRouter([*core_ws, *onuw_ws]))
-        ),
+        "websocket": AllowedHostsOriginValidator(SocketRouter([*core_ws, *onuw_ws])),
     }
 )
