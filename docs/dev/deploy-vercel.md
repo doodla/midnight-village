@@ -120,51 +120,35 @@ a cold start after a long idle, many tables at once.
 
 ## Game action rollout
 
-Deploy the server first. Check the opening beat and `actions` offer on a test game, then the app.
-To stop new connections accepting actions, set `ONUW_SOCKET_ACTIONS=0` on the server and redeploy.
-Already connected sockets keep the offer until they reconnect. The app build switch is
-`--dart-define=GAME_SOCKET_ACTIONS=false`. Either side can keep gameplay on HTTP.
+Deploy the server first. Verify the opening beat and `actions` offer, then deploy the app.
+For HTTP only, redeploy with `ONUW_SOCKET_ACTIONS=0` (takes effect on reconnect) or build the
+app with `--dart-define=GAME_SOCKET_ACTIONS=false`.
 
-Before release, run the normal required checks and the socket action tests on PostgreSQL.
-Run the full end-to-end harness, including `socket_votes_test.dart` and the vote socket scenario
-in `ui_game_test.dart`. A changed tally, a second reveal, a private reply seen on a second
-socket, or a confirmation shown for an uncommitted vote blocks release. Verify a dropped
-reply gives one HTTP replay with the same tap time when HTTP answers. Check a disabled server
-leaves HTTP usable. On a preview with the deployment's real socket and channel layer, repeat
-a game on iOS and Android through a background/resume and a network change during voting.
-
-After rollout, compare `just field-report --commit <sha>` by device. The vote rows count picks
-and locks separately. `socket` counts first attempts, `accepted` successful private replies,
-`fallback` the first switch to HTTP for a tap, and `http` starts without a socket offer.
-These counts can straddle summaries. Replacement by a newer tap, a stage change or a state
-update can end a pending tap without a reply. Use the tally and lost-tap counters to assess
-delivery. No target, player, request id or game id is recorded.
+Run required checks, PostgreSQL socket tests and the full harness including `socket_votes_test.dart`
+and `ui_game_test.dart`. Verify HTTP works with socket actions off. Drop a reply and check for
+one successful HTTP replay with the original tap time. Test idle resume, backgrounding and a
+network change during voting on iOS and Android against preview.
 
 ### Simultaneous reconnects
 
-The Redis queue for a worker is shared across its tables. A simultaneous burst can fill it
-even if each phone is keeping up. The worker queue holds 512 messages and each phone's
-buffer holds 100. An “over capacity” log means messages were dropped. Check the reveal and
-results on each phone even when every individual vote got a private reply.
+Split ten tables across two instances. Disconnect during pick changes, reconnect to the other
+instance while replaying over HTTP, send older picks late and lock together. Measure both the
+HTTP reply and the new socket offer. Require matching votes on every phone and in storage,
+one reveal and result per listener, private replies and confirmation only for committed votes.
+Redis buffers 512 messages per worker across tables and 100 per phone. An “over capacity”
+log means dropped messages and blocks release.
 
-On each server instance, game socket registration and cleanup use two single-thread workers.
-The same game uses the same worker for both tasks so a cancellation cannot unregister a socket
-before its registration finishes. Database row locks still coordinate separate instances.
+Each process allows six socket actions, four handshake reads and two presence workers.
+A game's registration and cleanup share a worker. Row locks coordinate instances.
+Each ASGI loop permits six concurrent POSTs. Reads and timers share the same database pool,
+which starts empty, checks connections on checkout, waits up to five seconds and shrinks
+after 15 seconds idle. Keep the pooled provider URL and check capacity across overlapping
+deployments. Watch for checkout timeouts.
 
-A process allows six socket actions at once and four handshake reads. Each ASGI event
-loop runs up to six HTTP POST handlers at once. Django runs the synchronous middleware,
-view and response rendering together on the request thread. These jobs share a pool of
-up to 16 database connections per process, including reads and timers. The pool starts empty, checks connections before reuse,
-uses a five-second checkout timeout and shrinks when idle (15-second idle setting).
-Keep the pooled provider URL. Check the provider connection budget across all instances,
-including overlapping deployments. Verify a vote after an idle function resumes and check
-for pool timeouts. To disable local reuse set `DB_POOL_SIZE=0` with `DB_CONN_MAX_AGE=0`.
-
-For a staging rehearsal, split ten tables across two instances and interrupt connections
-while players change picks. Reconnect to the other instance and replay the same picks over
-HTTP. Send the older choices late, then lock together. Require the same final votes on every
-phone and in storage, one reveal and one result per listener, no leaked private answers and
-no dropped messages. Measure time to the HTTP answer separately from time to a new socket offer.
+After rollout, compare picks and locks by device with `just field-report --commit <sha>`.
+`socket` and `http` count initial attempts, `fallback` the first switch to HTTP and `accepted`
+successful socket replies. Counts can span summaries. A newer tap, stage or state can
+supersede a pending reply. Check tallies and lost taps too. No target or identifier is recorded.
 
 ## Request limits
 
