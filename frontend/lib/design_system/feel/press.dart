@@ -69,6 +69,7 @@ class Pressable extends StatefulWidget {
     this.holds = false,
     this.held = false,
     this.onAgain,
+    this.contactEnabled = true,
     this.onContact,
   });
 
@@ -94,6 +95,9 @@ class Pressable extends StatefulWidget {
   /// Told true the moment a finger lands on it while it is [held], false once
   /// that finger lifts, slides off or is cancelled; null, nothing hears it.
   final ValueChanged<bool>? onAgain;
+
+  /// Waiting controls still depress but take no action or contact ink.
+  final bool contactEnabled;
 
   /// Optional contact feedback for a new press. Returns its cancellation.
   final VoidCallback? Function(BuildContext)? onContact;
@@ -168,13 +172,8 @@ class _PressableState extends State<Pressable>
       widget.onAgain!(true);
       return;
     }
-    _clearContact?.call();
-    final contact = widget.onContact;
-    _clearContact = contact != null
-        ? contact(context)
-        : event.kind == PointerDeviceKind.touch
-        ? contactInk(context, event.position)
-        : null;
+    _cancelContact();
+    if (widget.contactEnabled) _showContact(event);
     if (_reduced) {
       _press.value = 1;
       _drawn = false;
@@ -201,6 +200,15 @@ class _PressableState extends State<Pressable>
     );
   }
 
+  void _showContact(PointerDownEvent event) {
+    final contact = widget.onContact;
+    _clearContact = contact != null
+        ? contact(context)
+        : event.kind == PointerDeviceKind.touch
+        ? contactInk(context, event.position)
+        : null;
+  }
+
   void _move(PointerMoveEvent event) {
     if (event.pointer != _pointer || widget.holds) return;
     // The tap's own slop for this kind of pointer, on the screen: past it the
@@ -213,16 +221,20 @@ class _PressableState extends State<Pressable>
 
   void _end(PointerEvent event) {
     if (event.pointer != _pointer) return;
-    if (event is PointerUpEvent && mounted) {
-      _clearContact = null;
-      ControlTaps.instance.lifted(context);
-    }
-    _release();
+    final lifted = event is PointerUpEvent && mounted;
+    if (lifted) ControlTaps.instance.lifted(context);
+    // A quick tap can lift before paint. Keep its cancellation until the
+    // next contact or interruption, even after giving the press back.
+    _release(keepContact: lifted);
   }
 
-  void _release() {
+  void _cancelContact() {
     _clearContact?.call();
     _clearContact = null;
+  }
+
+  void _release({bool keepContact = false}) {
+    if (!keepContact) _cancelContact();
     _pointer = null;
     if (!mounted) return;
     if (widget.held) {
@@ -254,6 +266,7 @@ class _PressableState extends State<Pressable>
   @override
   void didUpdateWidget(Pressable oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (!widget.enabled || !widget.contactEnabled) _cancelContact();
     if (widget.held && !oldWidget.held) {
       _stayDown();
     } else if ((oldWidget.held && !widget.held) ||

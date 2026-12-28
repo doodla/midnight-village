@@ -56,9 +56,18 @@ VoidCallback _show(Rect rect, String ink) {
   web.document.body?.append(shade);
   // A quick lift can precede the first paint. Give even that tap the
   // ordinary press duration. A cancelled gesture clears it immediately.
-  final timer = Timer(Motion.press, () => shade.remove());
+  return _expire(shade);
+}
+
+VoidCallback _expire(web.HTMLDivElement? shade) {
+  void clear() {
+    shade?.remove();
+    shade = null;
+  }
+
+  final timer = Timer(Motion.press, clear);
   return () {
     timer.cancel();
-    shade.remove();
+    clear();
   };
 }

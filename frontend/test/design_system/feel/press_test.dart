@@ -28,6 +28,7 @@ Widget _part(
   Widget? inner,
   bool reduce = false,
   bool enabled = true,
+  bool contactEnabled = true,
   bool holds = false,
   bool held = false,
   VoidCallback? Function(BuildContext)? onContact,
@@ -46,6 +47,7 @@ Widget _part(
           size: _box,
           child: Pressable(
             enabled: enabled,
+            contactEnabled: contactEnabled,
             onContact: onContact,
             holds: holds,
             held: held,
@@ -113,11 +115,45 @@ void main() {
     expect(cancels, 2, reason: 'the shade expires on its own after a tap');
 
     await tester.pumpWidget(_part(probe, enabled: false, onContact: shade));
+    expect(cancels, 3, reason: 'disable clears even a lifted shade');
     await tester.tapAt(point);
     await tester.pumpWidget(_part(probe, held: true, onContact: shade));
     await tester.tapAt(point);
     expect(contacts, 3, reason: 'only active presses get a shade');
     // Let the field recorder finish the pointer-up task without advancing time.
+    await tester.pump(Duration.zero);
+  });
+
+  testWidgets('a quick re-tap, waiting and disposal clear lifted contact', (
+    tester,
+  ) async {
+    final probe = _Probe();
+    var active = 0;
+    VoidCallback shade(BuildContext context) {
+      active++;
+      return () => active--;
+    }
+
+    await tester.pumpWidget(_part(probe, onContact: shade));
+    final point = tester.getCenter(find.byType(Pressable));
+    await tester.tapAt(point);
+    await tester.tapAt(point);
+    expect(active, 1, reason: 'the second shade replaces the first');
+
+    await tester.pumpWidget(
+      _part(probe, contactEnabled: false, onContact: shade),
+    );
+    expect(active, 0);
+    final finger = await tester.startGesture(point);
+    expect(active, 0);
+    expect(probe.value, 1, reason: 'waiting still depresses the paper');
+    await finger.up();
+
+    await tester.pumpWidget(_part(probe, onContact: shade));
+    await tester.tapAt(point);
+    expect(active, 1);
+    await tester.pumpWidget(const SizedBox.shrink());
+    expect(active, 0);
     await tester.pump(Duration.zero);
   });
 

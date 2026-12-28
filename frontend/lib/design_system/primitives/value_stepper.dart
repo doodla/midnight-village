@@ -246,6 +246,7 @@ class _Glyph extends StatelessWidget {
         child: SizedBox.square(
           dimension: ValueStepper.glyph,
           child: Pressable(
+            contactEnabled: on,
             builder: (context, press, child) => PaperPiece(
               part: PaperPart.disc,
               id: label,
@@ -292,6 +293,7 @@ class _Glyph extends StatelessWidget {
       label: label,
       excludeSemantics: true,
       child: Pressable(
+        contactEnabled: on,
         builder: (context, press, child) => Material(
           type: MaterialType.transparency,
           shape: const CircleBorder(),
