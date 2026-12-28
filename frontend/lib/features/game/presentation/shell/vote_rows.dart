@@ -93,17 +93,15 @@ class VoteRows extends StatefulWidget {
   @visibleForTesting
   static var measured = 0;
 
-  /// The height [seats] and the No one row take at [size] with [gap]
-  /// between, [width] wide.
-  static double heightOf(
+  /// The minimum height for each slip's name and token. Stretch changes
+  /// only the paper's height, so each size needs one pass over the names.
+  static List<double> _minimums(
     BuildContext context,
     List<NightSeat> seats,
     PlayerRowSize size,
-    double gap,
-    double width, {
-    Set<int> practice = const {},
-    double stretch = 0,
-  }) {
+    double width,
+    Set<int> practice,
+  ) {
     final skin = context.skin;
     final scaler = MediaQuery.textScalerOf(context);
     final style = size.nameStyle(skin.typography);
@@ -116,7 +114,7 @@ class VoteRows extends StatefulWidget {
         size.endPadding;
     final forName = nameRoom();
     final forPractice = nameRoom(practice: true);
-    var total = 0.0;
+    final minimums = <double>[];
     final names = [
       for (final seat in seats)
         // A practice player's tag sits on the name's line: measured as one
@@ -135,9 +133,9 @@ class VoteRows extends StatefulWidget {
         maxLines: 2,
       ).sizeIn(math.max(1, room));
       final content = math.max(size.token.size, set.height);
-      total += math.max(size.height + stretch, content + 2 * Space.xxs) + _lift;
+      minimums.add(content + 2 * Space.xxs);
     }
-    return total + (gap - _lift) * math.max(0, names.length - 1) + overNoOne;
+    return minimums;
   }
 
   /// The room each row keeps above it for the lift, lifted or not, so the
@@ -175,8 +173,7 @@ class _VoteRowsState extends State<VoteRows> {
   static const _inset = EdgeInsets.all(Space.md);
 
   /// What [_layout] was measured for: the names (and who is practice), the
-  /// room and the text scale. The screen rebuilds every second for its
-  /// timer; the names are measured again only when one of these changes.
+  /// room and the text scale. Measure again only when an input changes.
   (List<String>, Set<int>, Size, TextScaler)? _measured;
   late _Layout _layout;
 
@@ -202,24 +199,28 @@ class _VoteRowsState extends State<VoteRows> {
         last.$4 == key.$4) {
       return _layout;
     }
-    double height(PlayerRowSize size, double gap, [double stretch = 0]) =>
-        VoteRows.heightOf(
-          context,
-          seats,
-          size,
-          gap,
-          room.width,
-          practice: practice,
-          stretch: stretch,
-        );
-    final (size, gap) = VoteRows.sizes.firstWhere(
-      (s) => height(s.$1, s.$2) <= room.height,
-      orElse: () => VoteRows.sizes.last,
-    );
-    final fits = height(size, gap) <= room.height;
+    late PlayerRowSize size;
+    late double gap;
+    late List<double> minimums;
+    double height([double stretch = 0]) {
+      var total = 0.0;
+      for (final minimum in minimums) {
+        total += math.max(size.height + stretch, minimum) + VoteRows._lift;
+      }
+      return total + (gap - VoteRows._lift) * seats.length + VoteRows.overNoOne;
+    }
+
+    late double requiredHeight;
+    for (final candidate in VoteRows.sizes) {
+      (size, gap) = candidate;
+      minimums = VoteRows._minimums(context, seats, size, room.width, practice);
+      requiredHeight = height();
+      if (requiredHeight <= room.height) break;
+    }
+    final fits = requiredHeight <= room.height;
     // What the room still holds is shared out between the rows, so a table
     // of few fills the screen instead of leaving the foot empty.
-    final spare = room.height - height(size, gap);
+    final spare = room.height - requiredHeight;
     final rows = seats.length + 1;
     var stretch = !fits
         ? 0.0
@@ -235,10 +236,10 @@ class _VoteRowsState extends State<VoteRows> {
           );
     // A row whose name wraps is already taller than its size: take back
     // what that leaves too little room for.
-    while (stretch > 0 && height(size, gap, stretch) > room.height) {
+    while (stretch > 0 && height(stretch) > room.height) {
       stretch = math.max(0, stretch - 2);
     }
-    final rest = math.max(0.0, room.height - height(size, gap, stretch));
+    final rest = math.max(0.0, room.height - height(stretch));
     final spread = fits && rows > 1 ? math.min(rest / (rows + 1), gap) : 0.0;
     _measured = key;
     return _layout = (

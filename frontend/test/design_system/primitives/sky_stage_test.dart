@@ -71,7 +71,51 @@ Future<Color> _skyAt(
   );
 }
 
+class _PaintCount extends CustomPainter {
+  int frames = 0;
+
+  @override
+  void paint(Canvas canvas, Size size) => frames++;
+
+  @override
+  bool shouldRepaint(_PaintCount oldDelegate) => false;
+}
+
 void main() {
+  for (final turn in [SkyTurn.dawn, SkyTurn.afternoon, SkyTurn.dusk]) {
+    testWidgets(
+      '${turn.name}: a stationary stage does not repaint with the clock',
+      (tester) async {
+        _phone(tester);
+        final clock = AnimationController(vsync: tester);
+        addTearDown(clock.dispose);
+        final count = _PaintCount();
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: skinTheme(SkinId.fallback.skin),
+            home: RepaintBoundary(
+              child: CustomPaint(
+                painter: count,
+                child: SkyStage(clock: clock, turn: turn),
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+        // All three scenes start still before the departing screen folds.
+        count.frames = 0;
+        for (var i = 1; i <= 6; i++) {
+          clock.value = i / 100;
+          await tester.pump();
+        }
+        expect(count.frames, 0);
+        clock.value = 0.25;
+        await tester.pump();
+        expect(count.frames, 1, reason: 'the sun or moon has started moving');
+      },
+    );
+  }
+
   testWidgets('the sky crosses from night to day over at least 150 ms, '
       'painted, once the moon is setting and before the sun is out', (
     tester,

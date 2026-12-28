@@ -11,7 +11,9 @@ first changed pixel near the finger and anywhere, the time to its final state, a
 whether anything changed before the server answered.
 """
 
+import itertools
 import json
+import math
 
 FRAME = 1000 / 60
 
@@ -65,6 +67,33 @@ def window(rec, a, b):
     }
 
 
+def drawing(rec, a, b):
+    """Optional observations for this moment. Keep the two heaps separate.
+
+    Screencast skips frames and may include pauses (a held card, for example).
+    Its intervals describe captured pictures, never a device refresh rate.
+    Old raw files can be replayed and a short tap may have no heap sample.
+    """
+    observed = {}
+    pictures = [t for t in rec.get("compositor_ms", ()) if a <= t < b]
+    if pictures:
+        observed["captured_frames"] = len(pictures)
+        gaps = sorted(y - x for x, y in itertools.pairwise(pictures))
+        if gaps:
+            observed["capture_gap_ms_p50"] = round(gaps[(len(gaps) - 1) // 2], 1)
+            observed["capture_gap_ms_p95"] = round(
+                gaps[math.ceil(len(gaps) * 0.95) - 1], 1
+            )
+    memory = [row for row in rec.get("mem", ()) if a <= row[0] < b]
+    if memory:
+        observed["memory_samples"] = len(memory)
+        for column, field in ((1, "js_heap"), (2, "drawing_heap")):
+            peak = max(row[column] for row in memory)
+            if peak:
+                observed[field + "_peak_bytes"] = peak
+    return observed
+
+
 def measure(rec, moments):
     rows = []
     for m in moments:
@@ -72,6 +101,7 @@ def measure(rec, moments):
         for k in ("content_ms", "first_change_ms", "steps", "tap", "note", "gave_up"):
             if k in m:
                 row[k] = m[k]
+        row.update(drawing(rec, m["t0"], m["t1"]))
         rows.append(row)
     return rows
 

@@ -195,7 +195,10 @@ async def host_leg(run, t, table, games):
     # The deck panel is one button; its "Edit" is at the top right.
     await run.tap(
         "Edit -> 03 set-up",
-        starts("TableCopy.editDeck") + "\\s",
+        # The player's own row also starts with "Edit" ("Edit your name").
+        f"(?!{starts('SpokenCopy.changeName')})"
+        + starts("TableCopy.editDeck")
+        + r"(?:\s|$)",
         [say("DeckCopy.chips[1]")],
         at=(0.92, 0.15),
         screen=True,

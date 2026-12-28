@@ -149,24 +149,21 @@ Future<void> precacheArt(
     bundle: bundle ?? appAssets,
     devicePixelRatio: devicePixelRatio,
   );
+  // Several boxes may decode to the same width. Share one provider,
+  // listener and completion per cache key even when warming all at once.
+  final seen = <(String, int)>{};
+  final decodes = [
+    for (final (image, box) in uses)
+      if (seen.add((image.path, image.decodeWidth(box, devicePixelRatio))))
+        (image.decodedFor(box, devicePixelRatio), image.path),
+  ];
   if (paced) {
-    final decodes = <(String, int), (ImageProvider, String)>{
-      for (final (image, box) in uses)
-        (image.path, image.decodeWidth(box, devicePixelRatio)): (
-          image.decodedFor(box, devicePixelRatio),
-          image.path,
-        ),
-    };
     final run = together ? _asTheyCome : _oneByOne;
-    return run(decodes.values, configuration, stop ?? () => false);
+    return run(decodes, configuration, stop ?? () => false);
   }
   return Future.wait([
-    for (final (image, box) in uses)
-      _resolve(
-        image.decodedFor(box, devicePixelRatio),
-        configuration,
-        image.path,
-      ),
+    for (final (provider, path) in decodes)
+      _resolve(provider, configuration, path),
   ]);
 }
 

@@ -134,7 +134,12 @@ abstract final class PaperGrain {
         fibre,
       );
     }
-    return recorder.endRecording().toImageSync(side.round(), side.round());
+    final picture = recorder.endRecording();
+    try {
+      return picture.toImageSync(side.round(), side.round());
+    } finally {
+      picture.dispose();
+    }
   }
 }
 

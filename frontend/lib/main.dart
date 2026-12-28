@@ -11,6 +11,7 @@ import 'core/perf/vercel_insights.dart';
 import 'core/storage/refused_storage.dart';
 import 'core/web/start_done_stub.dart'
     if (dart.library.js_interop) 'core/web/start_done_web.dart';
+import 'design_system/art_memory.dart';
 import 'design_system/feel/sounds.dart';
 import 'design_system/perf/field_start.dart';
 import 'design_system/skin/card_back.dart';
@@ -24,7 +25,7 @@ import 'features/game/presentation/table_screen.dart';
 import 'features/lobby/presentation/last_seat.dart';
 
 Future<void> main() async {
-  WidgetsFlutterBinding.ensureInitialized();
+  WidgetsFlutterBinding.ensureInitialized().addObserver(ArtMemory());
   // A table's link is `<origin>/join/<code>`, with no `#` (nothing changes on
   // other platforms). The web host serves the app for it (`vercel.json`).
   usePathUrlStrategy();

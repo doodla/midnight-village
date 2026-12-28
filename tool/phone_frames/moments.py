@@ -427,6 +427,10 @@ class Run:
                     f"{name}: none of {final} showed after the tap: {await P.text()}"
                 )
             if hold >= checks.HOLD_CHECKED:
+                # Ready can already be in semantics while the face is still
+                # turning. A second tap then may be ignored, leaving the
+                # button faded in both reference crops for the next game.
+                await self.quiet(most=most, name=name)
                 await P.put_down(pattern, box, at)
             await self.quiet(most=most, name=name)
             await self.record(name, wall, final, before)
@@ -596,3 +600,4 @@ class Run:
             "() => { const R = window.__pf; return {frames: R.frames, loaf: R.loaf, lt: R.lt,"
             " mark: R.mark, markAt: R.markAt, mem: R.mem, owed: window.__pfOwed}; }"
         )
+        self.rec["compositor_ms"] = sorted(self.P.compositor_ms)

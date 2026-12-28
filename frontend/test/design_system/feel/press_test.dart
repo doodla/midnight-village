@@ -180,6 +180,23 @@ void main() {
     await tester.pump(Duration.zero);
   });
 
+  testWidgets('a short touch reaches full depth without a second frame', (
+    tester,
+  ) async {
+    final probe = _Probe();
+    await tester.pumpWidget(_part(probe));
+    final finger = await tester.startGesture(
+      tester.getCenter(find.byType(Pressable)),
+    );
+    expect(probe.value, 1);
+    expect(probe.press.isCompleted, isTrue);
+    await finger.up();
+    await tester.pump();
+    expect(probe.value, 1);
+    await tester.pumpAndSettle();
+    expect(probe.value, 0);
+  });
+
   testWidgets('a lift releases with a small settle, then rests', (
     tester,
   ) async {

@@ -33,9 +33,10 @@ typedef PressBuilder =
 /// a `GestureDetector`, `HoldToReveal`), which fires exactly when it would
 /// without it.
 ///
-/// Down: the press is set in the pointer-down handler itself, one frame of
-/// [Motion.press] already in, so the very next frame draws it, and goes the
-/// rest of the way on [Motion.curve]. Up: back to rest over [Motion.quick] on
+/// Down: a touch gets the full press on the first frame, even if the
+/// next frame comes after the lift. Other pointers start one frame into
+/// [Motion.press] and go the rest of the way on [Motion.curve].
+/// Up: back to rest over [Motion.quick] on
 /// [Motion.land], so the paper springs a little past rest (under a tenth: the
 /// value dips just under 0) and settles. With reduce motion it is a cut: 1
 /// on the frame the finger lands, 0 on the lift, nothing in between, and the
@@ -174,6 +175,12 @@ class _PressableState extends State<Pressable>
       _liftKept = false;
       final down = ++_downs;
       SchedulerBinding.instance.addPostFrameCallback((_) => _frameDone(down));
+      return;
+    }
+    // A tap can finish before a slow renderer draws a second frame.
+    // Keep the spring on release, but spend no ticks easing into contact.
+    if (event.kind == PointerDeviceKind.touch) {
+      _press.value = 1;
       return;
     }
     final from = _press.value;

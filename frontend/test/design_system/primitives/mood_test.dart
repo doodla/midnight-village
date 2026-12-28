@@ -108,6 +108,39 @@ void main() {
     Mood.painted = 0;
   });
 
+  testWidgets('recomposing a warmed village releases each image handle', (
+    tester,
+  ) async {
+    _forgetPictures();
+    await _ahead(tester, rootBundle);
+    final live = <ui.Image>{};
+    final (created, disposed) = (ui.Image.onCreate, ui.Image.onDispose);
+    ui.Image.onCreate = (image) {
+      created?.call(image);
+      live.add(image);
+    };
+    ui.Image.onDispose = (image) {
+      disposed?.call(image);
+      live.remove(image);
+    };
+    addTearDown(() {
+      ui.Image.onCreate = created;
+      ui.Image.onDispose = disposed;
+    });
+
+    for (var i = 0; i < 3; i++) {
+      await tester.pumpWidget(
+        _reading(rootBundle, const Mood(kind: MoodKind.night)),
+      );
+      expect(find.byType(RawImage), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+      Mood.forget();
+      await tester.pump();
+    }
+    expect(Mood.composed, 3);
+    expect(live.length, 0);
+  });
+
   // The web reads its pictures through a bundle of its own, and a decoded
   // picture is kept under its bundle: both are held.
   for (final (name, bundle) in <(String, AssetBundle Function())>[

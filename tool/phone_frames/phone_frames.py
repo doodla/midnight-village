@@ -166,7 +166,7 @@ async def phone(browser, args, measuring, film=None):
     )
     page = await ctx.new_page()
     await args.seeded.watch(page)
-    if measuring and args.trace:
+    if measuring and (args.trace or getattr(args, "memory", False)):
         await page.add_init_script("window.__pfMem = true;")
     await page.add_init_script(RECORDER)
     await page.add_init_script(OWING)
@@ -349,6 +349,11 @@ async def play(args, measuring, boxes, plan, legs, games, film=None):
                 "--no-sandbox",
                 "--enable-unsafe-swiftshader",
                 "--ignore-gpu-blocklist",
+                *(
+                    ["--enable-precise-memory-info"]
+                    if getattr(args, "memory", False)
+                    else []
+                ),
             ],
         )
         # Chrome's own trace of the measured pass (`--trace`): what each frame was
@@ -421,6 +426,11 @@ def options():
         "--cpu", type=float, default=4, help="CPU slowdown (4: a mid-range Android)"
     )
     a.add_argument("--out", default="", help="write every number here (JSON)")
+    a.add_argument(
+        "--memory",
+        action="store_true",
+        help="sample JS and renderer heaps once a second in the raw report",
+    )
     a.add_argument("--dump", action="store_true", help="print each screen's words")
     a.add_argument("--map-only", action="store_true", help="only the map pass")
     a.add_argument("--boxes", default="", help="keep the map pass here, reuse it")

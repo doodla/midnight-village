@@ -206,6 +206,13 @@ class DeckleBorder extends ShapeBorder {
       <(int, double, double, bool, bool, bool, Size), (_Cut, Offset)>{};
   static var _moving = false;
 
+  /// Drop cached paths and their positions under memory pressure.
+  static void forget() {
+    _cut.clear();
+    _restAt.clear();
+    _shapes.clear();
+  }
+
   /// Paints a frame of a piece on its way between two resting places (a
   /// press's blend): its edges are moved copies, not cut again, and its
   /// passing rects are not kept. At rest every edge is cut where it lies and

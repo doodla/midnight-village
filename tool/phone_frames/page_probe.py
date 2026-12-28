@@ -111,7 +111,7 @@ RECORDER = r"""
   new PerformanceObserver(l => { for (const e of l.getEntries())
     R.lt.push([e.startTime, e.duration]); }).observe({type: 'longtask', buffered: true});
   window.addEventListener('flutter-first-frame', () => { R.first = performance.now(); });
-  // With `--trace` only (the measured numbers' page runs no timer of the tool's):
+  // With `--trace` or `--memory`, sample
   // memory once a second: the script heap, and the drawing library's own (LIBRARY_MEMORY).
   R.mem = [];
   if (window.__pfMem) setInterval(() => {
@@ -252,6 +252,7 @@ class Page:
         self.film = film  # film.Film: every frame kept, or None
         self.origin_ms = 0.0  # the page's time origin, for the film's page times
         self.requests = []  # (url, method, start epoch s, end epoch s)
+        self.compositor_ms = []  # Page.screencastFrame times, no images retained
         self.shots = []  # (epoch s, jpeg bytes) while a screencast runs
         cdp.on("Page.screencastFrame", self._frame)
 
@@ -286,6 +287,7 @@ class Page:
     def _frame(self, f):
         at, jpeg = f["metadata"]["timestamp"], base64.b64decode(f["data"])
         self.shots.append((at, jpeg))
+        self.compositor_ms.append(at * 1000 - self.origin_ms)
         if self.film:
             self.film.frame(jpeg, at * 1000 - self.origin_ms, "motion")
         ack = asyncio.ensure_future(

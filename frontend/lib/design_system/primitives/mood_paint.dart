@@ -40,14 +40,17 @@ void _paintMood(Canvas canvas, _Spec spec, List<_Loaded> layers) {
 /// the one before it, drawn over it only where that one has paint.
 void _paintVillage(Canvas canvas, _Spec spec, List<_Loaded> layers) {
   final paint = Paint()..filterQuality = FilterQuality.medium;
-  void draw(_Loaded l) {
+  final castPaint = Paint()
+    ..filterQuality = FilterQuality.medium
+    ..blendMode = BlendMode.srcATop;
+  void draw(_Loaded l, Paint brush) {
     final image = l.image;
     if (image == null) return;
     canvas.drawImageRect(
       image,
       Rect.fromLTWH(0, 0, image.width.toDouble(), image.height.toDouble()),
       l.rect,
-      paint,
+      brush,
     );
   }
 
@@ -59,16 +62,16 @@ void _paintVillage(Canvas canvas, _Spec spec, List<_Loaded> layers) {
     if (l.layer.clipTo != null) continue;
     final shadows = cast[l.layer.file];
     if (shadows == null) {
-      draw(l);
+      draw(l, paint);
       continue;
     }
     final bounds = l.rect.inflate(1);
     canvas.saveLayer(bounds, Paint());
-    draw(l);
+    draw(l, paint);
     for (final shadow in shadows) {
-      canvas.saveLayer(bounds, Paint()..blendMode = BlendMode.srcATop);
-      draw(shadow);
-      canvas.restore();
+      // Each shadow is one image, so blend it directly onto the isolated
+      // moon instead of allocating another offscreen surface per shadow.
+      draw(shadow, castPaint);
     }
     canvas.restore();
   }

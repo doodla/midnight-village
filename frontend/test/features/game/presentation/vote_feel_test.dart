@@ -198,7 +198,11 @@ void main() {
   testWidgets('only changed slips rebuild on picks and clock ticks', (
     tester,
   ) async {
+    final before = VoteRows.measured;
     await _pump(tester, _tableOf(3, {}));
+    final asked = VoteRows.measured - before;
+    debugPrint('vote measurements for 8 players: $asked');
+    expect(asked, lessThanOrEqualTo(8 * VoteRows.sizes.length));
     var builds = 0;
     final previous = debugOnRebuildDirtyWidget;
     debugOnRebuildDirtyWidget = (element, builtOnce) {

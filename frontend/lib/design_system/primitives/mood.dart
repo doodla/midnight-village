@@ -85,8 +85,8 @@ class Mood extends StatefulWidget {
   @visibleForTesting
   static int get cachedPictures => _cache.length;
 
-  /// Forgets every kept picture (a test that changes the art).
-  @visibleForTesting
+  /// Releases cached pictures on memory pressure or when a test changes art.
+  /// A visible mood holds its own handle until it leaves the screen.
   static void forget() {
     for (final image in _cache.values) {
       image.dispose();
@@ -199,7 +199,7 @@ class _MoodState extends State<Mood> {
   (ui.Image, bool) _compose(_Spec spec, _Load load) {
     final loaded = [
       for (final (i, item) in load.plan.indexed)
-        _Loaded(item.layer, item.rect, load.images[i]),
+        _Loaded(item.layer, item.rect, load.images[i]?.image),
     ];
     final cached = Mood._cache[spec];
     if (cached != null) {
@@ -211,12 +211,18 @@ class _MoodState extends State<Mood> {
     final recorder = ui.PictureRecorder();
     final canvas = Canvas(recorder)..scale(spec.ratio);
     _paintMood(canvas, spec, loaded);
-    final image = recorder.endRecording().toImageSync(
-      (spec.size.width * spec.ratio).ceil(),
-      (spec.size.height * spec.ratio).ceil(),
-    );
+    final picture = recorder.endRecording();
+    final ui.Image image;
+    try {
+      image = picture.toImageSync(
+        (spec.size.width * spec.ratio).ceil(),
+        (spec.size.height * spec.ratio).ceil(),
+      );
+    } finally {
+      picture.dispose();
+      load.release();
+    }
     final complete = !load.failed;
-    load.release();
     if (!complete) return (image, false);
     Mood._cache[spec] = image;
     while (Mood._cache.length > Mood.kept) {
@@ -383,7 +389,7 @@ class _Plan {
 /// it copied is ever left undisposed.
 class _Load {
   _Load(this.spec, this.plan, this._bundle, this._onDone)
-    : images = List<ui.Image?>.filled(plan.length, null),
+    : images = List<ImageInfo?>.filled(plan.length, null),
       _pending = plan.length;
 
   final _Spec spec;
@@ -392,7 +398,7 @@ class _Load {
   /// The one the widget tree draws from: a picture is kept under its bundle,
   /// so one decoded ahead ([Mood.precache]) is found here.
   final AssetBundle _bundle;
-  final List<ui.Image?> images;
+  final List<ImageInfo?> images;
   final void Function(_Load) _onDone;
   final _listening = <(ImageStream, ImageStreamListener)>[];
   int _pending;
@@ -419,10 +425,13 @@ class _Load {
       listener = ImageStreamListener(
         (info, _) {
           if (_cancelled) {
+            info.dispose();
             stream.removeListener(listener);
             return;
           }
-          images[i] = info.image.clone();
+          // The stream gives each listener its own handle. Keep it through
+          // composition and let release() dispose it, even on cancellation.
+          images[i] = info;
           settle();
         },
         onError: (_, _) {
