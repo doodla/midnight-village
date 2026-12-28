@@ -118,7 +118,8 @@
         font: 400 min(max(.78rem, 3.45vw), 1.0625rem, 6vw)/1.25 MvTitle, serif; text-align: left; text-wrap: balance;
         background: rgba(20, 23, 47, .7); box-shadow: 0 0 12px 8px rgba(20, 23, 47, .7); text-shadow: 0 0 4px #14172F, 0 0 10px #14172F;
       }
-      #mv-name [type=submit] { z-index: 1; }
+      #mv-name [type=submit] { z-index: 1; touch-action: manipulation; }
+      #mv-name [type=submit].contact span { filter: brightness(.8); }
       #mv-name .notes:active { opacity: .6; }
       #mv-notes {
         width: 100%; max-width: 480px; max-height: 92%; margin: auto auto 0; padding: 24px 24px 12px; border: 0; outline: 0; overflow: hidden auto;
@@ -219,6 +220,17 @@
       field.addEventListener('input', typed);
       field.addEventListener('compositionend', function () { typed(); });
       var give, asked = false, sent;
+      // Mobile browsers can defer :active until lift. Show the press now,
+      // leaving submission and keyboard activation to the form.
+      var submit = button.parentNode;
+      submit.addEventListener('pointerdown', function (event) {
+        if (event.isPrimary && event.button === 0 && !asked) submit.classList.add('contact');
+      });
+      ['pointerup', 'pointercancel', 'pointerleave', 'lostpointercapture'].forEach(function (type) {
+        submit.addEventListener(type, function (event) {
+          if (event.isPrimary) submit.classList.remove('contact');
+        });
+      });
       function join() {
         var name = clean(field.value).trim();
         if (asked) return;
