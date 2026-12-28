@@ -41,6 +41,18 @@ class StageReply {
   const StageReply(this.answer, {this.body, this.newest, bool? reached})
     : reached = reached ?? answer != ChooseAnswer.notSent;
 
+  /// A private socket reply has the same status and JSON as the HTTP view.
+  factory StageReply.fromResponse(int status, Map<String, dynamic>? body) {
+    final answer = ChooseAnswer.fromStatus(status, code: body?['code']);
+    final newest = body?['code'] == 'stale_request' ? (body?['newest']) : null;
+    return StageReply(
+      answer,
+      body: answer == ChooseAnswer.taken ? body : null,
+      newest: newest is int ? newest : null,
+      reached: true,
+    );
+  }
+
   final StageAnswer answer;
   final Map<String, dynamic>? body;
 
@@ -78,6 +90,19 @@ sealed class StageRequest {
   String? get stage;
 
   Map<String, Object?> toJson();
+}
+
+/// Both transports send the same route suffix and body. Copies keep the
+/// original phone time even when they go over a different transport.
+extension StageCommand on StageRequest {
+  String get kind => switch (this) {
+    ChooseRequest() => 'action',
+    ReadyRequest() => 'ready',
+    VoteRequest() => 'vote',
+    AckRequest() => 'night-results/seen',
+  };
+
+  Map<String, Object?> body(int? asked) => {...toJson(), 'asked': ?asked};
 }
 
 /// `POST /onuw/games/<id>/action/`: one `choose`,

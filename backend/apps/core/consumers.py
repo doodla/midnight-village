@@ -39,7 +39,7 @@ class TolerantJsonWebsocketConsumer(AsyncJsonWebsocketConsumer):
     handlers still dispatch as usual.
 
     A frame the phone sent (``websocket.receive``) is handled inside
-    ``frames.received``: any database write it makes is refused (principle 7).
+    ``frames.received``: only an authenticated action view may write.
 
     However the connection ends (the phone leaves, an error, a cancelled task),
     ``tidy_steps`` run, once: Channels calls ``disconnect`` only for a phone that

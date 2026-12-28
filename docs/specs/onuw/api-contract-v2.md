@@ -204,6 +204,38 @@ socket costs one read, never a stuck screen. The work beside it, every 15 s, als
 
 **`player_left`:** on the game socket it carries `player_id`; on the lobby socket nothing.
 
+### Private game commands
+
+A game socket opened with `actions=1` and a valid access token may receive
+`{"type":"actions","version":1}` after its opening beat. This offer belongs to that connection alone.
+While it is available, the first attempt for a night choice, ready change, vote or night-result
+acknowledgement uses that socket. Lobby and host controls, sign-in and recovery reads use HTTP.
+
+The request is a JSON text frame of at most 16 KiB with exactly four fields. Its `type` is `action`,
+its `id` is a positive integer up to 2^53 − 1, its `kind` is one of the following path suffixes,
+and its `body` is the corresponding POST body.
+
+| Kind | What must survive a retry |
+| --- | --- |
+| `action` | `action_type=choose`, stage, chosen count and picks |
+| `ready` | stage, ready value and asked time |
+| `vote` | stage, target (including null), lock and asked time |
+| <code>night-results/seen</code> | seen count |
+
+The server takes the game and credential from the connection. The same POST views authenticate
+the player again and check membership and the game rules. Only the sending connection receives
+`{"type":"action_reply","id":1,"status":200,"body":{...}}` with the matching id and the HTTP
+status and response body. No other socket, even a second phone for that player, gets the reply.
+A vote or night choice never appears in a group event because of this transport.
+
+Without an offer the phone sends HTTP immediately. A dropped connection, failed send, expired
+credential or server failure allows HTTP recovery. If no answer arrives in two seconds the
+current request goes over HTTP with its original body. A queued newer tap takes priority.
+The request id matches a reply only. Section 9 governs duplicate delivery, including a commit
+whose reply never arrived. A refusal such as a wrong stage remains a refusal. A stale clock
+uses the same correction as HTTP. On reconnect the phone reconciles with the server and
+waits for a fresh offer before sending another socket command.
+
 ## 9. Sending a request twice
 
 A phone whose answer is lost sends the request again; the game ends as if sent once

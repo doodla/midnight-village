@@ -89,6 +89,10 @@ abstract class Resending<R, O> {
   @protected
   bool get retryOnSilence => false;
 
+  /// A failed first sending over a different transport can switch at once.
+  @protected
+  bool get fallbackOnFailure => false;
+
   /// The phone itself says it is on no network: the player is told sooner. It
   /// goes again all the same.
   @protected
@@ -246,6 +250,10 @@ abstract class Resending<R, O> {
     if (_ended) return;
     final reached = wasReached(reply);
     final again = !_last && goesAgain(reply);
+    if (again && _sent == 1 && fallbackOnFailure) {
+      _send(onSign: false);
+      return;
+    }
     final lineWasUp = _onSign || (reached && _failures > 0);
     _reached = reached;
     if (again) {

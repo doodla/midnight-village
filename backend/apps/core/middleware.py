@@ -49,6 +49,10 @@ class JWTAuthMiddleware(BaseMiddleware):
 
         if token_list:
             scope["user"] = await get_user_from_token(token_list[0])
+            if len(token_list) == 1 and scope["user"].is_authenticated:
+                # Only a real JWT sign-in can opt in to game actions. Each
+                # action checks this same credential again through DRF.
+                scope["authenticated_token"] = token_list[0]
         else:
             scope["user"] = AnonymousUser()
 

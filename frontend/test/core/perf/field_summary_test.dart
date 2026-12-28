@@ -306,6 +306,29 @@ void main() {
       },
     );
 
+    test(
+      'vote counters separate picks and locks and clear with the summary',
+      () async {
+        final r = FieldRecorder(now: () => 0, controlAt: (_, _) => null)
+          ..voteRoute(VoteRoute.socket, lock: false)
+          ..voteRoute(VoteRoute.accepted, lock: false)
+          ..voteRoute(VoteRoute.socket, lock: true)
+          ..voteRoute(VoteRoute.fallback, lock: true);
+        await ask(r, vote);
+        final counts = fieldSummary(
+          r,
+          commit: 'faf62a1',
+          end: 'hidden',
+        )!['vote_transport'];
+        r.clear();
+        expect(r.voteRoutes, isEmpty);
+        expect(counts, {
+          'pick': {'socket': 1, 'accepted': 1},
+          'lock': {'socket': 1, 'fallback': 1},
+        });
+      },
+    );
+
     test('a lost tap and one that landed later are counted by kind, then '
         'forgotten once sent', () async {
       final r = FieldRecorder(now: () => 0, controlAt: (_, _) => null)

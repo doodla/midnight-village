@@ -183,6 +183,9 @@ mixin _LiveGameEvents on _$LiveGameNotifier, _LiveGameSending, _LiveGameTaps {
           SocketHealth.game(gameId),
           up: connection == WebSocketConnectionState.connected,
         );
+    if (connection != WebSocketConnectionState.connected) {
+      _actions.disconnect();
+    }
     switch (connection) {
       case WebSocketConnectionState.connected when _wasDisconnected:
         _wasDisconnected = false;
@@ -211,12 +214,19 @@ mixin _LiveGameEvents on _$LiveGameNotifier, _LiveGameSending, _LiveGameTaps {
       return;
     }
     apply(event);
-    _lineHeard();
+    if (event is! ActionFrame) _lineHeard();
     if (ref.mounted) ref.read(socketHealthProvider).spoke();
   }
 
   /// One socket event (public for tests that drive events directly).
   void apply(GameEvent event) {
+    if (event is ActionFrame) {
+      _actions.receive(
+        event.data,
+        () => ref.read(gameWebSocketProvider(gameId)),
+      );
+      return;
+    }
     // Play again says where this phone sits: back at the table, at once.
     if (event is TableMovedEvent && _seatBackAtTable()) return;
     if (event is OwnViewEvent && _acceptView(event.me)) return;
@@ -283,6 +293,7 @@ mixin _LiveGameEvents on _$LiveGameNotifier, _LiveGameSending, _LiveGameTaps {
         _invalidateTable();
         unawaited(refresh());
       case OwnViewEvent(): // not this phone's
+      case ActionFrame(): // handled before any view is needed
       case IgnoredEvent():
     }
   }

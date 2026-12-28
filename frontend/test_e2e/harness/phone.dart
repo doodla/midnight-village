@@ -21,18 +21,20 @@ import 'failure_report.dart';
 import 'live_table.dart';
 import 'time_budget.dart';
 import 'ui_harness.dart';
+import 'vote_wire.dart';
 
 /// Runs [script] on a fresh app at a phone's size, recording a failure with
 /// its filmstrip folder, and tears the app down whatever happens.
 Future<void> runPhone(
   WidgetTester tester,
   String name,
-  Future<void> Function(Phone r) script,
-) async {
+  Future<void> Function(Phone r) script, {
+  VoteWire? voteWire,
+}) async {
   tester.view.physicalSize = const Size(780, 1688);
   tester.view.devicePixelRatio = 2;
   addTearDown(tester.view.reset);
-  final ui = UiHarness(tester);
+  final ui = UiHarness(tester, voteWire: voteWire);
   final phone = Phone(tester, ui, name);
   try {
     await ui.pumpApp();
@@ -226,6 +228,14 @@ class Phone {
     );
     expect((await api(oracle))['vote_locked']['${alice.userId}'], isFalse);
     await shoot('vote-picked');
+    if (ui.voteWire case final wire?) {
+      // Do not queue the lock yet: it would supersede the lost pick.
+      await ui.pumpUntil(
+        () => wire.replayAnswered,
+        reason: 'HTTP replay of the unanswered pick',
+        rounds: 200,
+      );
+    }
 
     await tapButton(until: () => button.phase == ButtonPhase.done);
     await api(

@@ -5,13 +5,15 @@ import logging
 from functools import partial
 from typing import TYPE_CHECKING, Any
 
+from django.conf import settings
 from django.core.exceptions import ValidationError
 
 from channels.db import database_sync_to_async
 
 from apps.core.consumers import TidyStep, TolerantJsonWebsocketConsumer
+from apps.core.middleware import query_values
 
-from . import groups, presence
+from . import groups, presence, socket_actions
 
 if TYPE_CHECKING:
     from .me import MyRead
@@ -53,6 +55,7 @@ class GameConsumer(TolerantJsonWebsocketConsumer):
     _at_results = False
     # Set before the row is written: a connection that ends meanwhile takes it out.
     _presence_counted = False
+    _action_token: str | None = None
 
     async def connect(self):
         self.game_id = self.scope["url_route"]["kwargs"]["game_id"]
@@ -96,6 +99,12 @@ class GameConsumer(TolerantJsonWebsocketConsumer):
         # The first beat at once: the phone learns the pace (and the table's
         # token) from the start, so the first interval is watched too.
         await self._send_beat()
+        if settings.ONUW_SOCKET_ACTIONS and query_values(self.scope, "actions") == [
+            "1"
+        ]:
+            self._action_token = self.scope.get("authenticated_token")
+            if self._action_token:
+                await self.send_json(socket_actions.CAPABILITY)
         self._heartbeat_task = asyncio.ensure_future(
             presence.heartbeat_loop(self._send_beat, self._beat_db)
         )
@@ -114,8 +123,19 @@ class GameConsumer(TolerantJsonWebsocketConsumer):
             steps.append(self._unregister_presence)
         return steps
 
+    async def receive(self, text_data=None, bytes_data=None, **kwargs):
+        if self._action_token:
+            reply = await socket_actions.reply(
+                text_data, self.game_id, self._action_token
+            )
+            if reply is not None:
+                # Private, even if the same player has another socket open.
+                await self.send_json(reply)
+                return
+        await super().receive(text_data, bytes_data, **kwargs)
+
     async def receive_json(self, content, **kwargs):
-        """Reject client-sent messages — game actions go through HTTP API."""
+        """Unnegotiated or unsupported messages keep the original answer."""
         await self.send_json(
             {"type": "error", "detail": "Use the HTTP API for game actions."}
         )

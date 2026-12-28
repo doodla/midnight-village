@@ -117,6 +117,28 @@ Not yet seen on the live server: a socket closed at the function's maximum durat
 a silent death noticed by the presence check, the longest queue delay (the 3600 s phase limit),
 a cold start after a long idle, many tables at once.
 
+## Game action rollout
+
+Deploy the server first. Check the opening beat and `actions` offer on a test game, then the app.
+To stop new connections accepting actions, set `ONUW_SOCKET_ACTIONS=0` on the server and redeploy.
+Already connected sockets keep the offer until they reconnect. The app build switch is
+`--dart-define=GAME_SOCKET_ACTIONS=false`. Either side can keep gameplay on HTTP.
+
+Before release, run the normal required checks and the socket action tests on PostgreSQL.
+Run the full end-to-end harness, including `socket_votes_test.dart` and the vote socket scenario
+in `ui_game_test.dart`. A changed tally, a second reveal, a private reply seen on a second
+socket, or a confirmation shown for an uncommitted vote blocks release. Verify a dropped
+reply gives one HTTP replay with the same tap time when HTTP answers. Check a disabled server
+leaves HTTP usable. On a preview with the deployment's real socket and channel layer, repeat
+a game on iOS and Android through a background/resume and a network change during voting.
+
+After rollout, compare `just field-report --commit <sha>` by device. The vote rows count picks
+and locks separately. `socket` counts first attempts, `accepted` successful private replies,
+`fallback` the first switch to HTTP for a tap, and `http` starts without a socket offer.
+These counts can straddle summaries. Replacement by a newer tap, a stage change or a state
+update can end a pending tap without a reply. Use the tally and lost-tap counters to assess
+delivery. No target, player, request id or game id is recorded.
+
 ## Request limits
 
 Four kinds of request are limited, all open to anyone without signing in: making a guest

@@ -8,6 +8,7 @@ from types import SimpleNamespace
 import pytest
 
 from apps.observe import report
+from apps.observe.summary import clean
 
 from .summaries import summary
 
@@ -21,6 +22,27 @@ def row(body: dict, device: str = "android chrome", minute: int = 0):
     return SimpleNamespace(
         body=body, device=device, commit=body["commit"], received_at=at
     )
+
+
+def test_vote_transport_counts_keep_no_targets_or_ids() -> None:
+    data = summary()
+    data["vote_transport"] = {
+        "pick": {"socket": 3, "target": 42},
+        "lock": {"http": 1, "socket": 2, "accepted": 1, "fallback": 1},
+        "player": {"socket": 23},
+    }
+    cleaned = clean(data)
+    assert cleaned is not None
+    kept, _ = cleaned
+    assert kept["vote_transport"]["pick"] == {"socket": 3}
+    assert set(kept["vote_transport"]) == {"pick", "lock"}
+    result = report.build([row(kept), row(kept), row(summary())])
+    assert result["vote_transport"]["by"]["lock"] == {
+        "socket": 4,
+        "accepted": 2,
+        "fallback": 2,
+        "http": 2,
+    }
 
 
 def test_the_nearest_rank_percentile() -> None:

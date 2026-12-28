@@ -13,7 +13,9 @@ import 'package:midnight_village/core/api/api_client.dart';
 import 'package:midnight_village/core/api/auth_interceptor.dart';
 import 'package:midnight_village/core/api/authenticated_client.dart';
 import 'package:midnight_village/core/healing/healing.dart';
+import 'package:midnight_village/core/perf/perf.dart';
 import 'package:midnight_village/core/router/app_router.dart';
+import 'package:midnight_village/core/websocket/open_socket.dart';
 import 'package:midnight_village/features/auth/domain/user.dart';
 import 'package:midnight_village/features/auth/presentation/auth_notifier.dart';
 import 'package:midnight_village/features/game/presentation/game_socket.dart';
@@ -28,6 +30,7 @@ import 'package:web_socket_channel/io.dart';
 
 import 'harness_config.dart';
 import 'time_budget.dart';
+import 'vote_wire.dart';
 
 /// Boots the REAL widget tree against the harness backend for the UI runner
 /// (contract §D4), and captures `RepaintBoundary.toImage()` PNG filmstrips.
@@ -43,9 +46,10 @@ import 'time_budget.dart';
 ///   the harness backend with the `Origin` header the server requires (built
 ///   inside the real async zone: see [openShell]).
 class UiHarness {
-  UiHarness(this.tester);
+  UiHarness(this.tester, {this.voteWire});
 
   final WidgetTester tester;
+  final VoteWire? voteWire;
   final GlobalKey _captureKey = GlobalKey();
   late final ProviderContainer container;
 
@@ -95,6 +99,7 @@ class UiHarness {
       );
       final client = AuthenticatedClient(
         baseUrl: HarnessConfig.apiBaseUrl,
+        dio: voteWire?.http(HarnessConfig.apiBaseUrl),
         interceptor: interceptor,
       );
       ref.onDispose(client.close);
@@ -111,13 +116,14 @@ class UiHarness {
     // invariant. Built in the real zone its timers are real and invisible to it.
     gameWebSocketProvider.overrideWith((ref, gameId) {
       final ws = ReconnectingWebSocket(
-        url: '${HarnessConfig.wsBaseUrl}/ws/game/$gameId/',
+        url: '${HarnessConfig.wsBaseUrl}${SocketPath.game(gameId)}',
         tokenStorage: ref.watch(tokenStorageProvider),
         channelFactory: (uri) => _OriginChannel(
           IOWebSocketChannel.connect(
             uri,
             headers: {'Origin': HarnessConfig.origin},
           ),
+          voteWire,
         ),
       );
       unawaited(ws.connect());
@@ -381,6 +387,9 @@ class UiHarness {
     );
     container.dispose();
     await tester.pumpWidget(const SizedBox.shrink());
+    // The empty tree has no HomeGate to tell the field beacon it left the
+    // end board. Stop its periodic timer before Flutter checks for leaks.
+    Perf.recorder.screen('');
     await tester.pump(_drain);
   }
 
@@ -473,19 +482,26 @@ class UiHarness {
 /// Adapts an [IOWebSocketChannel] (which can carry the Origin header) to the
 /// app's [WebSocketChannelInterface] for the harness's [ReconnectingWebSocket].
 class _OriginChannel implements WebSocketChannelInterface {
-  _OriginChannel(this._channel);
+  _OriginChannel(this._channel, [this._wire]) {
+    _wire?.disconnect = () => close();
+  }
 
   final IOWebSocketChannel _channel;
+  final VoteWire? _wire;
   bool _closed = false;
 
   @override
-  Stream<dynamic> get stream => _channel.stream;
+  Stream<dynamic> get stream =>
+      _wire == null ? _channel.stream : _channel.stream.where(_wire.pass);
 
   @override
   Future<void> get ready => _channel.ready;
 
   @override
-  void send(dynamic data) => _channel.sink.add(data);
+  void send(dynamic data) {
+    _wire?.sent(data);
+    _channel.sink.add(data);
+  }
 
   @override
   Future<void> close([int? code, String? reason]) async {

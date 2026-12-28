@@ -10,6 +10,7 @@ import '../../../core/api/api_exception.dart';
 import '../../../core/healing/healing.dart';
 import '../../../core/host/host_change.dart';
 import '../../../core/logging/app_logger.dart';
+import '../../../core/perf/perf.dart' show Perf, VoteRoute;
 import '../../../core/requests/player_request.dart';
 import '../../../design_system/copy/copy.dart';
 import '../../../design_system/primitives/pending.dart' show RequestRefused;
@@ -34,6 +35,7 @@ import '../domain/server_clock.dart';
 import '../domain/stage_progress.dart';
 import 'game_socket.dart';
 import 'outbox.dart';
+import 'socket_actions.dart';
 import 'tap_sending.dart';
 
 export 'outbox.dart';
@@ -116,9 +118,6 @@ class LiveGameNotifier extends _$LiveGameNotifier
   @override
   String? _meAskedAt;
 
-  @override
-  int _ids = 0;
-
   /// The results count this phone has acknowledged in this session.
   @override
   int? _acked;
@@ -138,6 +137,7 @@ class LiveGameNotifier extends _$LiveGameNotifier
       _retryTimer?.cancel();
       _outcomeTimer?.cancel();
       _stopSending();
+      _actions.disconnect();
     });
     ref.watch(gamePlaceProvider(gameId)).says = () => ref.mounted
         ? state.value?.server.placeName ?? GamePlace.none
