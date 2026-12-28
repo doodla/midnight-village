@@ -220,6 +220,37 @@ def _deployed_layers(monkeypatch: pytest.MonkeyPatch, url: str) -> dict[str, Any
     return layers
 
 
+def test_ten_tables_reveal_together_on_one_worker(redis_url, monkeypatch):
+    """Redis shares one queue across a worker. Each phone needs just 12 frames."""
+
+    async def run(config):
+        layer = BatchingRedisChannelLayer(
+            **config, prefix=f"test{uuid.uuid4().hex[:8]}"
+        )
+        try:
+            phones = [await layer.new_channel() for _ in range(10)]
+            assert len({layer.non_local_name(phone) for phone in phones}) == 1
+            for i, phone in enumerate(phones):
+                await layer.group_add(f"table_{i}", phone)
+            await layer.group_send_many(
+                [
+                    (f"table_{i}", {"type": "news", "text": f"{i}-{j}"})
+                    for j in range(12)
+                    for i in range(10)
+                ]
+            )
+            for i, phone in enumerate(phones):
+                assert await _received(layer, phone, 12) == [
+                    f"{i}-{j}" for j in range(12)
+                ]
+            assert layer.capacity == 100
+        finally:
+            await _closed(layer)
+
+    for setting in _deployed_layers(monkeypatch, redis_url).values():
+        asyncio.run(run(setting["CONFIG"]))
+
+
 class _Phone(TolerantJsonWebsocketConsumer):
     async def connect(self) -> None:
         await self.channel_layer.group_add("quiet_table", self.channel_name)

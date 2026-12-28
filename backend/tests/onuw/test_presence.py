@@ -1265,7 +1265,7 @@ class TestConsumerHeartbeat(TransactionTestCase):
         game, _host, other, _third = await _make_table()
         with self.settings(ONUW_PRESENCE_HEARTBEAT_SECONDS=0.1):
             ws = _communicator(game.id, other)
-            assert (await ws.connect())[0]
+            await up_to_the_beat(ws)  # the upgrade precedes the presence write
 
             @database_sync_to_async
             def row():
@@ -1303,7 +1303,7 @@ class TestConsumerHeartbeat(TransactionTestCase):
     ):
         game, _host, other, _third = await _make_table()
         ws = _communicator(game.id, other)
-        assert (await ws.connect())[0]
+        await up_to_the_beat(ws)  # the upgrade precedes the presence write
 
         @database_sync_to_async
         def fields():

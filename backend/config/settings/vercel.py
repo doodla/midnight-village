@@ -85,7 +85,13 @@ CHANNEL_LAYERS = {
         # RESP2, as before redis-py 8: its RESP3 default opens each connection with
         # HELLO 3 and CLIENT MAINT_NOTIFICATIONS, an extra round trip Upstash does
         # not list.
-        "CONFIG": {"hosts": [{"address": os.environ["REDIS_URL"], "protocol": 2}]},
+        "CONFIG": {
+            # All tables on a worker share one Redis queue. Allow a burst of
+            # 10 simultaneous reveals and reconnects with room for presence
+            # updates. Each phone's local buffer stays at 100.
+            "channel_capacity": {"specific.*!*": 512},
+            "hosts": [{"address": os.environ["REDIS_URL"], "protocol": 2}],
+        },
     },
 }
 

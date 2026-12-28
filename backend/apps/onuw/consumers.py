@@ -2,6 +2,8 @@
 
 import asyncio
 import logging
+from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from functools import partial
 from typing import TYPE_CHECKING, Any
 
@@ -10,6 +12,7 @@ from django.core.exceptions import ValidationError
 
 from channels.db import database_sync_to_async
 
+from apps.core import timers
 from apps.core.consumers import TidyStep, TolerantJsonWebsocketConsumer
 from apps.core.middleware import query_values
 
@@ -19,6 +22,27 @@ if TYPE_CHECKING:
     from .me import MyRead
 
 logger = logging.getLogger(__name__)
+
+
+# Channels normally runs every socket's thread-sensitive database calls in
+# one thread. A reconnect burst can then block unrelated tables and even
+# dispatch of private replies. Keep each game's presence changes in order,
+# including cleanup queued while registration is still finishing on cancel.
+_PRESENCE_WORKERS = tuple(
+    ThreadPoolExecutor(max_workers=1, thread_name_prefix=f"presence-{i}")
+    for i in range(4)
+)
+
+
+async def _presence_job[T](game_id: object, work: Callable[[], T]) -> T:
+    def run() -> T:
+        try:
+            return work()
+        finally:
+            timers.release_connections()
+
+    worker = _PRESENCE_WORKERS[hash(str(game_id)) % len(_PRESENCE_WORKERS)]
+    return await database_sync_to_async(run, thread_sensitive=False, executor=worker)()
 
 
 def _host_presence(game_id, user_id, connected: bool) -> None:
@@ -89,7 +113,7 @@ class GameConsumer(TolerantJsonWebsocketConsumer):
         # accept, so the group already includes this client and it hears its
         # own "connected" event.
         self._presence_counted = True
-        view, results = await self._register_presence()
+        view, results = await _presence_job(self.game_id, self._register_presence)
         # Before the first beat: its token would send a phone that is behind to
         # read ``/me/`` over HTTP, which may hang on the line that just died.
         if view is not None:
@@ -120,7 +144,9 @@ class GameConsumer(TolerantJsonWebsocketConsumer):
         # Only a socket that was counted can be uncounted (a rejected connection
         # is tidied up too).
         if self._presence_counted:
-            steps.append(self._unregister_presence)
+            steps.append(
+                partial(_presence_job, self.game_id, self._unregister_presence)
+            )
         return steps
 
     async def receive(self, text_data=None, bytes_data=None, **kwargs):
@@ -260,7 +286,6 @@ class GameConsumer(TolerantJsonWebsocketConsumer):
 
     # ── Helpers ─────────────────────────────────────────────────────────────
 
-    @database_sync_to_async
     def _register_presence(self) -> tuple[dict[str, Any] | None, dict[str, Any] | None]:
         """Count this socket. Returns what a phone behind the table is sent first: the
         player's own view (``_view_at_opening``) and, at the end, the results."""
@@ -317,7 +342,6 @@ class GameConsumer(TolerantJsonWebsocketConsumer):
             logger.exception("No results as a socket of game %s opened", self.game_id)
             return None
 
-    @database_sync_to_async
     def _unregister_presence(self):
         from . import game_presence
 
@@ -353,8 +377,6 @@ class GameConsumer(TolerantJsonWebsocketConsumer):
         the repair, which may fail or wait on a lock without touching it; one
         connection, closed at the end whatever happened. True when the row was
         gone and the socket came back."""
-        from apps.core import timers
-
         from . import beat, game_presence, repair
         from .models import Phase
 

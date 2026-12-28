@@ -23,7 +23,7 @@ from channels.testing import WebsocketCommunicator
 from apps.core import host
 from apps.core.consumers import LobbyConsumer
 from apps.core.models import LobbySocket
-from apps.onuw import game_presence
+from apps.onuw import game_presence, groups
 from apps.onuw.consumers import GameConsumer
 from apps.onuw.models import Phase, SocketPresence
 from tests.onuw.seating import seat_game
@@ -326,3 +326,33 @@ async def test_the_same_players_other_socket_stays_connected(kind: Kind) -> None
     )
     await second.disconnect()
     assert await _left(kind, ben) == NOTHING
+
+
+async def test_slow_registration_does_not_block_an_open_sockets_reveal() -> None:
+    game, (ana, ben, _) = await _table()
+    listener = _socket(KINDS["game"], game, ana)
+    joining = _socket(KINDS["game"], game, ben)
+    await _open(listener)
+    loop = asyncio.get_running_loop()
+    started, release = asyncio.Event(), threading.Event()
+    register = game_presence.register_connection
+
+    def stalled(*args: Any) -> bool:
+        loop.call_soon_threadsafe(started.set)
+        release.wait(10)
+        return register(*args)
+
+    with patch.object(game_presence, "register_connection", stalled):
+        try:
+            assert (await joining.connect())[0]
+            await asyncio.wait_for(started.wait(), 5)
+            event = {"type": "vote_reveal", "votes": {str(ana.id): ben.id}}
+            await get_channel_layer().group_send(groups.game_group(game.id), event)
+            async with asyncio.timeout(5):
+                while (frame := await heard(listener))["type"] != "vote_reveal":
+                    pass
+                assert frame == event
+        finally:
+            release.set()
+            await joining.disconnect(timeout=5)
+            await listener.disconnect(timeout=5)

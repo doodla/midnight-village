@@ -139,6 +139,24 @@ These counts can straddle summaries. Replacement by a newer tap, a stage change 
 update can end a pending tap without a reply. Use the tally and lost-tap counters to assess
 delivery. No target, player, request id or game id is recorded.
 
+### Simultaneous reconnects
+
+The Redis queue for a worker is shared across its tables. A simultaneous burst can fill it
+even if each phone is keeping up. The worker queue holds 512 messages and each phone's
+buffer holds 100. An “over capacity” log means messages were dropped. Check the reveal and
+results on each phone even when every individual vote got a private reply.
+
+On each server instance, game socket registration and cleanup use four single-thread workers.
+The same game uses the same worker for both tasks so a cancellation cannot unregister a socket
+before its registration finishes. Database row locks still coordinate separate instances.
+Include up to four extra concurrent database connections per instance in sizing the pool.
+
+For a staging rehearsal, split ten tables across two instances and interrupt connections
+while players change picks. Reconnect to the other instance and replay the same picks over
+HTTP. Send the older choices late, then lock together. Require the same final votes on every
+phone and in storage, one reveal and one result per listener, no leaked private answers and
+no dropped messages. Measure time to the HTTP answer separately from time to a new socket offer.
+
 ## Request limits
 
 Four kinds of request are limited, all open to anyone without signing in: making a guest
