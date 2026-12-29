@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 
 import '../../core/healing/healing.dart';
 import '../../core/update/stale_smell.dart';
+import '../load_once_bundle.dart';
 
 /// A picture that did not come (a lost request, a Wi-Fi sign-in page answered
 /// for it) is asked for again, with the backoff of every other fetch, for as
@@ -38,7 +39,12 @@ class _AskedAgainState extends State<AskedAgain> {
   var _image = 0;
 
   Widget _lost(BuildContext context, Object error, StackTrace? stack) {
-    _asking.lost(widget.path, error, () => setState(() => _image++));
+    _asking.lost(
+      widget.path,
+      error,
+      () => setState(() => _image++),
+      DefaultAssetBundle.of(context),
+    );
     return const SizedBox.expand();
   }
 
@@ -68,24 +74,30 @@ class _AskedAgainState extends State<AskedAgain> {
 /// for an [Image], the painted board for the pictures it paints itself.
 class AskingAgain {
   var _asked = 0;
-  Timer? _again;
+  VoidCallback? _cancel;
 
   /// The file at [path] did not come: [again] is called when it is time. Told
   /// a second time before that, nothing changes.
-  void lost(String path, Object error, VoidCallback again) {
-    if (_again != null) return;
+  void lost(String path, Object error, VoidCallback again, AssetBundle bundle) {
+    if (_cancel != null) return;
     // A page where a picture should be: the build may be out of date.
     StaleSmell.report();
     AskedAgain.debugOnError?.call(path, error);
-    _again = Timer(const HealTiming().retryAfter(_asked), () {
-      _again = null;
+    void retry() {
+      _cancel = null;
       _asked++;
       again();
-    });
+    }
+
+    if (bundle is LoadOnceBundle) _cancel = bundle.whenWarm(path, retry);
+    _cancel ??= Timer(const HealTiming().retryAfter(_asked), retry).cancel;
   }
 
   /// It was lost and its next asking is still to come.
-  bool get waiting => _again != null;
+  bool get waiting => _cancel != null;
 
-  void stop() => _again?.cancel();
+  void stop() {
+    _cancel?.call();
+    _cancel = null;
+  }
 }

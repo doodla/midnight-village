@@ -1,10 +1,14 @@
 import 'dart:async';
 import 'dart:ui' as ui;
 
+import 'package:fake_async/fake_async.dart';
 import 'package:flutter/foundation.dart' show FlutterError;
 import 'package:flutter/painting.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart'
+    show DefaultAssetBundle, MaterialApp, SizedBox;
+import 'package:midnight_village/core/healing/healing.dart';
 import 'package:midnight_village/design_system/faces/held_face.dart';
 import 'package:midnight_village/design_system/load_once_bundle.dart';
 import 'package:midnight_village/design_system/models/role.dart';
@@ -13,6 +17,8 @@ import 'package:midnight_village/design_system/primitives/sliced_art.dart';
 import 'package:midnight_village/design_system/skin/card_back.dart';
 import 'package:midnight_village/design_system/skin/end_art.dart';
 import 'package:midnight_village/design_system/skin/skin_id.dart';
+import 'package:midnight_village/design_system/skin/skin_theme.dart';
+import 'package:midnight_village/design_system/skin/werewolf_portrait.dart';
 import 'package:midnight_village/design_system/skin_loader.dart';
 
 /// The app's bundle, noting every read; a read of a path in [held] waits
@@ -65,6 +71,17 @@ class _DelayedFirst extends _Bundle {
     if (asked.isNotEmpty) return super.load(key);
     asked.add(key);
     return first.future;
+  }
+}
+
+class _Offline extends _Bundle {
+  var online = false;
+
+  @override
+  Future<ByteData> load(String key) async {
+    asked.add(key);
+    if (!online) throw StateError('offline');
+    return ByteData(1);
   }
 }
 
@@ -157,6 +174,153 @@ void main() {
       skin.art.cardBack(back).path,
     });
   });
+
+  test('a resumed game asks for every secret before a hold even while '
+      'the opening village is still on the way', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    final inner = _Bundle();
+    final once = LoadOnceBundle(inner);
+    final pending = inner.held[door] = Completer<void>();
+    // No remembered game. The table names a different back and Werewolf.
+    final prepared = SkinLoader(
+      bundle: once,
+      devicePixelRatio: () => 1,
+    ).prepare(skin);
+    expect(inner.art, [door]);
+    const back = CardBack.eye;
+    const wolf = WerewolfPortrait.snarl;
+    final release = warmGameArt(
+      skin,
+      bundle: once,
+      devicePixelRatio: 1,
+      back: back,
+      wolf: wolf,
+    )!;
+    try {
+      final paths = {
+        door,
+        for (final (image, _) in secretArt(skin, back: back, wolf: wolf))
+          image.path,
+      };
+      expect(inner.art, unorderedEquals(paths));
+      // On hold a different pixel ratio may need a fresh decode, never
+      // another read. 01 is still blocked.
+      final seer = skin.art
+          .role(RoleId.seer)
+          .decodedFor(HeldFace.portraitBox, 3);
+      final config = ImageConfiguration(bundle: once, devicePixelRatio: 3);
+      expect(await _sliceSize(seer.resolve(config)), isNotNull);
+      expect(inner.art, unorderedEquals(paths));
+    } finally {
+      pending.complete();
+      await prepared;
+      release();
+    }
+    expect(inner.art.toSet(), hasLength(inner.art.length));
+  });
+
+  test('lost secret requests retry with or without a hold and stop on '
+      'leaving the game', () {
+    fakeAsync((time) {
+      final inner = _Offline();
+      final once = LoadOnceBundle(inner);
+      final decoded = <String>[];
+      Future<bool> decode(String path) async {
+        decoded.add(path);
+        await once.load(path);
+        return true;
+      }
+
+      final release = once.warmTogether(['a', 'b', 'a'], decode);
+      time.flushMicrotasks();
+      once.load('a').ignore(); // The player saw only a.
+      time.flushMicrotasks();
+      expect(inner.asked, ['a', 'b']);
+      inner.online = true;
+      time.elapse(const HealTiming().retryAfter(0));
+      expect(inner.asked, ['a', 'b', 'a', 'b']);
+      expect(decoded, inner.asked);
+      once.load('a').ignore();
+      time.flushMicrotasks();
+      expect(inner.asked, hasLength(4));
+      // A new game can share a file while the old one is going away.
+      final leave = once.warmTogether(['a'], decode);
+      inner.online = false;
+      once.clear();
+      time.flushMicrotasks();
+      release();
+      time.elapse(const HealTiming().retryAfter(1));
+      expect(inner.asked.skip(4), ['a', 'b', 'a']);
+      leave();
+      time.elapse(const HealTiming().maxRetry);
+      expect(inner.asked, hasLength(7));
+    });
+  });
+
+  testWidgets('a change of table keeps the leaving screen protected '
+      'and never restarts an overlapping retry', (tester) async {
+    final inner = _Offline();
+    final once = LoadOnceBundle(inner);
+    final original = {for (final (image, _) in secretArt(skin)) image.path};
+    final table = once.warmTogether(original, (_) async => false);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: skinTheme(skin),
+        home: DefaultAssetBundle(
+          bundle: once,
+          child: const GameArtScope(child: SizedBox()),
+        ),
+      ),
+    );
+    final half = const HealTiming().firstRetry ~/ 2;
+    await tester.pump(half);
+    final changed = secretArt(
+      skin,
+      back: CardBack.eye,
+      wolf: WerewolfPortrait.snarl,
+    );
+    final next = {for (final (image, _) in changed) image.path};
+    final leave = once.warmTogether(next, (_) async => false);
+    table();
+    // An image still mounted by the switcher asks for its original wolf.
+    once.load(skin.art.role(RoleId.werewolf).path).ignore();
+    await tester.pump();
+    final all = {...original, ...next};
+    expect(inner.asked, unorderedEquals(all));
+    await tester.pump(half);
+    expect(inner.asked, unorderedEquals([...all, ...original]));
+    await tester.pumpWidget(const SizedBox.shrink());
+    leave();
+    await tester.pump(const HealTiming().maxRetry);
+    expect(inner.asked, hasLength(all.length + original.length));
+  });
+
+  test(
+    'a failed common prewarm and two held decodes share one retry; an old failure '
+    'cannot discard the replacement',
+    () {
+      fakeAsync((time) {
+        final inner = _Offline()..online = true;
+        final once = LoadOnceBundle(inner);
+        final release = once.warmTogether([
+          'a',
+        ], (_) async => inner.asked.length > 1);
+        time.flushMicrotasks();
+        final bad = discardThisRead(once, 'a');
+        bad();
+        bad();
+        once.load('a').ignore();
+        time.flushMicrotasks();
+        expect(inner.asked, ['a']);
+        time.elapse(const HealTiming().retryAfter(0));
+        expect(inner.asked, ['a', 'a']);
+        bad();
+        time.elapse(const HealTiming().maxRetry);
+        expect(inner.asked, ['a', 'a']);
+        release();
+      });
+    },
+  );
 
   test('the whole start reads only the pictures, once each, without '
       'waiting for the asset manifest', () async {
@@ -297,7 +461,9 @@ void main() {
           inner.first.complete(ByteData(8));
         }
         expect(await old, isNull);
-        expect(cache.statusForKey(key).pending, isTrue);
+        final replacement = await provider.obtainKey(config);
+        expect(replacement, isNot(key));
+        expect(cache.statusForKey(replacement).pending, isTrue);
         held.complete();
         expect(await fresh, SliceArt.roof.natural);
         await once.load(path);

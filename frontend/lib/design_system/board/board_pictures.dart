@@ -147,7 +147,7 @@ class PictureReader {
     _lost[asking] = come;
 
     late final VoidCallback again;
-    void lost(Object error) => asking.lost(art.path, error, again);
+    void lost(Object error) => asking.lost(art.path, error, again, bundle);
     Future<void> ask() async {
       final ui.Image image;
       try {

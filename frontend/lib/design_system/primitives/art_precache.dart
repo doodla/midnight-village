@@ -12,6 +12,7 @@ import '../skin/art_resize_stub.dart'
     if (dart.library.js_interop) '../skin/art_resize_web.dart';
 import '../skin/art_set.dart';
 import '../skin/card_back.dart';
+import '../skin/card_back_scope.dart';
 import '../skin/end_art.dart';
 import '../skin/skin.dart';
 import '../skin/werewolf_portrait.dart';
@@ -49,6 +50,75 @@ List<(ArtImage, Size)> secretArt(
   // A face that saw no card (the moon over the sleeping village).
   (skin.art.sleepingVillage, HeldFace.portraitBox),
 ];
+
+/// A returning player can land on their card while 01's picture is still
+/// pending or after a failed warm-up. As soon as the table names the game,
+/// start every missing secret file, using this game's back and Werewolf.
+/// Keep retries independent of what is shown until the player leaves.
+VoidCallback? warmGameArt(
+  Skin skin, {
+  required AssetBundle bundle,
+  required double devicePixelRatio,
+  required CardBack back,
+  required WerewolfPortrait wolf,
+}) {
+  if (bundle is! LoadOnceBundle) return null;
+  final uses = secretArt(skin, back: back, wolf: wolf);
+  final config = ImageConfiguration(
+    bundle: bundle,
+    devicePixelRatio: devicePixelRatio,
+  );
+  return bundle.warmTogether(uses.map((use) => use.$1.path), (path) async {
+    final sizes = uses.where((use) => use.$1.path == path);
+    final decoded = await Future.wait([
+      for (final (provider, _) in _decodes(sizes, devicePixelRatio))
+        _resolve(provider, config),
+    ]);
+    return decoded.contains(true);
+  });
+}
+
+/// Keep the same requests protected while a leaving screen is still
+/// mounted. The table may already name another game (or none), but the
+/// pictures on this screen can still retry until the change settles.
+class GameArtScope extends StatefulWidget {
+  const GameArtScope({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  State<GameArtScope> createState() => _GameArtScopeState();
+}
+
+class _GameArtScopeState extends State<GameArtScope> {
+  VoidCallback? _release;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final old = _release;
+    final bundle = DefaultAssetBundle.of(context);
+    _release = bundle is LoadOnceBundle
+        ? warmGameArt(
+            context.skin,
+            bundle: bundle,
+            devicePixelRatio: MediaQuery.devicePixelRatioOf(context),
+            back: CardBackScope.of(context),
+            wolf: WerewolfPortraitScope.of(context),
+          )
+        : null;
+    old?.call();
+  }
+
+  @override
+  void dispose() {
+    _release?.call();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
+}
 
 /// The portraits of the deck in play ([roles], the Werewolf's [wolf]) in
 /// every window a pile of the talk's deck may be given
@@ -149,21 +219,33 @@ Future<void> precacheArt(
     bundle: bundle ?? appAssets,
     devicePixelRatio: devicePixelRatio,
   );
-  // Several boxes may decode to the same width. Share one provider,
-  // listener and completion per cache key even when warming all at once.
-  final seen = <(String, int)>{};
-  final decodes = [
-    for (final (image, box) in uses)
-      if (seen.add((image.path, image.decodeWidth(box, devicePixelRatio))))
-        (image.decodedFor(box, devicePixelRatio), image.path),
-  ];
+  final decodes = _decodes(uses, devicePixelRatio);
   if (paced) {
     final run = together ? _asTheyCome : _oneByOne;
     return run(decodes, configuration, stop ?? () => false);
   }
+  final from = configuration.bundle;
   return Future.wait([
-    for (final (provider, _) in decodes) _resolve(provider, configuration),
+    for (final (provider, path) in decodes)
+      if (from is LoadOnceBundle)
+        from.precache(path, () => _resolve(provider, configuration))
+      else
+        _resolve(provider, configuration),
   ]);
+}
+
+List<(ImageProvider, String)> _decodes(
+  Iterable<(ArtImage, Size)> uses,
+  double devicePixelRatio,
+) {
+  // Several boxes may decode to the same width. Share one provider,
+  // listener and completion per cache key even when warming all at once.
+  final seen = <(String, int)>{};
+  return [
+    for (final (image, box) in uses)
+      if (seen.add((image.path, image.decodeWidth(box, devicePixelRatio))))
+        (image.decodedFor(box, devicePixelRatio), image.path),
+  ];
 }
 
 /// Test hook: told the cache key of each picture a [precacheArt] `paced` run
@@ -230,13 +312,13 @@ Future<void> _asTheyCome(
   ]);
 }
 
-Future<void> _resolve(ImageProvider provider, ImageConfiguration config) {
-  final done = Completer<void>();
+Future<bool> _resolve(ImageProvider provider, ImageConfiguration config) {
+  final done = Completer<bool>();
   final stream = provider.resolve(config);
   late final ImageStreamListener listener;
-  void finish() {
+  void finish(bool success) {
     if (done.isCompleted) return;
-    done.complete();
+    done.complete(success);
     // The cache keeps the decoded image; this listener is no longer needed.
     scheduleMicrotask(() => stream.removeListener(listener));
   }
@@ -244,11 +326,11 @@ Future<void> _resolve(ImageProvider provider, ImageConfiguration config) {
   listener = ImageStreamListener(
     (image, _) {
       image.dispose();
-      finish();
+      finish(true);
     },
     onError: (_, _) {
       StaleSmell.report();
-      finish();
+      finish(false);
     },
   );
   stream.addListener(listener);
