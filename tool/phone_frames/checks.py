@@ -183,7 +183,7 @@ class Settling:
         )
 
 
-def shows(answer, frame, width):
+def shows(answer, frame, width, *, detail=False):
     """Does a screencast frame (JPEG bytes, of a phone `width` CSS px wide) show the
     answer (the map pass's PNG crop, at CSS scale) where the map pass saw it? The width
     is the run's own: a box read at another one is read at the wrong scale (a film at
@@ -191,7 +191,10 @@ def shows(answer, frame, width):
     speed width)."""
     img = png(frame)
     crop = cut(img, answer["box"], img.size[0] / width)
-    return differs(png(base64.b64decode(answer["png"])), crop) <= ANSWER_DIFF
+    reference = png(base64.b64decode(answer["png"]))
+    if differs(reference, crop) > ANSWER_DIFF:
+        return False
+    return not detail or differs(reference, crop, blur=1) <= ANSWER_DIFF
 
 
 def answer_ms(answer, shots, baseline, down, width):
@@ -202,8 +205,16 @@ def answer_ms(answer, shots, baseline, down, width):
     """
     if not answer or baseline is None or baseline[0] >= down:
         return None
-    if shows(answer, baseline[1], width) or any(
-        shows(answer, frame, width)
+    # Blurring the paper can hide a change in a short label on a wide button
+    # ("Choose 2 cards" to "Choose 1 more"). If they look alike, require both
+    # comparisons on the entire sequence. An unchanged baseline still vetoes it.
+    detail = shows(answer, baseline[1], width)
+
+    def matches(frame):
+        return shows(answer, frame, width, detail=detail)
+
+    if (detail and matches(baseline[1])) or any(
+        matches(frame)
         for at, frame in shots
         if baseline[0] <= at <= down and frame is not baseline[1]
     ):
@@ -212,7 +223,7 @@ def answer_ms(answer, shots, baseline, down, width):
     for at, frame in sorted(shots, key=lambda s: s[0], reverse=True):
         if at <= down:
             break
-        if not shows(answer, frame, width):
+        if not matches(frame):
             if at == first:  # conflicting pictures at the same instant
                 return None
             break

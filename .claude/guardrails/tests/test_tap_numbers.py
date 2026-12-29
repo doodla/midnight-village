@@ -66,8 +66,10 @@ class VisibleAnswer(unittest.TestCase):
             self.assertIsNone(contact_ms(stream))
 
     def setUp(self):
-        def matches(answer, frame, width):
+        def matches(answer, frame, width, *, detail=False):
             self.assertEqual(width, 390)
+            if frame == "similar":
+                return not detail
             return frame == answer["word"]
 
         self.shows = self.enterContext(
@@ -86,6 +88,17 @@ class VisibleAnswer(unittest.TestCase):
             checks.answer_ms({"word": self.done}, shots, self.before, 1, 390), 150
         )
         self.assertEqual(self.shows.call_count, 4)  # baseline and back to "pressed"
+
+    def test_similar_labels_require_detail_in_every_picture(self):
+        answer = {"word": "Choose 1 more"}
+        baseline = (0.95, "similar")
+        old = [(1.05, "similar"), (1.11, "similar")]
+        new = [(1.18, answer["word"]), (1.2, answer["word"])]
+        self.assertEqual(checks.answer_ms(answer, old + new, baseline, 1, 390), 180)
+        self.assertIsNone(checks.answer_ms(answer, old, baseline, 1, 390))
+        self.assertIsNone(
+            checks.answer_ms(answer, [(0.97, answer["word"]), *new], baseline, 1, 390)
+        )
 
     def test_no_map_baseline_change_or_stable_end_means_no_reading(self):
         last = (1.3, self.done)
