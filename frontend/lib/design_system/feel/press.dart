@@ -212,8 +212,9 @@ class _PressableState extends State<Pressable>
   }
 
   void _cancelContact() {
-    _clearContact?.call();
+    final clear = _clearContact;
     _clearContact = null;
+    clear?.call();
   }
 
   void _release({bool keepContact = false}) {
@@ -275,7 +276,9 @@ class _PressableState extends State<Pressable>
 
   @override
   void dispose() {
-    _clearContact?.call();
+    // The original hit test can still deliver a lift or cancel.
+    _pointer = null;
+    _cancelContact();
     _press.dispose();
     super.dispose();
   }

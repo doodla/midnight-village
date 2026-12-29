@@ -170,6 +170,27 @@ void main() {
     await tester.pump(Duration.zero);
   });
 
+  testWidgets('removing a pressed control clears its contact only once', (
+    tester,
+  ) async {
+    for (final cancel in [false, true]) {
+      var cleared = 0;
+      void clear() => cleared++;
+      await tester.pumpWidget(_part(_Probe(), onContact: (_) => clear));
+      final finger = await tester.startGesture(
+        tester.getCenter(find.byType(Pressable)),
+      );
+      await tester.pumpWidget(const SizedBox.shrink());
+      expect(cleared, 1);
+      if (cancel) {
+        await finger.cancel();
+      } else {
+        await finger.up();
+      }
+      expect(cleared, 1, reason: 'late pointer event');
+    }
+  });
+
   testWidgets('held: the finger lifts and the part stays down, with no frame '
       'asked for, until it is let go', (tester) async {
     final probe = _Probe();
