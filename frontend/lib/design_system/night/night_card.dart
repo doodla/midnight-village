@@ -48,30 +48,25 @@ class NightCard {
 
 /// [card] over the talk, until it is in My night's envelope ([note]).
 ///
-/// It stays where the board had it, with no cut, while the day comes up round
-/// it (a taller one draws in to end above the talk's button, [foot]); one still to come opens as the day begins to, over the middle of the
-/// board (24 December 2026: who chose last took the sunrise for having missed
-/// it). Once
-/// the talk stands and it has been up for its reading time
-/// ([FaceContent.readingTime], from when it opened), it goes into the
-/// envelope by itself, unless it [NightCard.waits] for the first touch
-/// anywhere; the lift of a finger on it, or Back, does it at once.
+/// A card already open stays in place above [foot]. New results open in
+/// the centre as dawn begins. Once the talk stands and the reading time
+/// has passed, the card tucks itself away. A [NightCard.waits] card stays
+/// for the first touch. Lifting on the card or going Back sends it in.
 /// A finger resting on it keeps it, and so does a screen reader. A touch that
 /// comes down before the talk has stood for [firstMoment] was meant for the
 /// screen before and does nothing to it. Everything beside it takes its own
 /// touches all the while: nothing waits for it. While it goes ([goesIn]) the
 /// place it lay on takes the touch still meant for it: nothing under it opens.
 ///
-/// It shrinks to a little less than the envelope and slides behind its front
-/// paper, in front of the open flap; [onIn] then lets the flap fall. Reduce
-/// motion: gone in one frame. It hides at once, as any face does, when
-/// another route covers it, the screen leaves or the app goes to the
-/// background; only one that waits is back when the app is.
+/// [onIn] closes the flap after the card slides in. Reduced motion and
+/// opening the report skip the slide. Covering or leaving the screen or
+/// switching apps hides it immediately. Only a waiting card returns.
 class NightCardOver extends StatefulWidget {
   const NightCardOver({
     super.key,
     required this.card,
     this.calls = 0,
+    this.reading = false,
     required this.now,
     required this.note,
     required this.room,
@@ -87,6 +82,9 @@ class NightCardOver extends StatefulWidget {
 
   /// One more: the card is called in, as by a touch on it.
   final int calls;
+
+  /// The envelope was held open. Give its report the board at once.
+  final bool reading;
 
   /// The envelope ([SealedNote]).
   final GlobalKey note;
@@ -198,6 +196,11 @@ class _NightCardOverState extends State<NightCardOver>
   @override
   void didUpdateWidget(NightCardOver old) {
     super.didUpdateWidget(old);
+    if (_card == null || _finger != null || _held) return;
+    if (widget.reading && !old.reading) {
+      _lay ??= _rectOf(_face);
+      return _gone(guards: true);
+    }
     if (widget.calls != old.calls) _tuck();
   }
 
