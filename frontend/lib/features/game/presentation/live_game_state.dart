@@ -29,6 +29,11 @@ class LiveGame {
   /// Who has a phone connected (public), from `player_presence`.
   final Map<int, bool> presence;
 
+  /// The table shows game changes but has no connection indicators.
+  /// Keep presence on the original state for everyone who needs it.
+  LiveGame get forTable =>
+      presence.isEmpty ? this : copyWith(presence: const {});
+
   /// The latest host change, for the quiet line about it (until cleared).
   final HostChange? hostNotice;
 

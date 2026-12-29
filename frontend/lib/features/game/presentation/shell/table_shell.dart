@@ -287,14 +287,16 @@ class _TableShellState extends ConsumerState<TableShell>
         }) {
       ref.read(endRevealLatchProvider).inPlay(gameId);
     }
-    final gameAsync = gameId == null
-        ? null
-        : ref.watch(liveGameProvider(gameId));
-    final game = gameAsync?.value;
+    final (game, failing) = gameId == null
+        ? (null, false)
+        : ref.watch(
+            liveGameProvider(
+              gameId,
+            ).select((reading) => (reading.value?.forTable, reading.hasError)),
+          );
     if (shown != null) _warmAhead(shown, game);
     // The wait for a game's first `/me/`: failing is told in the wait's own
     // frame, with "Try again" to read it now.
-    final failing = gameAsync?.hasError ?? false;
     void readNow() {
       if (gameId != null) {
         unawaited(ref.read(liveGameProvider(gameId).notifier).refresh());
