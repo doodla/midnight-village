@@ -147,15 +147,20 @@ def _errors(value: Any) -> dict[str, int]:
     )
 
 
-def _frames(value: Any) -> dict[str, Any] | None:
+def valid_frames(value: Any) -> bool:
+    """A missing counter cannot establish that all frames were fast."""
     if not isinstance(value, dict):
+        return False
+    frames, slow, severe = (value.get(k) for k in ("frames", "over_50", "over_100"))
+    if any(type(count) is not int for count in (frames, slow, severe)):
+        return False
+    return 0 < frames <= MOST_MS and 0 <= severe <= slow <= frames
+
+
+def _frames(value: Any) -> dict[str, Any] | None:
+    if not valid_frames(value):
         return None
-    frames = _count(value.get("frames"))
-    if not frames:
-        return None
-    kept: dict[str, Any] = {"frames": frames}
-    for name in ("over_50", "over_100"):
-        kept[name] = _count(value.get(name)) or 0
+    kept = {name: value[name] for name in ("frames", "over_50", "over_100")}
     for name in ("worst", "median"):
         number = _number(value.get(name))
         if number is not None:

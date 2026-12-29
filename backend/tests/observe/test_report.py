@@ -189,6 +189,9 @@ def test_vote_windows_keep_both_transitions_in_each_end_summary() -> None:
         game(),
     ]
     got = report.build([row(body) for body in bodies])
+    for part in (got, got["by"][0]):
+        vote = next(s for s in part["screens"] if s["screen"] == "vote")
+        assert (vote["frames"], vote["over_50"], vote["over_100"]) == (2800, 14, 0)
     assert got["by"][0]["vote_windows"] == {
         "with_frames": 8,
         "windows": 2,

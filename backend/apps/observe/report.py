@@ -48,6 +48,7 @@ from .summary import (
     TAP_COUNTS,
     TAP_LEGS,
     VOTE_COUNTS,
+    valid_frames,
 )
 
 MOST_ROWS = 30
@@ -182,12 +183,15 @@ def _parts(rows: list[Any], most: int, latest: int) -> dict[str, Any]:
         for kind, entry in body.get("taps", {}).items():
             merge(taps.setdefault((kind, row.device), {}), entry, TAP_LEGS)
         for screen, entry in body.get("frames", {}).items():
+            # Older saved reports could have contradictory counters.
+            if not valid_frames(entry):
+                continue
             into = frames.setdefault(
                 (screen, row.device),
                 {"frames": 0, "over_50": 0, "over_100": 0, "worst": 0.0},
             )
             for name in ("frames", "over_50", "over_100"):
-                into[name] += entry.get(name, 0)
+                into[name] += entry[name]
             into["worst"] = max(into["worst"], entry.get("worst", 0.0))
         bounded = "cause_within_ms" in body
         for change, entry in body.get("screens", {}).items():
@@ -283,7 +287,7 @@ def _vote_windows(rows: list[Any]) -> dict[str, int]:
         if not frames:
             continue
         totals["with_frames"] += 1
-        if row.body.get("end") != "end_board":
+        if row.body.get("end") != "end_board" or not valid_frames(frames):
             continue
         changes = []
         for label, record in row.body.get("screens", {}).items():
@@ -292,12 +296,9 @@ def _vote_windows(rows: list[Any]) -> dict[str, int]:
                 changes.append((edge, record["n"]))
         if sorted(changes) != [("talk > vote", 1), ("vote > end", 1)]:
             continue
-        severe, slow = frames.get("over_100", 0), frames.get("over_50", 0)
-        if not 0 <= severe <= slow <= frames["frames"]:
-            continue
         totals["windows"] += 1
         for key in ("frames", "over_50", "over_100"):
-            totals[key] += frames.get(key, 0)
+            totals[key] += frames[key]
     return totals
 
 
