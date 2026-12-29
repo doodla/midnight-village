@@ -220,10 +220,7 @@ void main() {
         carol.userId: false,
         dave.userId: true,
       });
-      expect(
-        await grace.readInside(t.pendingTimers),
-        containsAll(['wave:2', 'grace:${carol.userId}']),
-      );
+      await t.expectDropTimer(carol, grace, alongside: 'wave:2');
 
       // Every other phone chooses (Dave has nothing to choose). The Drunk has
       // not.
@@ -324,7 +321,7 @@ void main() {
       var mark = aliceWire.mark;
       await t.dropGame(carol);
       await _presence(aliceWire, carol, false, after: mark);
-      expect(await t.pendingTimers(), contains('grace:${carol.userId}'));
+      await t.expectDropTimer(carol, grace);
       await _choose(t, alice, [_center0]);
       await _choose(t, bob);
       await _choose(t, t.player('Dave'));
@@ -400,10 +397,7 @@ void main() {
         await t.dropGame(dave);
         await _presence(aliceWire, dave, false, after: mark);
         expect((await t.presenceAsSeenBy(alice))[dave.userId], isFalse);
-        expect(
-          await grace.readInside(t.pendingTimers),
-          contains('grace:${dave.userId}'),
-        );
+        await t.expectDropTimer(dave, grace);
 
         await _vote(t, alice, bob);
         await _vote(t, bob, alice);
@@ -1040,10 +1034,7 @@ Future<({Duration closedAfter, List<String> trace})> _dropThenEveryoneElseActs(
     ['night', 2],
     reason: 'with $dropped dropped, the window must wait for the grace period',
   );
-  expect(
-    await grace.readInside(t.pendingTimers),
-    contains('grace:${player.userId}'),
-  );
+  await t.expectDropTimer(player, grace);
 
   await _phaseChange(wire, 'discussion', after: mark, timeout: grace.timeout);
   final closedAfter = grace.elapsed;
