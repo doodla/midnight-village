@@ -149,6 +149,23 @@ class AbsoluteTargets(unittest.TestCase):
         self.assertIn(action["name"], checks["tap_answer_ms"]["missing"])
         self.assertEqual(rated["status"], "partial")
 
+    def test_screen_change_alone_cannot_prove_a_required_caption_arrived(self):
+        name = "guest: the host plays again -> 02"
+        row = {
+            **vote(),
+            "name": name,
+            "kind": "transition",
+            "content_ms": 350,
+            "answer_expected": True,
+        }
+        for checked in ({}, {name: 0.1}):
+            rated = bar.evaluate(result(row, checked=checked))
+            self.assertEqual(rated["status"], "partial")
+            self.assertIn(name, rated["checks"]["content_ms"]["missing"])
+        matched = bar.evaluate(result(row, checked={name: 0.001}))
+        self.assertEqual(matched["checks"]["content_ms"]["worst"], 350)
+        self.assertEqual(matched["status"], "pass")
+
     def test_opening_is_identified_by_evidence_not_by_name(self):
         transition = {
             **vote(),

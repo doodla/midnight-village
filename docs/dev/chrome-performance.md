@@ -35,14 +35,14 @@ in 750 ms and a 125 ms hold. `drag_ms` ends at lift. Drawing and capture include
 
 ## Read the evidence
 
-Check `ran`, sample counts and missed budgets. Gameplay percentiles pool complete moments
-except openings and round rank up. Lost steps, expired waits or traces invalidate the summary.
+Check `ran`, counts and misses. Lost steps, expired waits or traces invalidate the summary.
 
 | Reading | Meaning |
 | --- | --- |
 | `tap.contact_ms` | Actual down to lift. `held_ms` is requested. |
 | `tap.first_ms` | Down to first visible change on the control. |
 | `tap.answer_ms` | First sustained match of a new mapped answer. Blank if uncertain. |
+| Transitions | `trigger_done_ms` includes the bots’ actions. `answer_ms` times the new words. `content_ms` times the last substantial change. All start together. |
 | `tap.final_ms` | Last substantial change. Holds skip answer and final limits. |
 | `tap.server_ms`, `tap.action_2xx_ms` | First reply, first successful action. `tap.actions` splits WS and HTTP. |
 | Callbacks | Page time through the next task. Several can share a frame. |

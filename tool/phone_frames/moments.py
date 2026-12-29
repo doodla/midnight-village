@@ -189,7 +189,7 @@ class Run:
         kept only once drawn (checks.Settling); None if its words are already there."""
         if self.measuring:
             return None
-        for word in (m for m in markers if m[:1] not in ("!", "~", "=")):
+        for word in checks.answer_words(markers):
             if await self.P.page.evaluate(FIND_ANY, [re.escape(word), 0]):
                 return None
         return checks.png(await self.P.page.screenshot(scale="css", type="png"))
@@ -218,18 +218,17 @@ class Run:
         soon = checks.actions(self.P.sent, wall, wall + checks.ACT_SOON)
         seen = await self.P.page.evaluate("window.__pf.seen") or {}
         order = sorted(seen, key=lambda m: seen[m])
-        words = [m for m in order if m[:1] not in ("!", "~", "=")]
+        words = checks.answer_words(order)
         answer, why = await self._answer(words, before) if words else (None, None)
         if answer:
             answer["png"] = base64.b64encode(answer["png"]).decode()
         elif why:
             print(f"[phone-frames] map: {name}: {why}: answer unchecked", flush=True)
-        elif any(m[:1] not in ("!", "~", "=") for m in markers):
+        elif checks.answer_words(markers):
             # Words it waits for that never showed: the script's words are stale.
             print(
                 f"[phone-frames] map: {name}: none of {markers} showed as words, so its"
-                " answer cannot be checked (only that the screen changed). Fix: give"
-                " it words its screen shows (`--dump` prints them).",
+                " answer cannot be checked. See `--dump` for its actual words.",
                 flush=True,
             )
         self.expect[name] = {"actions": soon, "answer": answer}
@@ -332,7 +331,8 @@ class Run:
         await self.films(name)
         await P.screencast(True)
         await asyncio.sleep(0.4)
-        await P.base()
+        based = await P.base()
+        baseline = P.shots[-1] if based == "screenshot" and P.shots else None
         t0 = await P.now()
         since = (await P.origin() + t0) / 1000
         if self._shows(name, before=since):
@@ -351,6 +351,7 @@ class Run:
                     name, "the held card never turned face up: no hold registered"
                 )
         await trigger()
+        trigger_done = round((time.time() - since) * 1000)
         came = await self._arrives(name, since, 30, share)
         if box:
             await P.lift()
@@ -363,15 +364,17 @@ class Run:
             raise Lost(name, f"none of {markers} showed within 30 s of it")
         await self.check(name, since)
         if self.plan.wants(name):
+            answer = self.expect[name].get("answer")
             self.moments.append(
                 {
                     "name": name,
-                    "kind": "transition",
                     "t0": t0,
                     "t1": t1,
-                    "content_ms": steps[-1][0],
-                    "first_change_ms": steps[0][0],
-                    "steps": steps[:12],
+                    **checks.transition(steps, markers),
+                    "trigger_done_ms": trigger_done,
+                    "answer_ms": checks.answer_ms(
+                        answer, P.shots, baseline, since, P.width
+                    ),
                 }
             )
         self._done(name)
@@ -569,12 +572,9 @@ class Run:
         self.moments.append(
             {
                 "name": name,
-                "kind": "transition",
                 "t0": 0,
                 "t1": t1,
-                "content_ms": steps[-1][0],
-                "first_change_ms": steps[0][0],
-                "steps": steps[:12],
+                **checks.transition(steps, markers),
                 "note": note,
             }
         )

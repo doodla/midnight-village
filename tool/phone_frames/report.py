@@ -136,7 +136,17 @@ def measure(rec, moments):
     rows = []
     for m in moments:
         row = {"name": m["name"], "kind": m["kind"], **window(rec, m["t0"], m["t1"])}
-        for k in ("content_ms", "first_change_ms", "steps", "tap", "note", "gave_up"):
+        for k in (
+            "content_ms",
+            "answer_expected",
+            "trigger_done_ms",
+            "answer_ms",
+            "first_change_ms",
+            "steps",
+            "tap",
+            "note",
+            "gave_up",
+        ):
             if k in m:
                 row[k] = m[k]
         if m["kind"] == "drag":

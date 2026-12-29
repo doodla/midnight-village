@@ -12,6 +12,7 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "tool" / "phone_frames"))
 import checks
 import moments
+import report
 from page_probe import Page
 from tap_numbers import contact_ms, tapped
 
@@ -19,9 +20,44 @@ WALL = 1_810_000_000
 CLOCK = 1200
 
 
+class Clips(unittest.TestCase):
+    def test_bot_actions_the_answer_and_settling_are_separate(self):
+        step = {
+            "name": "end board",
+            "t0": 20,
+            "t1": 3020,
+            "trigger_done_ms": 800,
+            "answer_ms": 1400,
+            **checks.transition([(180, 0.1), (2700, 0.6)], ["Play again"]),
+        }
+        with (
+            mock.patch.object(report, "window", return_value={}),
+            mock.patch.object(report, "drawing", return_value={}),
+        ):
+            row = report.measure({}, [step])[0]
+        self.assertTrue(row["answer_expected"])
+        self.assertEqual(row["first_change_ms"], 180)
+        self.assertEqual(row["trigger_done_ms"], 800)
+        self.assertEqual(row["answer_ms"], 1400)
+        self.assertEqual(row["content_ms"], 2700)
+
+    def test_a_fractional_seat_counter_keeps_the_reference_dimensions(self):
+        box = {"x": 24, "y": 265, "w": 48.75, "h": 23}
+        for scale in (1, 2):
+            pic = mock.Mock()
+            checks.cut(pic, box, scale)
+            pic.crop.assert_called_once_with(
+                (24 * scale, 265 * scale, 72 * scale, 288 * scale)
+            )
+
+
 class VisibleAnswer(unittest.TestCase):
     before = (0.95, "Vote for")
     done = "1 of 6 voted"
+
+    def test_seat_count_is_a_picture_but_disappearance_is_not(self):
+        markers = ["~", "!old", "=3 of 6", "Scan to join"]
+        self.assertEqual(checks.answer_words(markers), ["3 of 6", "Scan to join"])
 
     def test_contact_needs_one_unambiguous_press_and_release(self):
         down, up = ["pointerdown", 85], ["pointerup", 176]
@@ -142,6 +178,26 @@ class Actions(unittest.TestCase):
     def setUp(self):
         self.page, self.cdp = Events(), Events()
         self.phone = Page(self.page, self.cdp)
+
+    def test_release_is_sent_without_waiting_for_chrome_to_finish_the_press(self):
+        sent = []
+
+        async def run():
+            lifted = asyncio.Event()
+
+            async def send(method, event):
+                self.assertEqual(method, "Input.dispatchTouchEvent")
+                sent.append(event["type"])
+                if event["type"] == "touchStart":
+                    await asyncio.wait_for(lifted.wait(), timeout=1)
+                else:
+                    lifted.set()
+
+            self.phone.cdp = SimpleNamespace(send=send)
+            await self.phone.touch(10, 20, hold=0)
+
+        asyncio.run(run())
+        self.assertEqual(sent, ["touchStart", "touchEnd"])
 
     def open(self, name="first", wall=WALL):
         self.cdp.emit(

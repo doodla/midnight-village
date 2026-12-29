@@ -116,15 +116,30 @@ def png(data):
 
 
 def cut(img, box, k=1.0):
-    """The part of a picture under a box in CSS px (`k`: the picture's px per CSS px)."""
-    return img.crop(
-        (
-            int(box["x"] * k),
-            int(box["y"] * k),
-            int((box["x"] + box["w"]) * k) + 1,
-            int((box["y"] + box["h"]) * k) + 1,
-        )
-    )
+    """Match the CSS clip used for the reference screenshot, at k pixels per CSS px.
+
+    Chrome truncates the clip dimensions. Including an extra row and column
+    stretched a 48x23 seat count to 49x24, failing even on identical text.
+    """
+    x, y = int(box["x"] * k), int(box["y"] * k)
+    w, h = (max(1, round(int(box[key]) * k)) for key in ("w", "h"))
+    return img.crop((x, y, x + w, y + h))
+
+
+def answer_words(markers):
+    """Labels and plain text can be pictured. Disappearance and change cannot."""
+    return [m.removeprefix("=") for m in markers if not m.startswith(("!", "~"))]
+
+
+def transition(steps, markers):
+    """Keep settling distinct from both first movement and a recognisable answer."""
+    return {
+        "kind": "transition",
+        "answer_expected": bool(answer_words(markers)),
+        "content_ms": steps[-1][0],
+        "first_change_ms": steps[0][0],
+        "steps": steps[:12],
+    }
 
 
 class Settling:

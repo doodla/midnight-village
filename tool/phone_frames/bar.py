@@ -66,9 +66,13 @@ def _vote_reply(tap):
     )
 
 
-def _answer(name, tap, checked):
+def _verified(name, checked):
     share = checked.get(name)
-    if not _valid(share) or share > ANSWER_DIFF:
+    return _valid(share) and share <= ANSWER_DIFF
+
+
+def _answer(name, tap, checked):
+    if not _verified(name, checked):
         return None, "no checked answer picture"
     answer = tap.get("answer_ms")
     if not _valid(answer):
@@ -95,7 +99,10 @@ def _samples(row, checked):
         yield "rest_longtask_ms_per_s", rate, "missing long tasks"
     if kind == "transition":
         key = "first_content_ms" if opening(row) else "content_ms"
-        yield key, row.get("content_ms"), "its content never showed"
+        if row.get("answer_expected") and not _verified(name, checked):
+            yield key, None, "no checked answer picture"
+        else:
+            yield key, row.get("content_ms"), "its content never showed"
     if kind == "tap":
         tap = row.get("tap") or {}
         yield "tap_first_ms", tap.get("first_ms"), "no visual feedback on the control"

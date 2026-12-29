@@ -75,7 +75,7 @@ RECORDER = r"""
     for (const m of R.want) {
       // "!words": the moment the words are gone.
       // "~": the moment the screen's words or boxes change at all.
-      // "=words": the words anywhere, plain text too ("3 of 6"): never an answer.
+      // "=words": match plain text too ("3 of 6"). Only a stable crop counts.
       const hit = m === '~' ? text !== R.base
         : m[0] === '!' ? !text.includes(m.slice(1))
         : m[0] === '=' ? (document.querySelector('flt-semantics-host') || {})
@@ -182,8 +182,10 @@ FIND_ANY = r"""([re, nth]) => {
   for (const e of host.querySelectorAll('flt-semantics, input')) {
     // The QR image shares its label with the caption but changes with each table.
     if (e.getAttribute('role') === 'img') continue;
+    // A caption may contain a span. Exclude ancestors of other semantics nodes.
     const label = (e.getAttribute('aria-label') || '') ||
-                  (e.childElementCount ? '' : (e.innerText || ''));
+                  (e.childElementCount && e.querySelector('flt-semantics, input')
+                    ? '' : (e.innerText || ''));
     if (!rx.test(label.trim())) continue;
     const r = e.getBoundingClientRect();
     if (r.width < 2 || r.height < 2) continue;
@@ -409,9 +411,12 @@ class Page:
         return False
 
     async def touch(self, x, y, hold=0.07):
-        await self.press(x, y)
-        await asyncio.sleep(hold)
-        await self.lift()
+        # Start the hold at dispatch. A busy page can acknowledge the press late.
+        async def release():
+            await asyncio.sleep(hold)
+            await self.lift()
+
+        await asyncio.gather(self.press(x, y), release())
 
     async def put_down(self, pattern, box, at=(0.5, 0.5)):
         """A screen reader's tap leaves the card up, what is under it faded: a second

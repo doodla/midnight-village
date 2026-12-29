@@ -179,15 +179,18 @@ class Answers(unittest.TestCase):
     def test_rematch_checks_the_caption_even_if_the_qr_code_comes_first(self):
         page = """
         const node = (role, y) => ({
-          getAttribute: key => key === 'role' ? role : 'Scan to join',
-          getBoundingClientRect: () => ({x: 0, y, width: 80, height: 20})
+          getAttribute: key => key === 'role' ? role : (role === 'img' ? 'Scan to join' : ''),
+          getBoundingClientRect: () => ({x: 0, y, width: 80, height: 20}),
+          innerText: role === 'img' ? '' : 'Scan to join',
+          childElementCount: role === 'img' ? 0 : 1,
+          querySelector: () => role === 'group' ? {} : null
         });
-        const nodes = [node('img', 0)];
+        const nodes = [node('group', 0), node('img', 0)];
         const document = {querySelector: () => ({querySelectorAll: () => nodes})};
         """
         answer = f"() => ({page_probe.FIND_ANY})(['Scan to join', 0])"
         self.assertIsNone(said(answer, page))
-        caption = said(answer, page, "nodes.push(node('heading', 90));")
+        caption = said(answer, page, "nodes.push(node('', 90));")
         self.assertEqual(caption["y"], 90)
 
 
