@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_web_plugins/url_strategy.dart';
 
 import 'app.dart';
+import 'core/perf/on_glass.dart';
 import 'core/perf/vercel_insights.dart';
 import 'core/storage/refused_storage.dart';
 import 'core/web/name_page_stub.dart'
@@ -50,9 +51,9 @@ Future<void> main() async {
   runApp(const ProviderScope(child: App()));
   if (kIsWeb) {
     unawaited(
-      WidgetsBinding.instance.waitUntilFirstFrameRasterized.then(
-        (_) => webFirstPicture(),
-      ),
+      waitForWebRaster(
+        WidgetsBinding.instance.waitUntilFirstFrameRasterized,
+      ).then((_) => webFirstPicture()),
     );
   }
   // 01's picture first, then the art secrets show, decoded long before the
