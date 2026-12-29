@@ -20,7 +20,7 @@ import pytest
 from rest_framework.test import APIClient
 from rest_framework.throttling import SimpleRateThrottle
 
-from apps.observe import views
+from apps.observe import storage, views
 from apps.observe.models import FieldSummary
 from config.settings import base
 
@@ -86,7 +86,7 @@ def test_a_summary_larger_than_the_cap_is_refused() -> None:
 
 def test_old_rows_and_rows_beyond_the_newest_go_in_one_clean_up(monkeypatch) -> None:
     """Aged by the database's own clock."""
-    monkeypatch.setattr(views, "KEEP_ROWS", 3)
+    monkeypatch.setattr(storage, "KEEP_ROWS", 3)
     old = FieldSummary.objects.create(body=summary())
     FieldSummary.objects.filter(id=old.id).update(
         received_at=Now() - timedelta(days=31)
@@ -104,7 +104,7 @@ def test_one_address_is_limited_and_a_room_of_tables_is_not(monkeypatch) -> None
     The owner reading the report from the same address takes nothing from them."""
     rates = dict(base.REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"])
     monkeypatch.setattr(SimpleRateThrottle, "THROTTLE_RATES", rates)
-    monkeypatch.setattr(views, "KEEP_ROWS", 10)
+    monkeypatch.setattr(storage, "KEEP_ROWS", 10)
     cache.clear()
     try:
         with override_settings(FIELD_REPORT_KEY=KEY):

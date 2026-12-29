@@ -6,7 +6,7 @@
 """What real phones measured in real play: `just field-report`.
 
 The live app's quiet recorder sends a summary at the end of each game, and one of the
-play before its tab is hidden (`frontend/lib/core/perf/field_summary.dart`, kept by
+play before a disconnect or a tab is hidden (`frontend/lib/core/perf/field_summary.dart`, kept by
 `backend/apps/observe/`). This reads the server's merged report of the last summaries,
 `GET /api/observe/report/?last=N`, which is the owner's only: it is sent the key in
 this machine's `FIELD_REPORT_KEY` environment variable (the server must have the same
@@ -278,7 +278,7 @@ def text(report: dict[str, Any]) -> str:
         return "Field report: no summaries yet."
     out.append(
         f"Field report: {_many(rows, 'summary')} ({report['at_game_end']} at a game's end, the "
-        f"rest the play before a tab was hidden), {report['first'][:13]}h to "
+        f"rest before disconnect or tab hide), {report['first'][:13]}h to "
         f"{report['last'][:13]}h (UTC){_filtered(report)}"
     )
     out.append(f"  builds: {_counts(report['commits'])}")
@@ -377,7 +377,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--end",
-        choices=("end_board", "hidden"),
+        choices=("end_board", "hidden", "disconnect"),
         default="",
         help="when the summary was sent. Game end may cover only play since the tab returned",
     )

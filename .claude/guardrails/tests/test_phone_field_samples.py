@@ -144,6 +144,16 @@ class Samples(unittest.TestCase):
         self.assertNotIn("field_samples", collect(bodies, measured=False))
         self.assertNotIn("field_samples", collect(bodies, enabled=False))
 
+    def test_failed_uploads_count_once_and_their_keys_are_discarded(self):
+        original = json.dumps(sample(delivery_id="a" * 32, end="disconnect"))
+        other = json.dumps(sample(delivery_id="b" * 32))
+        result = collect([original, original, other])
+        self.assertEqual(result["field_samples_invalid"], 0)
+        self.assertEqual(
+            [row["end"] for row in result["field_samples"]], ["disconnect", "end_board"]
+        )
+        self.assertNotIn("delivery_id", str(result))
+
     def test_only_explicit_local_sessions_install_the_probe(self):
         parser = phone_frames.options()
         page = mock.AsyncMock()
@@ -221,6 +231,7 @@ class Samples(unittest.TestCase):
             const location = new URL('{APP}/play/');
             const window = {{}}; window.top = window;
             const sent = [];
+            window.fetch = async (url, init) => {{ sent.push(url); return 204; }};
             const navigator = {{sendBeacon(url, body) {{ sent.push(url); return true; }}}};
             {script};
             const endpoint = '{API}/api/observe/summary/';
@@ -229,6 +240,9 @@ class Samples(unittest.TestCase):
                     'https://live.invalid/api/observe/summary/'])
               navigator.sendBeacon(url, new Blob(['sample']));
             (async () => {{
+              const opts = {{body: new Blob(['upload'])}};
+              await window.fetch(endpoint, opts);
+              await window.fetch('https://live.invalid/api/observe/summary/', opts).catch(() => {{}});
               const samples = window.__pfField ? await ({field_samples._READ})() : null;
               console.log(JSON.stringify([sent, samples]));
             }})();
@@ -236,7 +250,10 @@ class Samples(unittest.TestCase):
             raw = subprocess.check_output(["node", "-e", program], timeout=5)
             self.assertEqual(
                 json.loads(raw),
-                [[API + field_samples.BEACON], ["sample"] if measured else None],
+                [
+                    [API + field_samples.BEACON] * 2,
+                    ["sample", "upload"] if measured else None,
+                ],
             )
 
 

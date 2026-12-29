@@ -1,7 +1,7 @@
 """A phone's speed summary, cut to what may be kept.
 
 The app sends one (``frontend/lib/core/perf/field_summary.dart``) at the end of a game,
-and one of the play before its tab was hidden. This keeps only:
+and one on disconnect or tab hide. This keeps only:
 
 * the keys named here, at the depth named here; anything else is dropped;
 * labels made only of the closed lists' words (``vocabulary.py``): a label with any
@@ -23,7 +23,9 @@ and one of the play before its tab was hidden. This keeps only:
 * ``failed``: per request, how many got ``no_answer`` and how many a ``server_error``
   (5xx); ``lost_taps``: per kind of tap (``vocabulary.LOST_TAPS``), how many were
   ``lost`` and how many ``landed`` later by themselves (one lost in the summary before
-  may land in this one). Never what was picked.
+  may land in this one). ``vote_transport`` counts pick and lock messages by
+  transport and outcome. A late vote acknowledgement or a lost tap can be
+  the only measurement since the previous report. Never what was picked.
 * ``errors``: per screen, how often the app broke there, by ``<where> <what>``
   (``vocabulary.ERROR_WHERE``, ``ERROR_WHAT``). Never the error's text. A summary of
   errors alone is kept: an app that breaks as it opens is tapped by nobody.
@@ -57,7 +59,7 @@ CHANGE_LEGS = ("first", "content")
 # setup: a new connection (DNS, TCP, TLS; 0 reused); before: the app sending it to the
 # request going, less setup (a CORS preflight, the queue); wait: to the first byte.
 REQUEST_LEGS = ("round", "server", "connect", "outside", "setup", "before", "wait")
-ENDS = ("end_board", "hidden")
+ENDS = ("end_board", "hidden", "disconnect")
 COLD_KINDS = ("boot", "db_wake")
 RENDERERS = ("canvaskit", "skwasm")
 FALLBACKS = ("wasm_start_failed",)
@@ -262,7 +264,16 @@ def clean(raw: Any) -> tuple[dict[str, Any], str] | None:
         summary["stalls"] = stalls
     if raw.get("restart") in RESTARTS:
         summary["restart"] = raw["restart"]
-    if not (summary["taps"] or summary["requests"] or errors):
+    # A vote acknowledgement or a late landing can follow the tab hiding
+    # and sending the interaction that started it.
+    if not (
+        summary["taps"]
+        or summary["requests"]
+        or errors
+        or routes
+        or lost
+        or summary["socket"]["dropped"]
+    ):
         return None
     agent = env.get("agent")
     return summary, device(agent if isinstance(agent, str) else "")

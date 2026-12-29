@@ -91,6 +91,7 @@ Each step's line in the log ends with its seconds; what the watch is handed does
 `test_phone_runtime.py` browser errors, `test_held_content.py` holds and covers,
 `test_deck_scroll.py` drags, `test_tap_numbers.py` retries. `test_openings.py`,
 `test_chrome_bench.py` and `test_lab_vitals.py` check startup and presentation.
+`test_phone_field_samples.py` checks that the recorder probe stays local and counts retries once.
 `test_phone_field_ratio.py` and `test_speed_runs.py` check comparisons. See [Chrome](dev/chrome-performance.md).
 
 **A hold behind a switch.** `test_tap_hold_parts.py` wants every hold in the app touched by `just tap-hold`, also one that only a build

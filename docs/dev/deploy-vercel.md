@@ -301,26 +301,13 @@ Nobody copies a report by hand: the live app measures itself, and the numbers la
   `frontend/tool/web_smoke/vercel/`). Vercel's host itself still serves, and logs, `/join/<code>` when a phone opens
   a link, like any page. Their intake (`/_vercel/...`) is Vercel's own and is not caught by vercel.json's rewrite;
   the service worker passes it to the network (it is not in the worker's file list). There is no CSP.
-- **The phones' own numbers (our server)**: the app's field recorder runs quietly on the live app (it draws nothing). It
-  sends a summary of a few KB with `navigator.sendBeacon` at each game's end (once the end board has been at rest a
-  second, never as someone taps Play again) and one of the play before the tab is hidden
-  (`frontend/lib/core/perf/field_summary.dart`, `field_beacon.dart`). Per kind of tap up to 16 values of each leg (finger
-  to first frame, request left, answer, applied, shown), frames per screen, screen changes, requests with
-  `Server-Timing`, cold starts, and a few coarse facts of the phone. A build with no commit sends nothing. Measuring can
-  never change what the app does: every hook goes through a guard that drops whatever the recorder throws
-  (`GuardedRecorder`), and `--dart-define=FIELD_QUIET=true` runs the tests and the harness with it on.
-- **What the server keeps** (`backend/apps/observe/`, `POST /api/observe/summary/`): one row per summary, 8 KB at most,
-  limited per address, stamped to the hour, cleared after 30 days or beyond the newest 2,000. Every label is made of
-  the closed lists' words (`vocabulary.py`: the app's screens, controls, socket events, this server's routes with ids
-  as `·`), so no name, role, code or id can be kept; of the phone only "android chrome" and the like, pixel ratio,
-  cores, memory, renderer, `isolated` and `fallback`, how often it froze or its page died mid-game, and what failed or was lost, as counts.
-- **Reading them is the owner's only**: a summary sent mid-game says which screens and controls one phone used, which
-  can tell what it did at night, so `GET /api/observe/report/` answers 404 unless the request carries the server's
-  `FIELD_REPORT_KEY` (an environment variable; unset, the report is closed to everyone and the summaries are kept).
-  With the key on both sides, `FIELD_REPORT_KEY=... just field-report` (`tool/field_report.py`) prints the
-  last summaries merged; its options and parts: `backend/apps/observe/README.md`.
-  `backend/tests/core/test_open_routes.py` checks every route: no 5xx for a hostile body or address, and nothing a caller sends comes back
-  to anyone without an account.
+- **The phones' own numbers (our server)**. Deploy the server before the web app. A stamped web build records
+  tap, request and frame timings (`frontend/lib/core/perf/`). `GuardedRecorder` isolates failures.
+  Test with `--dart-define=FIELD_QUIET=true`. See `backend/apps/observe/README.md` for delivery, retention and fields.
+- **Owner access only**. Even anonymous screen and control counts could reveal a night action.
+  `GET /api/observe/report/` returns 404 without the server’s `FIELD_REPORT_KEY`. Unset disables reading only.
+  Read aggregates with `FIELD_REPORT_KEY=... just field-report`. `backend/tests/core/test_open_routes.py`
+  checks hostile inputs and anonymous access.
 - **Not free, so not on** (each needs Pro): Speed Insights Plus, Observability Plus, drains, Web Analytics custom
   events. On Hobby, Observability keeps 12 hours with no latency figures and runtime logs keep 1 hour.
 

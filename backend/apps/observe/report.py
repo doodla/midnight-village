@@ -1,6 +1,6 @@
 """The phones' numbers over the last summaries, merged: what ``just field-report`` prints
 (``GET /api/observe/report/``, the owner's only). A summary is a game's end
-(``end_board``) or the play before a tab was hidden: the report counts both and says
+(``end_board``) or earlier on disconnect or tab hide. The report says
 how many were a game's end.
 
 Every summary holds, per kind of tap and per leg, up to 16 of its values spread over

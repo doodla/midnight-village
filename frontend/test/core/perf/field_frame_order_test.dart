@@ -1,9 +1,12 @@
+import 'dart:convert';
 import 'dart:ui' show FrameTiming;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:midnight_village/core/perf/field_beacon.dart';
 import 'package:midnight_village/core/perf/field_recorder.dart';
+import 'package:midnight_village/core/perf/perf.dart';
 
 FrameTiming _drawn(int frame, int start, int end) => FrameTiming(
   frameNumber: frame,
@@ -16,6 +19,64 @@ FrameTiming _drawn(int frame, int start, int end) => FrameTiming(
 );
 
 void main() {
+  testWidgets('a vote in flight survives tab hide and the last callback '
+      'counts even if Chrome pauses before the final timing batch', (
+    tester,
+  ) async {
+    await tester.pumpWidget(const SizedBox());
+    var clock = 10.0;
+    final recorder = FieldRecorder(
+      now: () => clock,
+      controlAt: (_, _) => 'main_button',
+    )..install();
+    addTearDown(recorder.uninstall);
+    final sent = <String>[];
+    final beacon = FieldBeacon(
+      recorder: recorder,
+      commit: 'faf62a1',
+      send: (summary) {
+        sent.add(summary);
+        return true;
+      },
+    );
+    recorder.screen('vote');
+    recorder.takeTimings([
+      _drawn(tester.platformDispatcher.frameData.frameNumber - 2, 0, 4),
+    ]);
+    final pointer = GestureBinding.instance.pointerRouter;
+    pointer.route(
+      const PointerDownEvent(timeStamp: Duration(milliseconds: 10), pointer: 1),
+    );
+    clock = 25;
+    final vote = recorder.playerRequestStarted()!;
+    pointer.route(
+      const PointerUpEvent(timeStamp: Duration(milliseconds: 25), pointer: 1),
+    );
+    recorder.voteRoute(VoteRoute.socket, lock: true);
+    beacon.hidden();
+    expect((jsonDecode(sent.single) as Map)['taps'], isEmpty);
+    expect(recorder.taps.single.done, isFalse);
+    clock = 64;
+    vote.applied();
+    clock = 71;
+    await tester.pumpWidget(const SizedBox(), duration: Duration.zero);
+    expect(
+      recorder.taps.single.done,
+      isFalse,
+      reason: 'timing batch outstanding',
+    );
+    beacon.hidden();
+    final finalReport = jsonDecode(sent.last) as Map;
+    expect(
+      (finalReport['taps'] as Map)['vote tap main_button'],
+      containsPair('total', [46.0]),
+    );
+    expect(finalReport.containsKey('vote_transport'), isFalse);
+    expect(recorder.taps, isEmpty);
+    beacon.hidden();
+    expect(sent, hasLength(2));
+  });
+
   for (final delivery in ['new timings', 'one long batch', 'waiting']) {
     testWidgets('a screen time never follows the history window ($delivery)', (
       tester,
