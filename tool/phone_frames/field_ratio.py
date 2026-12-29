@@ -11,6 +11,7 @@ import re
 import sys
 from pathlib import Path
 
+import field_samples
 import report
 
 
@@ -26,33 +27,59 @@ def counts(row, over):
     return {"slow": slow, "frames": total, "share": slow / total}
 
 
-def cohort(live, device, screen, over, base):
+def cohort(live, device, screen, over, base, renderer, isolated, reference):
     only = live["filter"]
-    renderer = only.get("renderer")
-    if not renderer or not only.get("commit") or len(live["commits"]) != 1:
-        raise ValueError("filter field-report to one build and renderer")
+    if (
+        only.get("renderer") != renderer
+        or not only.get("commit")
+        or len(live["commits"]) != 1
+    ):
+        raise ValueError("filter field-report to the lab baseline and renderer")
+    # The grouped commit is only seven characters. Match every available
+    # baseline prefix against the longest to catch conflicts beyond that.
     commit = next(iter(live["commits"]))
-    if not same_build(commit, base) or not same_build(commit, only["commit"]):
+    if not same_build(commit, base, only["commit"], reference["commit"] or base):
         raise ValueError("the field and lab baselines differ")
+    fallback = reference["fallback"]
+    groups = [
+        g
+        for g in live.get("by", ())
+        if g["commit"] == commit
+        and g["device"] == device
+        and g["renderer"] == renderer
+        and g.get("isolated") is isolated
+        and g.get("fallback") == fallback
+    ]
+    if len(groups) != 1:
+        raise ValueError("need one matching field group, try field-report --groups 12")
+    group = groups[0]
+    total, ends = group["summaries"], group["at_game_end"]
+    if type(total) is not int or type(ends) is not int or not 0 < ends <= total:
+        raise ValueError("need a field group with game-end summaries")
     rows = [
         row
-        for row in live["screens"]
+        for row in group["screens"]
         if row["device"] == device and row["screen"] == screen
     ]
-    if len(rows) != 1 or not live["devices"].get(device):
-        raise ValueError("need one field row for this device and screen")
+    if len(rows) != 1:
+        raise ValueError("need one screen row in the matching field group")
     return {
         "commit": commit,
         "renderer": renderer,
         "device": device,
-        "summaries": live["devices"][device],
+        "isolated": isolated,
+        "fallback": fallback,
+        "summaries": total,
+        "at_game_end": ends,
+        "partial": total - ends,
         **counts(rows[0], over),
     }
 
 
-def same_build(a, b):
-    return all(re.fullmatch("[0-9a-f]{7,40}", c) for c in (a, b)) and (
-        a.startswith(b) or b.startswith(a)
+def same_build(*prefixes):
+    longest = max(prefixes, key=len)
+    return all(
+        re.fullmatch("[0-9a-f]{7,40}", c) and longest.startswith(c) for c in prefixes
     )
 
 
@@ -63,6 +90,9 @@ def lab(raw, screen, over, renderer, base, reference):
     result = report.results(raw, profile)
     if result["summary_unavailable"] or not result["ran"]:
         raise ValueError(result["summary_unavailable"] or "missing renderer evidence")
+    status = result["bar"]["status"]
+    if status not in ("pass", "miss", "partial"):
+        raise ValueError("invalid lab recording")
     votes = result["bar"]["checks"]["vote_ms"]
     if screen == "vote" and (votes["missing"] or votes["measured"] != profile["games"]):
         raise ValueError("each game needs a successful vote and a visible confirmation")
@@ -87,20 +117,28 @@ def lab(raw, screen, over, renderer, base, reference):
     if stamp and same_build(stamp, base) != reference:
         raise ValueError("build stamp disagrees with run order")
     slow = total = 0
+    fallbacks = set()
     for sample in samples:
         if (
             sample["renderer"] != renderer
-            or sample["isolated"] != raw["ran"]["isolated"]
+            or sample["isolated"] is not raw["ran"]["isolated"]
         ):
-            raise ValueError("field and lab renderers or isolation settings differ")
+            raise ValueError("recorder and lab renderers or isolation settings differ")
+        if renderer == "canvaskit" and "fallback" not in sample:
+            raise ValueError("old CanvasKit sample lacks startup fallback evidence")
+        fallbacks.add(field_samples.fallback(sample))
         if screen not in sample["frames"]:
             raise ValueError(f"game lacks {screen} frame timings")
         row = counts(sample["frames"][screen], over)
         slow += row["slow"]
         total += row["frames"]
+    if len(fallbacks) != 1:
+        raise ValueError("mixed renderer fallbacks in one lab run")
     return {
         "games": ends,
         "commit": stamp,
+        "fallback": fallbacks.pop(),
+        "bar_status": status,
         "slow": slow,
         "frames": total,
         "share": slow / total,
@@ -113,18 +151,30 @@ def settings(raw):
 
 
 def compare(live, runs, *, device, base, screen="vote", over=50):
-    field = cohort(live, device, screen, over, base)
     if len(runs) != 4 or any(settings(r) != settings(runs[0]) for r in runs):
         raise ValueError(
             "need four complete runs with matching settings in A B B A order"
         )
     if any(r == s for i, r in enumerate(runs) for s in runs[:i]):
         raise ValueError("cannot reuse the same recording twice")
+    ran = runs[0]["ran"]
+    renderer = {"wasm": "skwasm", "js": "canvaskit"}.get(ran["build"])
+    if not renderer or type(ran["isolated"]) is not bool:
+        raise ValueError("unknown lab renderer or isolation")
     readings = [
-        lab(r, screen, over, field["renderer"], base, i in (0, 3))
-        for i, r in enumerate(runs)
+        lab(r, screen, over, renderer, base, i in (0, 3)) for i, r in enumerate(runs)
     ]
+    if any(r["fallback"] != readings[0]["fallback"] for r in readings):
+        raise ValueError("lab renderer fallbacks differ across runs")
+    field = cohort(
+        live, device, screen, over, base, renderer, ran["isolated"], readings[0]
+    )
     gaps = ["Verify the change on phones after release."]
+    if field["partial"]:
+        gaps.append(
+            "Field frame counts combine game-end and partial summaries. "
+            "The report cannot separate their frame rates. Lab games all ended."
+        )
     if any(r["commit"] is None for r in readings):
         gaps.append(
             "At least one local build lacks a stamp. Check the supplied build order."

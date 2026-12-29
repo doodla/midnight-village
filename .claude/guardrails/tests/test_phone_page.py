@@ -175,6 +175,23 @@ class EventTiming(unittest.TestCase):
 
 
 @unittest.skipUnless(shutil.which("node"), "Node runs the page's scripts")
+class Answers(unittest.TestCase):
+    def test_rematch_checks_the_caption_even_if_the_qr_code_comes_first(self):
+        page = """
+        const node = (role, y) => ({
+          getAttribute: key => key === 'role' ? role : 'Scan to join',
+          getBoundingClientRect: () => ({x: 0, y, width: 80, height: 20})
+        });
+        const nodes = [node('img', 0)];
+        const document = {querySelector: () => ({querySelectorAll: () => nodes})};
+        """
+        answer = f"() => ({page_probe.FIND_ANY})(['Scan to join', 0])"
+        self.assertIsNone(said(answer, page))
+        caption = said(answer, page, "nodes.push(node('heading', 90));")
+        self.assertEqual(caption["y"], 90)
+
+
+@unittest.skipUnless(shutil.which("node"), "Node runs the page's scripts")
 class Still(unittest.TestCase):
     def test_drawing_jobs_pair_in_order_and_ignore_other_workers(self):
         self.assertEqual(

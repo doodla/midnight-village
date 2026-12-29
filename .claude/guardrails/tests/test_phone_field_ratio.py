@@ -47,11 +47,21 @@ def game(slow, total, stamp):
 
 class Estimates(unittest.TestCase):
     def setUp(self):
+        self.group: dict[str, Any] = {
+            "commit": BASE,
+            "renderer": "skwasm",
+            "device": DEVICE,
+            "isolated": True,
+            "summaries": 5,
+            "at_game_end": 5,
+            "screens": [{"device": DEVICE, "screen": "vote", **frames(10, 100)}],
+        }
         self.live: dict[str, Any] = {
             "filter": {"commit": BASE, "renderer": "skwasm"},
             "commits": {BASE: 5},
             "devices": {DEVICE: 5},
-            "screens": [{"device": DEVICE, "screen": "vote", **frames(10, 100)}],
+            "screens": self.group["screens"],
+            "by": [self.group],
         }
         self.runs = [
             game(4, 8, BASE),
@@ -63,7 +73,10 @@ class Estimates(unittest.TestCase):
         self.report: dict[str, Any] = {
             "summary_unavailable": None,
             "ran": True,
-            "bar": {"checks": {"vote_ms": {"measured": 1, "missing": {}}}},
+            "bar": {
+                "status": "miss",
+                "checks": {"vote_ms": {"measured": 1, "missing": {}}},
+            },
         }
         mock = patch.object(field_ratio.report, "results", return_value=self.report)
         mock.start()
@@ -89,6 +102,77 @@ class Estimates(unittest.TestCase):
             run["runs"].append(page(2, 32, stamp))
         self.report["bar"]["checks"]["vote_ms"]["measured"] = 2
         self.assertEqual(self.compare()["pairs"][0]["base"]["share"], 6 / 40)
+
+    def test_only_matching_group_and_partial_summary_warning(self):
+        other = {"device": DEVICE, "screen": "vote", **frames(90, 100)}
+        self.live["by"].insert(0, {**self.group, "isolated": False, "screens": [other]})
+        self.live["devices"][DEVICE] = self.live["commits"][BASE] = 10
+        self.live["screens"] = [{**other, **frames(100, 200)}]
+        self.group["at_game_end"] = 3
+        got = self.compare()
+        self.assertEqual(got["pairs"][0]["estimate"], 0.05)
+        field = got["field"]
+        self.assertTrue(field["isolated"])
+        self.assertEqual(
+            (field["summaries"], field["at_game_end"], field["partial"]), (5, 3, 2)
+        )
+        self.assertIn("partial summaries", " ".join(got["gaps"]))
+
+    def test_no_mixed_device_totals_when_group_is_missing_or_uncertain(self):
+        for fields in (
+            {"isolated": None},
+            {"isolated": False},
+            {"renderer": "canvaskit"},
+            {"at_game_end": 0},
+            {"at_game_end": 6},
+            {"screens": []},
+        ):
+            with (
+                self.subTest(fields=fields),
+                patch.dict(self.group, fields),
+                self.assertRaises(ValueError),
+            ):
+                self.compare()
+        for groups in ([], [self.group, self.group]):
+            with (
+                patch.dict(self.live, by=groups),
+                self.assertRaisesRegex(ValueError, "group"),
+            ):
+                self.compare()
+
+    def test_group_prefix_cannot_override_conflicting_longer_commits(self):
+        self.live["filter"]["commit"] = BASE + "1"
+        with self.assertRaisesRegex(ValueError, "baselines"):
+            field_ratio.compare(self.live, self.runs, device=DEVICE, base=BASE + "2")
+        for index in (0, 3):
+            self.runs[index]["runs"][0]["rec"]["field_commit"] = BASE + "2"
+        with self.assertRaisesRegex(ValueError, "baselines"):
+            self.compare()
+
+    def test_canvaskit_after_a_failed_start_is_its_own_group(self):
+        self.live["filter"]["renderer"] = self.group["renderer"] = "canvaskit"
+        for run in self.runs:
+            run["ran"].update(build="js", own_thread=False)
+            run["runs"][0]["rec"]["field_samples"][0]["renderer"] = "canvaskit"
+        with self.assertRaisesRegex(ValueError, "fallback evidence"):
+            self.compare()
+        for run in self.runs:
+            run["runs"][0]["rec"]["field_samples"][0]["fallback"] = "wasm_start_failed"
+        with self.assertRaisesRegex(ValueError, "group"):
+            self.compare()
+        self.group["fallback"] = "wasm_start_failed"
+        self.assertEqual(self.compare()["field"]["fallback"], "wasm_start_failed")
+        self.rec["field_samples"][0]["fallback"] = None
+        with self.assertRaisesRegex(ValueError, "fallbacks differ"):
+            self.compare()
+
+    def test_invalid_recordings_never_scale_the_field(self):
+        for status in ("invalid", "no_data"):
+            self.report["bar"]["status"] = status
+            with self.assertRaisesRegex(ValueError, "invalid lab recording"):
+                self.compare()
+        self.report["bar"]["status"] = "partial"
+        self.assertEqual(self.compare()["pairs"][0]["base"]["bar_status"], "partial")
 
     def test_recording_gap(self):
         for key, value in (

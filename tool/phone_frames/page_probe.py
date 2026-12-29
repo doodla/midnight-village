@@ -28,7 +28,7 @@ import time
 
 import checks
 import field_samples
-from tap_numbers import SocketActions
+from tap_numbers import SocketActions, http_lock
 
 # The phone's width in CSS px: speed numbers keep this one (`just speed-verdict`'s
 # history); a film is made at the owner's (Chrome on Android, 411.43 points wide).
@@ -120,7 +120,7 @@ RECORDER = r"""
     R.mem.push([performance.now(),
       performance.memory ? performance.memory.usedJSHeapSize : 0, LIBRARY_MEMORY()]);
   }, 1000);
-  for (const k of ['pointerdown', 'pointerup'])
+  for (const k of ['pointerdown', 'pointerup', 'pointercancel'])
     window.addEventListener(k, e => R.touches.push([k, e.timeStamp]), true);
 })();
 """.replace("LIBRARY_MEMORY()", f"({LIBRARY_MEMORY})()")
@@ -180,6 +180,8 @@ FIND_ANY = r"""([re, nth]) => {
   if (!host) return null;
   const rx = new RegExp(re);
   for (const e of host.querySelectorAll('flt-semantics, input')) {
+    // The QR image shares its label with the caption but changes with each table.
+    if (e.getAttribute('role') === 'img') continue;
     const label = (e.getAttribute('aria-label') || '') ||
                   (e.childElementCount ? '' : (e.innerText || ''));
     if (!rx.test(label.trim())) continue;
@@ -262,7 +264,7 @@ class Page:
         self.width = width
         self.film = film  # film.Film: every frame kept, or None
         self.origin_ms = 0.0  # the page's time origin, for the film's page times
-        self.requests = []  # (url, method, start epoch s, end epoch s, status)
+        self.requests = []  # (url, method, start epoch s, end epoch s, status, lock)
         self.socket_actions = SocketActions(cdp)
         self.compositor_ms = []  # Page.screencastFrame times, no images retained
         self.shots = []  # (epoch s, jpeg bytes) while a screencast runs
@@ -282,7 +284,9 @@ class Page:
             duration = -1 if failed else t.get("responseEnd", -1)
             end = start + duration / 1000 if duration >= 0 else None
             status = None if failed else statuses.get(req)
-            self.requests.append((req.url, req.method, start, end, status))
+            self.requests.append(
+                (req.url, req.method, start, end, status, http_lock(req))
+            )
 
         self.inflight = 0
         self.loading = set()  # every request under way, the app's files too

@@ -48,13 +48,14 @@ def _valid(value):
 
 
 def _vote_reply(tap):
-    # A pick can also send a vote. Only inspect this lock tap's own attempts.
+    # A delayed pick can arrive during the lock tap. It cannot prove submission.
     # A failed socket action can be followed by a successful HTTP replay.
     return min(
         (
             a["reply_ms"]
             for a in tap.get("actions") or ()
             if a.get("kind") == "vote"
+            and a.get("lock") is True
             and type(a.get("status")) is int
             and 200 <= a["status"] < 300
             and _valid(a.get("reply_ms"))
@@ -109,7 +110,7 @@ def _samples(row, checked):
                 if vote:
                     reply = _vote_reply(tap)
                     if reply is None:
-                        yield "vote_ms", None, "no successful vote reply"
+                        yield "vote_ms", None, "no successful vote lock reply"
                     elif answer is None:
                         yield "vote_ms", None, why
                     else:

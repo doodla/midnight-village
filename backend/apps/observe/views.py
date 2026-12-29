@@ -7,9 +7,10 @@ must not name one. Limited per address (``field_summary``). Each one kept stamps
 hour it came in (the database's clock, no finer) and clears, in one statement, what is
 older than ``KEEP_DAYS`` and all but the newest ``KEEP_ROWS``.
 
-``GET /api/observe/report/?last=N[&commit=<prefix>][&renderer=<name>][&groups=N]``: the
-last N summaries merged (``report.py``), split per build, renderer and phone; ``commit``
-and ``renderer`` choose the summaries first, so N counts those only; for the owner only. A summary sent mid-game says which screens and controls one phone
+``GET /api/observe/report/?last=N`` merges the last N summaries (``report.py``),
+split per build, renderer and device class. Optional ``commit``, ``renderer`` and
+``end`` filters apply before counting N. ``groups`` limits the groups returned.
+Only the owner can read it. A summary sent mid-game says which screens and controls one phone
 used, which can tell what it did at night, so the report is never public: it answers
 only a request carrying the ``FIELD_REPORT_KEY`` environment variable's value in the
 ``X-Field-Report-Key`` header (``just field-report`` sends it from its own
@@ -39,7 +40,7 @@ from apps.core.throttles import ClientAddressThrottle
 
 from . import counts, diary, report
 from .models import FieldSummary
-from .summary import RENDERERS, clean
+from .summary import ENDS, RENDERERS, clean
 
 MOST_BYTES = 8_192
 KEEP_DAYS = 30
@@ -139,6 +140,13 @@ class ReportView(APIView):
                 if renderer == report.UNKNOWN
                 else Q(body__env__renderer=renderer)
             )
+        if end := params.get("end", ""):
+            if end not in ENDS:
+                return Response(
+                    {"code": "bad_request"}, status=status.HTTP_400_BAD_REQUEST
+                )
+            only["end"] = end
+            rows = rows.filter(body__end=end)
         # ``server``: what the server counted of itself over the last 30 days
         # (``counts.py``: a closed word and a number, no ids).
         built = report.build(rows[:last], groups)

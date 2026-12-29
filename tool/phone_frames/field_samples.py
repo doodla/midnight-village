@@ -110,6 +110,16 @@ def _tap(entry):
     return kept
 
 
+def fallback(env):
+    """Only a CanvasKit start after Wasm failed can carry a fallback marker."""
+    value = env.get("fallback")
+    if value is not None and (
+        env["renderer"] != "canvaskit" or value != "wasm_start_failed"
+    ):
+        raise ValueError("invalid renderer fallback")
+    return value
+
+
 def sanitize(summary):
     """Reject invalid evidence. Rebuild every label from a closed list."""
     try:
@@ -126,6 +136,7 @@ def sanitize(summary):
             "end": summary["end"],
             "renderer": env["renderer"],
             "isolated": env["isolated"],
+            "fallback": fallback(env),
         }
         for key, allowed, clean in (
             ("frames", _SCREENS, _frame),

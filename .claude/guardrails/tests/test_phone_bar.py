@@ -30,7 +30,15 @@ def vote(**changes):
             "first_ms": 100,
             "final_ms": 1000,
             "answer_ms": 1000,
-            "actions": [{"kind": "vote", "status": 200, "sent_ms": 12, "reply_ms": 42}],
+            "actions": [
+                {
+                    "kind": "vote",
+                    "lock": True,
+                    "status": 200,
+                    "sent_ms": 12,
+                    "reply_ms": 42,
+                }
+            ],
             **changes,
         },
     }
@@ -105,6 +113,7 @@ class AbsoluteTargets(unittest.TestCase):
         actions.append(
             {
                 "kind": "vote",
+                "lock": True,
                 "transport": "http",
                 "status": 204,
                 "sent_ms": 61,
@@ -117,6 +126,16 @@ class AbsoluteTargets(unittest.TestCase):
         rated = bar.evaluate(result(row))
         self.assertEqual(rated["checks"]["vote_ms"]["worst"], 250)
         self.assertEqual(rated["status"], "pass")
+
+    def test_a_pick_or_unmarked_vote_cannot_satisfy_the_lock(self):
+        for flag in ({}, {"lock": False}, {"lock": None}, {"lock": 1}):
+            with self.subTest(flag=flag):
+                row = vote()
+                action = row["tap"]["actions"][0]
+                del action["lock"]
+                action.update(flag)
+                rated = bar.evaluate(result(row))
+                self.assertIn(VOTE, rated["checks"]["vote_ms"]["missing"])
 
     def test_holds_disappearances_and_missing_answer_pictures(self):
         hold = {**vote(held_ms=300, final_ms=4000), "name": "04 hold the card"}

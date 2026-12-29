@@ -45,7 +45,7 @@ from page_probe import (
     changes,
 )
 from report import DEFAULT_TAP_MS
-from tap_numbers import STEP, tapped
+from tap_numbers import STEP, contact_ms, tapped
 
 # How long (s) a slowed moment may take to go still on film.
 SLOWED_MOST = 20.0
@@ -202,8 +202,7 @@ class Run:
         while True:
             for word in words:
                 box = await self.P.page.evaluate(FIND_ANY, [re.escape(word), 0])
-                # Words only: a picture (the table's QR code) differs from table to table.
-                if not box or box["role"] == "img":
+                if not box:
                     continue
                 owed = await self.P.page.evaluate(OWED)
                 crop = await self._crop(box)
@@ -444,13 +443,13 @@ class Run:
         await P.screencast(False)
         await self.filmed(name)
         origin = await P.origin()
-        downs = await P.page.evaluate(
-            "t => window.__pf.touches.filter(e => e[0] == 'pointerdown' && e[1] >= t)",
-            t0,
+        touches = await P.page.evaluate(
+            "t => window.__pf.touches.filter(e => e[1] >= t)", t0
         )
+        downs = [stamp for kind, stamp in touches if kind == "pointerdown"]
         if not downs:
             raise Lost(name, "the page never got the finger (no pointerdown)")
-        down = downs[0][1]
+        down = downs[0]
         down_s = (origin + down) / 1000
         near = self._steps(down_s, box)
         anywhere = self._steps(down_s)
@@ -475,6 +474,7 @@ class Run:
                     "t1": t1,
                     "tap": {
                         **tapped(P, box, hold, down_s, near, anywhere),
+                        "contact_ms": contact_ms(touches),
                         "answer_ms": checks.answer_ms(
                             answer, P.shots, baseline, down_s, P.width
                         )

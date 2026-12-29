@@ -7,12 +7,12 @@ Goals #268, experiments #542 and [24 December baseline](https://github.com/doodl
 Read the target table first. A completed run can miss. Replay with
 `python tool/phone_frames/bar.py /tmp/host.json` (0 passes the named scope,
 1 misses or has gaps, 2 invalid or no data). Check host, guest and scroll separately.
-Repeat with `--tap-ms 0` for an immediate lift. The default is 70 ms. Holds keep their length.
+Repeat with `--tap-ms 0` to request immediate lift (default 70 ms). Holds keep their length.
 
 Project limits in `bar.py` include [100 ms feedback](https://web.dev/articles/rail)
 and a [60 Hz](https://docs.flutter.dev/perf/ui-performance) drawing budget. Each sustained
 tap, drag or transition needs a worker p95 within 16.67 ms. Under ten draws is sparse.
-Keep the missed windows. A valid lock needs both a successful vote reply and the new count.
+Keep misses. Require a 2xx for `lock: true` and the new vote count. Picks cannot qualify.
 
 ## Repeat a player’s game
 
@@ -40,7 +40,8 @@ except openings and round rank up. Lost steps, expired waits or traces invalidat
 
 | Reading | Meaning |
 | --- | --- |
-| `tap.first_ms` | Finger down to first visible change on the control. |
+| `tap.contact_ms` | Actual down to lift. `held_ms` is requested. |
+| `tap.first_ms` | Down to first visible change on the control. |
 | `tap.answer_ms` | First sustained match of a new mapped answer. Blank if uncertain. |
 | `tap.final_ms` | Last substantial change. Holds skip answer and final limits. |
 | `tap.server_ms`, `tap.action_2xx_ms` | First reply, first successful action. `tap.actions` splits WS and HTTP. |
@@ -56,8 +57,9 @@ backgrounding. Check no private art fetch gives a role away.
 
 ## Close the loop on phones
 
-Save `just field-report --commit "$BASE" --renderer skwasm --json` outside the repo.
-For the same host game and device settings, run the local builds in order A B B A.
+Save `just field-report --commit "$BASE" --renderer skwasm --groups 12 --json` privately.
+Repeat with `--end end_board` and `--end hidden`. Summaries restart after hiding.
+Repeat one host game and device profile in order A B B A.
 Use `PHONE_FRAMES_DEFINES=FIELD_QUIET=true` with `just phone-frames --field-samples`.
 Keep a separate output path each time. The recorder captures frame counts and numeric
 vote data on loopback. Check the actual commits when local builds lack stamps.
@@ -67,9 +69,8 @@ python tool/phone_frames/field_ratio.py --base "$BASE" --device 'android chrome'
   /tmp/live.json /tmp/a1.raw.json /tmp/b1.raw.json /tmp/b2.raw.json /tmp/a2.raw.json
 ```
 
-Each scenario scales the live share of voting frames over 50 ms by the lab ratio.
-Change `--screen` or use `--over 100` for another comparison. Check both directions,
-counts and gaps. Small samples and software graphics limit transfer to phones.
+Scale the matched group’s share of voting frames over 50 ms by each lab ratio.
+Check both orders, counts and partial games. Software graphics limit transfer to phones.
 A request ending can precede applying the reply. The next Flutter frame cannot prove
 visible confirmation. Check network delay on each transport. Recheck after release.
 

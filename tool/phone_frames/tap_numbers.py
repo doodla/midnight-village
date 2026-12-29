@@ -1,8 +1,8 @@
 """First feedback, last substantial visual change and server replies after a tap.
 `near` and `anywhere` are page_probe.changes in seconds after pointerdown. Socket
 timestamps are monotonic seconds. Each handshake anchors them to the page's wall
-clock. Only relative timings, fixed action labels, transports and statuses leave
-the probe. A successful response alone cannot tell when its result was painted.
+clock. Only relative timings, fixed action labels, vote lock flags, transports and
+statuses leave the probe. A reply cannot tell when its result was painted.
 """
 
 import json
@@ -30,10 +30,12 @@ class Attempt:
     transport: str = "websocket"
     reply: float | None = None
     status: int | None = None
+    lock: bool | None = None
 
     def timing(self, down):
         return {
             "kind": self.kind,
+            **({"lock": self.lock} if self.kind == "vote" else {}),
             "transport": self.transport,
             "sent_ms": _ms(self.sent - down),
             "reply_ms": None if self.reply is None else _ms(self.reply - down),
@@ -46,6 +48,19 @@ class Attempt:
 
 def _seconds(value):
     return type(value) in (int, float) and math.isfinite(value)
+
+
+def contact_ms(touches):
+    """Time between the page's events. A requested hold excludes driver delays."""
+    match touches:
+        case [("pointerdown", start), ("pointerup", end)] if end >= start:
+            return round(end - start)
+    return None
+
+
+def _lock(body):
+    lock = body.get("lock") if isinstance(body, dict) else None
+    return lock if type(lock) is bool else None
 
 
 class SocketActions:
@@ -105,7 +120,8 @@ class SocketActions:
             kind = frame.get("kind")
             if not isinstance(kind, str) or kind not in KINDS:
                 return
-            attempt = Attempt(KINDS[kind], at)
+            lock = _lock(frame["body"]) if kind == "vote" else None
+            attempt = Attempt(KINDS[kind], at, lock=lock)
             self.sent.append(attempt)
             # Two outstanding sends with the same id cannot be disambiguated.
             pending[key] = None if key in pending else attempt
@@ -131,6 +147,16 @@ def _http_kind(call):
     return None
 
 
+def http_lock(req):
+    """A pick and a lock post to the same URL. Keep only the distinction."""
+    if _http_kind((req.url, req.method)) == "vote":
+        try:
+            return _lock(json.loads(req.post_data_buffer))
+        except (TypeError, ValueError, RecursionError) as _:
+            pass
+    return None
+
+
 def _actions(P, down, calls):
     socket = getattr(P, "socket_actions", None)
     attempts = [a for a in socket.sent if a.sent >= down] if socket else []
@@ -139,7 +165,8 @@ def _actions(P, down, calls):
         kind = _http_kind(call)
         if kind and (not kinds or kind in kinds):
             status = call[4] if len(call) > 4 else None
-            attempts.append(Attempt(kind, call[2], "http", call[3], status))
+            lock = call[5] if len(call) > 5 else None
+            attempts.append(Attempt(kind, call[2], "http", call[3], status, lock))
     return sorted(attempts, key=lambda a: a.sent)
 
 

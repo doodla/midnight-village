@@ -13,7 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "tool" / "phone_fra
 import checks
 import moments
 from page_probe import Page
-from tap_numbers import tapped
+from tap_numbers import contact_ms, tapped
 
 WALL = 1_810_000_000
 CLOCK = 1200
@@ -22,6 +22,12 @@ CLOCK = 1200
 class VisibleAnswer(unittest.TestCase):
     before = (0.95, "Vote for")
     done = "1 of 6 voted"
+
+    def test_contact_needs_one_unambiguous_press_and_release(self):
+        down, up = ["pointerdown", 85], ["pointerup", 176]
+        self.assertEqual(contact_ms([down, up]), 91)
+        for stream in ([down], [down, ["pointercancel", 89]], [down, up, down, up]):
+            self.assertIsNone(contact_ms(stream))
 
     def setUp(self):
         def matches(answer, frame, width):
@@ -85,7 +91,10 @@ class VisibleAnswer(unittest.TestCase):
                 origin=mock.AsyncMock(return_value=0),
                 now=mock.AsyncMock(side_effect=[980, 1800]),
             )
-            phone.page.evaluate.return_value = [["pointerdown", 1000]]
+            phone.page.evaluate.return_value = [
+                ["pointerdown", 1000],
+                ["pointerup", 1120],
+            ]
             if issue == "second touch":
                 phone.page.evaluate.return_value.append(["pointerdown", 1200])
             phone.touch = mock.AsyncMock(
@@ -110,6 +119,9 @@ class VisibleAnswer(unittest.TestCase):
             run.check.assert_awaited_once_with("vote", 1)
             tap = run.moments[0]["tap"]
             self.assertEqual(tap["answer_ms"], None if issue else 140)
+            self.assertEqual(
+                tap["contact_ms"], None if issue == "second touch" else 120
+            )
             self.assertEqual(tap["final_ms"], 50)
             self.assertNotIn(self.done, json.dumps(tap))
 
@@ -152,7 +164,7 @@ class Actions(unittest.TestCase):
             },
         )
 
-    def send(self, at, key=87654321, kind="vote", name="first"):
+    def send(self, at, key=87654321, kind="vote", name="first", lock=True):
         self.frame(
             "Sent",
             at,
@@ -161,7 +173,7 @@ class Actions(unittest.TestCase):
                     "type": "action",
                     "id": key,
                     "kind": kind,
-                    "body": {"target_player_id": "private-target"},
+                    "body": {"target_player_id": "private-target", "lock": lock},
                 }
             ),
             name,
@@ -182,10 +194,11 @@ class Actions(unittest.TestCase):
             name,
         )
 
-    def http(self, path, at, duration, method="POST", status=200):
+    def http(self, path, at, duration, method="POST", status=200, body=None):
         req = mock.Mock(
             url="https://game.test/api/" + path,
             method=method,
+            post_data_buffer=body,
             timing={"startTime": WALL * 1000 + at, "responseEnd": duration},
         )
         self.page.emit("request", req)
@@ -205,7 +218,25 @@ class Actions(unittest.TestCase):
             [(0.090, 0.04)],
         )
 
-    def test_only_fixed_labels_relative_times_and_status_leave_the_probe(self):
+    def test_the_probe_keeps_only_boolean_vote_flags_on_both_routes(self):
+        self.open()
+        self.send(10, key=1, lock=False)
+        self.send(20, key=2, lock="private-flag")
+        path = "onuw/games/g/vote/"
+        self.http(
+            path, 30, 10, body=b'{"lock":true,"target_player_id":"private-target"}'
+        )
+        self.http(path, 50, 10, body=b'{"lock":false}')
+        self.http(path, 70, 10, body=b'{"lock":1}')
+        self.http(path, 90, 10, body=b"private-malformed")
+        tap = self.tap()
+        self.assertEqual(
+            [a["lock"] for a in tap["actions"]],
+            [False, None, True, False, None, None],
+        )
+        self.assertNotIn("private-", json.dumps(tap))
+
+    def test_only_fixed_labels_relative_times_flags_and_status_leave_the_probe(self):
         self.open()
         self.send(125)
         self.reply(171)
@@ -215,6 +246,7 @@ class Actions(unittest.TestCase):
             [
                 {
                     "kind": "vote",
+                    "lock": True,
                     "transport": "websocket",
                     "sent_ms": 25,
                     "reply_ms": 71,

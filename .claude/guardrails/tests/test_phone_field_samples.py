@@ -74,6 +74,20 @@ class Samples(unittest.TestCase):
         self.assertEqual(got["lost_taps"], {"vote": {"lost": 1}})
         self.assertEqual(got["failed"], {POST: {"server_error": 1}})
 
+    def test_only_canvas_after_a_failed_wasm_start_can_report_a_fallback(self):
+        env = {"renderer": "canvaskit", "isolated": True}
+        self.assertIsNone(field_samples.sanitize(sample(env=env))["fallback"])
+        env["fallback"] = "wasm_start_failed"
+        self.assertEqual(
+            field_samples.sanitize(sample(env=env))["fallback"], "wasm_start_failed"
+        )
+        self.assertIsNone(
+            field_samples.sanitize(sample(env={**env, "renderer": "skwasm"}))
+        )
+        self.assertIsNone(
+            field_samples.sanitize(sample(env={**env, "fallback": "private"}))
+        )
+
     def test_impossible_data_is_never_zero_or_a_pass(self):
         suspect = [
             None,
