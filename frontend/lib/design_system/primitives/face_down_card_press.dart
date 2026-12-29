@@ -36,11 +36,27 @@ mixin _HeroBack on State<FaceDownCard> {
   /// a wide sheet; centred in the card's room, which keeps its size.
   Widget _hero(BuildContext context, double width) {
     final framed = _framedWidth(context, width);
-    return framed < width
-        ? Center(
-            child: SizedBox(width: framed, child: _heroAt(context, framed)),
-          )
-        : _heroAt(context, width);
+    if (framed >= width) return _heroAt(context, width);
+    final card = Center(
+      child: SizedBox(width: framed, child: _heroAt(context, framed)),
+    );
+    if (widget.hold != true) return card;
+    final window = MediaQuery.sizeOf(context);
+    if (window.width <= window.height) return card;
+    final start = (width + framed) / 2 + Space.lg;
+    final word = HoldCue.beside(
+      context,
+      HoldCue.maxSize * (framed / widget.size.mock.width),
+      Size(width - start - Space.sm, widget.cardHeight! - 2 * Space.xxs),
+    );
+    if (word == null) return card;
+    return Stack(
+      alignment: Alignment.center,
+      children: [
+        card,
+        PositionedDirectional(start: start, child: word),
+      ],
+    );
   }
 
   /// The frame's width round the whole back in a card [width] wide and

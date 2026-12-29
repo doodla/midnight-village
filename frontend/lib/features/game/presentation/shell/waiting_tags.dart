@@ -3,9 +3,12 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
+import '../../../../design_system/faces/held_face.dart';
 import '../../../../design_system/layout/space.dart';
 import '../../../../design_system/night/night_pick.dart';
 import '../../../../design_system/primitives/name_tag.dart';
+import '../../../../design_system/primitives/paper_piece.dart';
+import '../../../../design_system/skin/dress.dart';
 import '../../../../design_system/skin/skin.dart';
 import '../../domain/game_me.dart';
 
@@ -231,21 +234,68 @@ class WaitingTags extends StatelessWidget {
     room: MediaQuery.sizeOf(context).height * _share,
   );
 
+  // A short, wide browser window may have less height than even the
+  // revealed card needs. Keep one whole line under Ready in that case.
+  // The card's reach and the tags must agree, including after a resize.
+  static double _height(BuildContext context, TagPlan plan) {
+    final size = MediaQuery.sizeOf(context);
+    if (size.width > size.height &&
+        plan.rows.length > 1 &&
+        size.height < HeldFace.readable(context)) {
+      return plan.step;
+    }
+    return plan.height;
+  }
+
   /// The height they take in [width], whoever is done.
   static double heightOf(
     BuildContext context,
     GameMe me,
     TagPlanner planner,
     double width,
-  ) => planOf(context, me.seats, planner, width).height;
+  ) => _height(context, planOf(context, me.seats, planner, width));
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, box) => TagsToGo(
-      me: me,
-      plan: planOf(context, me.seats, planner, box.maxWidth),
-      width: box.maxWidth,
-    ),
+    builder: (context, box) {
+      final plan = planOf(context, me.seats, planner, box.maxWidth);
+      final tags = TagsToGo(me: me, plan: plan, width: box.maxWidth);
+      final height = _height(context, plan);
+      if (height == plan.height) return tags;
+
+      // Only the names scroll. Count nonempty rows as TagsToGo does so
+      // the last waiter comes into view even from the end of a long list.
+      final rows = plan.rows
+          .where(
+            (row) => row.any(
+              (seat) => Waiting.stateOf(me, seat.id) == TagState.pending,
+            ),
+          )
+          .length;
+      return SizedBox(
+        height: height,
+        child: ClipRect(
+          child: SingleChildScrollView(
+            primary: false,
+            // Let a reader ask for any name with showOnScreen. Page
+            // physics alone would refuse that request. Keep its snapping
+            // for a swipe so a row settles with every name in full.
+            physics: const ScrollPhysics(parent: PageScrollPhysics()),
+            child: SizedBox(
+              height: math.max(1, rows) * plan.step,
+              // A waiting scrap is raised by paint alone. Put its paper
+              // inside its own row, clear of the row above.
+              child: Padding(
+                padding: EdgeInsets.only(
+                  top: context.dress.isPaper ? -PaperPiece.lift.dy : 0,
+                ),
+                child: tags,
+              ),
+            ),
+          ),
+        ),
+      );
+    },
   );
 }
 
