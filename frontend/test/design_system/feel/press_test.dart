@@ -124,7 +124,7 @@ void main() {
     await tester.pump(Duration.zero);
   });
 
-  testWidgets('a quick re-tap, waiting and disposal clear lifted contact', (
+  testWidgets('waiting preserves the triggering tap but takes no new ink', (
     tester,
   ) async {
     final probe = _Probe();
@@ -143,11 +143,24 @@ void main() {
     await tester.pumpWidget(
       _part(probe, contactEnabled: false, onContact: shade),
     );
-    expect(active, 0);
+    expect(active, 1, reason: 'the tap can lift before the first paint');
     final finger = await tester.startGesture(point);
-    expect(active, 0);
+    expect(
+      active,
+      0,
+      reason: 'the next down clears old ink without adding any',
+    );
     expect(probe.value, 1, reason: 'waiting still depresses the paper');
     await finger.up();
+
+    await tester.pumpWidget(_part(probe, onContact: shade));
+    final interrupted = await tester.startGesture(point);
+    expect(active, 1);
+    await tester.pumpWidget(
+      _part(probe, contactEnabled: false, onContact: shade),
+    );
+    expect(active, 0, reason: 'a still-held contact was interrupted');
+    await interrupted.up();
 
     await tester.pumpWidget(_part(probe, onContact: shade));
     await tester.tapAt(point);

@@ -49,9 +49,7 @@ class ArtPicture extends RetainedArt {
 
   @override
   bool sameDrawing(ArtPicture previous) =>
-      previous.image.path == image.path &&
-      previous.image.pixels == image.pixels &&
-      previous.image.focus == image.focus &&
+      previous.image == image &&
       previous.focus == focus &&
       previous.decodeAt == decodeAt &&
       previous.inset == inset &&

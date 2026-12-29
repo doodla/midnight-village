@@ -5,7 +5,6 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/primitives/screen_frame.dart';
@@ -16,7 +15,7 @@ import 'package:midnight_village/features/lobby/presentation/deck_screen.dart';
 import 'package:midnight_village/features/lobby/presentation/door_screen.dart';
 import 'package:midnight_village/features/lobby/presentation/join_screen.dart';
 
-import '../test/helpers/still_screen.dart' show restWindow;
+import '../test/helpers/still_screen.dart' show recordWork, restWindow;
 import 'screen_catalogue.dart';
 
 const _output = String.fromEnvironment(
@@ -34,29 +33,15 @@ Future<Map<String, int>> _sample(
 ) async {
   final elements = <Element>{};
   var frames = 0, builds = 0, paints = 0, peak = 0;
-  final build = debugOnRebuildDirtyWidget;
-  final paint = debugOnProfilePaint;
-  debugOnRebuildDirtyWidget = (element, builtOnce) {
-    build?.call(element, builtOnce);
-    elements.add(element);
-    builds++;
-  };
-  debugOnProfilePaint = (object) {
-    paint?.call(object);
-    paints++;
-  };
-  try {
-    for (var i = 0; i < ticks; i++) {
-      await tester.binding.delayed(step);
-      if (!tester.binding.hasScheduledFrame) continue;
-      final start = builds;
-      frames++;
-      await tester.pump();
-      if (builds - start > peak) peak = builds - start;
-    }
-  } finally {
-    debugOnRebuildDirtyWidget = build;
-    debugOnProfilePaint = paint;
+  for (var i = 0; i < ticks; i++) {
+    await tester.binding.delayed(step);
+    if (!tester.binding.hasScheduledFrame) continue;
+    frames++;
+    final work = await recordWork(() => tester.pump());
+    elements.addAll(work.rebuilt);
+    builds += work.rebuilt.length;
+    paints += work.painted.length;
+    if (work.rebuilt.length > peak) peak = work.rebuilt.length;
   }
   return {
     'frames': frames,

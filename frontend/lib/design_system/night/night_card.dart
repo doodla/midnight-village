@@ -9,6 +9,7 @@ import '../copy/copy.dart';
 import '../faces/face_content.dart';
 import '../faces/held_face.dart';
 import '../faces/reading_time.dart';
+import '../feel/motion_transform.dart';
 import '../feel/phase_change.dart';
 import '../layout/space.dart';
 import '../primitives/sealed_note.dart';
@@ -322,9 +323,9 @@ class _NightCardOverState extends State<NightCardOver>
     return box.localToGlobal(Offset.zero) & box.size;
   }
 
-  Widget _over(BuildContext context, OverlayChildLayoutInfo info) => Stack(
+  Widget _over(BuildContext context, BoxConstraints constraints) => Stack(
     children: [
-      Positioned.fill(child: _open(context, info)),
+      Positioned.fill(child: _open(context, constraints.biggest)),
       if (_lay case final lay?)
         Positioned.fromRect(
           rect: lay,
@@ -333,11 +334,10 @@ class _NightCardOverState extends State<NightCardOver>
     ],
   );
 
-  Widget _open(BuildContext context, OverlayChildLayoutInfo info) {
+  Widget _open(BuildContext context, Size screen) {
     final card = _card;
     if (card == null || _away) return const SizedBox.shrink();
     final note = _rectOf(widget.note);
-    final screen = info.overlaySize;
     // Where the board had it, while the screen is the one it was there on: a
     // phone turned since shows it as one that came out of the envelope.
     _screen ??= screen;
@@ -392,6 +392,8 @@ class _NightCardOverState extends State<NightCardOver>
         ],
       ),
     );
+    // Opening and tucking move one picture of the face.
+    final picture = RepaintBoundary(child: face);
     final within = Rect.fromLTRB(0, top, screen.width, math.max(top, bottom));
     // Taller than the talk's board (large text on a small phone): once the
     // talk stands it draws in to it, clear of the button.
@@ -424,7 +426,10 @@ class _NightCardOverState extends State<NightCardOver>
           child: KeyedSubtree(
             key: _face,
             child: was == null
-                ? _Opens(child: face)
+                ? _Opens(
+                    duration: Motion.within(context, Motion.reveal),
+                    child: picture,
+                  )
                 : TweenAnimationBuilder(
                     tween: Tween(end: tall),
                     duration: Motion.within(context, Motion.reveal),
@@ -433,7 +438,7 @@ class _NightCardOverState extends State<NightCardOver>
                       constraints: BoxConstraints(maxHeight: tall),
                       child: child,
                     ),
-                    child: face,
+                    child: picture,
                   ),
           ),
         ),
@@ -491,12 +496,13 @@ class _NightCardOverState extends State<NightCardOver>
                 top: 0,
                 width: 0,
                 height: 0,
-                child: RepaintBoundary(
-                  child: OverlayPortal.overlayChildLayoutBuilder(
-                    controller: _portal,
-                    overlayChildBuilder: _over,
-                    child: const SizedBox.shrink(),
-                  ),
+                child: OverlayPortal(
+                  controller: _portal,
+                  // Only the overlay's size matters here. Tracking the
+                  // portal's transform would force a layout every frame.
+                  overlayChildBuilder: (context) =>
+                      RepaintBoundary(child: LayoutBuilder(builder: _over)),
+                  child: const SizedBox.shrink(),
                 ),
               ),
             ],
@@ -505,21 +511,35 @@ class _NightCardOverState extends State<NightCardOver>
 }
 
 /// One still to come: it grows to its size as it opens. Reduce motion: there.
-class _Opens extends StatelessWidget {
-  const _Opens({required this.child});
+class _Opens extends StatefulWidget {
+  const _Opens({required this.duration, required this.child});
 
+  final Duration duration;
   final Widget child;
 
   @override
-  Widget build(BuildContext context) => TweenAnimationBuilder(
-    tween: Tween(begin: 0.0, end: 1.0),
-    duration: MediaQuery.disableAnimationsOf(context)
-        ? Duration.zero
-        : Motion.reveal,
-    curve: Motion.curve,
-    builder: (context, open, child) =>
-        Transform.scale(scale: open, child: child),
-    child: child,
+  State<_Opens> createState() => _OpensState();
+}
+
+class _OpensState extends State<_Opens> with SingleTickerProviderStateMixin {
+  late final _open = AnimationController(vsync: this, duration: widget.duration)
+    ..forward();
+
+  @override
+  void dispose() {
+    _open.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => MotionTransform(
+    animation: _open,
+    alignment: Alignment.center,
+    matrix: (t) {
+      final scale = Motion.curve.transform(t);
+      return Matrix4.diagonal3Values(scale, scale, 1);
+    },
+    child: widget.child,
   );
 }
 

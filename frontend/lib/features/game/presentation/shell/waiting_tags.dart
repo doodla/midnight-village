@@ -129,7 +129,7 @@ class TagPlan {
 /// A [TagPlan] kept while what it was made for is the same: a `progress` event
 /// measures no name again.
 class TagPlanner {
-  (List<String>, List<int>, List<TextStyle>, double, double, double)? _for;
+  (List<NightSeat>, List<TextStyle>, double, double, double)? _for;
   late TagPlan _plan;
 
   /// [seats]' tags with names at most [most] tall (the phone's text size not
@@ -142,20 +142,18 @@ class TagPlanner {
     required double room,
   }) {
     final drawn = MediaQuery.textScalerOf(context).scale(most);
-    final names = [for (final seat in seats) seat.name];
-    final ids = [for (final seat in seats) seat.id];
     final styles = NameTag.stylesOf(context.skin);
     final last = _for;
     if (last != null &&
-        listEquals(last.$1, names) &&
-        listEquals(last.$2, ids) &&
-        listEquals(last.$3, styles) &&
-        last.$4 == drawn &&
-        last.$5 == width &&
-        last.$6 == room) {
+        listEquals(last.$1, seats) &&
+        listEquals(last.$2, styles) &&
+        last.$3 == drawn &&
+        last.$4 == width &&
+        last.$5 == room) {
       return _plan;
     }
-    _for = (names, ids, styles, drawn, width, room);
+    // The plan holds the seats themselves, including their emblems.
+    _for = (List.of(seats), styles, drawn, width, room);
     return _plan = TagPlan.of(
       context.skin,
       seats,

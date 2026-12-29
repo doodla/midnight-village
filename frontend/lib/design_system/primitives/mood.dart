@@ -177,10 +177,14 @@ class _MoodState extends State<Mood> {
   /// spec cancels it, and so does this state going away).
   _Load? _load;
 
-  @override
-  void dispose() {
+  void _cancel() {
     _load?.cancel();
     _load = null;
+  }
+
+  @override
+  void dispose() {
+    _cancel();
     _image?.dispose();
     _image = null;
     super.dispose();
@@ -197,16 +201,16 @@ class _MoodState extends State<Mood> {
   /// would stay without its village for the next screen too; the caller owns
   /// it). Returns the picture and whether it is the cache's.
   (ui.Image, bool) _compose(_Spec spec, _Load load) {
-    final loaded = [
-      for (final (i, item) in load.plan.indexed)
-        _Loaded(item.layer, item.rect, load.images[i]?.image),
-    ];
     final cached = Mood._cache[spec];
     if (cached != null) {
       // Another screen of the same spec was first: keep its picture.
       load.release();
       return (cached, true);
     }
+    final loaded = [
+      for (final (i, item) in load.plan.indexed)
+        _Loaded(item.layer, item.rect, load.images[i]?.image),
+    ];
     Mood.composed++;
     final recorder = ui.PictureRecorder();
     final canvas = Canvas(recorder)..scale(spec.ratio);
@@ -235,14 +239,20 @@ class _MoodState extends State<Mood> {
   /// decoded, or null until they are (then this state shows it). Asking again
   /// for the spec already loading starts nothing.
   (ui.Image, bool)? _get(_Spec spec) {
+    // Both shortcuts can abandon another village mid-decode. Drop its
+    // handles now, before it can replace this picture and fill the cache.
+    if (_shown == spec) {
+      if (_load != null) _cancel();
+      return null;
+    }
     final cached = Mood._cache.remove(spec);
     if (cached != null) {
+      _cancel();
       Mood._cache[spec] = cached; // most recent last
       return (cached, true);
     }
     if (_load?.spec == spec) return null;
-    _load?.cancel();
-    _load = null;
+    _cancel();
     final bundle = DefaultAssetBundle.of(context);
     final load = _Load(spec, _layerPlan(spec), bundle, (load) {
       if (!mounted || _load != load) return;
@@ -275,10 +285,8 @@ class _MoodState extends State<Mood> {
             light: widget.light,
             scene: widget.scene,
           );
-          if (_shown != spec) {
-            final got = _get(spec);
-            if (got != null) _show(spec, got.$1, cached: got.$2);
-          }
+          final got = _get(spec);
+          if (got != null) _show(spec, got.$1, cached: got.$2);
           final image = _shown == spec ? _image : null;
           return ClipRect(
             child: OverflowBox(
@@ -400,7 +408,7 @@ class _Load {
   final AssetBundle _bundle;
   final List<ImageInfo?> images;
   final void Function(_Load) _onDone;
-  final _listening = <(ImageStream, ImageStreamListener)>[];
+  final _listening = <(ImageStream, ImageStreamListener)>{};
   int _pending;
   bool _starting = true;
   bool _cancelled = false;
@@ -417,6 +425,9 @@ class _Load {
           .resolve(ImageConfiguration(bundle: _bundle));
       late ImageStreamListener listener;
       void settle() {
+        // An evicted or failed stream can be disposed before its siblings
+        // finish. Cancellation must only touch listeners still registered.
+        _listening.remove((stream, listener));
         stream.removeListener(listener);
         _pending--;
         if (_pending <= 0 && !_starting && !_cancelled) _onDone(this);
@@ -426,7 +437,6 @@ class _Load {
         (info, _) {
           if (_cancelled) {
             info.dispose();
-            stream.removeListener(listener);
             return;
           }
           // The stream gives each listener its own handle. Keep it through
@@ -435,14 +445,9 @@ class _Load {
           settle();
         },
         onError: (_, _) {
+          if (_cancelled) return;
           failed = true;
-          // Bytes that are not a picture are read again next time.
-          _bundle.evict(item.image.path);
           StaleSmell.report();
-          if (_cancelled) {
-            stream.removeListener(listener);
-            return;
-          }
           settle();
         },
       );
@@ -465,6 +470,7 @@ class _Load {
     for (final (stream, listener) in _listening) {
       stream.removeListener(listener);
     }
+    _listening.clear();
     release();
   }
 }

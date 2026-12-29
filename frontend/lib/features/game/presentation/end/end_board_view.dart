@@ -9,6 +9,7 @@ import '../../../../design_system/feel/foot_guard.dart';
 import '../../../../design_system/feel/haptics.dart';
 import '../../../../design_system/feel/phase_change.dart';
 import '../../../../design_system/feel/sounds.dart';
+import '../../../../design_system/feel/watched.dart';
 import '../../../../design_system/layout/space.dart';
 import '../../../../design_system/primitives/furled_scroll.dart';
 import '../../../../design_system/primitives/hanging_lantern.dart'

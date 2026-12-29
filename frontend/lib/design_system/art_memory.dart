@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 import 'layout/set_words.dart';
 import 'primitives/deckle.dart';
 import 'primitives/mood.dart';
+import 'primitives/paper_surface.dart';
 
 /// Flutter already trims its image cache under pressure. Release the app's
 /// spare drawings too. Screens keep their own image handles, and the web
@@ -12,6 +13,7 @@ class ArtMemory with WidgetsBindingObserver {
   void didHaveMemoryPressure() {
     Mood.forget();
     DeckleBorder.forget();
+    PaperSurface.forget();
     KeptMeasures.clear();
   }
 }

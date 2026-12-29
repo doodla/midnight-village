@@ -143,18 +143,18 @@ class _AtTableScreenState extends ConsumerState<AtTableScreen> {
       );
     }
     final code = table.lobbyCode;
-    ref.listen(lobbyProvider(code), _follow);
+    final provider = lobbyProvider(code);
+    ref.listen(provider, _follow);
     ref.listen(tableSendingsProvider, (was, now) => _goesAgain(was, now, code));
-    final read = ref.watch(lobbyProvider(code));
-    final lobby = read.value;
+    final (lobby, failing) = ref.watch(provider.select(lobbyReading));
     final viewer = _viewer;
     if (lobby == null || viewer == null) {
       return _Waiting(
-        offline: read.error != null,
-        onRetry: () => ref.invalidate(lobbyProvider(code)),
+        offline: failing,
+        onRetry: () => ref.invalidate(provider),
       );
     }
-    final notifier = ref.read(lobbyProvider(code).notifier);
+    final notifier = ref.read(provider.notifier);
     final origin = ref.watch(appOriginProvider);
     return AtTableView(
       lobby: lobby,

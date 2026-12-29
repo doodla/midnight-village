@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/feel/press_paint.dart';
 import 'package:midnight_village/design_system/primitives/deckle.dart';
 import 'package:midnight_village/design_system/primitives/paper_grain.dart';
+import 'package:midnight_village/design_system/primitives/torn_paper.dart';
 import 'package:midnight_village/design_system/skin/elevation.dart';
 
 import '../../helpers/drawn_straight.dart';
@@ -50,15 +51,23 @@ void main() {
     ]) {
       for (final ratio in _ratios) {
         testWidgets('$name at $ratio', (tester) async {
-          final whole = await _render(tester, false, angle, scale, ratio);
-          final parts = await _render(tester, true, angle, scale, ratio);
-          expect(whole.length, parts.length);
-          final moved = _unexplained(whole, parts, angle, scale, ratio, most);
-          expect(
-            moved,
-            isEmpty,
-            reason: '${moved.length} ${moved.take(8).join('\n')}',
+          final whole = await _render(
+            tester,
+            _Paper.whole,
+            angle,
+            scale,
+            ratio,
           );
+          for (final paper in [_Paper.split, _Paper.shared]) {
+            final parts = await _render(tester, paper, angle, scale, ratio);
+            expect(whole.length, parts.length);
+            final moved = _unexplained(whole, parts, angle, scale, ratio, most);
+            expect(
+              moved,
+              isEmpty,
+              reason: '$paper: ${moved.length} ${moved.take(8).join('\n')}',
+            );
+          }
         });
       }
     }
@@ -376,13 +385,15 @@ const _pieces = [
   ),
 ];
 
+enum _Paper { whole, split, shared }
+
 /// A sheet of torn pieces of several sizes at uneven places, painted whole
 /// (as a decoration with its own image and one path per layer) or in parts,
 /// at [ratio] device pixels to the logical one, turned by [angle] and drawn
 /// at [scale].
 Future<Uint8List> _render(
   WidgetTester tester,
-  bool parts,
+  _Paper paper,
   double angle,
   double scale,
   double ratio,
@@ -404,19 +415,29 @@ Future<Uint8List> _render(
     return Positioned.fromRect(
       rect: at,
       child: DecoratedBox(
-        decoration: parts
-            ? ShapeDecoration(color: _paper, shape: grained, shadows: _drop)
-            : ShapeDecoration(
-                color: _paper,
-                image: PaperGrain.image,
-                shape: _Whole(shape),
-                shadows: _drop,
-              ),
+        decoration: switch (paper) {
+          _Paper.shared => TornPaper(
+            color: _paper,
+            shape: grained,
+            shadows: _drop,
+          ),
+          _Paper.split => ShapeDecoration(
+            color: _paper,
+            shape: grained,
+            shadows: _drop,
+          ),
+          _Paper.whole => ShapeDecoration(
+            color: _paper,
+            image: PaperGrain.image,
+            shape: _Whole(shape),
+            shadows: _drop,
+          ),
+        },
         child: clipped == null
             ? null
             : Padding(
                 padding: const EdgeInsets.all(_inset),
-                child: parts
+                child: paper != _Paper.whole
                     ? DeckleClip(shape: shape, child: clipped)
                     : ClipPath(
                         clipper: ShapeBorderClipper(shape: shape),

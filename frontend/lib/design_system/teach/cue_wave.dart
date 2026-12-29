@@ -1,5 +1,6 @@
-import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
+
+import '../feel/motion_transform.dart';
 
 /// One step of a single wave across a row of things (the `night_choose` cue
 /// across the board as it opens, `vote_lock` across the vote rows): when
@@ -96,68 +97,20 @@ class _CueWaveState extends State<CueWave> with SingleTickerProviderStateMixin {
     ]).animate(wave);
   }
 
+  static Matrix4 _move(double lift) => Matrix4.translationValues(0, lift, 0);
+
   @override
   Widget build(BuildContext context) {
     // Two layers: the moving one (only its transform is redone each frame)
     // and the thing's own, painted once.
     return RepaintBoundary(
-      child: _Lift(
-        lift: _lift,
+      child: MotionTransform(
+        animation: _lift,
+        matrix: _move,
         // The thing lifts as one picture: the paper in it is painted once, not
         // again every frame the wave moves it.
         child: RepaintBoundary(child: widget.child),
       ),
     );
-  }
-}
-
-/// Move the same transform that a gesture hits, without scheduling builds
-/// for every waiting card on every frame of the wave.
-class _Lift extends SingleChildRenderObjectWidget {
-  const _Lift({required this.lift, required super.child});
-
-  final Animation<double> lift;
-
-  @override
-  _RenderLift createRenderObject(BuildContext context) => _RenderLift(lift);
-
-  @override
-  void updateRenderObject(BuildContext context, _RenderLift renderObject) {
-    renderObject.lift = lift;
-  }
-}
-
-class _RenderLift extends RenderTransform {
-  _RenderLift(this._lift) : super(transform: Matrix4.identity());
-
-  Animation<double> _lift;
-  double _last = 0;
-
-  set lift(Animation<double> value) {
-    if (identical(value, _lift)) return;
-    if (attached) _lift.removeListener(_move);
-    _lift = value;
-    if (attached) _lift.addListener(_move);
-    _move();
-  }
-
-  void _move() {
-    final y = _lift.value;
-    if (y == _last) return;
-    _last = y;
-    transform = Matrix4.translationValues(0, y, 0);
-  }
-
-  @override
-  void attach(PipelineOwner owner) {
-    super.attach(owner);
-    _lift.addListener(_move);
-    _move();
-  }
-
-  @override
-  void detach() {
-    _lift.removeListener(_move);
-    super.detach();
   }
 }

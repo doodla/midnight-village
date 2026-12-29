@@ -78,7 +78,8 @@ class Pressable extends StatefulWidget {
   /// that finger lifts, slides off or is cancelled; null, nothing hears it.
   final ValueChanged<bool>? onAgain;
 
-  /// Waiting controls still depress but take no action or contact ink.
+  /// Waiting controls still depress but don't start a new impression.
+  /// The tap which made the control wait can finish showing its contact.
   final bool contactEnabled;
 
   /// Optional contact feedback for a new press. Returns its cancellation.
@@ -248,7 +249,12 @@ class _PressableState extends State<Pressable>
   @override
   void didUpdateWidget(Pressable oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (!widget.enabled || !widget.contactEnabled) _cancelContact();
+    // On a quick tap the button can start waiting before the browser paints
+    // even once. Let a lifted impression expire. Still cancel an interrupted
+    // press and clear everything when the control itself becomes disabled.
+    if (!widget.enabled || (!widget.contactEnabled && _pointer != null)) {
+      _cancelContact();
+    }
     if (widget.held && !oldWidget.held) {
       _stayDown();
     } else if ((oldWidget.held && !widget.held) ||

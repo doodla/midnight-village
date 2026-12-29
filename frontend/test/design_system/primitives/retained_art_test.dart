@@ -19,7 +19,40 @@ class _Label extends RetainedArt {
       Text('$name ${Directionality.of(context).name}');
 }
 
+class _Local extends StatefulWidget {
+  const _Local();
+
+  @override
+  State<_Local> createState() => _LocalState();
+}
+
+class _LocalState extends State<_Local> with RetainedDrawing<_Local> {
+  var number = 0;
+
+  void count() => setState(() => number++);
+
+  @override
+  bool sameDrawing(_Local previous) => true;
+
+  @override
+  Widget draw(BuildContext context) => Text('$number');
+}
+
 void main() {
+  testWidgets('local state changes and hot reload invalidate a drawing', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const Directionality(textDirection: TextDirection.ltr, child: _Local()),
+    );
+    tester.state<_LocalState>(find.byType(_Local)).count();
+    await tester.pump();
+    final first = tester.widget(find.text('1'));
+    tester.binding.buildOwner!.reassemble(tester.binding.rootElement!);
+    await tester.pump();
+    expect(tester.widget(find.text('1')), isNot(same(first)));
+  });
+
   testWidgets(
     'same inputs reuse the drawing until inherited or own data changes',
     (tester) async {

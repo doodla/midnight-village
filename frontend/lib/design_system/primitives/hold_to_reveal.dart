@@ -579,7 +579,8 @@ class _HoldToRevealState extends State<HoldToReveal>
       constraints: BoxConstraints(
         maxHeight: math.max(0, above ? roomAbove : roomBelow),
       ),
-      child: _drawn(key: widget.faceKey),
+      // Only the anchor needs to follow the board on every clock tick.
+      child: RepaintBoundary(child: _drawn(key: widget.faceKey)),
     );
     final foot = above ? screen.height - reaches : null;
     final lies = Positioned(

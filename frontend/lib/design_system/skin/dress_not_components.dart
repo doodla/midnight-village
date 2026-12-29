@@ -64,6 +64,7 @@ const notAComponent = <String, String>{
   'primitives/paper_grain.dart': 'the paper\'s grain tile',
   'primitives/paper_light.dart': 'the screen\'s one light',
   'primitives/paper_piece.dart': 'the body of every paper component',
+  'primitives/paper_surface.dart': 'the pixel cache for mounted torn paper',
   'primitives/scene_switcher.dart': 'a scene change',
   'primitives/until_touched.dart':
       'a mark, nothing drawn: a layer up until one touch puts it away',

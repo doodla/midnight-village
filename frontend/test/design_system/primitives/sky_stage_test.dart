@@ -1,6 +1,7 @@
 import 'dart:ui' as ui;
 import 'dart:typed_data';
 
+import 'package:flutter/rendering.dart' show TransformLayer;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/layout/space.dart';
@@ -84,7 +85,7 @@ class _PaintCount extends CustomPainter {
 void main() {
   for (final turn in [SkyTurn.dawn, SkyTurn.afternoon, SkyTurn.dusk]) {
     testWidgets(
-      '${turn.name}: a stationary stage does not repaint with the clock',
+      '${turn.name}: only the disc layer moves, without repainting the stage',
       (tester) async {
         _phone(tester);
         final clock = AnimationController(vsync: tester);
@@ -109,9 +110,38 @@ void main() {
           await tester.pump();
         }
         expect(count.frames, 0);
+        final before = {
+          for (final layer in tester.layers.whereType<TransformLayer>())
+            layer: layer.transform?.clone(),
+        };
         clock.value = 0.25;
         await tester.pump();
-        expect(count.frames, 1, reason: 'the sun or moon has started moving');
+        expect(count.frames, 0);
+        final moved = tester.layers.whereType<TransformLayer>().where(
+          (layer) =>
+              before.containsKey(layer) && layer.transform != before[layer],
+        );
+        expect(
+          moved,
+          hasLength(1),
+          reason: 'the sun or moon has moved on its original layer',
+        );
+        if (turn == SkyTurn.afternoon) {
+          // Reset the clock while the layer has no listener. The disc stays
+          // the sun throughout, so nothing rebuilds it or gives it a tick.
+          final sun = moved.single;
+          final view = tester.binding.renderViews.single;
+          final owner = view.owner!;
+          owner.rootNode = null;
+          try {
+            clock.value = 0;
+          } finally {
+            owner.rootNode = view;
+          }
+          await tester.pump();
+          expect(tester.layers, contains(sun));
+          expect(sun.transform, before[sun]);
+        }
       },
     );
   }

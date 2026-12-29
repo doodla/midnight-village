@@ -14,6 +14,7 @@ import '../../../../design_system/primitives/player_row.dart';
 import '../../../../design_system/primitives/screen_frame.dart';
 import '../../../../design_system/primitives/vote_slip.dart';
 import '../../../../design_system/skin/skin.dart';
+import '../../../../design_system/skin/skin_type.dart';
 import '../../../../design_system/teach/cue_wave.dart';
 import '../../domain/game_me.dart';
 
@@ -172,9 +173,9 @@ class _VoteRowsState extends State<VoteRows> {
   /// it, and a scroll cuts what hangs past its own box.
   static const _inset = EdgeInsets.all(Space.md);
 
-  /// What [_layout] was measured for: the names (and who is practice), the
-  /// room and the text scale. Measure again only when an input changes.
-  (List<String>, Set<int>, Size, TextScaler)? _measured;
+  /// Measure again only when the text of a row, its type or its room
+  /// changes. The practice label belongs to a row in the current order.
+  (List<(String, bool)>, SkinType, Size, TextScaler)? _measured;
   late _Layout _layout;
 
   // One immutable subtree per visible choice. A timer tick or another
@@ -186,15 +187,15 @@ class _VoteRowsState extends State<VoteRows> {
     final seats = widget.seats;
     final practice = widget.practice;
     final key = (
-      [for (final seat in seats) seat.name],
-      {...practice},
+      [for (final seat in seats) (seat.name, practice.contains(seat.id))],
+      context.skin.typography,
       room,
       MediaQuery.textScalerOf(context),
     );
     final last = _measured;
     if (last != null &&
         listEquals(last.$1, key.$1) &&
-        setEquals(last.$2, key.$2) &&
+        last.$2 == key.$2 &&
         last.$3 == key.$3 &&
         last.$4 == key.$4) {
       return _layout;
@@ -355,7 +356,10 @@ class _VoteRowsState extends State<VoteRows> {
           );
     // The room a lift needs sits above every row (lifted or not), so the
     // gaps stay even and a pick rises into it ([PlayerRow] moves the paper).
+    // A seat that replaces another at the same index must not inherit
+    // a finger already down on that other player's slip.
     final child = Padding(
+      key: ValueKey(choice),
       padding: EdgeInsets.only(
         top: VoteRows._lift + (seat == null ? VoteRows.overNoOne : 0),
       ),

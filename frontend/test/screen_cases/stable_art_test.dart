@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:midnight_village/design_system/faces/held_face.dart';
 import 'package:midnight_village/features/game/presentation/end/end_board_view.dart';
 import 'package:midnight_village/features/game/presentation/shell/table_shell.dart';
 import 'package:midnight_village/features/lobby/presentation/at_table_screen.dart';
@@ -7,6 +8,7 @@ import '../../test_screens/end_board_pages.dart';
 import '../../test_screens/shell_fixtures.dart';
 import '../../test_screens/table_fixtures.dart';
 import '../helpers/outcome_samples.dart';
+import '../helpers/still_screen.dart' show recordWork;
 
 // One forced parent refresh, unchanged data. Count builds, not elapsed
 // time or paints. These counts come from the same fixtures on d53d13c.
@@ -22,6 +24,26 @@ const _released = {
 };
 
 void main() {
+  testWidgets('clock ticks leave the held Minion card alone', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 844);
+    addTearDown(tester.view.reset);
+    await pumpNightTeamHeld(tester, 'me_choose_prompt_minion', copied: true);
+    for (var i = 0; i < 15; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    final card = tester.renderObject(find.byType(HeldFace));
+    final work = await recordWork(() async {
+      for (var i = 0; i < 30; i++) {
+        await tester.binding.delayed(const Duration(milliseconds: 100));
+        if (tester.binding.hasScheduledFrame) await tester.pump();
+      }
+    });
+    expect(tester.renderObject(find.byType(HeldFace)), same(card));
+    expect(work.painted, isNotEmpty, reason: 'the clock must tick');
+    expect(work.painted.where((r) => r == card).length, 0);
+  });
+
   for (final (label, root, show)
       in <(String, Type, Future<void> Function(WidgetTester))>[
         ('lobby', AtTableScreen, pumpTableHostNine),
@@ -39,18 +61,11 @@ void main() {
       await show(tester);
       final parent = tester.element(find.byType(root));
       await tester.pump();
-      var builds = 0;
-      final old = debugOnRebuildDirtyWidget;
-      debugOnRebuildDirtyWidget = (e, built) {
-        old?.call(e, built);
-        builds++;
-      };
-      try {
+      final work = await recordWork(() async {
         parent.markNeedsBuild();
         await tester.pump();
-      } finally {
-        debugOnRebuildDirtyWidget = old;
-      }
+      });
+      final builds = work.rebuilt.length;
       debugPrint('$label refresh rebuilt $builds widgets');
       expect(builds, greaterThan(0));
       expect(
