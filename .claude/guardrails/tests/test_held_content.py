@@ -38,6 +38,7 @@ def gate(name, evidence, contact=1500, **extra):
         "over16": 0,
         "worst_ms": 15,
         "drawing_jobs": 12,
+        "drawing_ms_max": 25,
         "drawing_ms_p95": 15,
         "tap": tap,
     }

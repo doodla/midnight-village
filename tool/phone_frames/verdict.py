@@ -39,6 +39,8 @@ METRIC = {
     "event": "first_change_ms",
     "cold": "content_ms",
     "confirmation": "confirmed_ms",
+    "answer": "checked_ms",
+    "draw": "drawing_ms_max",
 }
 WHAT = {
     "tap": "first control feedback",
@@ -132,6 +134,23 @@ def compare(moments, base_runs, head_runs, runs):
             row.update(judge(got["base"][:runs], got["head"][:runs]))
         out.append(row)
     return out
+
+
+def compare_readings(pool, runs, field, kind, moments=None):
+    """Use the same paired rule on the verified answers or observed drawings.
+    Sparse screens can draw on just one build. Do not substitute a zero."""
+    if moments is None:
+        names = dict.fromkeys(
+            name for side in pool.values() for run in side for name in run[field]
+        )
+        moments = [{"name": name} for name in names]
+
+    def readings(label):
+        return [dict(r, values=r[field]) for r in pool[label]]
+
+    return compare(
+        [dict(m, kind=kind) for m in moments], readings("base"), readings("head"), runs
+    )
 
 
 def _reasons(side_runs, name):

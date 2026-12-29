@@ -25,6 +25,7 @@ def vote(**changes):
         "over16": 1,
         "worst_ms": 100,
         "drawing_jobs": 10,
+        "drawing_ms_max": 25,
         "drawing_ms_p95": 1000 / 60,
         "tap": {
             "held_ms": 70,
@@ -331,6 +332,50 @@ class AbsoluteTargets(unittest.TestCase):
         self.assertEqual(checks["rest_longtask_ms_per_s"]["misses"], {"idle": 100.5})
         self.assertEqual(checks["drawing_ms_p95"]["eligible"], 1)
         self.assertEqual(checks["worst_frame_ms"]["eligible"], 2)
+
+    def test_a_still_scene_is_free_but_a_single_draw_can_stall(self):
+        rest = {
+            "name": "night",
+            "kind": "screen",
+            "frames": 0,
+            "seconds": 3,
+            "longtask_ms": 0,
+        }
+        rated = bar.evaluate(result(vote(), rest))
+        self.assertEqual(rated["status"], "pass")
+        self.assertEqual(rated["checks"]["drawing_ms_max"]["eligible"], 1)
+        for jobs in (1, 9, 12):
+            rest.update(drawing_jobs=jobs, drawing_ms_max=100)
+            self.assertEqual(bar.evaluate(result(vote(), rest))["status"], "pass")
+            rest["drawing_ms_max"] = 100.004
+            rated = bar.evaluate(result(vote(), rest))
+            self.assertIn("100.004 ms", bar.render(rated))
+            self.assertEqual(rated["status"], "miss")
+            self.assertEqual(
+                rated["checks"]["drawing_ms_max"]["misses"], {"night": 100.004}
+            )
+            self.assertEqual(rated["checks"]["drawing_ms_p95"]["eligible"], 1)
+
+    def test_a_fast_p95_cannot_hide_a_single_slow_draw(self):
+        row = vote()
+        jobs = [[i * 16, i * 16 + 12] for i in range(20)] + [[330, 430.004]]
+        row.update(report.drawing({"owed": {"jobs": jobs}}, 0, 450))
+        saved = json.loads(json.dumps(result(row)))
+        checks = bar.evaluate(saved)["checks"]
+        self.assertEqual(checks["drawing_ms_p95"]["worst"], 12)
+        self.assertGreater(checks["drawing_ms_max"]["misses"][VOTE], 100)
+        for invalid in (None, -1, float("nan"), float("inf"), False):
+            row["drawing_ms_max"] = invalid
+            self.assertEqual(bar.evaluate(result(row))["status"], "partial")
+
+    def test_check_sparse_taps_but_exclude_opening(self):
+        row = {**vote(), "drawing_jobs": 1, "drawing_ms_max": 500}
+        checks = bar.evaluate(result(row))["checks"]
+        self.assertEqual(checks["drawing_ms_max"]["misses"], {VOTE: 500})
+        row.update(
+            kind="transition", name="open", note={"first_frame": 10}, content_ms=500
+        )
+        self.assertEqual(bar.evaluate(result(vote(), row))["status"], "pass")
 
     def test_short_taps_do_not_disqualify_a_run_but_sparse_drags_do(self):
         short = {

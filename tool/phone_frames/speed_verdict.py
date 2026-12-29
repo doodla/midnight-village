@@ -22,17 +22,13 @@ stops every other builder's heavy work for about 34 minutes: run it when the mac
 free, never as a routine step of a piece. Without `--alone` its numbers are not proved
 honest: other jobs' load lands on random runs, and no same-code runs were taken that way.
 
-Per moment it prints better / level / worse, the median and range of each side and
-the gap, under one rule (verdict.RULE); "level" says no measurable difference. Then
-one line across all moments (verdict.across: how many lean each way, and the odds)
-and one sentence for the owner, and the same in `verdict.json` and `verdict.md` beside the
-runs. A run whose step was lost (moments.Lost: a hold that did not register, a tap that
-sent nothing, an answer that never came) keeps no number from that step on, and is
-replaced once a side; a moment still short of N numbers a side is "not measured", with
-the reason. Exit 0 when every moment asked for was measured, whatever the verdict;
-1 when one was not; 2 when a side could not be built or played at all.
---require-targets also requires a full game over the controlled API link,
-complete attempts on both sides and a passing absolute score on every head run.
+The terminal, verdict.json and verdict.md show per-moment medians, ranges
+and decisions. Only first responses contribute to the overall trend.
+A lost attempt supplies only the moments before the loss. Allow one
+replacement per side. Exit 0 for complete initial responses, 1 for gaps
+or 2 when a side could not be built or played. --require-targets also
+requires complete games on the controlled API link, checked confirmations
+and a passing absolute score on every candidate run, including retries.
 """
 
 import argparse
@@ -52,6 +48,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 sys.path.insert(0, str(HERE))
 import api_link  # noqa: E402
+import bar  # noqa: E402
 import bench_sources  # noqa: E402
 import lab_vitals  # noqa: E402
 import script  # noqa: E402
@@ -72,8 +69,10 @@ OUTPUT = re.compile(
 SCOPE = (
     "Taps measure first control feedback. Ready and Vote also compare the later"
     " of a successful reply and a verified visible count (tap.answer_ms)."
-    " The server must store the intended action. These separate readings share a"
-    " gesture and are excluded from the direction count. See tool/phone_frames/bar.py."
+    " The server must store the intended action. Checked answers time the visible"
+    " result, including held content before lift. Longest draws count complete jobs."
+    " Only initial responses enter the direction count. Paired times are rounded."
+    " See tool/phone_frames/bar.py for settling and absolute targets."
 )
 
 
@@ -290,7 +289,7 @@ def score_attempt(run, result, linked, vitals=False):
     rating = result.get("bar") if isinstance(result, dict) else None
     rating = rating if isinstance(rating, dict) else {}
     checks = rating.get("checks", {})
-    run["confirmations"] = {}
+    measured = {}
     status = rating.get("status") or "unscored"
     if run["failed"] or run["lost"]:
         status = "failed" if run["failed"] else "lost"
@@ -300,8 +299,7 @@ def score_attempt(run, result, linked, vitals=False):
         status = "invalid link"
     else:
         if status in ("pass", "partial", "miss"):
-            for key in ("vote_ms", "ready_ms"):
-                run["confirmations"].update(checks.get(key, {}).get("by_moment", {}))
+            measured = checks
         if vitals and (
             not isinstance(result, dict)
             or result.get("lab_vitals") is not True
@@ -310,21 +308,13 @@ def score_attempt(run, result, linked, vitals=False):
             status = "missing Web Vitals"
     if vitals and isinstance(result, dict):
         run["lab_vitals"] = (result.get("summary") or {}).get("lab_vitals_by_page")
+    run.update(bar.paired_readings(measured))
     run["targets"] = {
         "status": status,
         "reason": rating.get("reason", ""),
         "misses": [k for k, c in checks.items() if c.get("misses")],
         "missing": [k for k, c in checks.items() if c.get("missing")],
     }
-
-
-def confirmations(chosen, pool, runs):
-    actions = [dict(m, kind="confirmation") for m in chosen if count_action(m["name"])]
-
-    def readings(label):
-        return [dict(r, values=r["confirmations"]) for r in pool[label]]
-
-    return verdict.compare(actions, readings("base"), readings("head"), runs)
 
 
 def order(runs):
@@ -520,14 +510,25 @@ def main(argv):
         for k, s in sides.items()
     }
     rows = verdict.compare(chosen, pool["base"], pool["head"], args.runs)
-    answers = confirmations(chosen, pool, args.runs)
+    actions = [m for m in chosen if count_action(m["name"])]
+    confirmed = verdict.compare_readings(
+        pool, args.runs, "confirmations", "confirmation", actions
+    )
+    answers = verdict.compare_readings(pool, args.runs, "answers", "answer")
+    draws = verdict.compare_readings(pool, args.runs, "draws", "draw")
     passed, targets = verdict.target_summary(sides)
-    passed = passed and not exit_code(rows + answers)
+    passed = passed and not exit_code(rows + confirmed)
     text = verdict.table(rows, base.label, head.label)
     said = "Initial response · " + verdict.sentence(rows)
-    if answers:
-        text += "\n\n" + verdict.table(answers, base.label, head.label)
-        said += "\nReady and Vote · " + verdict.sentence(answers)
+    if confirmed:
+        text += "\n\n" + verdict.table(confirmed, base.label, head.label)
+        said += "\nReady and Vote · " + verdict.sentence(confirmed)
+    for title, extra in (
+        ("Checked answers", answers),
+        ("Longest gameplay draws", draws),
+    ):
+        if extra:
+            text += f"\n\n{title}\n" + verdict.table(extra, base.label, head.label)
     if args.require_targets:
         decision = "passed" if passed else "failed"
         targets += f"\nCandidate check {decision} for {table} as " + (
@@ -571,7 +572,9 @@ def main(argv):
         "scope": scope,
         "lab_vitals": bool(args.vitals_js),
         "rows": rows,
-        "confirmations": answers,
+        "confirmations": confirmed,
+        "answers": answers,
+        "draws": draws,
         "target_summary": targets,
         "require_targets": args.require_targets,
         "api_link": linked,

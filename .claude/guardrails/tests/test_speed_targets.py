@@ -44,7 +44,7 @@ def game(answer=400, feedback=80, counted=True):
 
 
 class TargetChecks(unittest.TestCase):
-    def compare(self, cases=None, *args):
+    def compare(self, cases=None, *args, chosen=None):
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp)
 
@@ -67,7 +67,7 @@ class TargetChecks(unittest.TestCase):
                 data = (cases or {}).get(name, game())
                 return (2 if data is None else 3 if data.get("lost") else 0), data, log
 
-            chosen = [{"name": VOTE, "kind": "tap"}]
+            chosen = chosen or [{"name": VOTE, "kind": "tap"}]
             with (
                 mock.patch.dict(os.environ, HEAVY_SLOT="test"),
                 mock.patch.object(speed.bench_sources, "freeze"),
@@ -87,6 +87,53 @@ class TargetChecks(unittest.TestCase):
             self.assertIn(data["target_summary"], (out / "verdict.md").read_text())
             self.assertIn(data["target_summary"], text.getvalue())
             return status, data
+
+    def test_a_better_first_response_can_hide_a_slower_checked_selection(self):
+        name = "guest Troublemaker: night pick Bea"
+        chosen = [{"name": name, "kind": "tap"}]
+        cases = {}
+        for label, first, answer in (("base", 240, 320), ("head", 40, 1200)):
+            data = game(answer, first)
+            row = data["rows"][0]
+            row["name"] = name
+            row["tap"]["actions"] = []
+            data.update(checked={name: 0.0}, expected=[name])
+            data["bar"] = bar.evaluate(data)
+            cases[label + "1"] = cases[label + "2"] = data
+        code, data = self.compare(cases, "--require-targets", chosen=chosen)
+        self.assertEqual(code, 1)
+        self.assertEqual(data["rows"][0]["verdict"], "better")
+        self.assertEqual(data["answers"][0]["verdict"], "worse")
+        self.assertEqual(data["answers"][0]["head"]["median"], 1200)
+        self.assertEqual(data["confirmations"], [])
+
+    def test_a_slow_countdown_on_one_build_has_no_paired_time(self):
+        cases = {}
+        for label in ("base", "head"):
+            data = game()
+            rest = {"kind": "screen", "name": "night", "seconds": 2, "longtask_ms": 0}
+            if label == "head":
+                rest.update(drawing_jobs=1, drawing_ms_max=610)
+            data["rows"].append(rest)
+            data["expected"].append("night")
+            data["summary"]["moments"] += 1
+            data["bar"] = bar.evaluate(data)
+            cases[label + "1"] = cases[label + "2"] = data
+        code, data = self.compare(cases, "--require-targets")
+        self.assertEqual(code, 1)
+        self.assertEqual(data["answers"], [])
+        self.assertEqual(len(data["confirmations"]), 1)
+        night = next(r for r in data["draws"] if r["name"] == "night")
+        self.assertEqual(night["verdict"], "not measured")
+        self.assertNotIn("base", night)
+        self.assertEqual(night["head"]["median"], 610)
+        self.assertIn("drawing_ms_max", data["target_summary"])
+
+    def test_unverified_draft_does_not_count_as_a_checked_answer(self):
+        name = "guest: 09 pick Bea"
+        draft = dict(vote(stored_checked=False), name=name)
+        checked = bar.evaluate(result(draft, checked={name: 0.0}))["checks"]
+        self.assertIsNone(bar.paired_readings(checked)["answers"][name])
 
     def test_slower_confirmation_is_visible_despite_equal_feedback(self):
         cases = {"head1": game(1200), "head2": game(1200)}

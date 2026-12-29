@@ -122,7 +122,7 @@ def drawing(rec, a, b):
         observed["drawing_jobs"] = len(jobs)
         # A rounded 16.7 ms could be on either side of the 60 Hz limit.
         observed.update(_percentiles("drawing", jobs, places=None))
-        observed["drawing_ms_max"] = round(max(jobs), 1)
+        observed["drawing_ms_max"] = max(jobs)
     pictures, gaps = _pictures(rec, a, b)
     if pictures:
         observed["captured_frames"] = pictures

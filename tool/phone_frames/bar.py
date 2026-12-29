@@ -32,6 +32,7 @@ _TARGETS = {
     "ready_ms": ("Ready reply and visible confirmation", 1000, "ms"),
     "vote_ms": ("Vote reply and visible confirmation", 1000, "ms"),
     "tap_final_ms": ("Last substantial visual change, excluding holds", 1000, "ms"),
+    "drawing_ms_max": ("Longest gameplay drawing round trip", 100, "ms"),
     "drawing_ms_p95": ("Sustained drawing round trip p95", FRAME, "ms"),
     "over16_share": ("Callbacks over 16.67 ms", 0.10, "share"),
     "worst_frame_ms": ("Worst callback", 100, "ms"),
@@ -133,6 +134,9 @@ def _samples(row, checked, own_thread, min_rtt):
     frames = row.get("frames", 0)
     # A still screen may have nothing to redraw. A tap, transition or drag
     # with no recorded callbacks cannot count as meeting the stall limit.
+    # Idle scenes need no cadence. But even one submitted picture may stall.
+    if not opening(row) and row.get("drawing_jobs"):
+        yield "drawing_ms_max", row.get("drawing_ms_max"), "no drawing maximum"
     if frames or kind != "screen":
         worst = row.get("worst_ms") if frames else None
         yield "worst_frame_ms", worst, "missing callback timing"
@@ -165,12 +169,39 @@ def _samples(row, checked, own_thread, min_rtt):
             # map. The script always expects a confirmation picture on Vote.
             if name != "03 take it out" or name in checked:
                 answer, why = _answer(name, tap, checked)
+                if vote_pick(name) and tap.get("stored_checked") is not True:
+                    answer, why = None, "draft vote not verified on the server"
                 yield "tap_answer_ms", answer, why
                 if action:
                     yield (
                         f"{action}_ms",
                         *_confirmation(tap, action, answer, why, own_thread, min_rtt),
                     )
+
+
+# A count action has one comparable endpoint. The checked picture alone
+# cannot identify the stored choice, so use its stricter confirmation.
+_PAIRED = {
+    "vote_ms": "confirmations",
+    "ready_ms": "confirmations",
+    "tap_answer_ms": "answers",
+    "hold_content_ms": "answers",
+    "transition_answer_ms": "answers",
+    "opening_answer_ms": "answers",
+    "drawing_ms_max": "draws",
+}
+
+
+def paired_readings(checks):
+    """Retain eligible names with missing readings on either or both sides."""
+    readings = {group: {} for group in _PAIRED.values()}
+    for key, group in _PAIRED.items():
+        check = checks.get(key, {})
+        values = check.get("by_moment", {})
+        for name in (*values, *check.get("missing", {})):
+            if group != "answers" or not count_action(name):
+                readings[group][name] = values.get(name)
+    return readings
 
 
 def _new_checks():
@@ -261,8 +292,7 @@ def evaluate(result):
         name = row["name"]
         for key, value, why in _samples(row, checked, own_thread, min_rtt):
             _record(checks[key], name, value, why)
-            # Only verified readings reach the per-moment speed comparison.
-            if key in ("vote_ms", "ready_ms") and _valid(value):
+            if key in _PAIRED and _valid(value):
                 checks[key].setdefault("by_moment", {})[name] = value
             if key == "hold_content_ms" and value is not None:
                 held = row["tap"]["held"]
@@ -322,9 +352,12 @@ def evaluate(result):
     }
 
 
-def _show(value, unit):
+def _show(value, unit, limit=math.inf):
     if value is None:
         return "—"
+    # A miss just over the limit must not print as equal to it.
+    if unit == "ms" and value > limit >= round(value, 2):
+        return f"{value} ms"
     if unit == "share":
         return f"{value:.1%}"
     if not unit:
@@ -358,11 +391,14 @@ def render(bar):
         unit = c["unit"]
         limit = "1000/60 ms" if key == "drawing_ms_p95" else _show(c["limit"], unit)
         lines.append(
-            f"| {c['label']} | ≤ {limit} | {_show(c['worst'], unit)} "
+            f"| {c['label']} | ≤ {limit} | {_show(c['worst'], unit, c['limit'])} "
             f"| {c['measured']} / {c['eligible']} | {len(c['misses'])} |"
         )
         if c["misses"]:
-            items = (f"{name} ({_show(v, unit)})" for name, v in c["misses"].items())
+            items = (
+                f"{name} ({_show(v, unit, c['limit'])})"
+                for name, v in c["misses"].items()
+            )
             details.append(f"- {c['label']} missed on " + ", ".join(items))
         if c["missing"]:
             items = (f"{name} ({why})" for name, why in c["missing"].items())
