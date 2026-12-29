@@ -104,6 +104,63 @@ class EventTiming(unittest.TestCase):
             data["event_timing"], {"observed": 3, "slowest_ms": 240, "over_200_ms": 1}
         )
 
+    def test_slow_interactions_keep_only_the_longest_events_numeric_timings(self):
+        data = said(
+            page_probe.SNAPSHOT,
+            self.BROWSER,
+            event_timing.OBSERVER,
+            """
+            send([{interactionId: 7, duration: 216, startTime: 80},
+                  {interactionId: 14, duration: 200, startTime: 120},
+                  {interactionId: 21, duration: 240, startTime: 700,
+                   processingStart: 710, processingEnd: 943}]);
+            send([{interactionId: 21, duration: 208, startTime: 750},
+                  {interactionId: 28, duration: 208, startTime: 0}]);
+            pending = [{interactionId: 7, duration: 272, startTime: 145,
+                        processingStart: 160, processingEnd: 190,
+                        get target() {throw new Error('must not read DOM');},
+                        get name() {throw new Error('must not read input');}}];
+            """,
+        )
+        self.assertEqual(
+            data["event_timing"],
+            {
+                "observed": 4,
+                "slowest_ms": 272,
+                "over_200_ms": 3,
+                "slow_events": [
+                    {
+                        "start_ms": 145,
+                        "duration_ms": 272,
+                        "input_wait_ms": 15,
+                        "processing_ms": 30,
+                        "presentation_ms": 227,
+                    },
+                    {
+                        "start_ms": 700,
+                        "duration_ms": 240,
+                        "input_wait_ms": 10,
+                        "processing_ms": 233,
+                        "presentation_ms": 0,
+                    },
+                    {"start_ms": 0, "duration_ms": 208},
+                ],
+            },
+        )
+
+    def test_detail_limit_keeps_the_worst_and_preserves_whole_page_counts(self):
+        timing = said(
+            page_probe.SNAPSHOT,
+            self.BROWSER,
+            event_timing.OBSERVER,
+            """send(Array.from({length: 67}, (_, i) =>
+                 ({interactionId: i + 1, startTime: i, duration: 208 + 8 * i})));""",
+        )["event_timing"]
+        self.assertEqual((timing["observed"], timing["over_200_ms"]), (67, 67))
+        self.assertEqual(len(timing["slow_events"]), 64)
+        self.assertEqual(timing["slow_events"][0]["duration_ms"], 736)
+        self.assertEqual(timing["slow_events"][-1]["start_ms"], 3)
+
     def test_absence_of_support_differs_from_no_qualifying_events(self):
         def collect(*steps):
             data = said(page_probe.SNAPSHOT, *steps, event_timing.OBSERVER)

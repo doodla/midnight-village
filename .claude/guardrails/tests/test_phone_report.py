@@ -109,8 +109,40 @@ class Summary(unittest.TestCase):
         text = report.overview(result)
         self.assertIn("below 16 ms", text)
         self.assertIn("3 observed, slowest 240 ms, 1 over 200 ms", text)
+        self.assertIn("1 unassigned", text)
         self.assertIn("Page 2 — no qualifying interactions observed", text)
         self.assertIn("Page 3 — unavailable", text)
+
+    def test_slow_events_match_unique_windows_on_their_own_page_only(self):
+        timing = {
+            "observed": 10,
+            "slowest_ms": 304,
+            "over_200_ms": 6,
+            "slow_events": [
+                {"duration_ms": 304, "start_ms": 100},
+                {"duration_ms": 240, "start_ms": 300},
+                {"duration_ms": 224, "start_ms": 99.99},
+                {"duration_ms": 216, "start_ms": 475},
+                {"duration_ms": 208, "start_ms": 650},
+            ],
+        }
+        # [100,300) and [300,500) touch. A third window overlaps the second.
+        host = page(
+            tap("vote", 100), tap("again", 300), tap("third", 450), event_timing=timing
+        )
+        result = report.results(recording(page(tap("join")), host), {})
+        pages = result["summary"]["event_timing_by_page"]
+        self.assertEqual(
+            pages[1]["slow_events"],
+            [
+                {"moment": "vote", "offset_ms": 0, "duration_ms": 304},
+                {"moment": "again", "offset_ms": 0, "duration_ms": 240},
+            ],
+        )
+        # Before a measurement, ambiguous, at end, and omitted by the observer.
+        self.assertEqual(pages[1]["unassigned_over_200"], 4)
+        self.assertIn("4 unassigned", report.overview(result))
+        self.assertEqual(timing["slow_events"][0]["start_ms"], 100)
 
     def test_closed_draws_pool_by_sample_and_never_bridge_moments_or_pages(self):
         opening = {
@@ -257,7 +289,18 @@ class Summary(unittest.TestCase):
 class Replay(unittest.TestCase):
     def test_console_markdown_and_json_survive_replay_with_the_original_profile(self):
         name = "g1 Drunk: 09 Vote for"
-        timing = {"observed": 2, "slowest_ms": 208, "over_200_ms": 1}
+        slow = {
+            "duration_ms": 208,
+            "input_wait_ms": 3,
+            "processing_ms": 35,
+            "presentation_ms": 170,
+        }
+        timing = {
+            "observed": 2,
+            "slowest_ms": 208,
+            "over_200_ms": 1,
+            "slow_events": [{"start_ms": 71, **slow}],
+        }
         run = SimpleNamespace(
             **page(tap(name, held=0), owed={"jobs": [[20, 33]]}, event_timing=timing),
             gave_up=[],
@@ -283,11 +326,23 @@ class Replay(unittest.TestCase):
                     phone_frames.main()
                 self.assertEqual(exit_code.exception.code, 0)
                 result = json.loads(out.read_text())
-                self.assertEqual(result["summary"]["event_timing_by_page"], [timing])
+                timing_page = result["summary"]["event_timing_by_page"][0]
+                self.assertEqual(timing_page["unassigned_over_200"], 0)
+                self.assertEqual(
+                    timing_page["slow_events"],
+                    [{"moment": "g1 Drunk: 09 Vote for", "offset_ms": 71, **slow}],
+                )
                 for text in (stdout.getvalue(), out.with_suffix(".md").read_text()):
                     self.assertIn("Requested tap duration 0 ms", text)
                     self.assertIn("skwasm round trips 13 / 13 ms (1)", text)
                     self.assertIn("2 observed, slowest 208 ms, 1 over 200 ms", text)
+                    self.assertIn(
+                        "09 Vote for — 208 ms, longest event started +71 ms", text
+                    )
+                    self.assertIn(
+                        "input wait 3 ms, processing 35 ms, estimated presentation delay 170 ms",
+                        text,
+                    )
                 return result
 
             fresh = render(

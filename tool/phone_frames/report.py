@@ -173,7 +173,10 @@ def _summary(runs, rows):
                 gaps.extend(_pictures(rec, a, b)[1])
     return {
         "pages": len(runs),
-        "event_timing_by_page": [run["rec"].get("event_timing") for run in runs],
+        "event_timing_by_page": [
+            event_timing.by_moment(run["rec"].get("event_timing"), run["moments"])
+            for run in runs
+        ],
         "moments": len(rows),
         "opening_content_ms": [r["content_ms"] for r in rows if _opening(r)] or None,
         **({"drags": len(drags), **_percentiles("drag", drags)} if drags else {}),
