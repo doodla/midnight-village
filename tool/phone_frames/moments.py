@@ -25,10 +25,12 @@ import time
 
 import build_ran
 import checks
+import event_timing
+import field_samples
 import stillness
 from app_words import starts
 from clock_box import clock_box
-from moment_plan import Enough, Plan, named
+from moment_plan import Enough, Lost, Plan, named
 from page_probe import (
     FIELDS,
     FIND_ANY,
@@ -36,29 +38,26 @@ from page_probe import (
     NODES,
     OWED,
     SLOWER,
+    SNAPSHOT,
     STILL,
     TYPED,
     TYPING,
     changes,
 )
+from report import DEFAULT_TAP_MS
 from tap_numbers import STEP, tapped
 
-# A slowed moment's motion takes SLOWER times as long: it may take this long (s) to
-# go still, so the film holds the motion through.
+# How long (s) a slowed moment may take to go still on film.
 SLOWED_MOST = 20.0
 
-
-class Lost(Exception):
-    """The measured pass did not do what the map pass did at this step."""
-
-    def __init__(self, name, why):
-        super().__init__(f"{name}: {why}")
-        self.name, self.why = name, why
-
-
-# What an option Run reads is worth to a caller whose own parser does not have it
-# (tool/tap_hold/check.py): nothing asked for. `app` has no such value: every caller says it.
-UNSAID = {"dump": "", "slow_at": "", "build": "", "thread": "any"}
+# Defaults for callers like tool/tap_hold/check.py. Every caller supplies `app`.
+UNSAID = {
+    "dump": "",
+    "slow_at": "",
+    "build": "",
+    "thread": "any",
+    "tap_ms": DEFAULT_TAP_MS,
+}
 
 
 class Run:
@@ -74,8 +73,7 @@ class Run:
         self.measuring = measuring
         self.plan = plan or Plan()
         self.moments = []
-        # The share of each step's answer that differed from the map pass's picture.
-        self.checked = {}
+        self.checked = {}  # share of each answer differing from its mapped picture
         # Each wait for a still screen that ended by its clock (stillness.gave_up).
         self.gave_up = []
         self.ran = None  # the build that ran (build_ran.py), once an opening is over
@@ -384,7 +382,7 @@ class Run:
         name,
         pattern,
         final,
-        hold=0.07,
+        hold=None,
         tolerate=False,
         at=(0.5, 0.5),
         most=6.0,
@@ -393,6 +391,8 @@ class Run:
         """A finger on the control named by `pattern` (map pass: until one of
         `final` shows; measured pass: until the screen and the network are still)."""
         P = self.P
+        if hold is None:
+            hold = (self.args.tap_ms if self.measuring else DEFAULT_TAP_MS) / 1000
         if not self.measuring:
             box = await P.find(pattern)
             self.boxes[name] = box
@@ -430,6 +430,7 @@ class Run:
         await P.screencast(True)
         await asyncio.sleep(0.4)
         based = await P.base()
+        baseline = P.shots[-1] if based == "screenshot" and P.shots else None
         t0 = await P.now()
         wall = time.time()
         await P.touch(box["x"] + box["w"] * at[0], box["y"] + box["h"] * at[1], hold)
@@ -462,6 +463,10 @@ class Run:
             )
         await self.check(name, down_s)
         if self.plan.wants(name):
+            answer = self.expect[name].get("answer")
+            settled = len(downs) == 1 and not any(
+                wait["name"] == name for wait in self.gave_up
+            )
             self.moments.append(
                 {
                     "name": name,
@@ -470,6 +475,11 @@ class Run:
                     "t1": t1,
                     "tap": {
                         **tapped(P, box, hold, down_s, near, anywhere),
+                        "answer_ms": checks.answer_ms(
+                            answer, P.shots, baseline, down_s, P.width
+                        )
+                        if settled
+                        else None,
                         "base": based,
                     },
                 }
@@ -514,8 +524,9 @@ class Run:
 
     async def cold(self, name, path, markers):
         P = self.P
-        url = self.args.app + path
-        await P.page.goto(url, wait_until="commit")
+        if self.measuring:
+            await P.page.add_init_script(event_timing.OBSERVER)
+        await P.page.goto(self.args.app + path, wait_until="commit")
         await P.page.wait_for_function("window.__pf !== undefined")
         if not self.measuring:
             await P.want(markers)
@@ -579,11 +590,11 @@ class Run:
 
     async def collect(self):
         for m in self.moments:
-            ends = [g for g in self.gave_up if g["name"] == m["name"]]
-            if ends:
+            if ends := [g for g in self.gave_up if g["name"] == m["name"]]:
                 m["gave_up"] = ends
-        self.rec = await self.P.page.evaluate(
-            "() => { const R = window.__pf; return {frames: R.frames, loaf: R.loaf, lt: R.lt,"
-            " mark: R.mark, markAt: R.markAt, mem: R.mem, owed: window.__pfOwed}; }"
-        )
+        self.rec = await self.P.page.evaluate(SNAPSHOT)
         self.rec["compositor_ms"] = sorted(self.P.compositor_ms)
+        if self.measuring and getattr(self.args, "field_samples", False):
+            await field_samples.collect(self.P.page, self.rec)
+        if self.measuring and getattr(self.args, "memory", False):
+            self.rec["after_gc"] = await self.P.retained()

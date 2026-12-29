@@ -289,7 +289,14 @@ class AColdOpening(unittest.TestCase):
     def test_each_pass_reads_the_build_and_ends_on_another(self):
         for measuring in (False, True):
             with self.subTest(measuring=measuring):
-                self.assertEqual(self.opened(WASM, measuring).ran, WASM)
+                run = self.opened(WASM, measuring)
+                self.assertEqual(run.ran, WASM)
+                if measuring:
+                    run.P.page.add_init_script.assert_awaited_once_with(
+                        moments.event_timing.OBSERVER
+                    )
+                else:
+                    run.P.page.add_init_script.assert_not_awaited()
                 with self.assertRaisesRegex(RuntimeError, "JavaScript build ran"):
                     self.opened(JS, measuring)
 
@@ -344,6 +351,20 @@ class HeldReference(unittest.TestCase):
 
 
 class DrawingSamples(unittest.TestCase):
+    def test_only_the_drawing_jobs_inside_the_moment_count(self):
+        rec = {"owed": {"jobs": [[0, 10], [10, 20], [25, 30], [35, 50]]}}
+        self.assertEqual(
+            report.drawing(rec, 10, 50),
+            {
+                "drawing_jobs": 2,
+                "drawing_ms_p50": 5,
+                "drawing_ms_p95": 10,
+                "drawing_ms_max": 10,
+            },
+        )
+        self.assertEqual(report.drawing(rec, 40, 60), {})
+        self.assertEqual(report.drawing({"owed": {"drawn": 7}}, 0, 60), {})
+
     def test_unavailable_heaps_do_not_look_like_zero_memory(self):
         rec = {"mem": [[3, 0, 0], [8, 0, 0]]}
         self.assertEqual(report.drawing(rec, 0, 10), {"memory_samples": 2})

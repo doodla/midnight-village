@@ -36,6 +36,7 @@ import asyncio
 import re
 from types import SimpleNamespace
 
+import deck_scroll
 from app_words import keys_only, ready_shows, say, starts, whole
 from moment_plan import plain as plain
 from tables import (  # noqa: F401
@@ -213,16 +214,18 @@ async def host_leg(run, t, table, games):
         at=(0.92, 0.15),
         screen=True,
     )
+    if getattr(run.args, "deck_scroll", False):
+        await deck_scroll.play(run, starts("DeckCopy.done"))
     await run.rest("03 set-up")
     take_out = say("SpokenCopy.takeOut", role="Minion")
-    await run.tap("03 add a Minion", "^Minion$", [take_out])
+    await run.tap(deck_scroll.CARD, "^Minion$", [take_out])
     await run.tap(
         "03 take it out",
         starts("SpokenCopy.takeOut", role="Minion"),
         ["!" + take_out],
     )
     await run.tap(
-        "Done -> 02",
+        deck_scroll.DONE,
         starts("DeckCopy.done"),
         [say("TableCopy.start"), say("TableCopy.needMore")],
         screen=True,
@@ -487,6 +490,15 @@ def names(games=3, table="four", film=False, played=None):
         return asyncio.run(walk())
 
 
+def expected(games, table, film, played):
+    """The rows a full run will save, including rests and excluding untimed waits."""
+    return [
+        m["name"]
+        for m in names(games, table, film, played)
+        if m["kind"] in (*TIMED, "screen")
+    ]
+
+
 def pick(wanted, games, table="four", film=False, guest=False):
     """The moments named by `wanted` (comma-separated, each a case-insensitive part of
     a name), and the fewest games that reach them all. A word that names nothing is a
@@ -510,6 +522,8 @@ def pick(wanted, games, table="four", film=False, guest=False):
             f"no moment is named {', '.join(repr(w) for w in missing)}. The moments"
             " (`--list`):\n" + listing(every)
         )
+    if not chosen:
+        raise LookupError("give --moments at least one moment name")
     order = [m["name"] for m in every]
     chosen.sort(key=lambda m: order.index(m["name"]))
     return chosen, 1 if guest else max(_game(m) for m in chosen)
@@ -526,9 +540,11 @@ def listing(moments):
     )
 
 
-def describe(table=None, guest=False, film=False):
+def describe(table=None, guest=False, film=False, scroll=False):
     """Every table's moments (or one table's): what a film plays, every kind, and
     which of them phone-frames (no film) leaves out."""
+    if scroll:
+        return "\n".join(deck_scroll.DRAGS)
     if guest:
         table = table or "four"
         return listing(names(1, table, film, legs(table, film, guest)))
@@ -557,9 +573,14 @@ if __name__ == "__main__":
     a = argparse.ArgumentParser(description="the moments of each table")
     a.add_argument("--table", default="", choices=["", *TABLES])
     a.add_argument("--guest", action="store_true")
+    a.add_argument("--deck-scroll", action="store_true")
     a.add_argument("--film", default="")
     known, _ = a.parse_known_args()
     try:
-        print(describe(known.table or None, known.guest, bool(known.film)))
+        print(
+            describe(
+                known.table or None, known.guest, bool(known.film), known.deck_scroll
+            )
+        )
     except LookupError as e:
         a.error(str(e))

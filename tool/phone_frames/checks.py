@@ -23,6 +23,8 @@ import base64
 import io
 import re
 
+import field_samples
+
 # The map pass counts an action as the step's own when it left this soon after the
 # finger (s); the measured pass, slowed, gets ACT_WAIT to send it.
 ACT_SOON = 1.0
@@ -53,6 +55,8 @@ def action(method, url):
     """A request that changes something, as a template without its ids
     (`POST /onuw/games/{id}/ready/`); None for a read or a request that is not the app's."""
     if method.upper() in ("GET", "HEAD", "OPTIONS") or "/api/" not in url:
+        return None
+    if field_samples.is_beacon(url):
         return None
     path = url.split("/api", 1)[1].split("?", 1)[0]
     path = _UUID.sub("{id}", path)
@@ -173,6 +177,32 @@ def shows(answer, frame, width):
     img = png(frame)
     crop = cut(img, answer["box"], img.size[0] / width)
     return differs(png(base64.b64decode(answer["png"])), crop) <= ANSWER_DIFF
+
+
+def answer_ms(answer, shots, baseline, down, width):
+    """After the settled crop passes, time the start of the last uninterrupted
+    run of matching frames. Work back so earlier animation needs no inspection.
+    The explicit screenshot from Page.base is essential: an initial screencast
+    frame can be stale, and the first frame after the tap may be the answer.
+    """
+    if not answer or baseline is None or baseline[0] >= down:
+        return None
+    if shows(answer, baseline[1], width) or any(
+        shows(answer, frame, width)
+        for at, frame in shots
+        if baseline[0] <= at <= down and frame is not baseline[1]
+    ):
+        return None
+    first = None
+    for at, frame in sorted(shots, key=lambda s: s[0], reverse=True):
+        if at <= down:
+            break
+        if not shows(answer, frame, width):
+            if at == first:  # conflicting pictures at the same instant
+                return None
+            break
+        first = at
+    return None if first is None else round((first - down) * 1000)
 
 
 def held_showed(steps, hold):

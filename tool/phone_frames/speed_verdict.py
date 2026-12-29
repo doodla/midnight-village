@@ -37,6 +37,7 @@ import datetime
 import hashlib
 import json
 import os
+import re
 import socket
 import subprocess
 import sys
@@ -57,6 +58,16 @@ import verdict  # noqa: E402
 # a map pass); `--moments` of a few, the cheapest that holds, ends each run early.
 DEFAULT_RUNS = 4
 DEFAULT_GAMES = 1
+OUTPUT = re.compile(
+    r"verdict\.(?:json|md)|(?:base|head)(?:\.map\.(?:json|log)"
+    r"|\d+\.(?:json|log|raw\.json|md|lost\.jpg|lost\.answer\.png))"
+)
+SCOPE = (
+    "This compares relative timings. Taps measure first control feedback"
+    " (tap.first_ms). The visible vote answer is a separate reading (tap.answer_ms)."
+    " Check absolute targets on each run with"
+    " `python tool/phone_frames/bar.py path/to/result.json`."
+)
 
 
 def options():
@@ -69,7 +80,9 @@ def options():
     a.add_argument("--runs", type=int, default=DEFAULT_RUNS, help="runs a side")
     a.add_argument("--games", type=int, default=DEFAULT_GAMES, help="games (1 to 3)")
     a.add_argument("--cpu", type=float, default=4, help="CPU slowdown (4)")
-    a.add_argument("--out", default="", help="where the runs and the verdict go")
+    a.add_argument(
+        "--out", default="", help="directory free of prior verdicts and runs"
+    )
     a.add_argument("--list", action="store_true", help="print the moments and stop")
     for side in ("base", "head"):
         a.add_argument(
@@ -184,7 +197,14 @@ def phone_frames(side, out, name, extra):
             [str(HERE / "run.sh"), *extra], cwd=ROOT, env=env, stdout=f, stderr=f
         ).returncode
     got = out / f"{name}.json"
-    return code, (json.loads(got.read_text()) if got.exists() else None), log
+    result = None
+    if code in (0, 3) and got.is_file():
+        try:
+            result = json.loads(got.read_text())
+        except json.JSONDecodeError:
+            with log.open("a") as f:
+                print(f"Invalid JSON in {got}", file=f)
+    return code, result, log
 
 
 def tail(log, lines=6):
@@ -193,21 +213,43 @@ def tail(log, lines=6):
 
 
 def values(result, chosen):
-    """Each moment's number in one run: a tap's first answer near the finger, an
+    """Each moment's number in one run: a tap's first control feedback, an
     event's first change, a cold load's content."""
     rows = {r["name"]: r for r in result["rows"]}
     out = {}
     for m in chosen:
+        if m["name"] == (result.get("lost") or {}).get("at"):
+            break
         r = rows.get(m["name"])
         if r is None:
             continue
         if m["kind"] == "tap":
             out[m["name"]] = (r.get("tap") or {}).get("first_ms")
         elif m["kind"] == "event":
-            out[m["name"]] = r.get("first_change_ms") or _first_step(r)
+            first = r.get("first_change_ms")
+            out[m["name"]] = _first_step(r) if first is None else first
         else:
             out[m["name"]] = r.get("content_ms")
     return out
+
+
+def failure(code, result, log):
+    """Exit 3 keeps only the checked prefix. Older files had no summary fields."""
+    if (
+        not isinstance(result, dict)
+        or not isinstance(result.get("rows"), list)
+        or code not in (0, 3)
+        or (code == 3 and not result.get("lost"))
+    ):
+        return f"exit {code}: {tail(log, 3)}"
+    if result.get("gave_up") or any(r.get("gave_up") for r in result["rows"]):
+        return "a wait gave up"
+    reason = result.get("summary_unavailable")
+    if result.get("lost") and reason in (None, "a step was lost"):
+        return None
+    if reason or not result.get("summary", True) or not result["rows"]:
+        return reason or "no usable measurements"
+    return None
 
 
 def _first_step(row):
@@ -249,6 +291,20 @@ def main(argv):
         print("[speed-verdict] a verdict needs at least 2 runs a side", file=sys.stderr)
         return 2
     base_env, head_env = env_of(args.base_env), env_of(args.head_env)
+    when = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
+    out = Path(
+        args.out or ROOT / "frontend" / "build" / "speed_verdict" / when
+    ).resolve()
+    # --map-only reads existing --boxes instead of regenerating them. Check both
+    # before queuing and once we own the queue, before touching any prior files.
+    if out.is_dir():
+        for path in out.iterdir():
+            if OUTPUT.fullmatch(path.name):
+                print(
+                    f"[speed-verdict] {path} already exists. Choose a fresh --out directory.",
+                    file=sys.stderr,
+                )
+                return 2
     if not os.environ.get("HEAVY_SLOT"):
         # Every slot of the heavy queue for the whole verdict: nothing runs beside it.
         heavy = [sys.executable, str(ROOT / "tool" / "heavy.py"), "--alone"]
@@ -284,8 +340,6 @@ def main(argv):
             ROOT,
             head_env,
         )
-    when = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
-    out = Path(args.out or ROOT / "frontend" / "build" / "speed_verdict" / when)
     out.mkdir(parents=True, exist_ok=True)
     sides = {"base": base, "head": head}
     common = ["--cpu", str(args.cpu), "--games", str(games)]
@@ -304,10 +358,10 @@ def main(argv):
             maps.write_text((out / "base.map.json").read_text())
             continue
         print(f"[speed-verdict] {label}: build and map pass", flush=True)
-        code, _, log = phone_frames(
+        code, mapped, log = phone_frames(
             side, out, f"{label}.map", [*common, "--boxes", str(maps), "--map-only"]
         )
-        if code != 0 or not maps.exists():
+        if code != 0 or not isinstance(mapped, dict) or not maps.exists():
             print(
                 f"[speed-verdict] {label} ({side.label}) could not be built or played:"
                 f" {tail(log)}\n  the whole log: {log}",
@@ -344,8 +398,8 @@ def main(argv):
             "lost": None,
             "failed": None,
         }
-        if result is None:
-            run["failed"] = f"run {name} failed (exit {code}): {tail(log, 3)}"
+        if problem := failure(code, result, log):
+            run["failed"] = f"run {name} failed: {problem}"
             run["values"] = {}
         else:
             run["lost"] = result.get("lost")
@@ -380,6 +434,7 @@ def main(argv):
     minutes = (time.monotonic() - started) / 60
     print()
     print(text)
+    print(f"\n{SCOPE}")
     print(f"\nRule: {verdict.RULE}.{leans}")
     print(f"\n{said}")
     print(
@@ -394,6 +449,7 @@ def main(argv):
         "runs_a_side": args.runs,
         "order": done,
         "rule": verdict.RULE,
+        "scope": SCOPE,
         "rows": rows,
         "across": lean,
         "sentence": said,
@@ -403,7 +459,7 @@ def main(argv):
     write(out / "verdict.json", result)
     (out / "verdict.md").write_text(
         f"base {base.label}, head {head.label}, {args.runs} runs a side, CPU {args.cpu}x\n\n"
-        f"```\n{text}\n```\n\nRule: {verdict.RULE}.{leans}\n\n{said}\n"
+        f"```\n{text}\n```\n\n{SCOPE}\n\nRule: {verdict.RULE}.{leans}\n\n{said}\n"
     )
     return exit_code(rows)
 

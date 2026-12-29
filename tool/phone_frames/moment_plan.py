@@ -14,6 +14,14 @@ class Enough(Exception):
     """Every moment the plan asked for is measured."""
 
 
+class Lost(Exception):
+    """The measured pass did not do what the map pass did at this step."""
+
+    def __init__(self, name, why):
+        super().__init__(f"{name}: {why}")
+        self.name, self.why = name, why
+
+
 class Plan:
     """The moments to measure (None: all) and the last of them, where the run ends."""
 

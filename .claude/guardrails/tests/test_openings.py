@@ -153,9 +153,11 @@ class Phone:
     """A browser, its page and its clock at once: `does` is a list of (s since the
     page opened, a picture or (event, what it tells))."""
 
-    def __init__(self, *does, ran=WASM, first=0.4):
+    def __init__(self, *does, ran=WASM, first=0.4, resources=(), covered=False):
         self.now, self.does, self.ran, self.first = 1000.0, list(does), ran, first
+        self.covered = covered
         self.hears, self.opened, self.scripts = {}, 0.0, []
+        self.resources = resources
         self.chromium = self.browser = self
 
     def time(self):
@@ -214,11 +216,11 @@ class Phone:
         if "serviceWorker" in js:
             return "activated"
         if "'resource'" in js:
-            return []
+            return self.resources
         if "ttfb" in js:
             told = {"ttfb": 1, "fcp": 2, "first_frame": first, "lt": [], "heap": None}
             return told
-        return None if first is None else self.opened * 1000 + first
+        return (None if first is None else self.opened * 1000 + first), self.covered
 
 
 def asked(name, path):
@@ -288,6 +290,11 @@ class AnOpen(OnAPretendPhone):
         self.assertIsNone(start.refused(got))
         self.assertEqual(start.summary([got])["settled"]["median"], 1200)
 
+    def test_an_engine_frame_behind_the_launch_mark_is_not_a_screen(self):
+        got = self.opened(*HEALTHY, covered=True)
+        self.assertIsNone(got["settled"])
+        self.assertIn("the launch mark never left", got["gave_up"])
+
     def test_one_that_gave_up_has_no_number_and_says_why(self):
         # 24 Dec 2026: a page that never drew was kept as a first screen of 612 ms,
         # better than a healthy one.
@@ -306,6 +313,151 @@ class AnOpen(OnAPretendPhone):
                 self.assertIn(why, got["gave_up"])
                 with self.assertRaisesRegex(RuntimeError, "open 2: gave up after 20 s"):
                     start.summary([self.opened(*HEALTHY), got])
+
+
+class WorkerOpenings(OnAPretendPhone):
+    """The page starts a script but only its dedicated worker hears the end."""
+
+    PATH = "/worker.js?v=2"
+
+    def script(self, name, *, loader="", status=200, failure=None, service=False):
+        event, details = asked(name, self.PATH)
+        req = mock.Mock(resource_type="script", url=APP + self.PATH, failure=failure)
+        reply = SimpleNamespace(
+            request=req,
+            status=status,
+            from_service_worker=service,
+            headers={"content-length": "14"},
+            body=mock.AsyncMock(return_value=b"decoded script"),
+        )
+        return (
+            (event, {**details, "type": "Script", "loaderId": loader}),
+            ("request", req),
+            ("response", reply),
+            ("requestfailed" if failure else "requestfinished", req),
+        )
+
+    def row(self, transfer=338, unpacked=125):
+        return {
+            "name": APP + self.PATH,
+            "transferSize": transfer,
+            "encodedBodySize": 38,
+            "decodedBodySize": unpacked,
+        }
+
+    def test_waits_for_the_body_then_counts_headers_and_compressed_bytes_once(self):
+        ask, begin, answer, end = self.script("one")
+        headers = {"requestId": "one", "headersText": "x" * 168}
+        got = self.opened(
+            (0.2, begin),
+            (0.3, ask),
+            (0.4, answer),
+            (0.4, ("Network.responseReceivedExtraInfo", headers)),
+            (1.2, SCREEN),
+            (4.0, end),
+            resources=[self.row()],
+        )
+        self.assertIsNone(start.refused(got))
+        self.assertGreaterEqual(got["wall_s"], 5.5)
+        self.assertEqual(got["files"], 1)
+        self.assertEqual(got["wire_kb"], 0.206)
+        self.assertEqual(got["unpacked_kb"], 0.125)
+        self.assertEqual(got["file_list"][0]["url"], APP + "/worker.js")
+        answer[1].body.assert_not_awaited()
+
+    def test_a_timing_and_a_response_are_not_proof_of_a_complete_download(self):
+        ask, begin, answer, _ = self.script("one")
+        got = self.opened(
+            (0.2, ask),
+            (0.2, begin),
+            (0.3, answer),
+            (1.2, SCREEN),
+            resources=[self.row()],
+        )
+        self.assertIn("still waiting for " + APP + self.PATH, got["gave_up"])
+
+    def test_a_second_load_of_the_same_url_cannot_complete_a_stalled_worker(self):
+        for loader in ("", "page"):
+            with self.subTest(loader=loader):
+                *incomplete, _ = self.script("slow")
+                events = [*incomplete, *self.script("fast", loader=loader)]
+                if loader:
+                    events.extend([answered("fast", self.PATH, 200), finished("fast")])
+                got = self.opened(*[(0.2, event) for event in events], (1.2, SCREEN))
+                self.assertIn("still waiting for " + APP + self.PATH, got["gave_up"])
+
+    def test_a_cached_worker_that_finishes_first_keeps_its_own_byte_count(self):
+        *slow, end = self.script("slow")
+        headers = {"requestId": "slow", "headersText": "x" * 100}
+        got = self.opened(
+            *[(0.2, event) for event in slow],
+            (0.2, ("Network.responseReceivedExtraInfo", headers)),
+            *[(0.3, event) for event in self.script("fast")],
+            (1.2, SCREEN),
+            (2.0, end),
+            resources=[self.row(), self.row(transfer=0, unpacked=85)],
+        )
+        self.assertIsNone(start.refused(got))
+        self.assertEqual(got["wire_kb"], 0.138)
+        self.assertEqual(got["unpacked_kb"], 0.210)
+        cold, cached = got["file_list"]
+        self.assertEqual((cold["from"], cold["wire"]), ("network", 138))
+        self.assertEqual((cached["from"], cached["wire"]), ("http cache", 0))
+
+    def test_a_missing_or_truncated_worker_refuses_the_run(self):
+        for status, why in ((404, "404"), (200, "dropped")):
+            with self.subTest(status=status):
+                events = self.script("one", status=status, failure="net::ERR_FAILED")
+                got = self.opened(*[(0.2, event) for event in events], (1.2, SCREEN))
+                self.assertEqual(got["failed"], [f"/worker.js ({why})"])
+                self.assertIsNone(got["gave_up"])
+                self.assertIn(why, start.refused(got))
+
+    def test_the_cache_and_a_service_worker_do_not_put_the_body_on_the_wire(self):
+        for service, source in ((False, "http cache"), (True, "service worker")):
+            with self.subTest(source=source):
+                events = self.script("one", service=service)
+                got = self.opened(
+                    *[(0.2, event) for event in events],
+                    (1.2, SCREEN),
+                    resources=[self.row(transfer=0, unpacked=0 if service else 125)],
+                )
+                self.assertEqual(got["from"][source], 1)
+                self.assertEqual(got["wire_kb"], 0)
+                self.assertEqual(got["unpacked_kb"], 0.014 if service else 0.125)
+
+    def test_a_revalidated_script_only_transfers_headers(self):
+        headers = {"requestId": "one", "headersText": "x" * 100, "statusCode": 304}
+        got = self.opened(
+            *[(0.2, event) for event in self.script("one")],
+            (0.2, ("Network.responseReceivedExtraInfo", headers)),
+            (1.2, SCREEN),
+            resources=[self.row(transfer=300)],
+        )
+        self.assertEqual(got["wire_kb"], 0.100)
+        self.assertEqual(got["unpacked_kb"], 0.125)
+
+    def test_a_full_resource_buffer_still_counts_the_completed_response(self):
+        headers = {"requestId": "one", "headersText": "x" * 100}
+        got = self.opened(
+            *[(0.2, event) for event in self.script("one")],
+            (0.2, ("Network.responseReceivedExtraInfo", headers)),
+            (1.2, SCREEN),
+        )
+        self.assertEqual(got["wire_kb"], 0.114)
+        self.assertEqual(got["unpacked_kb"], 0.014)
+
+    def test_the_page_telling_the_end_too_does_not_double_count(self):
+        *first, end = self.script("one")
+        got = self.opened(
+            *[(0.2, event) for event in first],
+            (0.3, answered("one", self.PATH, 200)),
+            (0.3, finished("one")),
+            (1.2, SCREEN),
+            (2.0, end),
+        )
+        self.assertLess(got["wall_s"], 3)
+        self.assertEqual(got["files"], 1)
 
 
 class AVisit(OnAPretendPhone):

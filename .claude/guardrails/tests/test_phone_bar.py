@@ -1,0 +1,265 @@
+"""Absolute lab targets from saved phone-frames readings, without a browser."""
+
+import contextlib
+import io
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(ROOT / "tool" / "phone_frames"))
+import bar  # noqa: E402
+import report  # noqa: E402
+
+VOTE = "guest Troublemaker: 09 Vote for"
+
+
+def vote(**changes):
+    return {
+        "name": VOTE,
+        "kind": "tap",
+        "frames": 10,
+        "over16": 1,
+        "worst_ms": 100,
+        "drawing_jobs": 10,
+        "drawing_ms_p95": 1000 / 60,
+        "tap": {
+            "held_ms": 70,
+            "first_ms": 100,
+            "final_ms": 1000,
+            "answer_ms": 1000,
+            "actions": [{"kind": "vote", "status": 200, "sent_ms": 12, "reply_ms": 42}],
+            **changes,
+        },
+    }
+
+
+def result(*rows, **changes):
+    return {
+        "rows": list(rows),
+        "checked": {VOTE: 0.0},
+        "expected": [row["name"] for row in rows],
+        "profile_recorded": True,
+        "ran": {"build": "wasm", "own_thread": True},
+        "summary": {"moments": len(rows)},
+        **changes,
+    }
+
+
+class AbsoluteTargets(unittest.TestCase):
+    def test_limits_are_inclusive_and_zero_is_evidence(self):
+        rated = bar.evaluate(result(vote()))
+        self.assertEqual(rated["status"], "pass")
+        for key in ("tap_first_ms", "vote_ms", "drawing_ms_p95", "over16_share"):
+            c = rated["checks"][key]
+            self.assertEqual(c["worst"], c["limit"])
+            self.assertEqual((c["measured"], c["eligible"]), (1, 1))
+        zero = bar.evaluate(result(vote(first_ms=0)))
+        self.assertEqual(zero["checks"]["tap_first_ms"]["worst"], 0)
+
+    def test_a_single_miss_is_not_hidden_in_pooled_samples(self):
+        slow = {**vote(first_ms=101), "name": "g2 Seer: 09 Vote for"}
+        rated = bar.evaluate(result(vote(), slow, checked={VOTE: 0, slow["name"]: 0}))
+        self.assertEqual(rated["status"], "miss")
+        self.assertEqual(rated["checks"]["tap_first_ms"]["misses"], {slow["name"]: 101})
+        self.assertIn(slow["name"], bar.render(rated))
+
+    def test_vote_requires_a_successful_vote_and_a_new_checked_answer(self):
+        for change, checked in (
+            ({"answer_ms": None}, {VOTE: 0}),
+            ({}, {}),
+            ({}, {VOTE: 0.1}),
+            ({"actions": []}, {VOTE: 0}),
+            (
+                {
+                    "actions": [
+                        {"kind": "ready", "status": 200, "sent_ms": 2, "reply_ms": 8}
+                    ]
+                },
+                {VOTE: 0},
+            ),
+            (
+                {
+                    "actions": [
+                        {"kind": "vote", "status": 503, "sent_ms": 2, "reply_ms": 8}
+                    ]
+                },
+                {VOTE: 0},
+            ),
+        ):
+            with self.subTest(change=change, checked=checked):
+                row = vote(action_2xx_ms=7, server_ms=6, **change)
+                rated = bar.evaluate(result(row, checked=checked))
+                self.assertEqual(rated["status"], "partial")
+                c = rated["checks"]["vote_ms"]
+                self.assertEqual((c["measured"], c["eligible"]), (0, 1))
+                self.assertIn(VOTE, c["missing"])
+                self.assertIn(VOTE, bar.render(rated))
+
+    def test_confirmation_waits_for_the_later_of_success_and_the_picture(self):
+        row = vote(answer_ms=250)
+        actions = row["tap"]["actions"]
+        actions[0]["status"] = 503
+        actions.append(
+            {
+                "kind": "vote",
+                "transport": "http",
+                "status": 204,
+                "sent_ms": 61,
+                "reply_ms": 1001,
+            }
+        )
+        rated = bar.evaluate(result(row))
+        self.assertEqual(rated["checks"]["vote_ms"]["misses"], {VOTE: 1001})
+        actions[-1]["reply_ms"] = 140
+        rated = bar.evaluate(result(row))
+        self.assertEqual(rated["checks"]["vote_ms"]["worst"], 250)
+        self.assertEqual(rated["status"], "pass")
+
+    def test_holds_disappearances_and_missing_answer_pictures(self):
+        hold = {**vote(held_ms=300, final_ms=4000), "name": "04 hold the card"}
+        remove = {**vote(answer_ms=None), "name": "03 take it out"}
+        action = {**vote(answer_ms=None), "name": "Edit -> 03 set-up"}
+        rated = bar.evaluate(result(hold, remove, action))
+        checks = rated["checks"]
+        self.assertEqual(checks["tap_first_ms"]["measured"], 3)
+        self.assertEqual(checks["tap_final_ms"]["measured"], 2)
+        self.assertEqual(checks["tap_answer_ms"]["eligible"], 1)
+        self.assertIn(action["name"], checks["tap_answer_ms"]["missing"])
+        self.assertEqual(rated["status"], "partial")
+
+    def test_opening_is_identified_by_evidence_not_by_name(self):
+        transition = {
+            **vote(),
+            "name": "first change",
+            "kind": "transition",
+            "content_ms": 1501,
+        }
+        cold = {
+            **transition,
+            "name": "cold",
+            "note": {"first_frame": 42},
+            "content_ms": 4000,
+        }
+        rest = {
+            "name": "idle",
+            "kind": "screen",
+            "frames": 0,
+            "seconds": 2,
+            "longtask_ms": 201,
+        }
+        rated = bar.evaluate(result(transition, cold, rest))
+        checks = rated["checks"]
+        self.assertEqual(checks["content_ms"]["misses"], {"first change": 1501})
+        self.assertEqual(checks["first_content_ms"]["worst"], 4000)
+        self.assertEqual(checks["rest_longtask_ms_per_s"]["misses"], {"idle": 100.5})
+        self.assertEqual(checks["drawing_ms_p95"]["eligible"], 1)
+        self.assertEqual(checks["worst_frame_ms"]["eligible"], 2)
+
+    def test_short_taps_do_not_disqualify_a_run_but_sparse_drags_do(self):
+        short = {
+            **vote(),
+            "name": "short",
+            "kind": "transition",
+            "content_ms": 95,
+            "drawing_jobs": 2,
+        }
+        rated = bar.evaluate(result(vote(), short))
+        draws = rated["checks"]["drawing_ms_p95"]
+        self.assertEqual(draws["sparse"], {"short": 2})
+        self.assertEqual((draws["measured"], draws["eligible"]), (1, 1))
+        self.assertEqual(rated["status"], "pass")
+        drag = {**short, "kind": "drag"}
+        rated = bar.evaluate(result(drag, deck_scroll=True, asked=["short"]))
+        self.assertEqual(rated["status"], "partial")
+        self.assertIn("only 2 completed draws", bar.render(rated))
+        drag.update(drawing_jobs=10, drawing_ms_p95=16.67)
+        self.assertEqual(bar.evaluate(result(drag, deck_scroll=True))["status"], "miss")
+
+    def test_lost_incomplete_unknown_and_diagnostic_runs_cannot_pass(self):
+        self.assertEqual(bar.evaluate(result())["status"], "no_data")
+        self.assertEqual(
+            bar.evaluate(result(vote(), asked=[VOTE]))["status"], "partial"
+        )
+        for override in (
+            {"lost": {"at": "deal"}},
+            {"gave_up": [{"name": VOTE}]},
+            {"expected": [VOTE, "missing"]},
+            {"expected": [VOTE, VOTE]},
+            {"summary": {"moments": 2}},
+            {"summary": None},
+            {"profile_recorded": False},
+            {"ran": None},
+            {"trace": True},
+            {"slow_at": "vote"},
+        ):
+            with self.subTest(override=override):
+                self.assertEqual(
+                    bar.evaluate(result(vote(), **override))["status"], "invalid"
+                )
+
+    def test_no_callbacks_on_a_tap_and_no_evidence_at_all(self):
+        missing = {**vote(), "frames": 0, "worst_ms": 0}
+        good = {**vote(), "name": "g2 Seer: 09 Vote for"}
+        rated = bar.evaluate(result(missing, good, checked={VOTE: 0, good["name"]: 0}))
+        self.assertEqual(rated["status"], "partial")
+        self.assertIn(VOTE, rated["checks"]["worst_frame_ms"]["missing"])
+        empty = bar.evaluate(result({"kind": "tap", "name": VOTE}))
+        self.assertEqual(empty["status"], "no_data")
+        self.assertIn("no sustained answer match", bar.render(empty))
+
+
+class ReportAndReplay(unittest.TestCase):
+    def test_measurement_and_offline_review_use_the_same_unrounded_drawing_gate(self):
+        # Both crossing jobs stay out, the draw after release counts.
+        jobs = [
+            [-5.0, 300.0],
+            *[[n * 20.0, n * 20.0 + 16.66] for n in range(10)],
+            [190.0, 200.0],
+        ]
+        rec = {"frames": [[1, 3, 6]], "lt": [], "loaf": [], "owed": {"jobs": jobs}}
+        drag = {
+            "name": "drag",
+            "kind": "drag",
+            "t0": 0,
+            "t1": 200,
+            "note": {"lift": 150},
+        }
+        profile = {"deck_scroll": True, "asked": ["drag"]}
+        data = {
+            "profile": profile,
+            "gpu": "test",
+            "ran": {"build": "wasm"},
+            "runs": [{"moments": [drag], "rec": rec}],
+        }
+        saved = report.results(data, profile)
+        self.assertEqual(next(iter(saved)), "bar")
+        self.assertEqual(saved["bar"]["status"], "pass")
+        self.assertTrue(report.overview(saved).startswith(bar.render(saved["bar"])))
+        jobs[-2][1] += 0.01
+        saved = report.results(data, profile)
+        self.assertEqual(saved["bar"]["status"], "miss")
+        self.assertEqual(saved["bar"], bar.evaluate(json.loads(json.dumps(saved))))
+        self.assertEqual(len(saved["over"]), 1)
+
+    def test_cli_recomputes_scores_and_rejects_partial_or_wrong_files(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "report.json"
+            for data, code in (
+                (result(vote()), 0),
+                (result(vote(first_ms=101), bar={"status": "pass"}, budgets={}), 1),
+                (result(vote(answer_ms=None)), 1),
+                (result(vote(), trace=True), 2),
+                ({"runs": []}, 2),
+            ):
+                path.write_text(json.dumps(data))
+                output = io.StringIO()
+                with contextlib.redirect_stdout(output):
+                    self.assertEqual(bar.main([str(path)]), code)
+                self.assertIn("Chrome lab targets", output.getvalue())
+
+
+if __name__ == "__main__":
+    unittest.main()

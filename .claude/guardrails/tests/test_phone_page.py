@@ -10,18 +10,23 @@ Run with: uv run --no-project python -m unittest discover -s .claude/guardrails/
 
 import argparse
 import asyncio
+import contextlib
+import io
 import json
 import shutil
 import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "tool" / "phone_frames"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import app_server  # noqa: E402
+import event_timing  # noqa: E402
 import page_probe  # noqa: E402
 from waits import BOUND  # noqa: E402
 
@@ -68,7 +73,67 @@ def still(*steps, at):
 
 
 @unittest.skipUnless(shutil.which("node"), "Node runs the page's scripts")
+class EventTiming(unittest.TestCase):
+    BROWSER = """
+    const PerformanceEventTiming = {prototype: {interactionId: 0}};
+    let send, options, pending = [];
+    class PerformanceObserver {
+      static supportedEntryTypes = ['event'];
+      constructor(callback) { send = entries => callback({getEntries: () => entries}); }
+      observe(init) { options = init; }
+      takeRecords() { return pending; }
+      disconnect() {}
+    }
+    """
+
+    def test_one_maximum_per_interaction_including_queued_entries(self):
+        data = said(
+            page_probe.SNAPSHOT,
+            self.BROWSER,
+            event_timing.OBSERVER,
+            """
+            if (options.durationThreshold !== 16 || !options.buffered || options.type !== 'event')
+              throw new Error('wrong Event Timing options');
+            send([{interactionId: 0, duration: 900}, {interactionId: 7, duration: 16},
+                  {interactionId: 14, duration: 200, target: 'private', name: 'click'}]);
+            send([{interactionId: 7, duration: 240}, {interactionId: 7, duration: 208}]);
+            pending = [{interactionId: 7, duration: 32}, {interactionId: 21, duration: 16}];
+            """,
+        )
+        self.assertEqual(
+            data["event_timing"], {"observed": 3, "slowest_ms": 240, "over_200_ms": 1}
+        )
+
+    def test_absence_of_support_differs_from_no_qualifying_events(self):
+        def collect(*steps):
+            data = said(page_probe.SNAPSHOT, *steps, event_timing.OBSERVER)
+            return data["event_timing"]
+
+        self.assertIsNone(collect())
+        missing = "delete PerformanceEventTiming.prototype.interactionId;"
+        self.assertIsNone(collect(self.BROWSER, missing))
+        self.assertEqual(
+            collect(self.BROWSER), {"observed": 0, "slowest_ms": None, "over_200_ms": 0}
+        )
+
+
+@unittest.skipUnless(shutil.which("node"), "Node runs the page's scripts")
 class Still(unittest.TestCase):
+    def test_drawing_jobs_pair_in_order_and_ignore_other_workers(self):
+        self.assertEqual(
+            said(
+                "() => window.__pfOwed.jobs",
+                "drawn(800);",
+                "asks(1000);",
+                "asks(1100);",
+                "thread.answers({id: 1, bitmap: null});",
+                "drawn(1200);",
+                "drawn(1400);",
+                "asks(1600);",
+            ),
+            [[1000, 1200], [1100, 1400]],
+        )
+
     def test_a_screen_is_not_still_while_the_drawing_thread_owes_a_picture(self):
         # The lost run: the lift's last frame at 80287, its picture not drawn until 81066.
         lift = ("frame(80287);", "asks(80290);")
@@ -123,6 +188,82 @@ class Memory(unittest.TestCase):
         self.assertNotIn("LIBRARY_MEMORY()", page_probe.RECORDER)
 
 
+class Plans(unittest.TestCase):
+    def test_deck_scroll_measures_only_six_drags_then_checks_the_card(self):
+        options = phone_frames.options()
+        plan, legs, games = phone_frames.planned(options.parse_args(["--deck-scroll"]))
+        self.assertEqual((legs, games), ({"host"}, 0))
+        self.assertEqual(len(plan.names), 6)
+        self.assertEqual(
+            plan.names, set(phone_frames.script.describe(scroll=True).splitlines())
+        )
+        self.assertEqual(plan.last, "03 add a Minion")
+        self.assertFalse(plan.wants(plan.last))
+        for extra in (["--guest"], ["--moments", "Start"], ["--film", "path"]):
+            with self.subTest(extra=extra), self.assertRaises(LookupError):
+                phone_frames.planned(options.parse_args(["--deck-scroll", *extra]))
+
+    def test_host_profile_counts_only_games_the_table_can_deal(self):
+        for name, games in (("eight", 1), ("wakers", 2), ("owners", 3), ("four", 3)):
+            with self.subTest(table=name):
+                args = phone_frames.options().parse_args(["--table", name])
+                _, legs, count = phone_frames.planned(args)
+                self.assertEqual((legs, count), ({"join", "host"}, games))
+
+    def test_an_empty_run_is_refused_but_a_lobby_only_selection_is_valid(self):
+        for options in (["--games", "-1"], ["--games", "0"], ["--moments", ","]):
+            with self.subTest(options=options), self.assertRaises(LookupError):
+                phone_frames.planned(phone_frames.options().parse_args(options))
+        args = phone_frames.options().parse_args(
+            ["--games", "0", "--moments", "Start a table"]
+        )
+        self.assertEqual(phone_frames.planned(args)[1:], ({"host"}, 0))
+
+    def test_full_run_records_expected_pages_even_if_one_was_lost(self):
+        # Only the host recording survived. Every host moment is present.
+        host = phone_frames.script.expected(1, "eight", False, {"host"})
+        run = SimpleNamespace(
+            rec={"frames": [], "loaf": [], "lt": []},
+            moments=[
+                {"name": name, "kind": "screen", "t0": i, "t1": i + 1}
+                for i, name in enumerate(host)
+            ],
+            gave_up=[],
+            checked={},
+            ran=None,
+        )
+        with tempfile.TemporaryDirectory() as folder:
+            out = Path(folder) / "test.json"
+            args = ["phone_frames", "--table", "eight", "--api", "api", "--app", "app"]
+            with (
+                mock.patch.object(sys, "argv", [*args, "--out", str(out)]),
+                mock.patch.object(
+                    phone_frames, "play", return_value=([run], "test", None)
+                ),
+                contextlib.redirect_stdout(io.StringIO()),
+                self.assertRaises(SystemExit),
+            ):
+                phone_frames.main()
+            raw = json.loads(out.with_suffix(".raw.json").read_text())
+            result = json.loads(out.read_text())
+        self.assertEqual(raw["profile"]["games"], 1)
+        self.assertEqual(
+            raw["profile"]["expected"],
+            ["first screen by a link (join)", "join screen", *host],
+        )
+        self.assertIsNone(result["summary"])
+        self.assertEqual(result["summary_unavailable"], "missing moments")
+        self.assertEqual(phone_frames.results(raw, raw["profile"]), result)
+
+    def test_a_film_expects_both_games_but_no_untimed_watches_or_waits(self):
+        names = phone_frames.script.expected(1, "eight", True, {"host", "guest"})
+        self.assertIn("g1 Seer: 09 Vote for", names)
+        self.assertIn("guest Troublemaker: 09 Vote for", names)
+        self.assertIn("guest Troublemaker: 12 end board", names)
+        self.assertNotIn("guest Troublemaker: 09 its clock", names)
+        self.assertNotIn("g1 Seer: night -> talk", names)
+
+
 class GuestOnly(unittest.TestCase):
     def test_guest_alone_without_a_film(self):
         args = phone_frames.options().parse_args(["--guest", "--table", "owners"])
@@ -158,6 +299,20 @@ class GuestOnly(unittest.TestCase):
 
 
 class Pages(unittest.TestCase):
+    def test_retained_memory_is_read_only_after_collection(self):
+        dev = mock.Mock()
+        dev.send = mock.AsyncMock(side_effect=[{}, {"usedSize": 97}, {"nodes": 50}])
+        result = asyncio.run(page_probe.Page(mock.Mock(), dev).retained())
+        self.assertEqual(
+            dev.send.await_args_list,
+            [
+                mock.call("HeapProfiler.collectGarbage"),
+                mock.call("Runtime.getHeapUsage"),
+                mock.call("Memory.getDOMCounters"),
+            ],
+        )
+        self.assertEqual(result, {"heap": {"usedSize": 97}, "dom": {"nodes": 50}})
+
     def opened(self, measuring):
         """(the page's scripts, what its context was asked for, what its session was)"""
         page = mock.AsyncMock()
@@ -185,10 +340,19 @@ class Pages(unittest.TestCase):
                 page.page, page.touch = mock.AsyncMock(), mock.AsyncMock()
                 page.page.evaluate.return_value = there
                 box = {"x": 10, "y": 20, "w": 100, "h": 40}
-                asyncio.run(page.put_down("hidden", box))
+                with mock.patch.object(asyncio, "sleep", new_callable=mock.AsyncMock):
+                    asyncio.run(page.put_down("hidden", box))
                 self.assertEqual(page.touch.await_count, touches)
                 if touches:
                     page.touch.assert_awaited_once_with(60, 40)
+
+    def test_a_late_cover_on_rematch_does_not_get_tapped_open_again(self):
+        page = page_probe.Page.__new__(page_probe.Page)
+        page.page, page.touch = mock.AsyncMock(), mock.AsyncMock()
+        page.page.evaluate.side_effect = [None, None, {"x": 10}]
+        with mock.patch.object(asyncio, "sleep", new_callable=mock.AsyncMock):
+            asyncio.run(page.put_down("hidden", {"x": 10, "y": 20, "w": 100, "h": 40}))
+        page.touch.assert_not_awaited()
 
     def test_both_passes_count_the_pictures_owed(self):
         for measuring in (False, True):
