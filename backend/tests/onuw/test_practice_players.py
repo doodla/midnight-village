@@ -121,7 +121,7 @@ class PracticeTable:
         callbacks run (socket sends recorded, the practice players' drive)."""
         layer = type("Layer", (), {"group_send": self.recorder.group_send})()
 
-        def schedule(key, delay, job, params=None):
+        def schedule(key, delay, job, params=None, *, unless_sooner=False):
             self.scheduled.append(
                 (key, delay, functools.partial(timers.run_job_quietly, job, params))
             )
