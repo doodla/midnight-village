@@ -209,6 +209,11 @@ class Phone:
 
     async def evaluate(self, js):
         first = None if self.now < self.opened + self.first else self.first * 1000
+        if js == openings.opening_vitals.READ:
+            return {
+                "lcp": {"ms": 2, "source": "launch", "candidates": 1},
+                "cls": {"score": 0.0012, "shifts": 1},
+            }
         if js == build_ran.RAN:
             return self.ran
         if js == "performance.timeOrigin":
@@ -466,6 +471,18 @@ class AVisit(OnAPretendPhone):
         self.assertAlmostEqual(got["screen"], 1200)
         self.assertAlmostEqual(got["busy"], 600)
         self.assertIn(page_probe.OWING, self.phone.scripts, "own_thread reads it")
+
+    def test_opening_vitals_keep_coverage_and_visible_small_shifts(self):
+        got = self.visit(*HEALTHY)
+        self.assertIn(openings.opening_vitals.OBSERVER, self.phone.scripts)
+        self.assertEqual(got["vitals"]["lcp"]["source"], "launch")
+        visits = {"first": [got, {**got, "vitals": None}]}
+        table = openings.table(visits)
+        self.assertIn("2 (2 to 2, 1/2)", table)
+        self.assertIn("0.0012 (0.0012 to 0.0012, 1/2)", table)
+        self.assertIn("| launch |", table)
+        visits["first"] = [{**got, "vitals": None}]
+        self.assertIn("— (0/1)", openings.table(visits))
 
     def test_one_that_never_reached_a_first_screen_is_refused(self):
         for does in ([(0.3, EMPTY)], FOREVER, []):

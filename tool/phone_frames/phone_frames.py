@@ -4,16 +4,11 @@ Headless Chrome plays the release build on a touch phone. Bots fill the remainin
 seats of `--table`. By default the CPU runs 4x slower, the network adds 150 ms
 latency at 9 Mbit/s down and 3 up, and SwiftShader draws in a separate process.
 
-Every number comes from the page (`page_probe.RECORDER`) and the compositor's
-screencast. `report.py` turns them into rows, a summary and budgets (reported only).
-Each measured step must match the map pass (checks.py) or the run stops.
-Exits 0 on completion, 3 on a lost step (earlier measurements survive), or 2
-when the app failed to run or the wrong build ran.
-`--list` prints the moments. `--moments a,b` selects by partial name and stops
-after the last match.
-
-`--film <folder>` keeps the measured pass as a film (film.py) and draws its strips
-(strip.py), at the owner's width unless `--width` says otherwise (`just play-through`).
+Checks the measured page and screencast against the map pass (checks.py).
+Exits 0 on completion even over budget, 3 on a lost step (keeps earlier
+measurements) or 2 for a failed or wrong build. See report.py for scoring.
+`--list` prints moments. `--moments a,b` stops after the last partial match.
+`--film <folder>` draws strips at the owner's width unless `--width` is set.
 """
 
 import argparse
@@ -29,6 +24,7 @@ from playwright.async_api import async_playwright
 import build_ran
 import deck_scroll
 import field_samples
+import lab_vitals
 import script
 import stillness
 import strip
@@ -160,6 +156,7 @@ async def phone(browser, args, measuring, film=None):
     page = await ctx.new_page()
     await args.seeded.watch(page)
     await field_samples.install(page, args, measuring)
+    await lab_vitals.install(page, args, measuring)
     if measuring and (args.trace or getattr(args, "memory", False)):
         await page.add_init_script("window.__pfMem = true;")
     await page.add_init_script(RECORDER)
@@ -299,6 +296,7 @@ async def leg(run, ctx, play_it):
                     f.write(base64.b64decode(answer["png"]))
                 lost["answer"] = {"word": answer["word"], "box": answer["box"]}
     await run.collect()
+    await lab_vitals.collect(run)
     await ctx.close()
     return more, lost
 
@@ -385,6 +383,7 @@ def options():
     for name in ("--api", "--app", "--chrome"):
         a.add_argument(name, default="")
     field_samples.add_option(a)
+    lab_vitals.add_option(a)
     a.add_argument(
         "--build",
         default="",
@@ -508,6 +507,7 @@ def main():
             print(script.describe(args.table, args.guest, args.film, args.deck_scroll))
             sys.exit(0)
         plan, legs, games = planned(args)
+        lab_vitals.prepare(args)
         if args.field_samples and not args.analyse:
             field_samples.require_local(args.app, args.api)
     except LookupError as e:

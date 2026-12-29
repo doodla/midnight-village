@@ -19,6 +19,7 @@ import math
 
 import bar
 import event_timing
+import lab_vitals
 from bar import BUDGETS, FRAME
 from bar import hold as _hold
 from bar import opening as _opening
@@ -44,6 +45,7 @@ def run_profile(args, network, plan, games):
         "games": games,
         "seed": args.seed,
         "memory": args.memory,
+        **({"lab_vitals": True} if getattr(args, "vitals_js", "") else {}),
         "film": bool(args.film),
         "trace": bool(args.trace),
         "slow_at": args.slow_at,
@@ -160,12 +162,14 @@ def measure(rec, moments):
                 tap["answer_ms"] = None
             if tap.get("answer_ms") is not None:
                 a = m["t0"]
-                starts = (s - a for s, _ in (rec.get("owed") or {}).get("jobs", ()))
-                tap["draw_before_answer_ms"] = max(
+                jobs = (rec.get("owed") or {}).get("jobs", ())
+                # A submitted picture can still be in the worker when
+                # Chrome takes the screenshot. It cannot prove a count.
+                tap["completed_draw_start_ms"] = max(
                     (
-                        round(t)
-                        for t in starts
-                        if 0 <= t and round(t) <= tap["answer_ms"]
+                        round(start - a)
+                        for start, end in jobs
+                        if a <= start <= end and round(end - a) <= tap["answer_ms"]
                     ),
                     default=None,
                 )
@@ -201,6 +205,11 @@ def _summary(runs, rows):
                 gaps.extend(_pictures(rec, a, b)[1])
     return {
         "pages": len(runs),
+        **(
+            {"lab_vitals_by_page": lab_vitals.pages(runs)}
+            if any("lab_vitals" in r["rec"] for r in runs)
+            else {}
+        ),
         "event_timing_by_page": [
             event_timing.by_moment(run["rec"].get("event_timing"), run["moments"])
             for run in runs
@@ -350,6 +359,7 @@ def overview(result):
         ]
     )
     lines.extend(event_timing.describe(s["event_timing_by_page"]))
+    lines.extend(lab_vitals.describe(s.get("lab_vitals_by_page")))
     return intro + "\n".join(lines)
 
 

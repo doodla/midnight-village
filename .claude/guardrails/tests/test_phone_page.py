@@ -23,8 +23,11 @@ from types import SimpleNamespace
 from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(ROOT / "tool" / "chrome_bench"))
 sys.path.insert(0, str(ROOT / "tool" / "phone_frames"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import opening_vitals  # noqa: E402
+
 import app_server  # noqa: E402
 import event_timing  # noqa: E402
 import page_probe  # noqa: E402
@@ -70,6 +73,72 @@ def said(answer, *steps):
 def still(*steps, at):
     """How long (ms) the page says its screen has been still at `at`, after `steps`."""
     return said(page_probe.STILL, *steps, f"clock = {at};")
+
+
+@unittest.skipUnless(shutil.which("node"), "Node runs the page's scripts")
+class OpeningVitals(unittest.TestCase):
+    BROWSER = """
+    let changed;
+    const document = {hidden: false, addEventListener: (_, f) => changed = f};
+    const paint = 'largest-contentful-paint', shift = 'layout-shift';
+    const active = {};
+    class PerformanceObserver {
+      static supportedEntryTypes = [paint, shift];
+      constructor(callback) { this.callback = callback; this.pending = []; }
+      observe({type, buffered}) { if (buffered) active[type] = this; }
+      send(entries, lost = 0) {
+        this.callback({getEntries: () => entries}, this, {droppedEntriesCount: lost});
+      }
+      takeRecords() { return this.pending; }
+      disconnect() {}
+    }
+    """
+
+    def observe(self, steps="", *, before=""):
+        return said(
+            opening_vitals.READ, self.BROWSER, before, opening_vitals.OBSERVER, steps
+        )
+
+    def test_last_candidate_and_only_the_fixed_classification_leave_the_page(self):
+        got = self.observe("""
+            const details = {id: 'a player', url: 'a table', text: 'a card'};
+            active[paint].send([{startTime: 20, element: {closest: () => true}}]);
+            active[paint].pending = [{...details, startTime: 102,
+              element: {...details, closest: id => id === '#mv-name'}}];
+        """)
+        self.assertEqual(
+            got,
+            {
+                "lcp": {"ms": 102, "source": "form", "candidates": 2},
+                "cls": {"score": 0, "shifts": 0},
+            },
+        )
+
+    def test_peak_session_across_batches_without_recent_input(self):
+        got = self.observe("""
+            const step = (startTime, value = .01) => ({startTime, value});
+            active[shift].send([step(0), step(999), step(1800), step(2700)]);
+            active[shift].send([{...step(2800, .8), hadRecentInput:true},
+                                step(3600), step(4500)]);
+            active[shift].pending = [step(5000, .3), step(5100, .1),
+                                     step(6100, .2)];
+        """)
+        self.assertEqual(got["cls"]["shifts"], 9)
+        self.assertAlmostEqual(got["cls"]["score"], 0.4)
+        self.assertEqual(got["lcp"]["candidates"], 0)
+        self.assertIsNone(got["lcp"]["ms"])
+
+    def test_missing_entries_and_hidden_visits_do_not_receive_zeroes(self):
+        unknown = {"lcp": None, "cls": None}
+        hidden = "document.hidden = true; changed(); document.hidden = false;"
+        self.assertEqual(self.observe(hidden), unknown)
+        self.assertEqual(
+            self.observe(
+                "active[shift].send([], 1);",
+                before="PerformanceObserver.supportedEntryTypes = [shift];",
+            ),
+            unknown,
+        )
 
 
 @unittest.skipUnless(shutil.which("node"), "Node runs the page's scripts")

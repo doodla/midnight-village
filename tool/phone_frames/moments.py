@@ -19,6 +19,7 @@ import build_ran
 import checks
 import event_timing
 import field_samples
+import held_content
 import stillness
 from app_words import starts
 from clock_box import clock_box
@@ -394,9 +395,7 @@ class Run:
             wall = time.time()
             # Hold long enough for Flutter to distinguish a physical hold
             # from a reader activation, just as in the measured pass.
-            await P.touch(
-                box["x"] + box["w"] * at[0], box["y"] + box["h"] * at[1], hold
-            )
+            held = await held_content.map_touch(P, name, box, at, hold)
             if await P.seen(20) is None and not tolerate:
                 raise LookupError(
                     f"{name}: none of {final} showed after the tap: {await P.text()}"
@@ -413,6 +412,8 @@ class Run:
                 # crop as the answer to a successful hold.
                 await P.find(pattern, timeout=3)
             await self.record(name, wall, final, before)
+            if held is not None:
+                self.expect[name]["held"] = held
             await self.note(name)
             self._done(name)
             return
@@ -466,6 +467,9 @@ class Run:
             )
             before = baseline if settled else None
             proof = checks.tap_answer(name, answer, P.shots, before, down_s, P.width)
+            proof.update(
+                held_content.measure(self.expect[name], P, before, down_s, touches)
+            )
             self.moments.append(
                 {
                     "name": name,

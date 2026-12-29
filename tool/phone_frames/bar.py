@@ -13,6 +13,8 @@ import math
 import sys
 from pathlib import Path
 
+import held_content
+import lab_vitals
 from checks import ANSWER_DIFF, HOLD_CHECKED, count_action
 
 FRAME = 1000 / 60
@@ -21,7 +23,9 @@ SUSTAINED = 10
 # Each limit applies per eligible moment. A pooled percentile would hide a
 # slow vote or one bad deal among many unrelated quick interactions.
 _TARGETS = {
+    **lab_vitals.TARGETS,
     "tap_first_ms": ("First visual feedback (RAIL)", 100, "ms"),
+    "hold_content_ms": ("Held role or night report before lift", 1000, "ms"),
     "tap_answer_ms": ("Mapped answer, excluding holds", 1000, "ms"),
     "ready_ms": ("Ready reply and visible confirmation", 1000, "ms"),
     "vote_ms": ("Vote reply and visible confirmation", 1000, "ms"),
@@ -79,9 +83,9 @@ def _confirmation(tap, kind, answer, why, own_thread):
     if sent > answer:
         return None, "count matched before send"
     if own_thread:
-        start = tap.get("draw_before_answer_ms")
+        start = tap.get("completed_draw_start_ms")
         if not _valid(start) or not sent <= start <= answer:
-            return None, "no drawing request between send and visible count"
+            return None, "no completed draw between send and visible count"
     return max(answer, min(replies)), ""
 
 
@@ -130,6 +134,8 @@ def _samples(row, checked, own_thread):
     if kind == "tap":
         tap = row.get("tap") or {}
         yield "tap_first_ms", tap.get("first_ms"), "no visual feedback on the control"
+        if held_content.kind(name):
+            yield "hold_content_ms", *held_content.reading(name, tap)
         action = count_action(name)
         if action or not hold(tap):
             yield "tap_final_ms", tap.get("final_ms"), "no substantial visual change"
@@ -223,6 +229,12 @@ def evaluate(result):
         name = row["name"]
         for key, value, why in _samples(row, checked, own_thread):
             _record(checks[key], name, value, why)
+            if key == "hold_content_ms" and value is not None:
+                held = row["tap"]["held"]
+                windows = checks[key].setdefault("windows", {})
+                windows[name] = {
+                    k: held[k] for k in ("first_ms", "span_ms", "left_ms", "frames")
+                }
         if row["kind"] not in ("tap", "transition", "drag") or opening(row):
             continue
         # A short tap can legitimately draw just once. Every scripted drag
@@ -234,6 +246,9 @@ def evaluate(result):
             sparse[name] = jobs
             if row["kind"] == "drag":
                 _record(draws, name, None, f"only {jobs} completed draws")
+    if result.get("lab_vitals"):
+        for key, label, value in lab_vitals.readings(result.get("summary") or {}):
+            _record(checks[key], label, value, "no valid page metric")
     status, reason = _status(result, rows, checks)
     scope = "guest game" if result.get("guest") else "scripted game"
     if result.get("deck_scroll"):
@@ -250,6 +265,8 @@ def _show(value, unit):
         return "—"
     if unit == "share":
         return f"{value:.1%}"
+    if not unit:
+        return f"{value:.5g}"
     return f"{value:.2f}".rstrip("0").rstrip(".") + " " + unit
 
 
@@ -285,6 +302,12 @@ def render(bar):
         if c["missing"]:
             items = (f"{name} ({why})" for name, why in c["missing"].items())
             details.append(f"- {c['label']} unmeasured on " + ", ".join(items))
+        for name, window in c.get("windows", {}).items():
+            details.append(
+                f"- {name} matched at {window['first_ms']:g} ms, "
+                f"{window['left_ms']:g} ms before lift. "
+                f"{window['frames']} observed frame(s) span {window['span_ms']:g} ms."
+            )
     sparse = bar["checks"]["drawing_ms_p95"]["sparse"]
     lines += [
         "",

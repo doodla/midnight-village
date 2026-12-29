@@ -4,21 +4,20 @@ Goals #268, experiments #542 and [24 December baseline](https://github.com/doodl
 
 ## Does this build meet the targets?
 
-Score host, guest and scroll separately with
-`python tool/phone_frames/bar.py /tmp/host.json`. Exit 0 passes that scope,
-1 means misses or gaps, 2 invalid or empty. Repeat with `--tap-ms 0` for
-immediate lift (default 70 ms). Holds keep their length.
+Score host, guest and scroll separately. `python tool/phone_frames/bar.py /tmp/host.json`
+exits 0 for a pass, 1 for misses or gaps, 2 for invalid or empty. Retest immediate
+lift with `--tap-ms 0` (default 70 ms). Holds keep their length.
 
-Aim for [100 ms feedback](https://web.dev/articles/rail) and
+Target [100 ms feedback](https://web.dev/articles/rail) and
 [60 Hz](https://docs.flutter.dev/perf/ui-performance). Each tap, drag or transition
-with ≥10 draws needs worker p95 ≤16.67 ms. Check maxima on shorter samples.
-Ready and Vote need a visible seal and count plus a 2xx (Vote requires
-`lock: true`). Threaded Wasm also needs a draw requested between send and match.
+with ≥10 draws needs worker p95 ≤16.67 ms. Inspect shorter maxima.
+Ready and Vote require the seal, count and 2xx (`lock: true` for Vote).
+On threaded Wasm a draw must start and finish between send and match.
 
 ## Repeat a player’s game
 
-Pause builds and tests. Run A B B A sequentially with the same browser, server,
-seed, device and network. Remap controls for each build, density and table.
+Pause builds and tests. Run A B B A serially. Match browser, server,
+seed, device and network. Remap per build, density and table.
 
 ```sh
 just phone-frames --table owners --games 2 --width 390 --dpr 1.5 --cpu 4 --memory --out /tmp/host.json
@@ -27,16 +26,15 @@ just phone-frames --deck-scroll --table owners --width 390 --dpr 1.5 --cpu 4 --m
 just phone-frames --openings --runs 3 --cpu 4 --net phone --out /tmp/open.json
 ```
 
-Repeat at native density and with `four` and `wakers`. Phone network adds
-150 ms, 9 Mbit/s down and 3 up. Openings restart Chrome with a service worker.
-Check the form separately from the first engine frame.
-
-Deck scroll tests three round trips then a tap. Each drag targets 45 moves
-in 750 ms and a 125 ms hold. `drag_ms` ends at lift. Drawing includes settling.
+Repeat at native density and on `four` and `wakers`. Phone network adds 150 ms,
+9 Mbit/s down and 3 up. Openings restart Chrome with a worker. LCP can be
+the logo. Check the form separately. Three deck round trips precede a tap.
+Each drag targets 45 moves in 750 ms then 125 ms held. `drag_ms` ends
+at lift. Drawing includes settling.
 
 ## Read the evidence
 
-Check `ran` and misses. Lost steps, expired waits and traces invalidate the summary.
+Check `ran`. Lost steps, expired waits and traces invalidate summaries.
 
 | Reading | Meaning |
 | --- | --- |
@@ -44,7 +42,8 @@ Check `ran` and misses. Lost steps, expired waits and traces invalidate the summ
 | `tap.first_ms` | Down to first visible change on the control. |
 | `tap.answer_ms` | First sustained match of a new mapped answer. Blank if uncertain. |
 | Transitions | `trigger_done_ms` includes bot actions. `answer_ms` times the words. `content_ms` times the last substantial change from the same start. |
-| `tap.final_ms` | Last substantial change. Holds skip answer and final limits. |
+| `tap.final_ms` | Last substantial change. For holds use the next row. |
+| `tap.held` | Time to face or report (≤1 s), observed span, time left until lift. Remap old runs. |
 | `tap.server_ms`, `tap.action_2xx_ms` | First reply, first successful action. `tap.actions` splits WS and HTTP. |
 | Callbacks | Page time through the next task. Several can share a frame. |
 | Drawing | Skwasm request through worker reply. Both must fall inside the moment. |
@@ -52,17 +51,16 @@ Check `ran` and misses. Lost steps, expired waits and traces invalidate the summ
 | [Event Timing](https://www.w3.org/TR/event-timing/) | Longest browser event per interaction, across the page. Entries below 16 ms can be absent. |
 | Memory | JS heap and drawing Wasm capacity each second. Check process memory separately. |
 
-Chrome here draws WebGL in software. CPU throttling applies to the page. Check display FPS
-on a phone during deals, reveals, votes and rematches. Test large text, reduced motion and
-backgrounding. Check no private art fetch gives a role away.
+Chrome uses software WebGL and page CPU throttling. Check phone FPS on deals,
+reveals, votes and rematches. Test large text, reduced motion, backgrounding
+and role privacy during fetches.
 
 ## Close the loop on phones
 
-Run one host game per build in A B B A order with
-`PHONE_FRAMES_DEFINES=FIELD_QUIET=true just phone-frames --field-samples` on
-loopback. Verify unstamped builds. Save the baseline report privately.
-Review `--end hidden` separately. Hiding resets counters, so even an end
-summary can cover only part of a game.
+Repeat A B B A on unstamped host builds with
+`PHONE_FRAMES_DEFINES=FIELD_QUIET=true just phone-frames --field-samples`.
+Keep reports private. Hiding resets counters. Separate `--end hidden`
+and expect partial games even at the end.
 
 ```sh
 live=$(mktemp)
@@ -79,7 +77,13 @@ Check `vote_counts` for routes, failures and lost taps. Repeat independent
 games. Recheck on phones after release.
 
 [Web Vitals](https://web.dev/articles/vitals) require field p75 by device class
-(INP ≤200 ms, LCP ≤2.5 s, CLS ≤0.1). Leave unknowns open.
+(INP ≤200 ms, LCP ≤2.5 s, CLS ≤0.1). Compare individual lab visits separately.
+
+```sh
+dir=$(mktemp -d)
+npm install --prefix "$dir" --ignore-scripts web-vitals@6.2.3
+just phone-frames --vitals-js "$dir/node_modules/web-vitals/dist/web-vitals.iife.js"
+```
 
 ## Find the cost
 

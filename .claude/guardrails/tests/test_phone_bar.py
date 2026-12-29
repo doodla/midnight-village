@@ -31,7 +31,7 @@ def vote(**changes):
             "final_ms": 1000,
             "answer_ms": 1000,
             "count_checked": True,
-            "draw_before_answer_ms": 115,
+            "completed_draw_start_ms": 115,
             "actions": [
                 {
                     "kind": "vote",
@@ -141,10 +141,10 @@ class AbsoluteTargets(unittest.TestCase):
 
     def test_a_draw_begun_before_send_or_after_the_match_cannot_confirm_a_count(self):
         for start in (None, 11, 220):
-            row = vote(answer_ms=200, draw_before_answer_ms=start)
+            row = vote(answer_ms=200, completed_draw_start_ms=start)
             rated = bar.evaluate(result(row))
             self.assertIn(VOTE, rated["checks"]["vote_ms"]["missing"])
-        plain = result(vote(answer_ms=200, draw_before_answer_ms=None))
+        plain = result(vote(answer_ms=200, completed_draw_start_ms=None))
         plain["ran"] = {"build": "js", "own_thread": False}
         self.assertEqual(bar.evaluate(plain)["checks"]["vote_ms"]["worst"], 200)
         plain["rows"][0]["tap"]["answer_ms"] = 8
@@ -280,6 +280,29 @@ class AbsoluteTargets(unittest.TestCase):
 
 
 class ReportAndReplay(unittest.TestCase):
+    def test_only_finished_draws_can_put_a_changed_count_on_screen(self):
+        row = vote(answer_ms=200)
+        # The action was sent at +12. The second job has started, but
+        # its bitmap cannot be on screen at +200.
+        row["tap"].pop("completed_draw_start_ms")
+        row["tap"]["draw_before_answer_ms"] = 100
+        self.assertIn(VOTE, bar.evaluate(result(row))["checks"]["vote_ms"]["missing"])
+        moment = {**row, "t0": 100, "t1": 500}
+        jobs = [[111, 140], [160, 301]]
+        rec = {"frames": [], "lt": [], "loaf": [], "owed": {"jobs": jobs}}
+
+        def check():
+            [measured] = report.measure(rec, [moment])
+            return bar.evaluate(result(measured))["checks"]["vote_ms"]
+
+        self.assertIn(VOTE, check()["missing"])
+        jobs.insert(1, [112, 155])
+        self.assertEqual(check()["worst"], 200)
+        jobs[1] = [112, 300]
+        self.assertEqual(check()["worst"], 200)
+        jobs[1][1] += 1
+        self.assertIn(VOTE, check()["missing"])
+
     def test_measurement_and_offline_review_use_the_same_unrounded_drawing_gate(self):
         # Both crossing jobs stay out, the draw after release counts.
         jobs = [
