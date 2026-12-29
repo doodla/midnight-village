@@ -101,6 +101,28 @@ def cohort(live, device, screen, over, base, renderer, isolated, reference):
     }
     if screen == "vote":
         result["vote_counts"] = vote_counts([group], grouped=True)
+        if "vote_windows" in group:
+            windows = group["vote_windows"]
+            n, seen = windows["windows"], windows["with_frames"]
+            if (
+                type(n) is not int
+                or type(seen) is not int
+                or not 0 <= n <= min(ends, seen)
+                or not 1 <= seen <= total
+            ):
+                raise ValueError("invalid voting coverage")
+            result["vote_windows"] = {"windows": n, "with_frames": seen}
+            if n:
+                subset = counts(windows, over)
+                left = result["frames"] - subset["frames"]
+                if (
+                    subset["frames"] < n
+                    or not 0 <= result["slow"] - subset["slow"] <= left
+                    or left < seen - n
+                    or (n == seen and left)
+                ):
+                    raise ValueError("invalid voting subset")
+                result["vote_windows"].update(subset)
     return result
 
 
@@ -182,6 +204,7 @@ def lab(raw, screen, over, renderer, base, reference):
     }
     if screen == "vote":
         result["vote_counts"] = vote_counts(samples)
+        result["vote_windows"] = sum(s.get("both_vote_edges") is True for s in samples)
     return result
 
 
@@ -248,6 +271,30 @@ def compare(live, runs, *, device, base, screen="vote", over=50):
     for i, j in ((0, 3), (1, 2)):
         if readings[i]["commit"] != readings[j]["commit"]:
             raise ValueError("mismatched build stamps across pairs")
+    if screen == "vote":
+        windows = field.get("vote_windows", {})
+        if not windows.get("windows") or any(
+            r["vote_windows"] != r["games"] for r in readings
+        ):
+            gaps.append(
+                "No estimate per voting round. Need both vote transitions in the "
+                "same end summary in the field and each lab game."
+            )
+        elif not windows["slow"]:
+            gaps.append("No slow frames in voting windows to scale.")
+        else:
+            # A larger number of fast frames can make the share look better.
+            # Independently scale counts from reports with both boundaries.
+            for pair in pairs:
+                old, new = pair["base"], pair["candidate"]
+                ratio = (new["slow"] / new["games"]) / (old["slow"] / old["games"])
+                pair["estimate_slow_per_vote_window"] = (
+                    windows["slow"] / windows["windows"] * ratio
+                )
+            gaps.append(
+                f"Count estimate uses {windows['windows']} of {windows['with_frames']} "
+                "field summaries with vote frames. Rounds can differ in length and revotes."
+            )
     if any(r["share"] in (0, 1) for r in [field, *readings]):
         gaps.append(
             "A measured share hit 0% or 100%. Check for a floor or ceiling effect."

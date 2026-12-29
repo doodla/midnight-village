@@ -56,6 +56,26 @@ def collect(bodies, enabled=True, measured=True):
 
 
 class Samples(unittest.TestCase):
+    def test_counts_one_pair_of_vote_changes_without_retaining_the_labels(self):
+        changes = {
+            "talk > vote (socket phase_change)": {"n": 1},
+            "vote > end (none)": {"n": 1},
+        }
+        saved = field_samples.sanitize(sample(screens=changes))
+        self.assertTrue(saved["both_vote_edges"])
+        self.assertNotIn("phase_change", str(saved))
+        for wrong in (
+            {},
+            {"vote > end (none)": {"n": 1}},
+            dict(changes, **{"join > vote (none)": {"n": 1}}),
+            dict(changes, **{"vote > end (none)": {"n": 2}}),
+        ):
+            self.assertFalse(
+                field_samples.sanitize(sample(screens=wrong))["both_vote_edges"]
+            )
+        changes["vote > end (none)"]["n"] = True
+        self.assertIsNone(field_samples.sanitize(sample(screens=changes)))
+
     def test_reconstructs_only_allowed_labels_and_numbers(self):
         data = sample(
             vote_transport={"lock": {"socket": 2, "accepted": 1, "private": "private"}},

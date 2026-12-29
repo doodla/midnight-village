@@ -270,6 +270,37 @@ def _ends(rows: list[Any]) -> int:
     return sum(1 for row in rows if row.body.get("end") == "end_board")
 
 
+def _vote_windows(rows: list[Any]) -> dict[str, int]:
+    """Vote frames from end summaries that span both changes exactly once.
+
+    The phone clears its counters when sending. An end summary after a tab
+    switch can have some vote frames but no record of entering the vote.
+    Count coverage before pooling. Never join two reports from a phone.
+    """
+    totals = {"with_frames": 0, "windows": 0, "frames": 0, "over_50": 0, "over_100": 0}
+    for row in rows:
+        frames = row.body.get("frames", {}).get("vote")
+        if not frames:
+            continue
+        totals["with_frames"] += 1
+        if row.body.get("end") != "end_board":
+            continue
+        changes = []
+        for label, record in row.body.get("screens", {}).items():
+            edge = label.partition(" (")[0]
+            if "vote" in edge.split(" > "):
+                changes.append((edge, record["n"]))
+        if sorted(changes) != [("talk > vote", 1), ("vote > end", 1)]:
+            continue
+        severe, slow = frames.get("over_100", 0), frames.get("over_50", 0)
+        if not 0 <= severe <= slow <= frames["frames"]:
+            continue
+        totals["windows"] += 1
+        for key in ("frames", "over_50", "over_100"):
+            totals[key] += frames.get(key, 0)
+    return totals
+
+
 def _group(key: tuple[Any, ...], rows: list[Any]) -> dict[str, Any]:
     commit, renderer, device, isolated, fallback = key
     return {
@@ -280,6 +311,7 @@ def _group(key: tuple[Any, ...], rows: list[Any]) -> dict[str, Any]:
         **({"fallback": fallback} if fallback is not None else {}),
         "summaries": len(rows),
         "at_game_end": _ends(rows),
+        "vote_windows": _vote_windows(rows),
         "first": wire_time(rows[-1].received_at),
         "last": wire_time(rows[0].received_at),
         **_parts(rows, MOST_GROUP_ROWS, MOST_GROUP_COLD),

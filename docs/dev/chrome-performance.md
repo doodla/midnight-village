@@ -18,7 +18,7 @@ Ready and Vote need a visible seal and count plus a 2xx (Vote requires
 ## Repeat a player’s game
 
 Pause builds and tests. Run A B B A sequentially with the same browser, server,
-seed, device and network. Use fresh paths.
+seed, device and network. Remap controls for each build, density and table.
 
 ```sh
 just phone-frames --table owners --games 2 --width 390 --dpr 1.5 --cpu 4 --memory --out /tmp/host.json
@@ -71,14 +71,12 @@ python tool/phone_frames/field_ratio.py --base "$BASE" --device 'android chrome'
   "$live" /tmp/a1.raw.json /tmp/b1.raw.json /tmp/b2.raw.json /tmp/a2.raw.json
 ```
 
-Scale the matched group’s **share** above 50 ms in each order. Repeat with
-`--over 100`. Check counts too. More slow frames can still lower their share.
-Repeat independent games. Frames and revotes within a game are correlated.
-
-Match one end summary per confirmed vote per page. Check `vote_counts` for
-routes, failures and lost taps. Totals cannot assign frames to routes.
-Check delay on both transports. Flutter’s next frame cannot prove confirmation.
-Recheck on phones after release.
+Scale each order’s share above 50 ms. Repeat with `--over 100`. Counts
+can rise as shares fall. `vote_windows` counts end summaries spanning both
+vote transitions once. Scale slow frames per round separately when both
+edges also appear in each lab game. Compare revotes and duration.
+Check `vote_counts` for routes, failures and lost taps. Repeat independent
+games. Recheck on phones after release.
 
 [Web Vitals](https://web.dev/articles/vitals) require field p75 by device class
 (INP ≤200 ms, LCP ≤2.5 s, CLS ≤0.1). Leave unknowns open.

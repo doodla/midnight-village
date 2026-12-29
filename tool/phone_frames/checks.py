@@ -117,20 +117,27 @@ def count_action(name):
     }.get(name.rpartition(": ")[-1])
 
 
-def _count_matches(reference, crop):
-    """A depressed button can still say 0 ready. Its missing check and the
-    old count together changed just 1.8% of a wide button. Check every 13 px
-    patch inside the edges. On a four-player film the missing seal differed
-    by 125 levels, the entering seal by 35 and the settled one by 5.
+def _count_matches(reference, crop, kind):
+    """Compare the seal and the digits at the same alignment. The 13 px
+    seal check accepts its entrance animation but misses a lone 6 vs 8.
+    The 3 px check sees those digits. Ready has its own lower count line
+    below the animated check. On a locked vote the count is the title.
     """
     from PIL import ImageFilter
 
-    for delta in _deltas(reference, crop, blur=1, shift=2):
+    # Meet the softer screencast JPEG part way. Allow up to two CSS px
+    # of crop shift plus one of existing rounding, ignoring the perimeter.
+    reference = reference.filter(ImageFilter.GaussianBlur(0.4))
+    top = 2 * reference.height // 3 if kind == "ready" else 7
+    for delta in _deltas(reference, crop, blur=1, shift=3):
         w, h = delta.size
-        if w <= 14 or h <= 14:
+        if w <= 14 or h <= top + 7:
             continue
         means = delta.filter(ImageFilter.BoxBlur(6))
-        if means.crop((7, 7, w - 7, h - 7)).getextrema()[1] <= 48:
+        if means.crop((7, 7, w - 7, h - 7)).getextrema()[1] > 48:
+            continue
+        fine = delta.filter(ImageFilter.BoxBlur(1))
+        if fine.crop((7, top, w - 7, h - 7)).getextrema()[1] <= 10:
             return True
     return False
 
@@ -214,12 +221,13 @@ def settled_answer(name, answer, got):
     reference = png(base64.b64decode(answer["png"]))
     share = differs(reference, got)
     why = lost_answer(answer["word"], share)
-    if not why and count_action(name) and not _count_matches(reference, got):
+    count = count_action(name)
+    if not why and count and not _count_matches(reference, got, count):
         why = "the settled count or check mark differs from the mapped answer"
     return share, why
 
 
-def shows(answer, frame, width, *, detail=False, count=False):
+def shows(answer, frame, width, *, detail=False, count=None):
     """Does a screencast frame (JPEG bytes, of a phone `width` CSS px wide) show the
     answer (the map pass's PNG crop, at CSS scale) where the map pass saw it? The width
     is the run's own: a box read at another one is read at the wrong scale (a film at
@@ -228,21 +236,21 @@ def shows(answer, frame, width, *, detail=False, count=False):
     img = png(frame)
     crop = cut(img, answer["box"], img.size[0] / width)
     reference = png(base64.b64decode(answer["png"]))
+    if count:
+        return _count_matches(reference, crop, count)
     if differs(reference, crop) > ANSWER_DIFF:
-        return False
-    if count and not _count_matches(reference, crop):
         return False
     return not detail or differs(reference, crop, blur=1) <= ANSWER_DIFF
 
 
 def tap_answer(name, answer, shots, baseline, down, width):
-    count = bool(count_action(name))
+    count = count_action(name)
     ms = answer_ms(answer, shots, baseline, down, width, count=count)
     proof = {"count_checked": True} if count and ms is not None else {}
     return {"answer_ms": ms, **proof}
 
 
-def answer_ms(answer, shots, baseline, down, width, *, count=False):
+def answer_ms(answer, shots, baseline, down, width, *, count=None):
     """After the settled crop passes, time the start of the last uninterrupted
     run of matching frames. Work back so earlier animation needs no inspection.
     The explicit screenshot from Page.base is essential: an initial screencast
@@ -253,12 +261,12 @@ def answer_ms(answer, shots, baseline, down, width, *, count=False):
     # Blurring the paper can hide a change in a short label on a wide button
     # ("Choose 2 cards" to "Choose 1 more"). If they look alike, require both
     # comparisons on the entire sequence. An unchanged baseline still vetoes it.
-    detail = shows(answer, baseline[1], width)
+    detail = not count and shows(answer, baseline[1], width)
 
     def matches(frame):
         return shows(answer, frame, width, detail=detail, count=count)
 
-    if (detail and matches(baseline[1])) or any(
+    if ((count or detail) and matches(baseline[1])) or any(
         matches(frame)
         for at, frame in shots
         if baseline[0] <= at <= down and frame is not baseline[1]

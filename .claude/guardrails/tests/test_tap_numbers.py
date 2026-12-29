@@ -30,13 +30,13 @@ class Clips(unittest.TestCase):
 
         name = "g1 Drunk: 04 Ready"
 
-        def frame(radius, shift=0):
+        def frame(radius, shift=0, *, ready=None):
             picture = Image.new("RGB", (342, 53), "#d09640")
             draw = ImageDraw.Draw(picture)
             draw.text((150, 12 + shift), "Ready", fill="black")
-            draw.text(
-                (135, 34 + shift), f"{int(bool(radius))} of 4 ready", fill="black"
-            )
+            if ready is None:
+                ready = int(bool(radius))
+            draw.text((135, 34 + shift), f"{ready} of 4 ready", fill="black")
             if radius:
                 draw.circle((134, 20 + shift), radius, fill="black")
                 draw.line(
@@ -59,16 +59,55 @@ class Clips(unittest.TestCase):
         }
         pressed = encode(frame(0))
         self.assertTrue(checks.shows(answer, pressed, 342))
-        self.assertFalse(checks.shows(answer, pressed, 342, count=True))
+        self.assertFalse(checks.shows(answer, pressed, 342, count="ready"))
         self.assertIsNotNone(checks.settled_answer(name, answer, frame(0))[1])
+        # Same seal and ink, but the numerator failed to advance.
+        stale = frame(8, ready=0)
+        self.assertTrue(checks.shows(answer, encode(stale), 342))
+        self.assertFalse(checks.shows(answer, encode(stale), 342, count="ready"))
+        self.assertIsNotNone(checks.settled_answer(name, answer, stale)[1])
         for shift in (-1, 0, 1):
             first = encode(frame(7, shift))
-            shots = [(1.227, pressed), (1.294, first), (1.39, encode(done))]
+            shots = [(1.227, encode(stale)), (1.294, first), (1.39, encode(done))]
             proof = checks.tap_answer(name, answer, shots, (0.9, pressed), 1, 342)
             self.assertEqual(proof, {"answer_ms": 294, "count_checked": True})
             shots.append((1.45, pressed))
             lost = checks.tap_answer(name, answer, shots, (0.9, pressed), 1, 342)
             self.assertEqual(lost, {"answer_ms": None})
+
+    @unittest.skipUnless(importlib.util.find_spec("PIL"), "needs Pillow")
+    def test_shifted_vote_count_accepts_soft_edges_but_rejects_a_wrong_table(self):
+        from PIL import Image, ImageDraw, ImageFilter
+
+        def frame(total, *, soft=False):
+            picture = Image.new("L", (264, 53), 35)
+            draw = ImageDraw.Draw(picture)
+            draw.ellipse((60, 12, 76, 28), fill=224)
+            draw.text((102, 21), f"1 of {total} voted", fill=224)
+            if soft:
+                picture = picture.filter(ImageFilter.GaussianBlur(0.6))
+                picture = picture.transform(
+                    picture.size, Image.Transform.AFFINE, (1, 0, 2, 0, 1, -1)
+                )
+            out = io.BytesIO()
+            picture.save(out, format="JPEG" if soft else "PNG", quality=60)
+            return out.getvalue()
+
+        answer = {
+            "word": "1 of 6 voted",
+            "box": {"x": 0, "y": 0, "w": 264, "h": 53},
+            "png": base64.b64encode(frame(6)).decode(),
+        }
+        wrong, right = frame(8, soft=True), frame(6, soft=True)
+        self.assertTrue(checks.shows(answer, wrong, 264))
+        self.assertFalse(checks.shows(answer, wrong, 264, count="vote"))
+        self.assertTrue(checks.shows(answer, right, 264, count="vote"))
+        self.assertIsNotNone(
+            checks.settled_answer("09 Vote for", answer, checks.png(frame(8)))[1]
+        )
+        self.assertIsNone(
+            checks.answer_ms(answer, [(1.1, right)], (0.9, right), 1, 264, count="vote")
+        )
 
     def test_bot_actions_the_answer_and_settling_are_separate(self):
         step = {
@@ -107,6 +146,21 @@ class VisibleAnswer(unittest.TestCase):
     def test_seat_count_is_a_picture_but_disappearance_is_not(self):
         markers = ["~", "!old", "=3 of 6", "Scan to join"]
         self.assertEqual(checks.answer_words(markers), ["3 of 6", "Scan to join"])
+
+    def test_never_time_a_vote_or_ready_with_another_tables_count(self):
+        for step, state in (
+            ("04 Ready", "ready"),
+            ("08 Ready to vote", "ready"),
+            ("09 Vote for", "voted"),
+        ):
+            name = f"g1 Minion: {step}"
+            for answer in (None, {}, {"word": f"1 of 8 {state}"}):
+                boxes = {name: {}, "_expect": {name: {"answer": answer}}}
+                phone = SimpleNamespace(touch=mock.AsyncMock())
+                run = moments.Run(SimpleNamespace(tap_ms=70), phone, None, boxes, True)
+                with self.assertRaisesRegex(moments.Lost, "map the run again"):
+                    asyncio.run(run.tap(name, "button", [f"1 of 6 {state}"]))
+                phone.touch.assert_not_called()
 
     def test_contact_needs_one_unambiguous_press_and_release(self):
         down, up = ["pointerdown", 85], ["pointerup", 176]

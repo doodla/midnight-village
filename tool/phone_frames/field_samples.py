@@ -120,6 +120,16 @@ def fallback(env):
     return value
 
 
+def _both_vote_edges(changes):
+    """Same single voting interval as the owner's report. Keep no labels."""
+    edges = []
+    for label, record in changes.items():
+        edge = label.partition(" (")[0]
+        if "vote" in edge.split(" > "):
+            edges.append((edge, _count(record["n"])))
+    return sorted(edges) == [("talk > vote", 1), ("vote > end", 1)]
+
+
 def sanitize(summary):
     """Reject invalid evidence. Rebuild every label from a closed list."""
     try:
@@ -137,6 +147,7 @@ def sanitize(summary):
             "renderer": env["renderer"],
             "isolated": env["isolated"],
             "fallback": fallback(env),
+            "both_vote_edges": _both_vote_edges(summary.get("screens", {})),
         }
         for key, allowed, clean in (
             ("frames", _SCREENS, _frame),

@@ -128,6 +128,40 @@ class Estimates(unittest.TestCase):
             self.live, self.runs, device=DEVICE, base=BASE, over=over
         )
 
+    def test_vote_count_projection_requires_both_edges_in_each_lab_game(self):
+        self.group["vote_windows"] = {"windows": 2, "with_frames": 5, **frames(6, 40)}
+        key = "estimate_slow_per_vote_window"
+        self.assertNotIn(key, self.compare()["pairs"][0])
+        for run in self.runs:
+            run["runs"][0]["rec"]["field_samples"][0]["both_vote_edges"] = True
+        result = self.compare()
+        a, b = result["pairs"]
+        self.assertEqual(a["estimate"], 0.05)
+        self.assertEqual(a[key], 3.75)
+        self.assertAlmostEqual(b[key], 3.6)
+        self.assertIn("2 of 5", " ".join(result["gaps"]))
+        self.assertEqual(self.compare(100)["pairs"][0][key], 1.5)
+        self.group["vote_windows"]["windows"] = 0
+        self.group["vote_windows"].update(frames(0, 0))
+        self.assertNotIn(key, self.compare()["pairs"][0])
+        del self.group["vote_windows"]
+        self.assertNotIn(key, self.compare()["pairs"][1])
+
+    def test_impossible_window_subsets_are_rejected(self):
+        window = {"windows": 2, "with_frames": 5, **frames(6, 40)}
+        for change in (
+            {"windows": 6},
+            {"windows": True},
+            {"with_frames": 6},
+            {"with_frames": 1},
+            {"frames": 99},
+            {"over_50": 11},
+            {"windows": 5},
+        ):
+            self.group["vote_windows"] = {**window, **change}
+            with self.assertRaisesRegex(ValueError, "voting"):
+                self.compare()
+
     def test_rates_and_both_orders_with_no_pooling_or_claim_of_improvement(self):
         result = self.compare()
         a, b = result["pairs"]

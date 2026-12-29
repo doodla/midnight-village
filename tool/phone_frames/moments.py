@@ -1,21 +1,13 @@
-"""The moments of a game: a screen at rest, a transition, a tap. Two passes.
+"""Measure the pauses, transitions and taps in a game over two passes.
 
-The map pass turns the app's semantics on (a touch at the very centre of its
-placeholder, as a screen reader's) to find each control by its words, and keeps
-where it was, and what each step did (checks.py: its actions, its answer's picture).
-Semantics is not left on for the numbers: it builds a DOM tree each frame and it tells
-the app a screen reader is in use (`accessibleNavigation`: the end board then skips its
-reveal), which a friend's phone never does. So the measured pass is the app as a phone
-runs it: a finger at the places the map pass found, and the compositor's screencast to
-see what changed and when. Each measured step is checked against the map pass; a step
-that did not do the same is lost (`Lost`): the run stops there, loudly.
+The map pass uses semantics to locate controls by their words and save
+expected actions and answer pictures. Semantics builds a DOM tree on every
+frame and enables accessible navigation, which skips the final reveal.
+The measured pass turns it off and checks each touch against the map
+using the compositor screencast. A mismatch stops the run with Lost.
 
-A plan (`Plan`) names the moments to measure: the others are played, and checked, but
-not timed, and the run ends after the last one asked for (`Enough`).
-
-With a film (`--film`, film.py) the measured pass keeps every moment: a rest's still,
-and every screencast frame of the others. `--slow-at` names moments whose motion is
-filmed under the slowed clock (page_probe.SLOW); they are marked so in the film.
+Plan selects moments to time. Earlier ones still play and must pass.
+--film keeps each still and transition, including --slow-at moments.
 """
 
 import asyncio
@@ -424,6 +416,10 @@ class Run:
             await self.note(name)
             self._done(name)
             return
+        if checks.count_action(name):
+            answer = self.expect.get(name, {}).get("answer") or {}
+            if answer.get("word") not in checks.answer_words(final):
+                raise Lost(name, "missing or mismatched count, map the run again")
         box = self.boxes.get(name)
         if box is None:
             raise LookupError(f"{name}: the map pass never reached it")
