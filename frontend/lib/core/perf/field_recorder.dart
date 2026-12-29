@@ -68,6 +68,10 @@ class FieldRecorder implements PerfRecorder {
   final frames = <String, FrameStats>{};
   final lostTaps = LostTaps();
   final voteRoutes = <String, Map<String, int>>{};
+  bool get hasTapCounts =>
+      voteRoutes.isNotEmpty ||
+      lostTaps.lost.isNotEmpty ||
+      lostTaps.landed.isNotEmpty;
 
   @override
   void voteRoute(VoteRoute route, {required bool lock}) {
@@ -131,10 +135,11 @@ class FieldRecorder implements PerfRecorder {
     SchedulerBinding.instance.removeTimingsCallback(_onTimings);
   }
 
-  /// Forgets everything recorded (the sheet's "Clear") but the requests still
-  /// out: how they end is for the next summary.
-  void clear() {
-    taps.clear();
+  /// A report only contains completed taps. A tap still in flight while
+  /// the tab hides belongs to the next report, like a pending request.
+  void clear({bool keepPending = false}) {
+    taps.removeWhere((t) => !keepPending || t.done);
+    if (!keepPending) _down.clear();
     requests.removeWhere((q) => q.doneAt != null);
     sockets.clear();
     screens.clear();
@@ -143,7 +148,6 @@ class FieldRecorder implements PerfRecorder {
     voteRoutes.clear();
     moves.clear();
     _moving.clear();
-    _down.clear();
   }
 
   // ---------------------------------------------------------------------------
@@ -172,7 +176,7 @@ class FieldRecorder implements PerfRecorder {
         // belongs to this tap: a tap's handler runs as the finger lifts,
         // before this route hears the lift, and a hold's while it is down.
         _current = tap;
-        _finishWaiting();
+        finishWaiting();
         _frameAfter((mark) {
           tap
             ..downFrameMark = mark
@@ -335,14 +339,13 @@ class FieldRecorder implements PerfRecorder {
     });
   }
 
-  /// A new touch: the taps still waiting for their frames' timings finish
-  /// on what is known (on a still screen the engine holds the last timings
-  /// until it draws again).
   /// The last few taps, oldest first (so the newest finishes last).
   Iterable<TapRecord> get _lastTaps =>
       taps.length <= 8 ? taps.toList() : taps.sublist(taps.length - 8);
 
-  void _finishWaiting() {
+  /// Before another touch or a report, use the known frame callbacks if
+  /// the engine is still holding the last timing batch on a still screen.
+  void finishWaiting() {
     for (final tap in _lastTaps) {
       _maybeFinish(tap, force: true);
     }
@@ -350,7 +353,6 @@ class FieldRecorder implements PerfRecorder {
 
   // ---------------------------------------------------------------------------
   // The socket
-  // ---------------------------------------------------------------------------
 
   static final _type = RegExp(r'"type"\s*:\s*"([a-z_]+)"');
   static final _word = RegExp(r'^[a-z_]+$');
@@ -379,8 +381,10 @@ class FieldRecorder implements PerfRecorder {
     _keep(sockets, record, _keptSockets);
   }
 
+  void Function()? disconnected;
   @override
   void socketState(String url, Enum state) {
+    if (state.name == 'disconnected') disconnected?.call();
     _keep(
       sockets,
       SocketRecord(_socketKind(url), state.name, now(), state: true),

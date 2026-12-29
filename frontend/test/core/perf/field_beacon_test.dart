@@ -7,6 +7,7 @@ import 'package:midnight_village/core/perf/field_beacon.dart';
 import 'package:midnight_village/core/perf/field_recorder.dart';
 import 'package:midnight_village/core/perf/perf_records.dart';
 import 'package:midnight_village/core/perf/perf.dart';
+import 'package:midnight_village/core/websocket/websocket_channel.dart';
 import 'package:midnight_village/design_system/perf/field_start.dart';
 
 import 'perf_kit.dart';
@@ -79,8 +80,9 @@ void main() {
     expect(sent, hasLength(1));
   });
 
-  testWidgets('leaving the end board first leaves the summary for the next '
-      'send', (tester) async {
+  testWidgets('a quick exit from results still reports after the tap', (
+    tester,
+  ) async {
     final sent = <String>[];
     final recorder = await _asked(tester);
     final beacon = _beacon(recorder, sent);
@@ -88,10 +90,176 @@ void main() {
     beacon.screenShown(FieldBeacon.endBoard);
     await tester.pump(const Duration(milliseconds: 500));
     beacon.screenShown('table');
+    expect(sent, isEmpty, reason: 'leaving the board must stay cheap');
     await tester.pump(_second * 3);
+    expect(jsonDecode(sent.single), containsPair('end', 'end_board'));
+    expect(recorder.requests, isEmpty);
+  });
 
+  testWidgets('a result immediately followed by tab close wins over an '
+      'offline event and saves once before timers run', (tester) async {
+    final sent = <String>[];
+    final recorder = await _asked(tester);
+    final beacon = _beacon(recorder, sent);
+    recorder.screenChanged = beacon.screenShown;
+    beacon.offline();
+    recorder.screen(FieldBeacon.endBoard);
+    beacon.offline();
+    recorder.screen('table');
     expect(sent, isEmpty);
-    expect(recorder.requests, hasLength(1), reason: 'kept for the next');
+    beacon.hidden();
+    expect(jsonDecode(sent.single), containsPair('end', 'end_board'));
+    beacon.hidden();
+    beacon.retry();
+    await tester.pump(_second * 2);
+    expect(sent, hasLength(1));
+  });
+
+  testWidgets(
+    'a game socket drop checkpoints a vote even if the browser stays online',
+    (tester) async {
+      final sent = <String>[];
+      final (beacon, stop) = startQuietField(
+        now: () => _now(tester),
+        send: (s) {
+          sent.add(s);
+          return true;
+        },
+      );
+      try {
+        beacon.recorder.voteRoute(VoteRoute.socket, lock: true);
+        beacon.recorder.socketState(
+          '/ws/game/1/',
+          WebSocketConnectionState.disconnected,
+        );
+        expect(sent, isEmpty);
+        await tester.pump(_second);
+        expect(jsonDecode(sent.single), containsPair('end', 'disconnect'));
+        expect(jsonDecode(sent.single)['socket']['dropped'], 1);
+      } finally {
+        stop();
+      }
+    },
+  );
+
+  testWidgets('idle socket drops wait for hide and are bundled once', (
+    tester,
+  ) async {
+    final sent = <String>[];
+    final recorder = FieldRecorder(
+      now: () => _now(tester),
+      controlAt: (_, _) => null,
+    );
+    final beacon = _beacon(recorder, sent);
+    recorder.disconnected = beacon.offline;
+    for (var i = 0; i < 2; i++) {
+      recorder.socketState(
+        '/ws/game/1/',
+        WebSocketConnectionState.disconnected,
+      );
+      await tester.pump(_second);
+      expect(sent, isEmpty);
+    }
+    beacon.hidden();
+    beacon.hidden();
+    expect(jsonDecode(sent.single)['socket']['dropped'], 2);
+  });
+
+  testWidgets('an offline vote gets a quiet capture without waiting for '
+      'a tab switch', (tester) async {
+    final sent = <String>[];
+    final recorder = await _asked(tester)
+      ..voteRoute(VoteRoute.socket, lock: true);
+    final beacon = _beacon(recorder, sent);
+    beacon.offline();
+    await tester.pump(const Duration(milliseconds: 400));
+    recorder.socketMessage('/ws/game/1/', '{"type":"progress"}');
+    beacon.offline();
+    await tester.pump(_second);
+    expect(sent, isEmpty);
+    await tester.pump(_second);
+    expect(jsonDecode(sent.single), containsPair('end', 'disconnect'));
+    beacon.hidden();
+    expect(sent, hasLength(1));
+  });
+
+  testWidgets('a full queue retries a completed game on resume, once, '
+      'even after leaving results', (tester) async {
+    final recorder = await _asked(tester);
+    final attempts = <String>[];
+    final beacon = FieldBeacon(
+      recorder: recorder,
+      commit: 'faf62a1',
+      send: (summary) {
+        attempts.add(summary);
+        return attempts.length > 1;
+      },
+    );
+    beacon.screenShown(FieldBeacon.endBoard);
+    await tester.pump(_second * 5);
+    expect(attempts, hasLength(1));
+    expect(recorder.requests, hasLength(1));
+    beacon.screenShown('table');
+    beacon.retry();
+    beacon.retry();
+    expect(attempts, hasLength(1));
+    await tester.pump(_second);
+    expect(attempts, [attempts.first, attempts.first]);
+    expect(jsonDecode(attempts.last), containsPair('end', 'end_board'));
+    expect(recorder.requests, isEmpty);
+    beacon.retry();
+    await tester.pump(_second);
+    expect(attempts, hasLength(2));
+  });
+
+  testWidgets('teardown cancels queued captures', (tester) async {
+    final sent = <String>[];
+    final beacon = _beacon(await _asked(tester), sent);
+    beacon.screenShown(FieldBeacon.endBoard);
+    beacon.dispose();
+    beacon.retry();
+    await tester.pump(_second * 2);
+    expect(sent, isEmpty);
+  });
+
+  test('a late WebSocket vote or recovered tap survives an earlier report '
+      'even without another HTTP request', () async {
+    final recorder = await recorderWithRequests(pollThenEvent);
+    final sent = <String>[];
+    final beacon = _beacon(recorder, sent);
+    beacon.hidden();
+    recorder.voteRoute(VoteRoute.accepted, lock: true);
+    beacon.hidden();
+    expect((jsonDecode(sent.last) as Map)['vote_transport'], {
+      'lock': {'accepted': 1},
+    });
+    recorder.tapLost(PlayerTap.vote);
+    beacon.hidden();
+    expect((jsonDecode(sent.last) as Map)['lost_taps'], {
+      'vote': {'lost': 1},
+    });
+    recorder.tapLanded(PlayerTap.vote);
+    beacon.hidden();
+    expect((jsonDecode(sent.last) as Map)['lost_taps'], {
+      'vote': {'landed': 1},
+    });
+    beacon.hidden();
+    expect(sent, hasLength(4));
+  });
+
+  test('a missing browser capability cannot block the whole summary', () async {
+    final sent = <String>[];
+    final recorder = await recorderWithRequests(pollThenEvent);
+    FieldBeacon(
+      recorder: recorder,
+      commit: 'faf62a1',
+      environment: () => throw StateError('blocked'),
+      send: (s) {
+        sent.add(s);
+        return true;
+      },
+    ).hidden();
+    expect(jsonDecode(sent.single), containsPair('end', 'hidden'));
   });
 
   test('reads what the phone says about itself once, with the first '

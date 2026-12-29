@@ -58,13 +58,24 @@ def is_beacon(url):
 _INSTALL = """([app, api, path, measure]) => {
   if (location.origin !== new URL(app).origin || window !== window.top) return;
   const expected = new URL(path, api).href;
-  const send = navigator.sendBeacon.bind(navigator);
+  const send = navigator.sendBeacon?.bind(navigator);
   const samples = measure ? (window.__pfField = []) : null;
-  navigator.sendBeacon = (url, body) => {
+  // Previous builds send beacons. Keep paired runs comparable.
+  if (send) navigator.sendBeacon = (url, body) => {
     if (new URL(url, location.href).href !== expected) return false;
     const ok = send(url, body);
     if (samples) samples.push(ok && body instanceof Blob && body.size <= 8192 ? body : null);
     return ok;
+  };
+  const fetch = window.fetch?.bind(window);
+  if (fetch) window.fetch = (input, init) => {
+    const url = new URL(input.url ?? input, location.href);
+    if (url.pathname.startsWith(path)) {
+      if (url.href !== expected) return Promise.reject(new Error('Non-local field URL'));
+      const body = init?.body;
+      if (samples) samples.push(body instanceof Blob && body.size <= 8192 ? body : null);
+    }
+    return fetch(input, init);
   };
 }"""
 _READ = """() => Promise.all((window.__pfField || [null]).splice(0).map(
@@ -137,7 +148,7 @@ def sanitize(summary):
         if (
             type(summary["v"]) is not int
             or summary["v"] != 1
-            or summary["end"] not in ("end_board", "hidden")
+            or summary["end"] not in ("end_board", "hidden", "disconnect")
             or env["renderer"] not in ("skwasm", "canvaskit")
             or type(env["isolated"]) is not bool
         ):
@@ -186,6 +197,8 @@ async def collect(page, rec):
     samples = rec["field_samples"] = []
     commits = set()
     raw = await page.evaluate(_READ)
+    seen = set()
+    retries = 0
     for body in raw:
         try:
             summary = json.loads(body)
@@ -193,12 +206,18 @@ async def collect(page, rec):
         except (ValueError, TypeError, RecursionError) as _:
             continue
         if clean is not None:
+            key = summary.get("delivery_id")
+            if isinstance(key, str) and re.fullmatch("[0-9a-f]{32}", key):
+                if key in seen:
+                    retries += 1
+                    continue
+                seen.add(key)
             samples.append(clean)
             commit = summary.get("commit")
             if isinstance(commit, str) and re.fullmatch("[a-fA-F0-9]{7,40}", commit):
                 commits.add(commit.lower())
             else:
                 commits.add(None)
-    rec["field_samples_invalid"] = len(raw) - len(samples)
+    rec["field_samples_invalid"] = len(raw) - retries - len(samples)
     if len(commits) == 1 and None not in commits and not rec["field_samples_invalid"]:
         rec["field_commit"] = commits.pop()

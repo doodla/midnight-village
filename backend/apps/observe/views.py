@@ -1,7 +1,7 @@
 """The phones' speed summaries in, and the owner's report out.
 
-``POST /api/observe/summary/``: one summary (``summary.py``), as the app's
-``navigator.sendBeacon`` sends it: ``text/plain`` (so the browser asks no preflight),
+``POST /api/observe/summary/``: one summary (``summary.py``), via
+a keepalive request or ``navigator.sendBeacon``: ``text/plain`` (so the browser asks no preflight),
 JSON inside, at most ``MOST_BYTES``. No account: a beacon carries none, and the row
 must not name one. Limited per address (``field_summary``). Each one kept stamps the
 hour it came in (the database's clock, no finer) and clears, in one statement, what is
@@ -23,12 +23,9 @@ from __future__ import annotations
 import hmac
 import json
 import re
-from datetime import timedelta
 
 from django.conf import settings
-from django.db import transaction
-from django.db.models import DateTimeField, Q
-from django.db.models.functions import Now, Trunc
+from django.db.models import Q
 
 from rest_framework import status
 from rest_framework.permissions import AllowAny
@@ -38,13 +35,12 @@ from rest_framework.views import APIView
 
 from apps.core.throttles import ClientAddressThrottle
 
-from . import counts, diary, report
+from . import counts, diary, report, storage
 from .models import FieldSummary
 from .summary import ENDS, RENDERERS, clean
 
 MOST_BYTES = 8_192
-KEEP_DAYS = 30
-KEEP_ROWS = 2_000
+DELIVERY_ID = re.compile(r"[0-9a-f]{32}")
 DEFAULT_ROWS = 30
 MOST_ROWS = 60
 MOST_GROUPS = 12
@@ -76,24 +72,22 @@ class SummaryView(APIView):
             return Response(
                 {"code": "too_large"}, status=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE
             )
+        delivery_id = None
         try:
-            kept = clean(json.loads(raw))
+            data = json.loads(raw)
+            kept = clean(data)
+            if kept is not None and "delivery_id" in data:
+                delivery_id = data["delivery_id"]
+                if not isinstance(delivery_id, str) or not DELIVERY_ID.fullmatch(
+                    delivery_id
+                ):
+                    kept = None
         except ValueError, UnicodeDecodeError, RecursionError:
             kept = None
         if kept is None:
             return Response({"code": "bad_request"}, status=status.HTTP_400_BAD_REQUEST)
         summary, device = kept
-        with transaction.atomic():
-            row = FieldSummary.objects.create(
-                received_at=Trunc(Now(), "hour", output_field=DateTimeField()),
-                commit=summary["commit"],
-                device=device,
-                body=summary,
-            )
-            FieldSummary.objects.filter(
-                Q(received_at__lt=Now() - timedelta(days=KEEP_DAYS))
-                | Q(id__lte=row.id - KEEP_ROWS)
-            ).delete()
+        storage.save_summary(summary, device, delivery_id)
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
