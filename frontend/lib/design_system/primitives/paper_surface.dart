@@ -22,7 +22,7 @@ class PaperSurface {
       );
 
   @visibleForTesting
-  static bool enabled = const bool.fromEnvironment('dart.tool.dart2wasm');
+  static bool enabled = kIsWasm;
 
   /// Up to 12 MiB of RGBA pixels across all mounted paper. This includes
   /// both screens during a transition. No store of past screens or sizes.

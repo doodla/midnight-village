@@ -12,6 +12,11 @@ import 'package:midnight_village/features/game/presentation/shell/waiting_tags.d
 
 import '../../../helpers/finger.dart';
 import '../../../helpers/pump_skinned.dart';
+import '../../../helpers/sheet/sheet_data.dart' as sheet;
+
+List<Map<String, dynamic>> _players() =>
+    (sheet.recordedMe('me_voting_unpicked')['players'] as List)
+        .cast<Map<String, dynamic>>();
 
 void main() {
   testWidgets(
@@ -58,14 +63,15 @@ void main() {
     tester,
   ) async {
     final picks = <int?>[];
-    NightSeat seat(int id, String name, int index) => NightSeat.fromPlayer({
-      'player_id': id,
-      'seat': index,
-      'display_name': name,
-      'token': id == 1 ? 'bell' : 'crow',
-    });
+    final firstPlayer = NightSeat.fromPlayer(_players()[1]);
+    final secondPlayer = NightSeat.fromPlayer(_players()[2]);
 
-    Future<int> measured(int ada, int ben) async {
+    Future<int> measured(NightSeat first, NightSeat second) async {
+      final players = _players();
+      // Keep the labels and their order. Only who owns them and thus
+      // which name carries the practice tag should change.
+      players[1]['player_id'] = first.id;
+      players[2]['player_id'] = second.id;
       final before = VoteRows.measured;
       await pumpSkinned(
         tester,
@@ -73,8 +79,8 @@ void main() {
           width: 340,
           height: 430,
           child: VoteRows(
-            seats: [seat(ada, 'Ada', 1), seat(ben, 'Ben', 2)],
-            practice: const {1},
+            seats: players.skip(1).take(2).map(NightSeat.fromPlayer).toList(),
+            practice: {firstPlayer.id},
             pick: null,
             sealed: null,
             nudge: false,
@@ -85,18 +91,22 @@ void main() {
       return VoteRows.measured - before;
     }
 
-    expect(await measured(1, 2), greaterThan(0));
-    expect(await measured(1, 2), 0, reason: 'the labels are unchanged');
+    expect(await measured(firstPlayer, secondPlayer), greaterThan(0));
+    expect(
+      await measured(firstPlayer, secondPlayer),
+      0,
+      reason: 'the labels are unchanged',
+    );
     final first = find.byType(VoteSlip).first;
     final touch = await tester.startGesture(tester.getCenter(first));
     await tester.pump();
-    expect(await measured(2, 1), greaterThan(0));
+    expect(await measured(secondPlayer, firstPlayer), greaterThan(0));
     await touch.up();
     await tester.pump();
     expect(picks, isEmpty, reason: 'the touch began on a different player');
     await pressLikeAFinger(tester, first);
     await tester.pump();
-    expect(picks, [2]);
+    expect(picks, [secondPlayer.id]);
   });
 
   testWidgets('the name layout also follows a changed emblem', (tester) async {
@@ -111,12 +121,8 @@ void main() {
         },
       ),
     );
-    NightSeat player(TokenId token) => NightSeat.fromPlayer({
-      'player_id': 4,
-      'seat': 2,
-      'display_name': 'Ada',
-      'token': token.name,
-    });
+    NightSeat player(TokenId token) =>
+        NightSeat.fromPlayer(_players()[2]..['token'] = token.name);
     final seats = [player(TokenId.bell)];
     TagPlan plan() =>
         planner.plan(board, seats, most: 18, width: 280, room: 110);
