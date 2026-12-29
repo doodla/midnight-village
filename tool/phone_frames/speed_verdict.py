@@ -7,6 +7,7 @@
 
     just speed-verdict <base> [<head>] [--moments a,b] [--runs N] [--cpu C] [--out dir]
     just speed-verdict --list                      the moments, from the script itself
+    just speed-verdict origin/main --require-targets --table eight --guest
     just speed-verdict HEAD HEAD --base-env PHONE_FRAMES_BUILD=js
                                                    one checkout, two builds
 
@@ -30,6 +31,8 @@ sent nothing, an answer that never came) keeps no number from that step on, and 
 replaced once a side; a moment still short of N numbers a side is "not measured", with
 the reason. Exit 0 when every moment asked for was measured, whatever the verdict;
 1 when one was not; 2 when a side could not be built or played at all.
+--require-targets also requires a full game over the controlled API link,
+complete attempts on both sides and a passing absolute score on every head run.
 """
 
 import argparse
@@ -48,8 +51,11 @@ from typing import Any
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 sys.path.insert(0, str(HERE))
+import api_link  # noqa: E402
+import bench_sources  # noqa: E402
 import script  # noqa: E402
 import verdict  # noqa: E402
+from checks import count_action  # noqa: E402
 
 # Same code on both sides (13 runs of main, every split): at 3 a side a verdict called
 # something in 33% of them, at 4 in 5.2%, at 5 in 0.8% (verdict.py's docstring; all of
@@ -63,10 +69,10 @@ OUTPUT = re.compile(
     r"|\d+\.(?:json|log|raw\.json|md|lost\.jpg|lost\.answer\.png))"
 )
 SCOPE = (
-    "This compares relative timings. Taps measure first control feedback"
-    " (tap.first_ms). The visible vote answer is a separate reading (tap.answer_ms)."
-    " Check absolute targets on each run with"
-    " `python tool/phone_frames/bar.py path/to/result.json`."
+    "Taps measure first control feedback. Ready and Vote also compare the later"
+    " of a successful reply and a verified visible count (tap.answer_ms)."
+    " The server must store the intended action. These separate readings share a"
+    " gesture and are excluded from the direction count. See tool/phone_frames/bar.py."
 )
 
 
@@ -77,9 +83,21 @@ def options():
     a.add_argument("base", nargs="?", help="the ref to compare against (origin/main)")
     a.add_argument("head", nargs="?", help="the ref measured (default: this tree)")
     a.add_argument("--moments", default="", help="only these (parts of names, a,b)")
+    a.add_argument(
+        "--table", choices=script.TABLES, help="which role mix to play (four)"
+    )
+    a.add_argument("--guest", action="store_true", help="play the invited seat")
     a.add_argument("--runs", type=int, default=DEFAULT_RUNS, help="runs a side")
     a.add_argument("--games", type=int, default=DEFAULT_GAMES, help="games (1 to 3)")
     a.add_argument("--cpu", type=float, default=4, help="CPU slowdown (4)")
+    a.add_argument(
+        "--api-link", action="store_true", help="delay local HTTP and WebSocket traffic"
+    )
+    a.add_argument(
+        "--require-targets",
+        action="store_true",
+        help="enable --api-link and fail on incomplete attempts or missed head targets",
+    )
     a.add_argument(
         "--out", default="", help="directory free of prior verdicts and runs"
     )
@@ -265,6 +283,64 @@ def exit_code(rows):
     return 1 if any(r["verdict"] == "not measured" for r in rows) else 0
 
 
+def score_attempt(run, result, linked):
+    """Keep the absolute score of every attempt, including one later replaced."""
+    rating = result.get("bar") if isinstance(result, dict) else None
+    rating = rating if isinstance(rating, dict) else {}
+    checks = rating.get("checks", {})
+    run["confirmations"] = {}
+    status = rating.get("status") or "unscored"
+    if run["failed"] or run["lost"]:
+        status = "failed" if run["failed"] else "lost"
+    elif linked and (
+        result.get("api_link") != api_link.MODE or api_link.problem(result)
+    ):
+        status = "invalid link"
+    elif status in ("pass", "partial", "miss"):
+        for key in ("vote_ms", "ready_ms"):
+            run["confirmations"].update(checks.get(key, {}).get("by_moment", {}))
+    run["targets"] = {
+        "status": status,
+        "reason": rating.get("reason", ""),
+        "misses": [k for k, c in checks.items() if c.get("misses")],
+        "missing": [k for k, c in checks.items() if c.get("missing")],
+    }
+
+
+def target_summary(sides):
+    """The base can miss a limit. Both sides need complete measurements."""
+    issues = []
+    passed = True
+    for label, side in sides.items():
+        for run in side.runs:
+            score = run["targets"]
+            if score["status"] == "pass":
+                continue
+            if (
+                label == "head"
+                or score["status"] != "miss"
+                or score["missing"]
+                or score["reason"]
+            ):
+                passed = False
+            metrics = ", ".join(score["misses"] + score["missing"])
+            affected = " · ".join(filter(None, (metrics, score["reason"])))
+            issues.append(
+                f"{run['name']} {score['status']}"
+                + (f" ({affected})" if affected else "")
+            )
+    return passed, "Absolute targets · " + (" / ".join(issues) or "all attempts passed")
+
+
+def confirmations(chosen, pool, runs):
+    actions = [dict(m, kind="confirmation") for m in chosen if count_action(m["name"])]
+
+    def readings(label):
+        return [dict(r, values=r["confirmations"]) for r in pool[label]]
+
+    return verdict.compare(actions, readings("base"), readings("head"), runs)
+
+
 def order(runs):
     """A B B A A B ...: a drift over the hour falls on both sides alike."""
     out = []
@@ -275,20 +351,34 @@ def order(runs):
 
 def main(argv):
     args = options().parse_args(argv)
+    table = args.table or "four"
     if args.list:
-        print(script.describe())
-        return 0
+        try:
+            print(script.describe(args.table, args.guest))
+            return 0
+        except LookupError as e:
+            print(f"[speed-verdict] {e}", file=sys.stderr)
+            return 2
     if not args.base:
         options().print_usage(sys.stderr)
         print("[speed-verdict] name a base ref (origin/main)", file=sys.stderr)
         return 2
     try:
-        chosen, games = script.pick(args.moments, args.games)
+        available = 1 if args.guest else len(script.TABLES[table].games)
+        if not args.moments and not 1 <= args.games <= available:
+            raise LookupError(f"This seat supports 1 to {available} games.")
+        chosen, games = script.pick(args.moments, args.games, table, guest=args.guest)
     except LookupError as e:
         print(f"[speed-verdict] {e}", file=sys.stderr)
         return 2
     if args.runs < 2:
         print("[speed-verdict] a verdict needs at least 2 runs a side", file=sys.stderr)
+        return 2
+    if args.require_targets and args.moments:
+        print(
+            "[speed-verdict] --require-targets needs the whole game. Omit --moments.",
+            file=sys.stderr,
+        )
         return 2
     base_env, head_env = env_of(args.base_env), env_of(args.head_env)
     when = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
@@ -342,7 +432,15 @@ def main(argv):
         )
     out.mkdir(parents=True, exist_ok=True)
     sides = {"base": base, "head": head}
-    common = ["--cpu", str(args.cpu), "--games", str(games)]
+    frozen = (
+        bench_sources.freeze(ROOT, sides.values()) if args.require_targets else None
+    )
+    common = ["--cpu", str(args.cpu), "--games", str(games), "--table", table]
+    if args.guest:
+        common.append("--guest")
+    linked = args.api_link or args.require_targets
+    if linked:
+        common.append("--api-link")
     if args.moments:
         common += ["--moments", ",".join(m["name"] for m in chosen)]
     print(f"[speed-verdict] base {base.label}, head {head.label}", flush=True)
@@ -361,6 +459,8 @@ def main(argv):
         code, mapped, log = phone_frames(
             side, out, f"{label}.map", [*common, "--boxes", str(maps), "--map-only"]
         )
+        if frozen:
+            frozen()
         if code != 0 or not isinstance(mapped, dict) or not maps.exists():
             print(
                 f"[speed-verdict] {label} ({side.label}) could not be built or played:"
@@ -390,6 +490,8 @@ def main(argv):
                 str(out / f"{name}.json"),
             ],
         )
+        if frozen:
+            frozen()
         took = time.monotonic() - t0
         run: dict[str, Any] = {
             "name": name,
@@ -404,6 +506,7 @@ def main(argv):
         else:
             run["lost"] = result.get("lost")
             run["values"] = values(result, chosen)
+        score_attempt(run, result, linked)
         side.runs.append(run)
         done.append(name)
         said = "measured" if not (run["lost"] or run["failed"]) else "LOST"
@@ -427,8 +530,20 @@ def main(argv):
         for k, s in sides.items()
     }
     rows = verdict.compare(chosen, pool["base"], pool["head"], args.runs)
+    answers = confirmations(chosen, pool, args.runs)
+    passed, targets = target_summary(sides)
+    passed = passed and not exit_code(rows + answers)
     text = verdict.table(rows, base.label, head.label)
-    said = verdict.sentence(rows)
+    said = "Initial response · " + verdict.sentence(rows)
+    if answers:
+        text += "\n\n" + verdict.table(answers, base.label, head.label)
+        said += "\nReady and Vote · " + verdict.sentence(answers)
+    if args.require_targets:
+        decision = "passed" if passed else "failed"
+        targets += f"\nCandidate check {decision} for {table} as " + (
+            "guest" if args.guest else "host"
+        )
+    said += "\n" + targets
     lean = verdict.across(rows)
     leans = f"\n\n{lean['line']}" if lean["line"] else ""
     minutes = (time.monotonic() - started) / 60
@@ -446,11 +561,18 @@ def main(argv):
         "head": head.describe(),
         "cpu": args.cpu,
         "games": games,
+        "table": table,
+        "guest": args.guest,
         "runs_a_side": args.runs,
         "order": done,
         "rule": verdict.RULE,
         "scope": SCOPE,
         "rows": rows,
+        "confirmations": answers,
+        "target_summary": targets,
+        "require_targets": args.require_targets,
+        "api_link": linked,
+        "targets_met": passed,
         "across": lean,
         "sentence": said,
         "minutes": round(minutes, 1),
@@ -461,7 +583,7 @@ def main(argv):
         f"base {base.label}, head {head.label}, {args.runs} runs a side, CPU {args.cpu}x\n\n"
         f"```\n{text}\n```\n\n{SCOPE}\n\nRule: {verdict.RULE}.{leans}\n\n{said}\n"
     )
-    return exit_code(rows)
+    return int(not passed) if args.require_targets else exit_code(rows)
 
 
 if __name__ == "__main__":

@@ -9,6 +9,8 @@ it did the same, outside the timed window:
 
 - its actions: the requests that change something (not reads) the map pass's step sent
   at once (within ACT_SOON of the finger), e.g. `POST /onuw/games/{id}/ready/`;
+- Ready and Vote for: the count belongs to this phone and its vote is for Bea,
+  checked against the local server outside the timed window (`check_stored`);
 - its answer: the picture of the words the step waited for ("Ready"), cropped where the
   map pass saw them, must be the same picture (at most ANSWER_DIFF of it differs); the
   map pass keeps that picture only once it is drawn and holds still (`Settling`);
@@ -24,6 +26,7 @@ import io
 import re
 
 import field_samples
+from moment_plan import Lost
 
 # The map pass counts an action as the step's own when it left this soon after the
 # finger (s); the measured pass, slowed, gets ACT_WAIT to send it.
@@ -108,13 +111,100 @@ def differs(a, b, threshold=24, blur=2, shift=2):
     )
 
 
+_COUNTS = {
+    "04 Ready": ("ready", "night"),
+    "08 Ready to vote": ("ready", "discussion"),
+    "09 Vote for": ("vote", "voting"),
+}
+
+
 def count_action(name):
     """Actions whose confirmation is a new count with a check mark."""
-    return {
-        "04 Ready": "ready",
-        "08 Ready to vote": "ready",
-        "09 Vote for": "vote",
-    }.get(name.rpartition(": ")[-1])
+    return _COUNTS.get(name.rpartition(": ")[-1], (None, None))[0]
+
+
+def vote_pick(name):
+    return name.rpartition(": ")[-1] == "09 pick Bea"
+
+
+def _matches_table(state, table, game, phase, after, pick):
+    """Nobody has confirmed before the tap. Only this phone has afterwards."""
+    if state["game_id"] != game or state["phase"] != phase:
+        return False
+    if phase == "night" and state["current_wave"] != 0:
+        return False
+    phone = table.me["id"]
+    others = {n: table.bots.players[n][0] for n in table.names}
+    seats = {phone, *others.values()}
+    players = state["players"]
+    if len(players) != len(seats) or len(seats) != len(others) + 1:
+        return False
+    ids = [p["user_id"] for p in players]
+    if set(ids) != seats or any(type(i) is not int for i in (*ids, *seats)):
+        return False
+    if phase != "voting":
+        return all(p["ready"] is (after and p["user_id"] == phone) for p in players)
+    locked = state["vote_locked"]
+    if any(locked[str(i)] is not (after and not pick and i == phone) for i in ids):
+        return False
+    if state["vote_no_one"][str(phone)] is not False:
+        return False
+    target = state["votes"][str(phone)]
+    if pick and not after:
+        return target is None
+    # A lock is allowed to overtake its pick. A stored pick must still be Bea.
+    if target is None:
+        return not after
+    return type(target) is int and target == others["Bea"]
+
+
+async def check_stored(name, table, app, *, after, key=None, tap=None):
+    """A seated bot reads the existing DEBUG oracle. Never send it to the phone
+    or save its contents (all roles and votes), including on an error. Bind
+    both checks to the same deal, phone and target even across a rematch."""
+    when = "after" if after else "before"
+    try:
+        bots, game = table.bots, table.seen["game"]
+        field_samples.require_local(app, bots.api.removesuffix("/api"))
+        current = (game, table.me["id"], bots.players["Bea"][0])
+        if not _UUID.fullmatch(game) or (key is not None and key != current):
+            raise ValueError
+        reply = await bots.call("GET", f"/onuw/games/{game}/debug-state/", "Bea")
+        if reply.status_code != 200:
+            raise ValueError
+        pick = vote_pick(name)
+        phase = "voting" if pick else _COUNTS[name.rpartition(": ")[-1]][1]
+        state = reply.json()
+        matches = _matches_table(state, table, game, phase, after, pick)
+        if (
+            pick
+            and after
+            and not matches
+            and _matches_table(state, table, game, phase, False, pick)
+        ):
+            # Let the lock proceed with an outstanding draft. No credit for
+            # persistence until Bea is actually stored.
+            if any(
+                a.get("kind") == "vote"
+                and a.get("lock") is False
+                and a.get("status") is None
+                and a.get("reply_ms") is None
+                for a in (tap or {}).get("actions", ())
+            ):
+                return None
+    except Exception:  # noqa: BLE001 - no HTTP error, game id or private body in Lost
+        raise Lost(name, f"cannot verify local game state {when} the tap") from None
+    if not matches:
+        raise Lost(name, f"stored state differs from the script {when} the tap")
+    return current
+
+
+async def before_tap(name, table, app, expected, final):
+    if count_action(name):
+        answer = expected.get(name, {}).get("answer") or {}
+        if answer.get("word") not in answer_words(final):
+            raise Lost(name, "missing or mismatched count, map the run again")
+    return await check_stored(name, table, app, after=False)
 
 
 def _count_matches(reference, crop, kind):

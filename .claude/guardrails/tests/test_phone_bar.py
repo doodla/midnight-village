@@ -32,6 +32,7 @@ def vote(**changes):
             "final_ms": 1000,
             "answer_ms": 1000,
             "count_checked": True,
+            "stored_checked": True,
             "completed_draw_start_ms": 115,
             "actions": [
                 {
@@ -60,6 +61,25 @@ def result(*rows, **changes):
 
 
 class AbsoluteTargets(unittest.TestCase):
+    def test_pending_draft_needs_separate_proof(self):
+        draft: dict = {**vote(stored_checked=False), "name": "guest: 09 pick Bea"}
+        data = result(draft, checked={draft["name"]: 0.0})
+        self.assertIn("draft vote", bar.evaluate(data)["reason"])
+        draft["tap"]["stored_checked"] = True
+        self.assertEqual(bar.evaluate(data)["status"], "pass")
+
+    def test_a_correct_looking_count_alone_cannot_identify_a_stored_vote(self):
+        for value in (False, None, 1):
+            row = vote(stored_checked=value)
+            if value is None:
+                del row["tap"]["stored_checked"]
+            score = bar.evaluate(result(row))
+            self.assertEqual(score["status"], "partial")
+            checks = score["checks"]
+            self.assertEqual(checks["tap_answer_ms"]["measured"], 1)
+            self.assertEqual(checks["vote_ms"]["measured"], 0)
+            self.assertIn("stored", checks["vote_ms"]["missing"][VOTE])
+
     def test_limits_are_inclusive_and_zero_is_evidence(self):
         rated = bar.evaluate(result(vote()))
         self.assertEqual(rated["status"], "pass")
@@ -242,6 +262,9 @@ class AbsoluteTargets(unittest.TestCase):
             self.assertIn(name, bar.evaluate(data)["checks"]["ready_ms"]["missing"])
             row["tap"]["actions"][0].update(kind="ready", reply_ms=360)
             self.assertEqual(bar.evaluate(data)["checks"]["ready_ms"]["worst"], 360)
+            row["tap"]["stored_checked"] = False
+            self.assertIn(name, bar.evaluate(data)["checks"]["ready_ms"]["missing"])
+            row["tap"]["stored_checked"] = True
             del row["tap"]["count_checked"]
             checks = bar.evaluate(data)["checks"]
             self.assertIn(name, checks["ready_ms"]["missing"])

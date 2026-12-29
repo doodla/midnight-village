@@ -64,7 +64,12 @@ class VoteEvidence(unittest.TestCase):
         moment.update(
             t0=0,
             t1=300,
-            tap={"answer_ms": 145, "count_checked": True, "actions": [action]},
+            tap={
+                "answer_ms": 145,
+                "count_checked": True,
+                "stored_checked": True,
+                "actions": [action],
+            },
         )
 
         def read():
@@ -76,6 +81,7 @@ class VoteEvidence(unittest.TestCase):
             (action, {"status": 503}),
             (moment["tap"], {"answer_ms": None}),
             (moment["tap"], {"count_checked": False}),
+            (moment["tap"], {"stored_checked": False}),
             (run["rec"], {"owed": {"jobs": [[13, 24], [180, 200]]}}),
             (raw, {"checked": {}}),
         ):

@@ -34,11 +34,17 @@ FLOOR_SHARE = 0.10
 FLOOR_MS = 50
 MIN_ACROSS = 6
 LOPSIDED = 1 / 20
-METRIC = {"tap": "tap.first_ms", "event": "first_change_ms", "cold": "content_ms"}
+METRIC = {
+    "tap": "tap.first_ms",
+    "event": "first_change_ms",
+    "cold": "content_ms",
+    "confirmation": "confirmed_ms",
+}
 WHAT = {
     "tap": "first control feedback",
     "event": "the first visible change",
     "cold": "screen content",
+    "confirmation": "verified confirmation",
 }
 RULE = (
     "better/worse only when every run of one side beat every run of the other, by more"

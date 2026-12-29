@@ -1,10 +1,8 @@
 """Measure the pauses, transitions and taps in a game over two passes.
 
-The map pass uses semantics to locate controls by their words and save
-expected actions and answer pictures. Semantics builds a DOM tree on every
-frame and enables accessible navigation, which skips the final reveal.
-The measured pass turns it off and checks each touch against the map
-using the compositor screencast. A mismatch stops the run with Lost.
+Semantics maps controls, actions and expected pictures. It adds a DOM tree
+each frame and skips the final reveal. Measurement turns it off and checks
+touches against the screencast. A mismatch stops the run with Lost.
 
 Plan selects moments to time. Earlier ones still play and must pass.
 --film keeps each still and transition, including --slow-at moments.
@@ -381,9 +379,9 @@ class Run:
         at=(0.5, 0.5),
         most=6.0,
         screen=False,
+        table=None,
     ):
-        """A finger on the control named by `pattern` (map pass: until one of
-        `final` shows; measured pass: until the screen and the network are still)."""
+        """Map to a label in `final`. Measure until the screen and network settle."""
         P = self.P
         if hold is None:
             hold = (self.args.tap_ms if self.measuring else DEFAULT_TAP_MS) / 1000
@@ -393,23 +391,19 @@ class Run:
             await P.want(final)
             before = await self.before(final) if screen else None
             wall = time.time()
-            # Hold long enough for Flutter to distinguish a physical hold
-            # from a reader activation, just as in the measured pass.
+            # Distinguish a physical hold from a reader activation.
             held = await held_content.map_touch(P, name, box, at, hold)
             if await P.seen(20) is None and not tolerate:
                 raise LookupError(
                     f"{name}: none of {final} showed after the tap: {await P.text()}"
                 )
             if hold >= checks.HOLD_CHECKED:
-                # Ready can already be in semantics while the face is still
-                # turning. A second tap then may be ignored, leaving the
-                # button faded in both reference crops for the next game.
+                # Ready can be in semantics while the turning face ignores taps.
                 await self.quiet(most=most, name=name)
                 await P.put_down(pattern, box, at)
             await self.quiet(most=most, name=name)
             if hold >= checks.HOLD_CHECKED:
-                # A face still up hides the button. Never save that empty
-                # crop as the answer to a successful hold.
+                # A face still up hides the button. Never save that empty crop.
                 returned = await P.find(pattern, timeout=3)
                 await held_content.map_cover(P, held, box, returned)
             await self.record(name, wall, final, before)
@@ -418,10 +412,10 @@ class Run:
             await self.note(name)
             self._done(name)
             return
-        if checks.count_action(name):
-            answer = self.expect.get(name, {}).get("answer") or {}
-            if answer.get("word") not in checks.answer_words(final):
-                raise Lost(name, "missing or mismatched count, map the run again")
+        key = None
+        if checks.count_action(name) or checks.vote_pick(name):
+            app = self.args.app
+            key = await checks.before_tap(name, table, app, self.expect, final)
         box = self.boxes.get(name)
         if box is None:
             raise LookupError(f"{name}: the map pass never reached it")
@@ -434,10 +428,7 @@ class Run:
         wall = time.time()
         await P.touch(box["x"] + box["w"] * at[0], box["y"] + box["h"] * at[1], hold)
         await asyncio.sleep(0.3)
-        came = True
-        if screen:
-            # A tap that opens another screen: until it has arrived (its answer shows).
-            came = await self._arrives(name, wall, 20)
+        came = not screen or await self._arrives(name, wall, 20)
         await self.quiet(gap=0.6, most=most, name=name)
         t1 = await P.now()
         await P.screencast(False)
@@ -461,7 +452,14 @@ class Run:
                 f"nothing showed while it was held ({hold} s): the hold did not register",
             )
         await self.check(name, down_s)
-        if self.plan.wants(name):
+        wanted = self.plan.wants(name)
+        tap = tapped(P, box, hold, down_s, near, anywhere) if wanted or key else {}
+        if key:
+            stored = await checks.check_stored(
+                name, table, self.args.app, after=True, key=key, tap=tap
+            )
+            tap["stored_checked"] = stored is not None
+        if wanted:
             answer = self.expect[name].get("answer")
             settled = len(downs) == 1 and not any(
                 wait["name"] == name for wait in self.gave_up
@@ -478,7 +476,7 @@ class Run:
                     "t0": down,
                     "t1": t1,
                     "tap": {
-                        **tapped(P, box, hold, down_s, near, anywhere),
+                        **tap,
                         "contact_ms": contact_ms(touches),
                         **proof,
                         "base": based,

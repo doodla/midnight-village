@@ -157,7 +157,13 @@ class VisibleAnswer(unittest.TestCase):
             for answer in (None, {}, {"word": f"1 of 8 {state}"}):
                 boxes = {name: {}, "_expect": {name: {"answer": answer}}}
                 phone = SimpleNamespace(touch=mock.AsyncMock())
-                run = moments.Run(SimpleNamespace(tap_ms=70), phone, None, boxes, True)
+                run = moments.Run(
+                    SimpleNamespace(tap_ms=70, app="http://127.0.0.1:8371"),
+                    phone,
+                    None,
+                    boxes,
+                    True,
+                )
                 with self.assertRaisesRegex(moments.Lost, "map the run again"):
                     asyncio.run(run.tap(name, "button", [f"1 of 6 {state}"]))
                 phone.touch.assert_not_called()

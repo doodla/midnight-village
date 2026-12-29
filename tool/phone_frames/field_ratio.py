@@ -156,7 +156,9 @@ def lab(raw, screen, over, renderer, base, reference):
         raise ValueError("invalid lab recording")
     votes = measured["bar"]["checks"]["vote_ms"]
     if screen == "vote" and (votes["missing"] or votes["measured"] != profile["games"]):
-        raise ValueError("each game needs a successful vote and a visible confirmation")
+        raise ValueError(
+            "each game needs a successful vote, proof of the stored choice and a visible confirmation"
+        )
     samples = []
     stamps = set()
     for run in raw["runs"]:

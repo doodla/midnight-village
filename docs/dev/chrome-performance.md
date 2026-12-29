@@ -11,7 +11,7 @@ lift with `--tap-ms 0` (default 70 ms). Holds keep their length.
 Target [100 ms feedback](https://web.dev/articles/rail) and
 [60 Hz](https://docs.flutter.dev/perf/ui-performance). Each tap, drag or transition
 with ≥10 draws needs worker p95 ≤16.67 ms. Inspect shorter maxima.
-Ready and Vote require the seal, count and 2xx (`lock: true` for Vote).
+Ready and Vote require the seal, count, stored intent and 2xx (`lock: true` for Vote).
 On threaded Wasm a draw must start and finish between send and match.
 
 ## Repeat a player’s game
@@ -90,7 +90,11 @@ just phone-frames --vitals-js "$dir/node_modules/web-vitals/dist/web-vitals.iife
 
 Use `--list` to choose `--moments`. Set `PHONE_FRAMES_FRONTEND` to another checkout’s frontend.
 The default uses the release Wasm build and headers. See `tool/phone_frames/build_kind.sh`
-for flags, header overrides and `PHONE_FRAMES_BUILD=js`. Compare builds with `just speed-verdict`.
+for flags, header overrides and `PHONE_FRAMES_BUILD=js`.
+
+`just speed-verdict origin/main --table eight --guest --require-targets` checks
+one seat with controlled latency. Failed attempts and missed candidate limits
+fail the check.
 
 For names, set `PHONE_FRAMES_FLAGS=--no-strip-wasm` and add `--trace t.json`. Run
 `tool/chrome_bench/causes.py f.raw.json t.json --wasm-symbols <build>/canvaskit/skwasm.js.symbols`.

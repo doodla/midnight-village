@@ -59,7 +59,7 @@ UA = (
 class Bots:
     def __init__(self, api, seeded):
         self.api, self.seeded = api, seeded
-        self.c = httpx.AsyncClient(timeout=15)
+        self.c = httpx.AsyncClient(timeout=15, trust_env=False)
         self.players = {}  # name -> (user id, headers)
 
     async def guest(self, name):

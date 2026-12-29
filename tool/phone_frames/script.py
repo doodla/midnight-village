@@ -310,6 +310,7 @@ async def game(run, t, tag, mine, table, guest=False):
         f"{tag}: 04 Ready",
         starts("CardCopy.ready"),
         ready_shows(table),
+        table=t,
         tolerate=True,
     )
     await run.event(
@@ -372,6 +373,7 @@ async def game(run, t, tag, mine, table, guest=False):
         f"{tag}: 08 Ready to vote",
         starts("TalkCopy.readyToVote"),
         ready_shows(table),
+        table=t,
         tolerate=True,
     )
     await run.event(
@@ -386,12 +388,14 @@ async def game(run, t, tag, mine, table, guest=False):
         f"{tag}: 09 pick Bea",
         "^Bea",
         [say("VoteCopy.voteFor", name="Bea")],
+        table=t,
         tolerate=True,
     )
     await run.tap(
         f"{tag}: 09 Vote for",
         starts("VoteCopy.voteFor"),
         [say("VoteCopy.progress", d=1, n=table.seats)],
+        table=t,
         tolerate=True,
     )
     # A guest's end board has Leave and who starts the next game where the host's Play again is

@@ -17,7 +17,7 @@ import api_link
 import held_content
 import lab_vitals
 import runtime_events
-from checks import ANSWER_DIFF, HOLD_CHECKED, count_action
+from checks import ANSWER_DIFF, HOLD_CHECKED, count_action, vote_pick
 
 FRAME = 1000 / 60
 SUSTAINED = 10
@@ -90,6 +90,8 @@ def _confirmation(tap, kind, answer, why, own_thread, min_rtt):
         return None, f"no successful {what} reply"
     if answer is None:
         return None, why
+    if tap.get("stored_checked") is not True:
+        return None, "no proof the server stored the intended action"
     # A private push may beat the reply, but a draw begun before the first
     # possible write cannot show it. Never shift a premature match forward.
     sent = min(a["sent_ms"] for a in attempts)
@@ -226,20 +228,25 @@ def _status(result, rows, checks):
         return "no_data", "No eligible measurements."
     windows = checks["hold_content_ms"].get("windows", {})
     uncovered = any("cover_missing" in w for w in windows.values())
-    missing = uncovered or any(c["missing"] for c in checks.values())
-    if any(c["misses"] for c in checks.values()):
-        return "miss", "Some readings are also missing." if missing else ""
+    reason = ""
     if uncovered:
-        return "partial", "A held picture lacked a verified cover after lift."
-    if missing:
-        return "partial", "Required measurements are missing."
-    if not planned or (result.get("asked") and not result.get("deck_scroll")):
-        return "partial", "Coverage is limited to selected or unverified moments."
-    if not checks["drawing_ms_p95"]["measured"]:
-        return "partial", "No sustained drawing measurement."
-    if not checks["worst_frame_ms"]["measured"]:
-        return "partial", "No callback measurement."
-    return "pass", ""
+        reason = "A held picture lacked a verified cover after lift."
+    elif any(
+        vote_pick(r["name"]) and (r.get("tap") or {}).get("stored_checked") is not True
+        for r in rows
+    ):
+        reason = "The draft vote was never verified on the server."
+    elif any(c["missing"] for c in checks.values()):
+        reason = "Required measurements are missing."
+    elif not planned or (result.get("asked") and not result.get("deck_scroll")):
+        reason = "Coverage is limited to selected or unverified moments."
+    elif not checks["drawing_ms_p95"]["measured"]:
+        reason = "No sustained drawing measurement."
+    elif not checks["worst_frame_ms"]["measured"]:
+        reason = "No callback measurement."
+    if any(c["misses"] for c in checks.values()):
+        return "miss", reason
+    return ("partial" if reason else "pass"), reason
 
 
 def evaluate(result):
@@ -254,6 +261,9 @@ def evaluate(result):
         name = row["name"]
         for key, value, why in _samples(row, checked, own_thread, min_rtt):
             _record(checks[key], name, value, why)
+            # Only verified readings reach the per-moment speed comparison.
+            if key in ("vote_ms", "ready_ms") and _valid(value):
+                checks[key].setdefault("by_moment", {})[name] = value
             if key == "hold_content_ms" and value is not None:
                 held = row["tap"]["held"]
                 windows = checks[key].setdefault("windows", {})
