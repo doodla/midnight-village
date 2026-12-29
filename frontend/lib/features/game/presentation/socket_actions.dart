@@ -36,6 +36,12 @@ class SocketActions {
     _pending.remove(id)?.complete(const StageReply(ChooseAnswer.notSent));
   }
 
+  /// A disconnect, refusal or malformed answer can also start HTTP.
+  /// Only a still outstanding send on this connection needs a probe.
+  void probeAfterVote(int id) {
+    if (_pending.containsKey(id)) _channel?.probeAfterVote(id);
+  }
+
   void receive(
     Map<String, dynamic> frame,
     ReconnectingWebSocket? Function() channel,
@@ -46,9 +52,20 @@ class SocketActions {
       return;
     }
     final id = frame['id'];
-    if (id is! int || !_pending.containsKey(id)) return;
+    if (id is! int) return;
+    final pending = _pending.containsKey(id);
     final status = frame['status'];
     final body = frame['body'];
+    // HTTP may already have completed the tap. A late private reply still
+    // proves this connection carried its request. Never apply it again.
+    if (frame['type'] == 'action_reply' &&
+        status is int &&
+        status >= 200 &&
+        status <= 599 &&
+        body is Map<String, dynamic>) {
+      _channel?.actionReply(id, pending: pending);
+    }
+    if (!pending) return;
     // Only HTTP can renew an expired sign-in. Keep these sockets on
     // HTTP until a fresh connection offers actions again.
     if (status == 401) {
