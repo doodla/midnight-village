@@ -152,7 +152,8 @@ class GameConsumer(TolerantJsonWebsocketConsumer):
             await _presence_job(self.game_id, self._count_presence)
         except Exception:
             logger.exception("Game socket registration failed for %s", self.game_id)
-            await self.close(code=1011)
+            # Daphne rejects 1011 from apps. Use a private close code for registration failure.
+            await self.close(code=4011)
 
     def tidy_steps(self) -> list[TidyStep]:
         steps: list[TidyStep] = []
