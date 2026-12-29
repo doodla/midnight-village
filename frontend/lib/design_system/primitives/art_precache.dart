@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../core/update/stale_smell.dart';
@@ -9,6 +8,8 @@ import '../faces/held_face.dart';
 import '../faces/role_steps_plan.dart';
 import '../load_once_bundle.dart';
 import '../models/role.dart';
+import '../skin/art_resize_stub.dart'
+    if (dart.library.js_interop) '../skin/art_resize_web.dart';
 import '../skin/art_set.dart';
 import '../skin/card_back.dart';
 import '../skin/end_art.dart';
@@ -126,10 +127,9 @@ Future<void> precacheCardBack(BuildContext context, CardBack back) {
 /// draws it (`ArtAhead`) while another is up. Those of [uses] the screen up
 /// now is already decoding are waited on first, so nothing is decoded beside
 /// them; then each of the rest, in order, starts once the one before is in
-/// and a frame has been drawn since, so no frame carries more than one
-/// decode (in Chrome each ends with a resize on the main thread). One the
-/// cache holds costs nothing; it stops at the first picture after [stop]
-/// says so.
+/// and a frame has passed since. That keeps the last step of each decode
+/// in its own frame even when the web worker is unavailable. A picture the
+/// cache holds costs nothing. Stop after [stop] says so.
 ///
 /// [together], with [paced]: for small pictures any of which may be drawn next
 /// (02's emblems). Every file is asked for at once, and decoded in the order
@@ -162,8 +162,7 @@ Future<void> precacheArt(
     return run(decodes, configuration, stop ?? () => false);
   }
   return Future.wait([
-    for (final (provider, path) in decodes)
-      _resolve(provider, configuration, path),
+    for (final (provider, _) in decodes) _resolve(provider, configuration),
   ]);
 }
 
@@ -178,8 +177,8 @@ Future<void> _oneByOne(
   bool Function() stop,
 ) async {
   final cache = PaintingBinding.instance.imageCache;
-  final later = <(ImageProvider, String, Object)>[];
-  for (final (provider, path) in decodes) {
+  final later = <(ImageProvider, Object)>[];
+  for (final (provider, _) in decodes) {
     if (stop()) return;
     final Object key;
     try {
@@ -190,17 +189,17 @@ Future<void> _oneByOne(
     final status = cache.statusForKey(key);
     if (status.pending) {
       debugPacedDecode?.call(key);
-      await _resolve(provider, config, path);
+      await _resolve(provider, config);
     } else if (!status.tracked) {
-      later.add((provider, path, key));
+      later.add((provider, key));
     }
   }
-  for (final (provider, path, key) in later) {
+  for (final (provider, key) in later) {
     if (stop()) return;
     if (cache.statusForKey(key).tracked) continue;
     debugPacedDecode?.call(key);
-    await _resolve(provider, config, path);
-    await SchedulerBinding.instance.endOfFrame;
+    await _resolve(provider, config);
+    await yieldForArt();
   }
 }
 
@@ -210,14 +209,14 @@ Future<void> _asTheyCome(
   bool Function() stop,
 ) {
   var turn = Future<void>.value();
-  Future<void> decode(ImageProvider provider, String path) async {
+  Future<void> decode(ImageProvider provider) async {
     if (stop()) return;
     final key = await provider.obtainKey(config);
     final status = PaintingBinding.instance.imageCache.statusForKey(key);
     if (status.tracked && !status.pending) return;
     debugPacedDecode?.call(key);
-    await _resolve(provider, config, path);
-    await SchedulerBinding.instance.endOfFrame;
+    await _resolve(provider, config);
+    await yieldForArt();
   }
 
   return Future.wait([
@@ -225,17 +224,13 @@ Future<void> _asTheyCome(
       config.bundle!
           .load(path)
           .then(
-            (_) => turn = turn.then((_) => decode(provider, path)),
+            (_) => turn = turn.then((_) => decode(provider)),
             onError: (Object _) {},
           ),
   ]);
 }
 
-Future<void> _resolve(
-  ImageProvider provider,
-  ImageConfiguration config,
-  String path,
-) {
+Future<void> _resolve(ImageProvider provider, ImageConfiguration config) {
   final done = Completer<void>();
   final stream = provider.resolve(config);
   late final ImageStreamListener listener;
@@ -252,7 +247,6 @@ Future<void> _resolve(
       finish();
     },
     onError: (_, _) {
-      config.bundle?.evict(path);
       StaleSmell.report();
       finish();
     },

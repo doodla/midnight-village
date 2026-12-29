@@ -38,12 +38,7 @@ class _AskedAgainState extends State<AskedAgain> {
   var _image = 0;
 
   Widget _lost(BuildContext context, Object error, StackTrace? stack) {
-    _asking.lost(
-      widget.path,
-      DefaultAssetBundle.of(context),
-      error,
-      () => setState(() => _image++),
-    );
+    _asking.lost(widget.path, error, () => setState(() => _image++));
     return const SizedBox.expand();
   }
 
@@ -77,10 +72,8 @@ class AskingAgain {
 
   /// The file at [path] did not come: [again] is called when it is time. Told
   /// a second time before that, nothing changes.
-  void lost(String path, AssetBundle bundle, Object error, VoidCallback again) {
+  void lost(String path, Object error, VoidCallback again) {
     if (_again != null) return;
-    // What came may not be a picture: the bundle must not keep it.
-    bundle.evict(path);
     // A page where a picture should be: the build may be out of date.
     StaleSmell.report();
     AskedAgain.debugOnError?.call(path, error);

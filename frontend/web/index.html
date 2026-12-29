@@ -36,7 +36,7 @@
   <!--
     Until Flutter paints its first frame: the night ground and the mark, as
     the Android launch screen shows them (made by tool/app_icon.py). Flutter's
-    view is laid over it; flutter_bootstrap.js takes it away on the first frame.
+    view is laid over it. webFirstPicture takes it away after rasterization.
   -->
   <style>
     html, body { margin: 0; height: 100%; background: #14172F; }
@@ -215,8 +215,12 @@
         var full = parseFloat(getComputedStyle(field).fontSize), size = full;
         while (field.scrollWidth > field.clientWidth && size > 12) field.style.fontSize = --size + 'px';
       }
-      window.addEventListener('resize', fit);
-      if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', fit);
+      // The app takes over after Join. Release the window and font
+      // listeners with the dialog so they cannot keep this tree alive.
+      var onPage = new AbortController();
+      var here = { signal: onPage.signal };
+      window.addEventListener('resize', fit, here);
+      if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', fit, here);
       field.addEventListener('input', typed);
       field.addEventListener('compositionend', function () { typed(); });
       var give, asked = false, sent;
@@ -226,11 +230,12 @@
       submit.addEventListener('pointerdown', function (event) {
         if (event.isPrimary && event.button === 0 && !asked) submit.classList.add('contact');
       });
+      function release() { submit.classList.remove('contact'); }
       ['pointerup', 'pointercancel', 'pointerleave', 'lostpointercapture'].forEach(function (type) {
-        submit.addEventListener(type, function (event) {
-          if (event.isPrimary) submit.classList.remove('contact');
-        });
+        submit.addEventListener(type, function (event) { if (event.isPrimary) release(); });
       });
+      window.addEventListener('blur', release, here);
+      document.addEventListener('visibilitychange', release, here);
       function join() {
         var name = clean(field.value).trim();
         if (asked) return;
@@ -262,6 +267,7 @@
       slip.addEventListener('click', function () { slip.close(); });
       // Join was tapped, and the app is on its way; or it did not come, and Join says so.
       function waits(on) {
+        release();
         asked = on;
         field.readOnly = on;
         form.classList.toggle('busy', on);
@@ -289,6 +295,7 @@
         },
         close: function () {
           window.mvNamePage = undefined;
+          onPage.abort();
           if (slip.open) slip.close();
           page.close();
           page.classList.add('off');
@@ -306,7 +313,7 @@
       ['keydown', 'keyup'].forEach(function (kind) {
         window.addEventListener(kind, function (event) {
           if (window.mvNamePage) event.stopImmediatePropagation();
-        }, true);
+        }, { capture: true, signal: onPage.signal });
       });
       page.showModal();
       field.focus();

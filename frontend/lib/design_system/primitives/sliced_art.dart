@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 
 import '../layout/set_words.dart';
 import '../layout/space.dart';
+import '../load_once_bundle.dart';
 import '../skin/dress.dart';
 import '../skin/end_art.dart';
 import '../skin/skin.dart';
@@ -31,10 +32,8 @@ class SlicedArt extends RetainedArt {
 
   /// The picture [art] is drawn from, decoded once whatever its size (so
   /// one decoded ahead, `EndBoardArt.warm`, is the one drawn).
-  static ImageProvider imageOf(Skin skin, SliceArt art) => ExactAssetImage(
-    skin.art.end.piece(art.piece).path,
-    scale: art.pixelsPerPoint,
-  );
+  static ImageProvider imageOf(Skin skin, SliceArt art) =>
+      ArtAsset(skin.art.end.piece(art.piece).path, scale: art.pixelsPerPoint);
 
   @override
   bool sameDrawing(SlicedArt previous) =>

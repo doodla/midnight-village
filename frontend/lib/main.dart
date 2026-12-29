@@ -46,6 +46,13 @@ Future<void> main() async {
   // Whether this phone had gone on from the count, so a restart lands there.
   await restoreLocalSteps();
   runApp(const ProviderScope(child: App()));
+  if (kIsWeb) {
+    unawaited(
+      WidgetsBinding.instance.waitUntilFirstFrameRasterized.then(
+        (_) => webFirstPicture(),
+      ),
+    );
+  }
   // 01's picture first, then the art secrets show, decoded long before the
   // first card is dealt. The card back of the game this device was last in
   // is decoded with them, so a restart in a game has it before the table is

@@ -2,6 +2,8 @@ import 'package:flutter/widgets.dart';
 
 import 'load_once_bundle.dart';
 import 'primitives/art_precache.dart';
+import 'skin/art_resize_stub.dart'
+    if (dart.library.js_interop) 'skin/art_resize_web.dart';
 import 'skin/werewolf_portrait.dart';
 import 'skin/card_back.dart';
 import 'skin/skin.dart';
@@ -41,6 +43,7 @@ class SkinLoader {
     CardBack back = CardBack.fallback,
     WerewolfPortrait wolf = WerewolfPortrait.fallback,
   }) async {
+    warmArtDecoder();
     await Future.wait([
       for (final image in openingArt(skin))
         _bundle.load(image.path).then((_) {}, onError: (Object _) {}),

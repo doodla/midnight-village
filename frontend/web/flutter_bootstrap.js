@@ -1,13 +1,6 @@
 {{flutter_js}}
 {{flutter_build_config}}
 
-// The launch mark in index.html stays under Flutter's view until the app's
-// first frame is painted, then goes (nothing is waited for).
-window.addEventListener('flutter-first-frame', function () {
-  var launch = document.getElementById('launch');
-  if (launch) launch.remove();
-}, { once: true });
-
 // Flutter's loader runs the WebAssembly build where the browser can and the
 // JavaScript one elsewhere. A WebAssembly build that fails to start, in its
 // load or in its engine's start, before its first picture, starts the
