@@ -91,7 +91,8 @@ guest play, card cover, complete windows and gaps. `test_deck_scroll.py` checks 
 `test_held_content.py` checks visible secrets before lift. `test_tap_numbers.py` separates pictures,
 replies and retries. `test_openings.py` and `test_chrome_bench.py` check downloads, opening vitals,
 presentations and traces. `test_lab_vitals.py` checks local visits. `test_phone_bar.py` checks limits,
-finished draws and gaps. `test_speed_runs.py` rejects stale data. See [Chrome](dev/chrome-performance.md).
+finished draws and gaps. `test_phone_field_ratio.py` checks builds and counts. `test_speed_runs.py`
+rejects stale data. See [Chrome](dev/chrome-performance.md).
 
 **A hold behind a switch.** `test_tap_hold_parts.py` wants every hold in the app touched by `just tap-hold`, also one that only a build
 with a switch on shows: its part in `tool/tap_hold/parts.py` names the switch, and `tool/tap_hold/run.sh` plays a second game on such a build. It releases nothing.

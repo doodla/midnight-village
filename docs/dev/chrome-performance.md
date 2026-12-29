@@ -59,8 +59,8 @@ and role privacy during fetches.
 
 Repeat A B B A on unstamped host builds with
 `PHONE_FRAMES_DEFINES=FIELD_QUIET=true just phone-frames --field-samples`.
-Keep reports private. Hiding resets counters. Separate `--end hidden`
-and expect partial games even at the end.
+Verify build order. Equal program sizes cannot prove identity.
+Keep reports private. Hiding resets counters, even midgame.
 
 ```sh
 live=$(mktemp)

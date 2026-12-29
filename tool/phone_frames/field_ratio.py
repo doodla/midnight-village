@@ -16,14 +16,14 @@ import report
 
 
 def counts(row, over):
-    slow, total = row[f"over_{over}"], row["frames"]
+    total, long, longer = (row.get(k) for k in ("frames", "over_50", "over_100"))
     if (
-        type(slow) is not int
-        or type(total) is not int
-        or not 0 <= slow <= total
+        any(type(n) is not int for n in (total, long, longer))
+        or not 0 <= longer <= long <= total
         or not total
     ):
         raise ValueError("invalid or missing frame counts")
+    slow = row[f"over_{over}"]
     return {"slow": slow, "frames": total, "share": slow / total}
 
 
@@ -109,15 +109,25 @@ def cohort(live, device, screen, over, base, renderer, isolated, reference):
                 or type(seen) is not int
                 or not 0 <= n <= min(ends, seen)
                 or not 1 <= seen <= total
+                or seen > result["frames"]
+                or (
+                    not n
+                    and any(
+                        type(windows.get(k)) is not int or windows[k] != 0
+                        for k in ("frames", "over_50", "over_100")
+                    )
+                )
             ):
                 raise ValueError("invalid voting coverage")
             result["vote_windows"] = {"windows": n, "with_frames": seen}
             if n:
                 subset = counts(windows, over)
                 left = result["frames"] - subset["frames"]
+                long = rows[0]["over_50"] - windows["over_50"]
+                longer = rows[0]["over_100"] - windows["over_100"]
                 if (
                     subset["frames"] < n
-                    or not 0 <= result["slow"] - subset["slow"] <= left
+                    or not 0 <= longer <= long <= left
                     or left < seen - n
                     or (n == seen and left)
                 ):
@@ -213,6 +223,22 @@ def settings(raw):
     return raw["profile"], raw["gpu"], ran["build"], ran["own_thread"], ran["isolated"]
 
 
+def program_sizes(raw):
+    """A mismatch disproves a match. Equal lengths cannot identify a revision."""
+    ran = raw["ran"]
+    files = ran.get("files") or {}
+    main = "main.dart.wasm" if ran["build"] == "wasm" else "main.dart.js"
+    if main not in files:
+        return None
+    sizes = {}
+    for name, entry in files.items():
+        sent, size = entry.get("sent"), entry.get("unpacked")
+        if type(sent) is not int or type(size) is not int or sent <= 0 or size <= 0:
+            return None
+        sizes[name] = (sent, size)
+    return sizes
+
+
 def compare(live, runs, *, device, base, screen="vote", over=50):
     if len(runs) != 4 or any(settings(r) != settings(runs[0]) for r in runs):
         raise ValueError(
@@ -233,6 +259,14 @@ def compare(live, runs, *, device, base, screen="vote", over=50):
         live, device, screen, over, base, renderer, ran["isolated"], readings[0]
     )
     gaps = ["Verify the change on phones after release."]
+    sizes = [program_sizes(r) for r in runs]
+    for i, j in ((0, 3), (1, 2)):
+        if sizes[i] and sizes[j] and sizes[i] != sizes[j]:
+            raise ValueError("different program sizes for the same build")
+    if None in sizes:
+        gaps.append("Incomplete program sizes. Check the actual builds in each pair.")
+    elif sizes[0] == sizes[1]:
+        gaps.append("The two builds have indistinguishable program sizes.")
     if field["partial"]:
         gaps.append(
             "Field frame counts combine game-end and partial summaries. "

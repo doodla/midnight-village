@@ -128,6 +128,66 @@ class Estimates(unittest.TestCase):
             self.live, self.runs, device=DEVICE, base=BASE, over=over
         )
 
+    def test_frame_buckets_must_nest_even_for_the_other_threshold(self):
+        for row in (
+            self.group["screens"][0],
+            self.rec["field_samples"][0]["frames"]["vote"],
+        ):
+            for change in ({"over_100": row["over_50"] + 1}, {"over_50": True}):
+                for threshold in (50, 100):
+                    with (
+                        self.subTest(change=change, threshold=threshold),
+                        patch.dict(row, change),
+                        self.assertRaisesRegex(ValueError, "frame counts"),
+                    ):
+                        self.compare(threshold)
+
+    def test_leftover_frames_outside_voting_windows_also_need_to_nest(self):
+        self.group["vote_windows"] = {
+            "windows": 2,
+            "with_frames": 5,
+            **frames(9, 40),
+            "over_100": 2,
+        }
+        # The rest cannot have one frame over 50 ms but three over 100 ms.
+        for threshold in (50, 100):
+            with self.assertRaisesRegex(ValueError, "voting"):
+                self.compare(threshold)
+
+    def test_each_build_loads_the_same_program_in_both_orders(self):
+        for i, run in enumerate(self.runs):
+            size = 100 if i in (0, 3) else 200
+            run["runs"][0]["rec"]["field_commit"] = None
+            run["ran"]["files"] = {
+                "main.dart.wasm": {"in_ms": i, "sent": 75, "unpacked": size},
+                "skwasm.wasm": {"in_ms": i, "sent": 65, "unpacked": 80},
+            }
+        self.assertIn("lacks a stamp", " ".join(self.compare()["gaps"]))
+        for i, name, key in (
+            (0, "main.dart.wasm", "unpacked"),
+            (1, "skwasm.wasm", "sent"),
+        ):
+            sizes = self.runs[i]["ran"]["files"][name]
+            with (
+                patch.dict(sizes, {key: 42}),
+                self.assertRaisesRegex(ValueError, "program sizes"),
+            ):
+                self.compare()
+        for run in self.runs:
+            run["ran"]["files"]["main.dart.wasm"]["unpacked"] = 100
+        self.assertIn("indistinguishable", " ".join(self.compare()["gaps"]))
+
+    def test_missing_program_evidence_is_a_gap(self):
+        self.assertIn("program sizes", " ".join(self.compare()["gaps"]))
+        for run in self.runs:
+            run["ran"]["files"] = {"main.dart.wasm": {"sent": 0, "unpacked": 120}}
+        self.assertIn("program sizes", " ".join(self.compare()["gaps"]))
+
+    def test_no_vote_windows_cannot_have_frames(self):
+        self.group["vote_windows"] = {"windows": 0, "with_frames": 3, **frames(3, 12)}
+        with self.assertRaisesRegex(ValueError, "voting"):
+            self.compare()
+
     def test_vote_count_projection_requires_both_edges_in_each_lab_game(self):
         self.group["vote_windows"] = {"windows": 2, "with_frames": 5, **frames(6, 40)}
         key = "estimate_slow_per_vote_window"
@@ -357,6 +417,6 @@ class Estimates(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "baselines"):
             self.compare()
         self.live["filter"]["commit"] = BASE
-        self.live["screens"][0]["over_50"] = 0
+        self.live["screens"][0].update(over_50=0, over_100=0)
         with self.assertRaisesRegex(ValueError, "zero baseline"):
             self.compare()
