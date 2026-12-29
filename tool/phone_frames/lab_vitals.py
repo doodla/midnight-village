@@ -51,26 +51,33 @@ TARGETS = {
 def add_option(parser):
     parser.add_argument(
         "--vitals-js",
-        default="",
+        default=None,
         help=f"pinned web-vitals@{VERSION} dist/web-vitals.iife.js, local replay only",
     )
 
 
-def prepare(args):
-    if args.analyse or not args.vitals_js:
-        return
+def bundle_at(path):
+    if not path.strip():
+        raise LookupError("--vitals-js requires a non-empty path")
     try:
-        field_samples.require_local(args.app, args.api)
-    except LookupError as exc:
-        raise LookupError("--vitals-js needs local --app and --api origins") from exc
-    try:
-        bundle = Path(args.vitals_js).read_bytes()
+        bundle = Path(path).read_bytes()
     except OSError as exc:
         raise LookupError(f"Cannot read --vitals-js: {exc.strerror}") from exc
     if hashlib.sha256(bundle).hexdigest() != DIGEST:
         raise LookupError(
             f"Expected official web-vitals@{VERSION} dist/web-vitals.iife.js"
         )
+    return bundle
+
+
+def prepare(args):
+    if args.analyse or args.vitals_js is None:
+        return
+    try:
+        field_samples.require_local(args.app, args.api)
+    except LookupError as exc:
+        raise LookupError("--vitals-js needs local --app and --api origins") from exc
+    bundle = bundle_at(args.vitals_js)
     args.vitals_source = (
         INTRO.replace("ORIGIN", json.dumps(args.app.rstrip("/")))
         + bundle.decode().split("//# sourceMappingURL=")[0]
@@ -166,6 +173,7 @@ async def collect(run):
 def pages(runs):
     return [
         {
+            "moments": [m.get("name") for m in run["moments"]],
             "interactive": any(m.get("tap") for m in run["moments"]),
             "metrics": run["rec"].get("lab_vitals"),
         }
@@ -208,5 +216,41 @@ def describe(rows):
             values.append(f"{key.split('_')[0].upper()} {text}")
         if source := metrics.get("target"):
             values[1] += f" ({source})"
-        lines.append(f"  - Page {i} — " + ", ".join(values))
+        start = (row.get("moments") or [None])[0]
+        name = f" ({start})" if start else ""
+        lines.append(f"  - Page {i}{name} — " + ", ".join(values))
     return lines
+
+
+def complete(result, checks):
+    """All requested lab metrics need observed pages, including INP for taps."""
+    samples = {key: [] for key in TARGETS}
+    for key, _, value in readings(result.get("summary") or {}):
+        if type(value) not in (int, float) or not 0 <= value < math.inf:
+            return False
+        samples[key].append(value)
+    # Match each navigation to its own taps. A sample on the join page
+    # cannot stand in for a missing gameplay INP.
+    rows = result["rows"]
+    offset = 0
+    for page in result["summary"]["lab_vitals_by_page"]:
+        names = page.get("moments")
+        if not names or not isinstance(names, list):
+            return False
+        window = rows[offset : offset + len(names)]
+        if names != [row["name"] for row in window]:
+            return False
+        if page.get("interactive") is not any(row.get("tap") for row in window):
+            return False
+        offset += len(names)
+    if offset != len(rows):
+        return False
+    for key, values in samples.items():
+        entry = checks.get(key) or {}
+        if (
+            entry.get("eligible") != len(values)
+            or entry.get("measured") != len(values)
+            or entry.get("worst") != max(values, default=None)
+        ):
+            return False
+    return True

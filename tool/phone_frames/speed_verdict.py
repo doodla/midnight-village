@@ -53,6 +53,7 @@ ROOT = HERE.parents[1]
 sys.path.insert(0, str(HERE))
 import api_link  # noqa: E402
 import bench_sources  # noqa: E402
+import lab_vitals  # noqa: E402
 import script  # noqa: E402
 import verdict  # noqa: E402
 from checks import count_action  # noqa: E402
@@ -86,6 +87,7 @@ def options():
     a.add_argument(
         "--table", choices=script.TABLES, help="which role mix to play (four)"
     )
+    lab_vitals.add_option(a)
     a.add_argument("--guest", action="store_true", help="play the invited seat")
     a.add_argument("--runs", type=int, default=DEFAULT_RUNS, help="runs a side")
     a.add_argument("--games", type=int, default=DEFAULT_GAMES, help="games (1 to 3)")
@@ -283,7 +285,7 @@ def exit_code(rows):
     return 1 if any(r["verdict"] == "not measured" for r in rows) else 0
 
 
-def score_attempt(run, result, linked):
+def score_attempt(run, result, linked, vitals=False):
     """Keep the absolute score of every attempt, including one later replaced."""
     rating = result.get("bar") if isinstance(result, dict) else None
     rating = rating if isinstance(rating, dict) else {}
@@ -296,40 +298,24 @@ def score_attempt(run, result, linked):
         result.get("api_link") != api_link.MODE or api_link.problem(result)
     ):
         status = "invalid link"
-    elif status in ("pass", "partial", "miss"):
-        for key in ("vote_ms", "ready_ms"):
-            run["confirmations"].update(checks.get(key, {}).get("by_moment", {}))
+    else:
+        if status in ("pass", "partial", "miss"):
+            for key in ("vote_ms", "ready_ms"):
+                run["confirmations"].update(checks.get(key, {}).get("by_moment", {}))
+        if vitals and (
+            not isinstance(result, dict)
+            or result.get("lab_vitals") is not True
+            or not lab_vitals.complete(result, checks)
+        ):
+            status = "missing Web Vitals"
+    if vitals and isinstance(result, dict):
+        run["lab_vitals"] = (result.get("summary") or {}).get("lab_vitals_by_page")
     run["targets"] = {
         "status": status,
         "reason": rating.get("reason", ""),
         "misses": [k for k, c in checks.items() if c.get("misses")],
         "missing": [k for k, c in checks.items() if c.get("missing")],
     }
-
-
-def target_summary(sides):
-    """The base can miss a limit. Both sides need complete measurements."""
-    issues = []
-    passed = True
-    for label, side in sides.items():
-        for run in side.runs:
-            score = run["targets"]
-            if score["status"] == "pass":
-                continue
-            if (
-                label == "head"
-                or score["status"] != "miss"
-                or score["missing"]
-                or score["reason"]
-            ):
-                passed = False
-            metrics = ", ".join(score["misses"] + score["missing"])
-            affected = " · ".join(filter(None, (metrics, score["reason"])))
-            issues.append(
-                f"{run['name']} {score['status']}"
-                + (f" ({affected})" if affected else "")
-            )
-    return passed, "Absolute targets · " + (" / ".join(issues) or "all attempts passed")
 
 
 def confirmations(chosen, pool, runs):
@@ -364,6 +350,8 @@ def main(argv):
         print("[speed-verdict] name a base ref (origin/main)", file=sys.stderr)
         return 2
     try:
+        if args.vitals_js is not None:
+            lab_vitals.bundle_at(args.vitals_js)
         available = 1 if args.guest else len(script.TABLES[table].games)
         if not args.moments and not 1 <= args.games <= available:
             raise LookupError(f"This seat supports 1 to {available} games.")
@@ -436,6 +424,8 @@ def main(argv):
         bench_sources.freeze(ROOT, sides.values()) if args.require_targets else None
     )
     common = ["--cpu", str(args.cpu), "--games", str(games), "--table", table]
+    if args.vitals_js:
+        common += ["--vitals-js", args.vitals_js]
     if args.guest:
         common.append("--guest")
     linked = args.api_link or args.require_targets
@@ -506,7 +496,7 @@ def main(argv):
         else:
             run["lost"] = result.get("lost")
             run["values"] = values(result, chosen)
-        score_attempt(run, result, linked)
+        score_attempt(run, result, linked, bool(args.vitals_js))
         side.runs.append(run)
         done.append(name)
         said = "measured" if not (run["lost"] or run["failed"]) else "LOST"
@@ -531,7 +521,7 @@ def main(argv):
     }
     rows = verdict.compare(chosen, pool["base"], pool["head"], args.runs)
     answers = confirmations(chosen, pool, args.runs)
-    passed, targets = target_summary(sides)
+    passed, targets = verdict.target_summary(sides)
     passed = passed and not exit_code(rows + answers)
     text = verdict.table(rows, base.label, head.label)
     said = "Initial response · " + verdict.sentence(rows)
@@ -543,13 +533,25 @@ def main(argv):
         targets += f"\nCandidate check {decision} for {table} as " + (
             "guest" if args.guest else "host"
         )
+    else:
+        targets += "\nExit status covers initial responses only. Use --require-targets for the full check."
     said += "\n" + targets
+    if args.vitals_js:
+        for side in sides.values():
+            for run in side.runs:
+                pages = lab_vitals.describe(run.get("lab_vitals"))
+                said += f"\n{run['name']} · " + (
+                    "\n".join(pages) or "Web Vitals unavailable"
+                )
     lean = verdict.across(rows)
     leans = f"\n\n{lean['line']}" if lean["line"] else ""
     minutes = (time.monotonic() - started) / 60
     print()
     print(text)
-    print(f"\n{SCOPE}")
+    scope = SCOPE + (
+        " Lab Web Vitals requested." if args.vitals_js else " Web Vitals not measured."
+    )
+    print(f"\n{scope}")
     print(f"\nRule: {verdict.RULE}.{leans}")
     print(f"\n{said}")
     print(
@@ -566,7 +568,8 @@ def main(argv):
         "runs_a_side": args.runs,
         "order": done,
         "rule": verdict.RULE,
-        "scope": SCOPE,
+        "scope": scope,
+        "lab_vitals": bool(args.vitals_js),
         "rows": rows,
         "confirmations": answers,
         "target_summary": targets,
@@ -581,7 +584,7 @@ def main(argv):
     write(out / "verdict.json", result)
     (out / "verdict.md").write_text(
         f"base {base.label}, head {head.label}, {args.runs} runs a side, CPU {args.cpu}x\n\n"
-        f"```\n{text}\n```\n\n{SCOPE}\n\nRule: {verdict.RULE}.{leans}\n\n{said}\n"
+        f"```\n{text}\n```\n\n{scope}\n\nRule: {verdict.RULE}.{leans}\n\n{said}\n"
     )
     return int(not passed) if args.require_targets else exit_code(rows)
 

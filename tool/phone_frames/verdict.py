@@ -292,3 +292,28 @@ def table(results, base_label, head_label):
         if r["verdict"] == "not measured":
             lines.append(f"{'':62}   {r['why']}")
     return "\n".join(lines)
+
+
+def target_summary(sides):
+    """The base can miss a limit. Both sides need complete measurements."""
+    issues = []
+    passed = True
+    for label, side in sides.items():
+        for run in side.runs:
+            score = run["targets"]
+            if score["status"] == "pass":
+                continue
+            if (
+                label == "head"
+                or score["status"] != "miss"
+                or score["missing"]
+                or score["reason"]
+            ):
+                passed = False
+            metrics = ", ".join(score["misses"] + score["missing"])
+            affected = " · ".join(filter(None, (metrics, score["reason"])))
+            issues.append(
+                f"{run['name']} {score['status']}"
+                + (f" ({affected})" if affected else "")
+            )
+    return passed, "Absolute targets · " + (" / ".join(issues) or "all attempts passed")

@@ -92,9 +92,9 @@ Use `--list` to choose `--moments`. Set `PHONE_FRAMES_FRONTEND` to another check
 The default uses the release Wasm build and headers. See `tool/phone_frames/build_kind.sh`
 for flags, header overrides and `PHONE_FRAMES_BUILD=js`.
 
-`just speed-verdict origin/main --table eight --guest --require-targets` checks
-one seat with controlled latency. Failed attempts and missed candidate limits
-fail the check.
+`just speed-verdict origin/main --table eight --guest --require-targets`
+checks one seat with controlled latency. Add the same `--vitals-js` for page metrics.
+Failed attempts, missing evidence and missed candidate limits fail the check.
 
 For names, set `PHONE_FRAMES_FLAGS=--no-strip-wasm` and add `--trace t.json`. Run
 `tool/chrome_bench/causes.py f.raw.json t.json --wasm-symbols <build>/canvaskit/skwasm.js.symbols`.

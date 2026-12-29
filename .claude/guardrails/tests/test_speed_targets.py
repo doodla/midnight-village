@@ -51,6 +51,11 @@ class TargetChecks(unittest.TestCase):
             def play(side, folder, name, options):
                 if "--require-targets" in args or "--api-link" in args:
                     self.assertIn("--api-link", options)
+                if "--vitals-js" in args:
+                    index = options.index("--vitals-js")
+                    self.assertEqual(options[index + 1], "web-vitals.iife.js")
+                else:
+                    self.assertNotIn("--vitals-js", options)
                 if "--guest" in args:
                     self.assertIn("--guest", options)
                     self.assertEqual(options[options.index("--table") + 1], "eight")
@@ -66,6 +71,7 @@ class TargetChecks(unittest.TestCase):
             with (
                 mock.patch.dict(os.environ, HEAVY_SLOT="test"),
                 mock.patch.object(speed.bench_sources, "freeze"),
+                mock.patch.object(speed.lab_vitals, "bundle_at"),
                 mock.patch.object(speed, "commit", side_effect=lambda x: x),
                 mock.patch.object(speed, "checkout", side_effect=lambda sha: out / sha),
                 mock.patch.object(speed, "port_for", return_value=23456),
@@ -147,6 +153,96 @@ class TargetChecks(unittest.TestCase):
         self.assertTrue(data["targets_met"] and data["guest"] and data["api_link"])
         self.assertEqual(data["table"], "eight")
         self.assertEqual(data["order"], ["base1", "head1", "head2", "base2"])
+
+    def test_web_vitals_are_optional_but_never_silently_excluded(self):
+        code, data = self.compare({}, "--require-targets")
+        self.assertEqual(code, 0)
+        self.assertFalse(data["lab_vitals"])
+        self.assertIn("Web Vitals not measured", data["scope"])
+        flags = ("--vitals-js", "web-vitals.iife.js", "--require-targets")
+        code, data = self.compare({}, *flags)
+        self.assertEqual(code, 1)
+        self.assertIn("missing Web Vitals", data["target_summary"])
+        self.assertEqual(data["confirmations"][0]["head"]["median"], 400)
+
+        def visit(inp):
+            sample = game()
+            sample["lab_vitals"] = True
+            sample["summary"]["lab_vitals_by_page"] = [
+                {
+                    "moments": [VOTE],
+                    "interactive": True,
+                    "metrics": {
+                        "version": bar.lab_vitals.VERSION,
+                        "inp_ms": inp,
+                        "lcp_ms": 2000,
+                        "cls": 0,
+                    },
+                }
+            ]
+            sample["bar"] = bar.evaluate(sample)
+            return sample
+
+        cases = {name: visit(180) for name in ("base1", "head1", "head2", "base2")}
+        code, data = self.compare(cases, *flags)
+        self.assertEqual(code, 0)
+        self.assertTrue(data["lab_vitals"])
+        for side, inp in [("base2", None), ("head1", 201)]:
+            code, data = self.compare({**cases, side: visit(inp)}, *flags)
+            self.assertEqual(code, 1)
+            self.assertIn("inp_ms", data["target_summary"])
+            self.assertIn(side, data["target_summary"])
+
+        self.assertEqual(
+            data["runs"]["head"][0]["lab_vitals"][0]["metrics"]["inp_ms"], 201
+        )
+        for key in ("base1", "head1"):
+            passive = visit(None)
+            passive["summary"]["lab_vitals_by_page"][0]["interactive"] = False
+            passive["bar"] = bar.evaluate(passive)
+            self.assertEqual(self.compare({**cases, key: passive}, *flags)[0], 1)
+            both = visit(120)
+            both["summary"]["lab_vitals_by_page"].append(
+                passive["summary"]["lab_vitals_by_page"][0]
+            )
+            both["summary"]["pages"] = 2
+            both["rows"].append(
+                {
+                    "name": "join",
+                    "kind": "rest",
+                    "frames": 1,
+                    "over16": 0,
+                    "worst_ms": 10,
+                }
+            )
+            both["expected"].append("join")
+            both["summary"]["moments"] = 2
+            pages = both["summary"]["lab_vitals_by_page"]
+            pages[1]["moments"] = ["join"]
+            both["runtime_by_page"].append(dict(both["runtime_by_page"][0]))
+            both["bar"] = bar.evaluate(both)
+            self.assertEqual(self.compare({**cases, key: both}, *flags)[0], 0)
+            pages[1]["moments"] = [VOTE]
+            self.assertEqual(self.compare({**cases, key: both}, *flags)[0], 1)
+            pages[1]["moments"] = ["join"]
+            pages[0]["interactive"], pages[1]["interactive"] = False, True
+            pages[0]["metrics"], pages[1]["metrics"] = (
+                pages[1]["metrics"],
+                pages[0]["metrics"],
+            )
+            both["bar"] = bar.evaluate(both)
+            self.assertEqual(self.compare({**cases, key: both}, *flags)[0], 1)
+            pages.pop()
+            self.assertEqual(self.compare({**cases, key: both}, *flags)[0], 1)
+
+    def test_bad_vitals_path_fails_before_running_games(self):
+        with mock.patch.object(speed, "phone_frames") as play:
+            for src in ("", "   ", __file__):
+                with self.subTest(src=src), contextlib.redirect_stderr(io.StringIO()):
+                    self.assertEqual(
+                        speed.main(["main", "--require-targets", "--vitals-js", src]), 2
+                    )
+            play.assert_not_called()
 
     def test_focused_run_cannot_claim_an_absolute_pass(self):
         with contextlib.redirect_stderr(io.StringIO()):
