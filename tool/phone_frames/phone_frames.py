@@ -1,30 +1,14 @@
 """A whole game on a phone profile: every screen, transition and tap, measured.
 
-One phone (headless Chrome: Android's user agent, touch, `--width` x 915 CSS px at
-2.625 device pixels, the release web build players get: build_kind.sh) plays the game in
-`script.py` at one of its tables (`--table`: a guest opening a link; a host setting up,
-then its games; with a film, a guest's whole game with a bot hosting) while bots, as
-many as the table has seats, fill it over the API.
+Headless Chrome plays the release build on a touch phone. Bots fill the remaining
+seats of `--table`. By default the CPU runs 4x slower. Chrome's network profile
+sets 150 ms at 9 Mbit/s down and 3 up. Add `--api-link` to delay socket traffic.
 
-The profile: CPU slowed `--cpu` times (4 by default: Chrome's "mid-tier mobile",
-the factor Lighthouse uses to make a desktop core stand for a mid-range Android;
-1 and 2 for a fast phone), 150 ms added latency, 9 Mbit/s down, 3 up (as
-`just phone-timing`). The GPU is not slowed (headless Chrome draws WebGL in
-software, SwiftShader, on another process).
-
-Every number comes from the page (`page_probe.RECORDER`) and the compositor's
-screencast; `report.py` turns them into rows and budgets (reported, never failing:
-every tap is over the 100 ms one today). Each measured step is checked against the map
-pass (checks.py); the first that did not do the same stops the run, loudly.
-Exits 0 when everything asked for was measured, 3 when a step was lost (what was
-measured before it is kept), 2 when the game could not be played or the phone ran
-another build than the one asked for (build_ran.py).
-`--list` prints the moments; `--moments a,b` measures only those (parts of their names)
-and stops after the last. Run through `just phone-frames`, or two refs side by side
-through `just speed-verdict`.
-
-`--film <folder>` keeps the measured pass as a film (film.py) and draws its strips
-(strip.py), at the owner's width unless `--width` says otherwise (`just play-through`).
+Checks the measured page and screencast against the map pass (checks.py).
+Exits 0 on completion even over budget, 3 on a lost step (keeps earlier
+measurements) or 2 for setup, build or runtime errors. See report.py for scoring.
+`--list` prints moments. `--moments a,b` stops after the last partial match.
+`--film <folder>` draws strips at the owner's width unless `--width` is set.
 """
 
 import argparse
@@ -37,12 +21,18 @@ import sys
 import httpx
 from playwright.async_api import async_playwright
 
+import api_link
 import build_ran
+import deck_scroll
+import field_samples
+import lab_vitals
+import runtime_events
 import script
 import stillness
 import strip
 from app_server import PHONE as NET
 from capture import Capture
+from checks import HOLD_CHECKED
 from film import Film
 from moments import Enough, Lost, Plan, Run
 from page_probe import (
@@ -54,8 +44,9 @@ from page_probe import (
     WIDTH,
     Page,
     phone_width,
+    watched,
 )
-from report import BUDGETS, markdown, measure, over_budget, save, table
+from report import DEFAULT_TAP_MS, markdown, overview, results, run_profile, save, table
 from seeded import SEED, Seeded, seeds
 from tables import bots_open
 
@@ -68,7 +59,7 @@ UA = (
 class Bots:
     def __init__(self, api, seeded):
         self.api, self.seeded = api, seeded
-        self.c = httpx.AsyncClient(timeout=15)
+        self.c = httpx.AsyncClient(timeout=15, trust_env=False)
         self.players = {}  # name -> (user id, headers)
 
     async def guest(self, name):
@@ -83,8 +74,7 @@ class Bots:
         url = self.api + path
         if method == "POST" and seeds(url):
             kw["json"] = self.seeded.body(url, kw.get("json") or {})
-        r = await self.c.request(method, url, headers=self.players[name][1], **kw)
-        return r
+        return await self.c.request(method, url, headers=self.players[name][1], **kw)
 
     async def me(self, game, name):
         return (await self.call("GET", f"/onuw/games/{game}/me/", name)).json()
@@ -166,7 +156,9 @@ async def phone(browser, args, measuring, film=None):
     )
     page = await ctx.new_page()
     await args.seeded.watch(page)
-    if measuring and args.trace:
+    await field_samples.install(page, args, measuring)
+    await lab_vitals.install(page, args, measuring)
+    if measuring and (args.trace or getattr(args, "memory", False)):
         await page.add_init_script("window.__pfMem = true;")
     await page.add_init_script(RECORDER)
     await page.add_init_script(OWING)
@@ -176,15 +168,7 @@ async def phone(browser, args, measuring, film=None):
     await cdp.send("Network.enable")
     if not measuring:
         return ctx, Page(page, cdp, args.width)
-    await cdp.send(
-        "Network.emulateNetworkConditions",
-        {
-            "offline": False,
-            "latency": NET["latency"],
-            "downloadThroughput": NET["down"],
-            "uploadThroughput": NET["up"],
-        },
-    )
+    await api_link.shape(cdp, args)
     await cdp.send("Emulation.setCPUThrottlingRate", {"rate": args.cpu})
     return ctx, Page(page, cdp, args.width, film)
 
@@ -305,32 +289,9 @@ async def leg(run, ctx, play_it):
                     f.write(base64.b64decode(answer["png"]))
                 lost["answer"] = {"word": answer["word"], "box": answer["box"]}
     await run.collect()
-    await ctx.close()
+    await lab_vitals.collect(run)
+    await runtime_events.close_page(run, ctx)
     return more, lost
-
-
-def watched(page, me, seen, tokens):
-    """The phone's own account, table and game, and its token, as its requests go."""
-
-    async def seen_response(resp):
-        if resp.request.method != "POST" or resp.status != 201:
-            return
-        if resp.url.endswith("/auth/guest/"):
-            me.update((await resp.json())["user"])
-        elif resp.url.endswith("/api/lobbies/"):
-            seen["code"] = (await resp.json())["code"]
-        elif resp.url.endswith("/start/"):
-            seen["game"] = (await resp.json())["game_id"]
-
-    page.on("response", seen_response)
-    page.on(
-        "request",
-        lambda req: (
-            tokens.__setitem__("h", req.headers["authorization"])
-            if "authorization" in req.headers
-            else None
-        ),
-    )
 
 
 async def play(args, measuring, boxes, plan, legs, games, film=None):
@@ -342,13 +303,16 @@ async def play(args, measuring, boxes, plan, legs, games, film=None):
     for n in dict.fromkeys([script.HOST_BOT, *seats.bots(), *seats.bots(True)]):
         await bots.guest(n)
     runs, lost, more = [], None, True
-    async with async_playwright() as p:
+    async with async_playwright() as p, api_link.launch(args, measuring) as proxy:
+        memory = getattr(args, "memory", False)
         browser = await p.chromium.launch(
+            **proxy,
             executable_path=args.chrome or None,
             args=[
                 "--no-sandbox",
                 "--enable-unsafe-swiftshader",
                 "--ignore-gpu-blocklist",
+                *(["--enable-precise-memory-info"] if memory else []),
             ],
         )
         # Chrome's own trace of the measured pass (`--trace`): what each frame was
@@ -378,8 +342,7 @@ async def play(args, measuring, boxes, plan, legs, games, film=None):
             seen, me, tokens = {}, {}, {}
             watched(P.page, me, seen, tokens)
             table = Table(bots, api, seen, me, tokens, args.seeded.forced, seats.bots())
-            play_it = script.host_leg(run, table, seats, games)
-            more, lost = await leg(run, ctx, play_it)
+            more, lost = await leg(run, ctx, script.host_leg(run, table, seats, games))
         if "guest" in legs and more and seats.guest:
             # Leg 3: a guest's whole game, a bot hosting. The bots of the host leg still
             # sit at its table (nobody sits at two): new ones, of the same names.
@@ -400,11 +363,21 @@ async def play(args, measuring, boxes, plan, legs, games, film=None):
     return runs, gpu, lost
 
 
+def tap_ms(text):
+    ms = int(text)
+    limit = int(HOLD_CHECKED * 1000)
+    if not 0 <= ms < limit:
+        raise argparse.ArgumentTypeError(f"expected 0 to {limit - 1} ms")
+    return ms
+
+
 def options():
     a = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    a.add_argument("--api", default="")
-    a.add_argument("--app", default="")
-    a.add_argument("--chrome", default="")
+    a.add_argument("--api-link", action="store_true", help="shape local HTTP and WS")
+    for name in ("--api", "--app", "--chrome"):
+        a.add_argument(name, default="")
+    field_samples.add_option(a)
+    lab_vitals.add_option(a)
     a.add_argument(
         "--build",
         default="",
@@ -417,15 +390,30 @@ def options():
         choices=["own", "any"],
         help="where the WebAssembly build must draw (run.sh gives it, as --build)",
     )
-    a.add_argument(
-        "--cpu", type=float, default=4, help="CPU slowdown (4: a mid-range Android)"
-    )
+    a.add_argument("--cpu", type=float, default=4, help="CPU slowdown (default 4)")
     a.add_argument("--out", default="", help="write every number here (JSON)")
+    a.add_argument(
+        "--tap-ms",
+        type=tap_ms,
+        default=DEFAULT_TAP_MS,
+        help="measured tap duration in ms (default %(default)s, 0 lifts immediately)",
+    )
+    a.add_argument(
+        "--memory",
+        action="store_true",
+        help="sample JS and drawing heaps each second and check memory after"
+        " garbage collection once each page has finished",
+    )
     a.add_argument("--dump", action="store_true", help="print each screen's words")
+    a.add_argument(
+        "--deck-scroll",
+        action="store_true",
+        help="measure three drags down the host's deck and back",
+    )
     a.add_argument("--map-only", action="store_true", help="only the map pass")
     a.add_argument("--boxes", default="", help="keep the map pass here, reuse it")
     a.add_argument(
-        "--games", type=int, default=3, help="the table's games to play (from 1)"
+        "--games", type=int, default=3, help="play up to this many games at the table"
     )
     a.add_argument(
         "--table",
@@ -444,10 +432,13 @@ def options():
         default="",
         help="measure only these (comma-separated parts of their names; `--list`)",
     )
-    a.add_argument("--list", action="store_true", help="print the moments and stop")
     a.add_argument(
-        "--dpr", type=float, default=2.625, help="device pixels per point (2.625)"
+        "--guest",
+        action="store_true",
+        help=f"play only the guest's single game with a bot hosting ({script.GUEST_TABLES})",
     )
+    a.add_argument("--list", action="store_true", help="print the moments and stop")
+    a.add_argument("--dpr", type=float, default=2.625, help="device pixels per point")
     a.add_argument("--analyse", default="", help="report a saved .raw.json again")
     a.add_argument("--film", default="", help="keep every frame here, and its strips")
     a.add_argument(
@@ -485,9 +476,19 @@ def film_it(film, lost):
 def planned(args):
     """(the plan, the legs to play, the games to play) for `--moments` and `--games`."""
     film = bool(args.film)
+    if args.deck_scroll:
+        if args.guest or args.moments or film or args.slow_at:
+            raise LookupError("--deck-scroll runs alone on the host's deck")
+        # The usual checked tap after scrolling proves the original card is back.
+        return Plan(deck_scroll.DRAGS, deck_scroll.CARD), {"host"}, 0
+    # speed-verdict passes 0 for a selection entirely before the first deal.
+    if args.games < 0 or (args.games == 0 and not args.moments):
+        raise LookupError("--games must be positive for a full run")
     if not args.moments:
-        return Plan(), script.legs(args.table, film), args.games
-    chosen, games = script.pick(args.moments, args.games, args.table, film)
+        available = len(script.TABLES[args.table].games)
+        games = 1 if args.guest else min(args.games, available)
+        return Plan(), script.legs(args.table, film, args.guest), games
+    chosen, games = script.pick(args.moments, args.games, args.table, film, args.guest)
     names = [m["name"] for m in chosen]
     return Plan(names, names[-1]), {m["leg"] for m in chosen}, games
 
@@ -495,16 +496,27 @@ def planned(args):
 def main():
     args = options().parse_args()
     args.width = phone_width(args.width, args.film)
-    if args.list:
-        print(script.describe(args.table))
-        sys.exit(0)
     try:
+        if args.list:
+            print(script.describe(args.table, args.guest, args.film, args.deck_scroll))
+            sys.exit(0)
         plan, legs, games = planned(args)
+        if args.api_link:
+            api_link.ports(args)
+        lab_vitals.prepare(args)
+        if args.field_samples and not args.analyse:
+            field_samples.require_local(args.app, args.api)
     except LookupError as e:
         print(f"[phone-frames] {e}", file=sys.stderr)
         sys.exit(2)
-    boxes, lost, checked, ran, gave_up = {}, None, {}, None, []
+    profile = run_profile(args, NET, plan, games)
     if not args.analyse:
+        profile["runtime_counts"] = True
+        if args.field_samples:
+            profile["field_samples"] = True
+        if plan.names is None:
+            profile["expected"] = script.expected(games, args.table, args.film, legs)
+        boxes, checked, ran, gave_up = {}, {}, None, []
         if not (args.api and args.app):
             print("[phone-frames] --api and --app are needed (run.sh gives them)")
             sys.exit(2)
@@ -537,54 +549,43 @@ def main():
             checked.update(r.checked)
             gave_up += r.gave_up
             ran = ran or r.ran
+        recording = {
+            "gpu": gpu,
+            "ran": ran,
+            "gave_up": gave_up,
+            "runs": raw,
+            "lost": lost,
+            "checked": checked,
+            "profile": profile,
+            **({"link_counters": args.link_counters} if args.api_link else {}),
+        }
         if args.out:
-            save(
-                args.out.rsplit(".", 1)[0] + ".raw.json",
-                {
-                    "gpu": gpu,
-                    "ran": ran,
-                    "gave_up": gave_up,
-                    "runs": raw,
-                    "lost": lost,
-                },
-            )
+            save(args.out.rsplit(".", 1)[0] + ".raw.json", recording)
     else:
         with open(args.analyse) as f:
-            got = json.load(f)
-        gpu, raw, lost = got["gpu"], got["runs"], got.get("lost")
-        ran, gave_up = got.get("ran"), got.get("gave_up", [])
-    rows = [row for run in raw for row in measure(run["rec"], run["moments"])]
-    over = over_budget(rows)
-    print(table(rows))
-    print(f"\nCPU {args.cpu}x slower, {args.dpr} px/pt, network {NET}, WebGL: {gpu}")
-    print(f"{build_ran.said(ran)}")
+            recording = json.load(f)
+        profile = recording.get("profile", profile)
+    result = results(recording, profile)
+    rows, over, lost = result["rows"], result["over"], result["lost"]
+    intro = overview(result)
+    print(intro, table(rows), sep="\n\n")
+    print(
+        f"\nCPU {profile['cpu']}x slower, {profile['dpr']} px/pt, network {profile['net']}, WebGL: {result['gpu']}"
+    )
+    print(build_ran.said(result["ran"]))
     if args.out:
-        save(
-            args.out,
-            {
-                "cpu": args.cpu,
-                "net": NET,
-                "gpu": gpu,
-                "ran": ran,
-                "gave_up": gave_up,
-                "budgets": BUDGETS,
-                "asked": sorted(plan.names) if plan.names else None,
-                "games": games,
-                "seed": args.seed,
-                "rows": rows,
-                "over": over,
-                "lost": lost,
-                "checked": checked,
-            },
-        )
+        save(args.out, result)
         with open(args.out.rsplit(".", 1)[0] + ".md", "w") as f:
-            f.write(markdown(rows) + "\n")
+            f.write(intro + "\n\n" + markdown(rows) + "\n")
     print(
         f"\n{len(over)} budget(s) over (reported; a budget never fails the run)"
         + "".join(f"\n  {o}" for o in over)
     )
-    for g in gave_up:
+    for g in result["gave_up"]:
         print(f"[phone-frames] {g['name']}: {stillness.said(g)}")
+    runtime = result.get("runtime_by_page")
+    if api_link.problem(result) or runtime_events.problem(runtime):
+        sys.exit(2)
     if lost:
         print(
             f"\n[phone-frames] NOT MEASURED from {lost['at']!r} on: {lost['why']}."

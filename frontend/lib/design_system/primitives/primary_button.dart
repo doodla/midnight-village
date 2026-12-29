@@ -424,6 +424,7 @@ class _PrimaryButtonState extends State<PrimaryButton> with _ButtonStatus {
         onFocus: (value) => setState(() => _focused = value),
         child: Pressable(
           enabled: widget.phase != ButtonPhase.done,
+          contactEnabled: onTap != null,
           onContact: _acts && ChangePart.within(context) == ScreenPart.foot
               ? (context) => contactShade(context, skin.shape.radius)
               : null,

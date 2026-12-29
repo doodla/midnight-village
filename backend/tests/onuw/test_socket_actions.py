@@ -354,7 +354,8 @@ async def test_failed_registration_closes_the_negotiated_socket_and_cleans_up():
         while True:
             message = await socket.receive_output(timeout=3)
             if message["type"] == "websocket.close":
-                assert message["code"] == 1011
+                # The ASGI test client accepts 1011 but Daphne rejects it.
+                assert message["code"] == 4011
                 break
         await socket.disconnect()
     assert not await SocketPresence.objects.filter(game=game, user=ana).aexists()

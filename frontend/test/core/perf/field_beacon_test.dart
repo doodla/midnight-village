@@ -210,19 +210,35 @@ void main() {
     expect(jsonDecode(sent.single), containsPair('end', 'hidden'));
   });
 
-  test(
-    'a send that throws changes nothing: the beacon says it sent none',
-    () async {
+  for (final throws in [false, true]) {
+    final failure = throws ? 'an exception' : 'a full queue';
+    test('pagehide can retry after $failure, once', () async {
       final recorder = await recorderWithRequests(pollThenEvent);
+      final attempts = <String>[];
+      var cleared = 0;
       final beacon = FieldBeacon(
         recorder: recorder,
         commit: 'faf62a1',
-        send: (_) => throw StateError('no beacon here'),
+        send: (summary) {
+          attempts.add(summary);
+          if (attempts.length > 1) return true;
+          if (throws) throw StateError('no beacon here');
+          return false;
+        },
+        sent: () => cleared++,
       );
       expect(beacon.flush('hidden'), isFalse);
+      expect(recorder.requests, isNotEmpty);
+      expect(cleared, 0);
       expect(beacon.hidden, returnsNormally);
-    },
-  );
+      expect(attempts, [attempts.first, attempts.first]);
+      expect(recorder.requests, isEmpty);
+      expect(cleared, 1);
+      beacon.hidden();
+      expect(attempts, hasLength(2));
+      expect(cleared, 1);
+    });
+  }
 
   test('a test build (no commit) runs no quiet recorder at all', () {
     expect(

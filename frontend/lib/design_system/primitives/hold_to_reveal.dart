@@ -516,7 +516,9 @@ class _HoldToRevealState extends State<HoldToReveal>
     press: press,
     reach: widget.reach,
     back: widget.cover,
-    face: (context) => _drawn(fill: true),
+    // The face side still faces the table until the turn crosses its
+    // edge. The secret goes away in the very first closed frame.
+    face: (context) => _visible ? _drawn(fill: true) : HeldFace.barePaper,
   );
 
   Widget _drawn({Key? key, bool fill = false}) => IgnorePointer(
@@ -579,7 +581,8 @@ class _HoldToRevealState extends State<HoldToReveal>
       constraints: BoxConstraints(
         maxHeight: math.max(0, above ? roomAbove : roomBelow),
       ),
-      child: _drawn(key: widget.faceKey),
+      // Only the anchor needs to follow the board on every clock tick.
+      child: RepaintBoundary(child: _drawn(key: widget.faceKey)),
     );
     final foot = above ? screen.height - reaches : null;
     final lies = Positioned(

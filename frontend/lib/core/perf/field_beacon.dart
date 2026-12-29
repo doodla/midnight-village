@@ -83,8 +83,8 @@ class FieldBeacon {
     if (something) flush('hidden');
   });
 
-  /// Sends what was recorded since the last send, and forgets it. Returns
-  /// whether anything was sent.
+  /// Forget the samples only when the browser accepts the summary. If
+  /// its queue was full on visibilitychange, pagehide can still try.
   bool flush(String end) =>
       quietly(() {
         if (recorder.taps.isEmpty && recorder.requests.isEmpty) return false;
@@ -95,11 +95,10 @@ class FieldBeacon {
           end: end,
           environment: _environment,
         );
-        if (summary == null) return false;
+        if (summary == null || !send(summary)) return false;
         recorder.clear();
-        final took = send(summary);
-        sent?.call();
-        return took;
+        quietly(() => sent?.call());
+        return true;
       }) ??
       false;
 }

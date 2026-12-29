@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../core/update/stale_smell.dart';
@@ -9,8 +8,11 @@ import '../faces/held_face.dart';
 import '../faces/role_steps_plan.dart';
 import '../load_once_bundle.dart';
 import '../models/role.dart';
+import '../skin/art_resize_stub.dart'
+    if (dart.library.js_interop) '../skin/art_resize_web.dart';
 import '../skin/art_set.dart';
 import '../skin/card_back.dart';
+import '../skin/card_back_scope.dart';
 import '../skin/end_art.dart';
 import '../skin/skin.dart';
 import '../skin/werewolf_portrait.dart';
@@ -48,6 +50,75 @@ List<(ArtImage, Size)> secretArt(
   // A face that saw no card (the moon over the sleeping village).
   (skin.art.sleepingVillage, HeldFace.portraitBox),
 ];
+
+/// A returning player can land on their card while 01's picture is still
+/// pending or after a failed warm-up. As soon as the table names the game,
+/// start every missing secret file, using this game's back and Werewolf.
+/// Keep retries independent of what is shown until the player leaves.
+VoidCallback? warmGameArt(
+  Skin skin, {
+  required AssetBundle bundle,
+  required double devicePixelRatio,
+  required CardBack back,
+  required WerewolfPortrait wolf,
+}) {
+  if (bundle is! LoadOnceBundle) return null;
+  final uses = secretArt(skin, back: back, wolf: wolf);
+  final config = ImageConfiguration(
+    bundle: bundle,
+    devicePixelRatio: devicePixelRatio,
+  );
+  return bundle.warmTogether(uses.map((use) => use.$1.path), (path) async {
+    final sizes = uses.where((use) => use.$1.path == path);
+    final decoded = await Future.wait([
+      for (final (provider, _) in _decodes(sizes, devicePixelRatio))
+        _resolve(provider, config),
+    ]);
+    return decoded.contains(true);
+  });
+}
+
+/// Keep the same requests protected while a leaving screen is still
+/// mounted. The table may already name another game (or none), but the
+/// pictures on this screen can still retry until the change settles.
+class GameArtScope extends StatefulWidget {
+  const GameArtScope({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  State<GameArtScope> createState() => _GameArtScopeState();
+}
+
+class _GameArtScopeState extends State<GameArtScope> {
+  VoidCallback? _release;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final old = _release;
+    final bundle = DefaultAssetBundle.of(context);
+    _release = bundle is LoadOnceBundle
+        ? warmGameArt(
+            context.skin,
+            bundle: bundle,
+            devicePixelRatio: MediaQuery.devicePixelRatioOf(context),
+            back: CardBackScope.of(context),
+            wolf: WerewolfPortraitScope.of(context),
+          )
+        : null;
+    old?.call();
+  }
+
+  @override
+  void dispose() {
+    _release?.call();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
+}
 
 /// The portraits of the deck in play ([roles], the Werewolf's [wolf]) in
 /// every window a pile of the talk's deck may be given
@@ -126,10 +197,9 @@ Future<void> precacheCardBack(BuildContext context, CardBack back) {
 /// draws it (`ArtAhead`) while another is up. Those of [uses] the screen up
 /// now is already decoding are waited on first, so nothing is decoded beside
 /// them; then each of the rest, in order, starts once the one before is in
-/// and a frame has been drawn since, so no frame carries more than one
-/// decode (in Chrome each ends with a resize on the main thread). One the
-/// cache holds costs nothing; it stops at the first picture after [stop]
-/// says so.
+/// and a frame has passed since. That keeps the last step of each decode
+/// in its own frame even when the web worker is unavailable. A picture the
+/// cache holds costs nothing. Stop after [stop] says so.
 ///
 /// [together], with [paced]: for small pictures any of which may be drawn next
 /// (02's emblems). Every file is asked for at once, and decoded in the order
@@ -149,25 +219,33 @@ Future<void> precacheArt(
     bundle: bundle ?? appAssets,
     devicePixelRatio: devicePixelRatio,
   );
+  final decodes = _decodes(uses, devicePixelRatio);
   if (paced) {
-    final decodes = <(String, int), (ImageProvider, String)>{
-      for (final (image, box) in uses)
-        (image.path, image.decodeWidth(box, devicePixelRatio)): (
-          image.decodedFor(box, devicePixelRatio),
-          image.path,
-        ),
-    };
     final run = together ? _asTheyCome : _oneByOne;
-    return run(decodes.values, configuration, stop ?? () => false);
+    return run(decodes, configuration, stop ?? () => false);
   }
+  final from = configuration.bundle;
   return Future.wait([
-    for (final (image, box) in uses)
-      _resolve(
-        image.decodedFor(box, devicePixelRatio),
-        configuration,
-        image.path,
-      ),
+    for (final (provider, path) in decodes)
+      if (from is LoadOnceBundle)
+        from.precache(path, () => _resolve(provider, configuration))
+      else
+        _resolve(provider, configuration),
   ]);
+}
+
+List<(ImageProvider, String)> _decodes(
+  Iterable<(ArtImage, Size)> uses,
+  double devicePixelRatio,
+) {
+  // Several boxes may decode to the same width. Share one provider,
+  // listener and completion per cache key even when warming all at once.
+  final seen = <(String, int)>{};
+  return [
+    for (final (image, box) in uses)
+      if (seen.add((image.path, image.decodeWidth(box, devicePixelRatio))))
+        (image.decodedFor(box, devicePixelRatio), image.path),
+  ];
 }
 
 /// Test hook: told the cache key of each picture a [precacheArt] `paced` run
@@ -181,8 +259,8 @@ Future<void> _oneByOne(
   bool Function() stop,
 ) async {
   final cache = PaintingBinding.instance.imageCache;
-  final later = <(ImageProvider, String, Object)>[];
-  for (final (provider, path) in decodes) {
+  final later = <(ImageProvider, Object)>[];
+  for (final (provider, _) in decodes) {
     if (stop()) return;
     final Object key;
     try {
@@ -193,17 +271,17 @@ Future<void> _oneByOne(
     final status = cache.statusForKey(key);
     if (status.pending) {
       debugPacedDecode?.call(key);
-      await _resolve(provider, config, path);
+      await _resolve(provider, config);
     } else if (!status.tracked) {
-      later.add((provider, path, key));
+      later.add((provider, key));
     }
   }
-  for (final (provider, path, key) in later) {
+  for (final (provider, key) in later) {
     if (stop()) return;
     if (cache.statusForKey(key).tracked) continue;
     debugPacedDecode?.call(key);
-    await _resolve(provider, config, path);
-    await SchedulerBinding.instance.endOfFrame;
+    await _resolve(provider, config);
+    await yieldForArt();
   }
 }
 
@@ -213,14 +291,14 @@ Future<void> _asTheyCome(
   bool Function() stop,
 ) {
   var turn = Future<void>.value();
-  Future<void> decode(ImageProvider provider, String path) async {
+  Future<void> decode(ImageProvider provider) async {
     if (stop()) return;
     final key = await provider.obtainKey(config);
     final status = PaintingBinding.instance.imageCache.statusForKey(key);
     if (status.tracked && !status.pending) return;
     debugPacedDecode?.call(key);
-    await _resolve(provider, config, path);
-    await SchedulerBinding.instance.endOfFrame;
+    await _resolve(provider, config);
+    await yieldForArt();
   }
 
   return Future.wait([
@@ -228,23 +306,19 @@ Future<void> _asTheyCome(
       config.bundle!
           .load(path)
           .then(
-            (_) => turn = turn.then((_) => decode(provider, path)),
+            (_) => turn = turn.then((_) => decode(provider)),
             onError: (Object _) {},
           ),
   ]);
 }
 
-Future<void> _resolve(
-  ImageProvider provider,
-  ImageConfiguration config,
-  String path,
-) {
-  final done = Completer<void>();
+Future<bool> _resolve(ImageProvider provider, ImageConfiguration config) {
+  final done = Completer<bool>();
   final stream = provider.resolve(config);
   late final ImageStreamListener listener;
-  void finish() {
+  void finish(bool success) {
     if (done.isCompleted) return;
-    done.complete();
+    done.complete(success);
     // The cache keeps the decoded image; this listener is no longer needed.
     scheduleMicrotask(() => stream.removeListener(listener));
   }
@@ -252,12 +326,11 @@ Future<void> _resolve(
   listener = ImageStreamListener(
     (image, _) {
       image.dispose();
-      finish();
+      finish(true);
     },
     onError: (_, _) {
-      config.bundle?.evict(path);
       StaleSmell.report();
-      finish();
+      finish(false);
     },
   );
   stream.addListener(listener);

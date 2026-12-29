@@ -155,6 +155,13 @@ final _rowSeal = find.descendant(
   matching: find.byType(PaperSeal),
 );
 
+double _sealOpacity(WidgetTester tester) => tester
+    .widget<FadeTransition>(
+      find.descendant(of: _rowSeal, matching: find.byType(FadeTransition)),
+    )
+    .opacity
+    .value;
+
 Rect _bounds(Iterable<Offset> points) {
   final xs = points.map((p) => p.dx), ys = points.map((p) => p.dy);
   return Rect.fromLTRB(
@@ -194,6 +201,36 @@ void main() {
   final cleo = sheet.cleo.name;
   final ben = sheet.fiveSeats[1].name;
   final ana = sheet.fiveSeats.first.name;
+
+  testWidgets('only changed slips rebuild on picks and clock ticks', (
+    tester,
+  ) async {
+    final before = VoteRows.measured;
+    await _pump(tester, _tableOf(3, {}));
+    final asked = VoteRows.measured - before;
+    debugPrint('vote measurements for 8 players: $asked');
+    expect(asked, lessThanOrEqualTo(8 * VoteRows.sizes.length));
+    var builds = 0;
+    final previous = debugOnRebuildDirtyWidget;
+    debugOnRebuildDirtyWidget = (element, builtOnce) {
+      previous?.call(element, builtOnce);
+      if (element.widget is VoteSlip) builds++;
+    };
+    addTearDown(() => debugOnRebuildDirtyWidget = previous);
+
+    await pressLikeAFinger(tester, _row(ben));
+    await tester.pump();
+    final first = builds;
+    builds = 0;
+    await pressLikeAFinger(tester, _row(cleo));
+    await tester.pump();
+    final moved = builds;
+    builds = 0;
+    tester.state<_HostState>(find.byType(_Host)).tick();
+    await tester.pump();
+    expect([first, moved, builds], [1, 2, 0]);
+    expect(_rowOf(tester, cleo).picked, isTrue);
+  });
 
   group('choosing', () {
     testWidgets('a finger sinks the slip the frame it lands, and it comes '
@@ -390,10 +427,7 @@ void main() {
       await lock(tester);
       await tester.pump(Duration.zero);
       expect(_paintedPaper(tester, cleo), _groundOf(tester, cleo).danger);
-      final seal = tester.widget<Opacity>(
-        find.descendant(of: _rowSeal, matching: find.byType(Opacity)).first,
-      );
-      expect(seal.opacity, 1);
+      expect(_sealOpacity(tester), 1);
     });
 
     testWidgets('the seal lands: it comes down large and settles, over '
@@ -402,12 +436,10 @@ void main() {
       await lock(tester);
       await tester.pump(const Duration(milliseconds: 20));
       double scale() => tester
-          .widget<Transform>(
-            find
-                .descendant(of: _rowSeal, matching: find.byType(Transform))
-                .last,
+          .renderObject(
+            find.descendant(of: _rowSeal, matching: find.byType(CustomPaint)),
           )
-          .transform
+          .getTransformTo(tester.renderObject(_rowSeal))
           .getMaxScaleOnAxis();
       final early = scale();
       expect(early, greaterThan(1.2));
@@ -422,16 +454,7 @@ void main() {
       await _pump(tester, sheet.recordedMe('me_voting_locked'));
       expect(_rowSeal, findsOneWidget);
       expect(tester.widget<PaperSeal>(_rowSeal).landing?.value, 1);
-      expect(
-        tester
-            .widget<Opacity>(
-              find
-                  .descendant(of: _rowSeal, matching: find.byType(Opacity))
-                  .first,
-            )
-            .opacity,
-        1,
-      );
+      expect(_sealOpacity(tester), 1);
     });
 
     testWidgets('after the vote a tap on another slip lifts it and sends '

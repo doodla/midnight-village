@@ -48,6 +48,7 @@ from .summary import (
     TAP_COUNTS,
     TAP_LEGS,
     VOTE_COUNTS,
+    valid_frames,
 )
 
 MOST_ROWS = 30
@@ -182,12 +183,15 @@ def _parts(rows: list[Any], most: int, latest: int) -> dict[str, Any]:
         for kind, entry in body.get("taps", {}).items():
             merge(taps.setdefault((kind, row.device), {}), entry, TAP_LEGS)
         for screen, entry in body.get("frames", {}).items():
+            # Older saved reports could have contradictory counters.
+            if not valid_frames(entry):
+                continue
             into = frames.setdefault(
                 (screen, row.device),
                 {"frames": 0, "over_50": 0, "over_100": 0, "worst": 0.0},
             )
             for name in ("frames", "over_50", "over_100"):
-                into[name] += entry.get(name, 0)
+                into[name] += entry[name]
             into["worst"] = max(into["worst"], entry.get("worst", 0.0))
         bounded = "cause_within_ms" in body
         for change, entry in body.get("screens", {}).items():
@@ -270,6 +274,34 @@ def _ends(rows: list[Any]) -> int:
     return sum(1 for row in rows if row.body.get("end") == "end_board")
 
 
+def _vote_windows(rows: list[Any]) -> dict[str, int]:
+    """Vote frames from end summaries that span both changes exactly once.
+
+    The phone clears its counters when sending. An end summary after a tab
+    switch can have some vote frames but no record of entering the vote.
+    Count coverage before pooling. Never join two reports from a phone.
+    """
+    totals = {"with_frames": 0, "windows": 0, "frames": 0, "over_50": 0, "over_100": 0}
+    for row in rows:
+        frames = row.body.get("frames", {}).get("vote")
+        if not frames:
+            continue
+        totals["with_frames"] += 1
+        if row.body.get("end") != "end_board" or not valid_frames(frames):
+            continue
+        changes = []
+        for label, record in row.body.get("screens", {}).items():
+            edge = label.partition(" (")[0]
+            if "vote" in edge.split(" > "):
+                changes.append((edge, record["n"]))
+        if sorted(changes) != [("talk > vote", 1), ("vote > end", 1)]:
+            continue
+        totals["windows"] += 1
+        for key in ("frames", "over_50", "over_100"):
+            totals[key] += frames[key]
+    return totals
+
+
 def _group(key: tuple[Any, ...], rows: list[Any]) -> dict[str, Any]:
     commit, renderer, device, isolated, fallback = key
     return {
@@ -280,6 +312,7 @@ def _group(key: tuple[Any, ...], rows: list[Any]) -> dict[str, Any]:
         **({"fallback": fallback} if fallback is not None else {}),
         "summaries": len(rows),
         "at_game_end": _ends(rows),
+        "vote_windows": _vote_windows(rows),
         "first": wire_time(rows[-1].received_at),
         "last": wire_time(rows[0].received_at),
         **_parts(rows, MOST_GROUP_ROWS, MOST_GROUP_COLD),

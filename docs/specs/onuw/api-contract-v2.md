@@ -206,14 +206,12 @@ socket costs one read, never a stuck screen. The work beside it, every 15 s, als
 
 ### Private game commands
 
-A game socket opened with `actions=1` and a valid access token may receive
-`{"type":"actions","version":1}` after its opening beat. This offer belongs to that connection alone.
-While it is available, the first attempt for a night choice, ready change, vote or night-result
-acknowledgement uses that socket. Lobby and host controls, sign-in and recovery reads use HTTP.
+With `actions=1` and a valid access token, a game socket may offer
+`{"type":"actions","version":1}` after its first beat. Use that connection for the first
+attempt of each command below. Lobby, host, sign-in and recovery reads use HTTP.
 
-The request is a JSON text frame of at most 16 KiB with exactly four fields. Its `type` is `action`,
-its `id` is a positive integer up to 2^53 − 1, its `kind` is one of the following path suffixes,
-and its `body` is the corresponding POST body.
+Send one JSON text frame ≤16 KiB. Its only fields are `type` (`action`), `id` (integer
+1…2^53 − 1), `kind` (path suffix below) and `body` (the POST body).
 
 | Kind | What must survive a retry |
 | --- | --- |
@@ -222,28 +220,29 @@ and its `body` is the corresponding POST body.
 | `vote` | stage, target (including null), lock and asked time |
 | <code>night-results/seen</code> | seen count |
 
-The server takes the game and credential from the connection. The same POST views authenticate
-the player again and check membership and the game rules. Only the sending connection receives
-`{"type":"action_reply","id":1,"status":200,"body":{...}}` with the matching id and the HTTP
-status and response body. No other socket, even a second phone for that player, gets the reply.
-A vote or night choice never appears in a group event because of this transport.
+POST views recheck the socket’s game, credential, membership and rules. Only the sending
+socket gets `{"type":"action_reply","id":1,"status":200,"body":{...}}` with matching id
+and HTTP result. No other socket gets it, even for the same player. No group broadcast of choices. Ids match replies only. Section 9
+covers duplicates, including lost replies. Refusals and stale clocks follow HTTP rules.
 
-Without an offer the phone sends HTTP immediately. A dropped connection, failed send, expired
-credential or server failure allows immediate HTTP recovery. A silent socket gets 250 ms to
-answer a vote lock, 450 ms for a pick, or two seconds for another command. The current request
-then goes over HTTP with its original body. For votes either reply may win. A newer tap takes priority.
-A vote lock includes its target and sends immediately, superseding pending picks and earlier locks.
-Only the current request may retry or update the displayed vote.
-The request id matches a reply only. Section 9 governs duplicate delivery, including a commit
-whose reply never arrived. A refusal such as a wrong stage remains a refusal. A stale clock
-uses the same correction as HTTP. On reconnect the phone reconciles with the server and
-waits for a fresh offer before sending another socket command.
+Resend the same body over HTTP immediately on disconnect, failed send, expired token
+or server failure. Without an offer use HTTP directly. For silence wait 250 ms (vote
+lock), 450 ms (pick) or 2 s (other). Either vote reply can win. Only the latest request
+can retry or update the displayed vote. Locks send their target immediately, superseding
+pending picks and locks. Reconnect once immediately, then back off. Reconcile with the server
+and wait for a fresh offer before sending socket commands.
 
-An established connection gets one immediate reconnect attempt, with backoff on repeated failures.
-During voting on a negotiated socket, 500 ms without a frame prompts `{"type":"ping"}`.
-The private reply is `{"type":"pong"}`, with no gameplay or presence write. Any incoming frame
-proves liveness. After another 900 ms of silence the foreground client replaces the socket.
-The ordinary server heartbeat and player disconnect grace period are unchanged.
+While voting in foreground on an offered socket, ping after 500 ms of silence. Replace
+after another 900 ms of silence. `{"type":"ping"}` gets one ordered private
+`{"type":"pong"}` without changing presence or game state.
+
+When HTTP starts for an unanswered vote, check the sender. Ping with a 900 ms deadline
+even during incoming updates. Keep an active probe’s deadline. If that probe predates
+a newer unanswered vote, check that vote when the earlier probe answers. Account for
+older pings first. A lost pong can cause a reconnect. A private reply for the checked
+vote or a known newer command also proves the sender works, even after HTTP wins.
+Do not apply a late result twice.
+Leaving voting or hiding cancels the check. Heartbeat and disconnect grace stay unchanged.
 
 ## 9. Sending a request twice
 

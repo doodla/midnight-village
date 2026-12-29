@@ -56,6 +56,252 @@ void main() {
     });
   }
 
+  const ping = '{"type":"ping"}';
+  const pong = '{"type":"pong"}';
+
+  void chatter(MockWebSocketChannel wire, int frames) {
+    for (var i = 0; i < frames; i++) {
+      wait(200);
+      wire.addServerEvent(
+        GameEvents.playerPresence(playerId: 29, connected: i.isOdd),
+      );
+    }
+  }
+
+  void missingLock() {
+    phone.answerPost('/vote/', 'game/vote_locked');
+    unawaited(phone.notifier.lockVote(29));
+    wait(249);
+    expect(phone.posts('/vote/'), 0);
+    wait(1);
+    expect(phone.posts('/vote/'), 1);
+    phone.answerMe(recordedMe('me_voting_locked'));
+  }
+
+  test('peer chatter cannot hide a lost sender after HTTP lands', () {
+    play(() {
+      offer();
+      final wire = channels.single;
+      missingLock();
+      expect(wire.sentMessages, hasLength(2));
+      expect(wire.sentMessages.last, ping);
+      chatter(wire, 4);
+      wire.addOffContractEvent('{"type":"pong","unrelated":true}');
+      wait(99);
+      expect(wire.isClosed, isFalse);
+      wait(1);
+      expect(wire.isClosed, isTrue);
+      expect(channels, hasLength(2));
+      expect(phone.posts('/vote/'), 1);
+      expect(channels.last.sentMessages, isEmpty);
+    });
+  });
+
+  test('a private answer before fallback adds no ping or POST', () {
+    play(() {
+      offer();
+      final wire = channels.single;
+      unawaited(phone.notifier.lockVote(29));
+      wait(240);
+      wire.addServerEvent(ContractSamples.map('ws/game/action_reply_vote'));
+      chatter(wire, 8);
+      expect(phone.posts('/vote/'), 0);
+      expect(wire.sentMessages, hasLength(1));
+      expect(channels, hasLength(1));
+    });
+  });
+
+  test('a slow matching reply after HTTP still proves the sender', () {
+    play(() {
+      offer();
+      final wire = channels.single;
+      missingLock();
+      chatter(wire, 3);
+      wait(130); // 980 ms after the send, 730 ms into the check
+      wire.addServerEvent(ContractSamples.map('ws/game/action_reply_vote'));
+      chatter(wire, 4);
+      expect(wire.isClosed, isFalse);
+      expect(channels, hasLength(1));
+      expect(phone.posts('/vote/'), 1);
+      expect(wire.sentMessages, hasLength(2));
+    });
+  });
+
+  test('older and unknown private ids cannot save a missing lock', () {
+    play(() {
+      offer();
+      final wire = channels.single;
+      unawaited(phone.notifier.pickVote(29)); // id 1
+      wait(0);
+      missingLock(); // id 2
+      wire.addServerEvent(ContractSamples.map('ws/game/action_reply_refused'));
+      wire.addServerEvent({
+        ...ContractSamples.map('ws/game/action_reply_vote'),
+        'id': 3,
+      });
+      wire.addOffContractEvent({
+        ...ContractSamples.map('ws/game/action_reply_vote'),
+        'id': 2,
+        'status': 'bad',
+      });
+      chatter(wire, 4);
+      wait(100);
+      expect(wire.isClosed, isTrue);
+      expect(phone.posts('/vote/'), 1);
+    });
+  });
+
+  void missingPick() {
+    phone.answerPost('/vote/', 'game/vote_repicked');
+    unawaited(phone.notifier.pickVote(29));
+    wait(450);
+    expect(channels.single.sentMessages.last, ping);
+  }
+
+  test('a newer vote with a private answer proves the sender', () {
+    play(() {
+      offer();
+      final wire = channels.single;
+      missingPick();
+      unawaited(phone.notifier.lockVote(29));
+      wait(150);
+      wire.addServerEvent({
+        ...ContractSamples.map('ws/game/action_reply_vote'),
+        'id': 2,
+      });
+      chatter(wire, 5);
+      expect(channels, hasLength(1));
+      expect(phone.posts('/vote/'), 1, reason: 'only the pick');
+    });
+  });
+
+  void overlapping() {
+    missingPick(); // 450 ms, first ping
+    wait(50);
+    phone.answerPost('/vote/', 'game/vote_locked');
+    unawaited(phone.notifier.lockVote(29));
+    wait(250); // 750 ms, second HTTP fallback
+    expect(phone.posts('/vote/'), 2);
+    phone.answerMe(recordedMe('me_voting_locked'));
+  }
+
+  test('a second missing vote cannot postpone an unanswered probe', () {
+    play(() {
+      offer();
+      final wire = channels.single;
+      overlapping();
+      chatter(wire, 2);
+      expect(wire.sentMessages.where((s) => s == ping), hasLength(1));
+      wait(199);
+      expect(wire.isClosed, isFalse);
+      wait(1);
+      expect(wire.isClosed, isTrue);
+    });
+  });
+
+  for (final fresh in [false, true]) {
+    test('late pick pong triggers a fresh check for the lock ($fresh)', () {
+      play(() {
+        offer();
+        final wire = channels.single;
+        overlapping();
+        wait(50);
+        wire.addOffContractEvent(pong); // 800 ms, reply to the pick's ping
+        expect(wire.sentMessages.where((s) => s == ping), hasLength(2));
+        if (fresh) wire.addOffContractEvent(pong);
+        chatter(wire, 4);
+        wait(99);
+        expect(wire.isClosed, isFalse);
+        wait(1);
+        expect(wire.isClosed, !fresh);
+        expect(channels, hasLength(fresh ? 1 : 2));
+        expect(phone.posts('/vote/'), 2);
+      });
+    });
+  }
+
+  for (final fresh in [false, true]) {
+    test('an old quiet pong cannot stand in for a fresh one ($fresh)', () {
+      play(() {
+        offer();
+        final wire = channels.single;
+        wait(500);
+        expect(wire.sentMessages, [ping]);
+        wire.addServerEvent(GameEvents.beat());
+        missingLock();
+        expect(wire.sentMessages.where((s) => s == ping), hasLength(2));
+        wire.addOffContractEvent(pong); // reply to the earlier quiet probe
+        if (fresh) wire.addOffContractEvent(pong);
+        chatter(wire, 5);
+        expect(wire.isClosed, !fresh);
+        expect(channels, hasLength(fresh ? 1 : 2));
+      });
+    });
+  }
+
+  for (final fresh in [false, true]) {
+    test('active quiet check predates a missing vote ($fresh)', () {
+      play(() {
+        offer();
+        final wire = channels.single;
+        wait(500);
+        expect(wire.sentMessages, [ping]);
+        missingLock();
+        // The first probe is still active when HTTP starts.
+        expect(wire.sentMessages.where((s) => s == ping), hasLength(1));
+        wait(50);
+        wire.addOffContractEvent(pong);
+        expect(wire.sentMessages.where((s) => s == ping), hasLength(2));
+        if (fresh) wire.addOffContractEvent(pong);
+        chatter(wire, 4);
+        wait(99);
+        expect(wire.isClosed, isFalse);
+        wait(1);
+        expect(wire.isClosed, !fresh);
+        expect(channels, hasLength(fresh ? 1 : 2));
+        expect(phone.posts('/vote/'), 1);
+      });
+    });
+  }
+
+  test('an unsolicited pong cannot postpone a quiet probe', () {
+    play(() {
+      offer();
+      final wire = channels.single;
+      wait(499);
+      wire.addOffContractEvent(pong);
+      wait(1);
+      expect(wire.sentMessages, [ping]);
+    });
+  });
+
+  test('hiding the app cancels the sender deadline', () {
+    play(() {
+      offer();
+      final wire = channels.single;
+      missingLock();
+      phone.container.read(gameWebSocketProvider(phone.gameId))!.pause();
+      wait(3000);
+      expect(wire.isClosed, isFalse);
+      expect(wire.sentMessages, hasLength(2));
+    });
+  });
+
+  test('leaving the ballot cancels the outstanding sender check', () {
+    play(() {
+      offer();
+      final wire = channels.single;
+      missingLock();
+      final end = recordedMe('me_results');
+      phone.answerResults();
+      phone.answerMe(end);
+      wire.addServerEvent(GameEvents.ownView(end));
+      wait(3000);
+      expect(wire.isClosed, isFalse);
+      expect(wire.sentMessages, hasLength(2));
+    });
+  });
+
   test('an expired action token stops ballot probes on the live socket', () {
     play(() {
       final wire = channels.single;

@@ -148,6 +148,7 @@ mixin _LiveGameSending on _$LiveGameNotifier {
               first = false;
               return socket.send(door, tap.id, tap.request, sentAs);
             }
+            final firstVoteCopy = !triedHttp && tap.request is VoteRequest;
             if (!triedHttp) {
               triedHttp = true;
               countVote(socket == null ? VoteRoute.http : VoteRoute.fallback);
@@ -155,7 +156,14 @@ mixin _LiveGameSending on _$LiveGameNotifier {
             // The socket may still answer before the HTTP copy. Both
             // carry the same vote. The first definitive answer ends the tap.
             if (tap.request is! VoteRequest) socket?.cancel(tap.id);
-            return _service.send(door, gameId, tap.request, asked: sentAs);
+            final copy = _service.send(
+              door,
+              gameId,
+              tap.request,
+              asked: sentAs,
+            );
+            if (firstVoteCopy) socket?.probeAfterVote(tap.id);
+            return copy;
           });
           if (tap.request case final VoteRequest vote
               when reply.answer == ChooseAnswer.taken &&
