@@ -233,6 +233,43 @@ void main() {
     expect(line.asked, hasLength(3));
   });
 
+  for (final reports in [true, false]) {
+    testWidgets(
+      'secrets wait for the first picture within a bound (reported: $reports)',
+      (tester) async {
+        final opening = Completer<void>();
+        final line = _Line(
+          (key) => key == door
+              ? Future.value(ByteData(1))
+              : Future.error(StateError('offline')),
+        );
+        var done = false;
+        final loading = SkinLoader(
+          bundle: LoadOnceBundle(line),
+          devicePixelRatio: () => 1,
+        ).prepare(skin, opening: opening.future).then((_) => done = true);
+        await tester.pump();
+        expect(line.asked, [door]);
+        final tick = const Duration(milliseconds: 1);
+        if (reports) {
+          opening.complete();
+        } else {
+          await tester.pump(clock.lostAfter - tick);
+        }
+        expect(line.asked, [door]);
+        expect(done, isFalse);
+        await tester.pump(tick);
+        expect(line.asked, contains(portrait.path));
+        expect(done, isTrue);
+        await loading;
+        final reads = line.asked.length;
+        if (!reports) opening.complete();
+        await tester.pump(clock.lostAfter);
+        expect(line.asked, hasLength(reads));
+      },
+    );
+  }
+
   testWidgets('silent opening and secret downloads cannot strand startup', (
     tester,
   ) async {

@@ -241,8 +241,10 @@ class _BoardHostState extends State<BoardHost> {
 
   /// Lets go of what no stage names any more.
   void _sweep(Set<ArtImage> wanted) {
+    // Keep decoded stock for the next stage, but never keep asking for
+    // missing stock when the last stage has gone.
     _reading.removeWhere((art, reader) {
-      if (wanted.contains(art)) return false;
+      if (_laid && wanted.contains(art)) return false;
       reader.close();
       _lost.remove(art);
       return true;

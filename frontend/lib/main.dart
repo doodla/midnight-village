@@ -9,6 +9,8 @@ import 'package:flutter_web_plugins/url_strategy.dart';
 import 'app.dart';
 import 'core/perf/vercel_insights.dart';
 import 'core/storage/refused_storage.dart';
+import 'core/web/name_page_stub.dart'
+    if (dart.library.js_interop) 'core/web/name_page_web.dart';
 import 'core/web/start_done_stub.dart'
     if (dart.library.js_interop) 'core/web/start_done_web.dart';
 import 'design_system/art_memory.dart';
@@ -62,6 +64,11 @@ Future<void> main() async {
     SkinLoader()
         .prepare(
           SkinId.fallback.skin,
+          // Leave the first Flutter picture alone on Skwasm. A browser
+          // name field can stay open with no Flutter picture beneath it.
+          opening: kIsWasm && openNamePage() == null
+              ? WidgetsBinding.instance.waitUntilFirstFrameRasterized
+              : null,
           back: CardBack.forGame(LastSeat.openingGame),
           wolf: WerewolfPortrait.forGame(LastSeat.openingGame),
         )

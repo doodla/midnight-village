@@ -6,6 +6,7 @@ import 'package:midnight_village/design_system/board/board_ground.dart';
 import 'package:midnight_village/design_system/board/board_light.dart';
 import 'package:midnight_village/design_system/board/board_host.dart';
 import 'package:midnight_village/design_system/board/board_hour.dart';
+import 'package:midnight_village/design_system/board/board_pictures.dart';
 import 'package:midnight_village/design_system/primitives/asked_again.dart';
 import 'package:midnight_village/design_system/primitives/scene_switcher.dart';
 import 'package:midnight_village/design_system/skin/art_set.dart';
@@ -72,19 +73,23 @@ void _phone(WidgetTester tester, Size size) {
 }
 
 void main() {
-  for (final next in ['other', null]) {
-    testWidgets('no retry for an old stage picture after leaving for $next', (
-      tester,
-    ) async {
+  for (final (next, stock) in [('other', false), (null, false), (null, true)]) {
+    final description = stock
+        ? 'stock retries stop offstage and resume on the next stage'
+        : 'no retry for an old stage picture after leaving for $next';
+    testWidgets(description, (tester) async {
       _phone(tester, const Size(360, 640));
-      const secret = ArtImage('private-role.webp', pixels: Size(576, 768));
+      final lost = stock
+          ? BoardPictures.front(skinsUnderTest.values.first.art)
+          : const ArtImage('private-role.webp', pixels: Size(576, 768));
+      final pictures = [if (!stock) lost];
       final strict = AskedAgain.debugOnError;
       AskedAgain.debugOnError = (path, error) {
-        if (path != secret.path) strict?.call(path, error);
+        if (path != lost.path) strict?.call(path, error);
       };
       addTearDown(() => AskedAgain.debugOnError = strict);
-      final evening = _Evening(lost: secret.path);
-      await evening.show(tester, 'card', pictures: [secret]);
+      final evening = _Evening(lost: lost.path);
+      await evening.show(tester, 'card', pictures: pictures);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
       expect(evening.asked.askedAgain, 1);
@@ -96,7 +101,7 @@ void main() {
       await tester.pump(const Duration(seconds: 3));
       expect(evening.asked.askedAgain, 1);
 
-      await evening.show(tester, 'new card', pictures: [secret]);
+      await evening.show(tester, 'new card', pictures: pictures);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
       expect(evening.asked.askedAgain, 2);
