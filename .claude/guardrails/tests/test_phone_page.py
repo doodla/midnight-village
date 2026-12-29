@@ -369,7 +369,12 @@ class Plans(unittest.TestCase):
         # Only the host recording survived. Every host moment is present.
         host = phone_frames.script.expected(1, "eight", False, {"host"})
         run = SimpleNamespace(
-            rec={"frames": [], "loaf": [], "lt": []},
+            rec={
+                "frames": [],
+                "loaf": [],
+                "lt": [],
+                "runtime_events": {"pageerror": 0, "crash": 0, "console_error": 0},
+            },
             moments=[
                 {"name": name, "kind": "screen", "t0": i, "t1": i + 1}
                 for i, name in enumerate(host)
@@ -393,6 +398,7 @@ class Plans(unittest.TestCase):
             raw = json.loads(out.with_suffix(".raw.json").read_text())
             result = json.loads(out.read_text())
         self.assertEqual(raw["profile"]["games"], 1)
+        self.assertIs(raw["profile"]["runtime_counts"], True)
         self.assertEqual(
             raw["profile"]["expected"],
             ["first screen by a link (join)", "join screen", *host],

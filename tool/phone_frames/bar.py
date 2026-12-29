@@ -13,8 +13,10 @@ import math
 import sys
 from pathlib import Path
 
+import api_link
 import held_content
 import lab_vitals
+import runtime_events
 from checks import ANSWER_DIFF, HOLD_CHECKED, count_action
 
 FRAME = 1000 / 60
@@ -54,23 +56,34 @@ def _valid(value):
     return type(value) in (int, float) and math.isfinite(value) and value >= 0
 
 
-def _confirmation(tap, kind, answer, why, own_thread):
+def _possible_write(action):
+    status, reply = action.get("status"), action.get("reply_ms")
+    if status is None:
+        return reply is None and action.get("round_trip_ms") is None
+    return (
+        type(status) is int
+        and (200 <= status < 300 or 500 <= status < 600)
+        and _valid(reply)
+        and action["sent_ms"] <= reply
+    )
+
+
+def _confirmation(tap, kind, answer, why, own_thread, min_rtt):
     # A delayed pick can arrive during the lock tap. It cannot prove submission.
-    # A failed socket action can be followed by a successful HTTP replay.
+    # A 4xx refusal stored nothing. With no reply or a 5xx, the write may
+    # have landed and pushed a new count before a successful HTTP replay.
     attempts = [
         a
         for a in tap.get("actions") or ()
         if a.get("kind") == kind
         and (kind != "vote" or a.get("lock") is True)
         and _valid(a.get("sent_ms"))
+        and _possible_write(a)
     ]
     replies = [
         a["reply_ms"]
         for a in attempts
-        if type(a.get("status")) is int
-        and 200 <= a["status"] < 300
-        and _valid(a.get("reply_ms"))
-        and a["sent_ms"] <= a["reply_ms"]
+        if a.get("status") is not None and 200 <= a["status"] < 300
     ]
     if not replies:
         what = "vote lock" if kind == "vote" else "Ready"
@@ -78,14 +91,21 @@ def _confirmation(tap, kind, answer, why, own_thread):
     if answer is None:
         return None, why
     # A private push may beat the reply, but a draw begun before the first
-    # send cannot show the new count. Never shift a premature match forward.
+    # possible write cannot show it. Never shift a premature match forward.
     sent = min(a["sent_ms"] for a in attempts)
     if sent > answer:
         return None, "count matched before send"
+    # Even a private push must cross the controlled API link both ways.
+    earliest = sent + min_rtt
+    if earliest > answer:
+        return None, "count matched before the controlled link could return"
     if own_thread:
         start = tap.get("completed_draw_start_ms")
-        if not _valid(start) or not sent <= start <= answer:
-            return None, "no completed draw between send and visible count"
+        if not _valid(start) or not earliest <= start <= answer:
+            return (
+                None,
+                "no completed draw after a possible write and before visible count",
+            )
     return max(answer, min(replies)), ""
 
 
@@ -105,7 +125,7 @@ def _answer(name, tap, checked):
     return answer, ""
 
 
-def _samples(row, checked, own_thread):
+def _samples(row, checked, own_thread, min_rtt):
     """Yield (target, reading, missing reason). Zero is a reading."""
     name, kind = row["name"], row["kind"]
     frames = row.get("frames", 0)
@@ -147,7 +167,7 @@ def _samples(row, checked, own_thread):
                 if action:
                     yield (
                         f"{action}_ms",
-                        *_confirmation(tap, action, answer, why, own_thread),
+                        *_confirmation(tap, action, answer, why, own_thread, min_rtt),
                     )
 
 
@@ -204,9 +224,13 @@ def _status(result, rows, checks):
         return "invalid", "Original profile or build unknown."
     if not any(c["measured"] for c in checks.values()):
         return "no_data", "No eligible measurements."
-    missing = any(c["missing"] for c in checks.values())
+    windows = checks["hold_content_ms"].get("windows", {})
+    uncovered = any("cover_missing" in w for w in windows.values())
+    missing = uncovered or any(c["missing"] for c in checks.values())
     if any(c["misses"] for c in checks.values()):
         return "miss", "Some readings are also missing." if missing else ""
+    if uncovered:
+        return "partial", "A held picture lacked a verified cover after lift."
     if missing:
         return "partial", "Required measurements are missing."
     if not planned or (result.get("asked") and not result.get("deck_scroll")):
@@ -225,9 +249,10 @@ def evaluate(result):
     draws = checks["drawing_ms_p95"]
     sparse = draws["sparse"] = {}
     own_thread = (result.get("ran") or {}).get("own_thread")
+    min_rtt = api_link.MIN_RTT_MS if result.get("api_link") == api_link.MODE else 0
     for row in rows:
         name = row["name"]
-        for key, value, why in _samples(row, checked, own_thread):
+        for key, value, why in _samples(row, checked, own_thread, min_rtt):
             _record(checks[key], name, value, why)
             if key == "hold_content_ms" and value is not None:
                 held = row["tap"]["held"]
@@ -235,6 +260,18 @@ def evaluate(result):
                 windows[name] = {
                     k: held[k] for k in ("first_ms", "span_ms", "left_ms", "frames")
                 }
+                cover = held.get("cover_ms")
+                if _valid(cover) and "cover_missing" not in held:
+                    windows[name]["cover_ms"] = cover
+                elif (
+                    "cover_missing" in held
+                    or "cover_ms" in held
+                    or "runtime_by_page" in result
+                ):
+                    # New captures need both measurements, even using an old map.
+                    windows[name]["cover_missing"] = (
+                        held.get("cover_missing") or "no covered reference or timing"
+                    )
         if row["kind"] not in ("tap", "transition", "drag") or opening(row):
             continue
         # A short tap can legitimately draw just once. Every scripted drag
@@ -249,7 +286,15 @@ def evaluate(result):
     if result.get("lab_vitals"):
         for key, label, value in lab_vitals.readings(result.get("summary") or {}):
             _record(checks[key], label, value, "no valid page metric")
+    events = None
+    if "runtime_by_page" in result or (rows and runtime_events.expected(result)):
+        # A runtime failure suppresses the summary. Keep its observed counts.
+        summary = result.get("summary")
+        pages = summary.get("pages", 0) if summary else None
+        events = runtime_events.checked(result.get("runtime_by_page"), pages)
     status, reason = _status(result, rows, checks)
+    if issue := runtime_events.problem(events) or api_link.problem(result):
+        status, reason = "invalid", issue
     scope = "guest game" if result.get("guest") else "scripted game"
     if result.get("deck_scroll"):
         scope = "deck drags"
@@ -257,7 +302,14 @@ def evaluate(result):
         scope = "selected moments"
     if not result.get("profile_recorded"):
         scope = "unknown profile"
-    return {"status": status, "scope": scope, "reason": reason, "checks": checks}
+    return {
+        "status": status,
+        "scope": scope,
+        "reason": reason,
+        "checks": checks,
+        "runtime": runtime_events.describe(events),
+        "network": api_link.describe(result),
+    }
 
 
 def _show(value, unit):
@@ -276,6 +328,9 @@ def render(bar):
         f"**Chrome lab targets — {bar['status'].replace('_', ' ').upper()} "
         f"({bar['scope']})** {bar['reason']}"
     ).rstrip()
+    title += "\n\n" + bar.get("runtime", runtime_events.describe(None))
+    if "network" in bar:
+        title += "\n\n" + bar["network"]
     if bar["status"] == "invalid" or not any(
         c["eligible"] for c in bar["checks"].values()
     ):
@@ -302,11 +357,28 @@ def render(bar):
         if c["missing"]:
             items = (f"{name} ({why})" for name, why in c["missing"].items())
             details.append(f"- {c['label']} unmeasured on " + ", ".join(items))
-        for name, window in c.get("windows", {}).items():
+        windows = c.get("windows", {})
+        if key == "hold_content_ms":
+            covered = sum(_valid(w.get("cover_ms")) for w in windows.values())
+            details.append(
+                f"Covered area after lift measured on {covered} / {c['eligible']} holds. "
+                "This times the first photo of the final matching sequence. "
+                "The secret may become unreadable earlier."
+            )
+        for name, window in windows.items():
             details.append(
                 f"- {name} matched at {window['first_ms']:g} ms, "
                 f"{window['left_ms']:g} ms before lift. "
                 f"{window['frames']} observed frame(s) span {window['span_ms']:g} ms."
+            )
+            cover = window.get("cover_ms")
+            detail = (
+                _show(cover, "ms")
+                if _valid(cover)
+                else f"unmeasured ({window.get('cover_missing', 'no timing')})"
+            )
+            details.append(
+                f"- {name} · Covered image after lift · {detail} (no time limit)."
             )
     sparse = bar["checks"]["drawing_ms_p95"]["sparse"]
     lines += [

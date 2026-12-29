@@ -13,6 +13,7 @@ from pathlib import Path
 
 import field_samples
 import report
+import runtime_events
 
 
 def counts(row, over):
@@ -208,6 +209,7 @@ def lab(raw, screen, over, renderer, base, reference):
         "commit": stamp,
         "fallback": fallbacks.pop(),
         "bar_status": status,
+        "runtime": runtime_events.describe(measured.get("runtime_by_page")),
         "slow": slow,
         "frames": total,
         "share": slow / total,

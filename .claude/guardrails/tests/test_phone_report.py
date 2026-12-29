@@ -317,7 +317,12 @@ class Replay(unittest.TestCase):
             "slow_events": [{"start_ms": 71, **slow}],
         }
         run = SimpleNamespace(
-            **page(tap(name, held=0), owed={"jobs": [[20, 33]]}, event_timing=timing),
+            **page(
+                tap(name, held=0),
+                owed={"jobs": [[20, 33]]},
+                event_timing=timing,
+                runtime_events={"pageerror": 0, "crash": 0, "console_error": 0},
+            ),
             gave_up=[],
             checked={name: 0.01},
             ran=None,

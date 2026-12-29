@@ -23,7 +23,7 @@ CONTROL = {"x": 12, "y": 145, "w": 80, "h": 48}
 BOX = {"x": 12, "y": 12, "w": 80, "h": 125}
 
 
-def gate(name, evidence, contact=1500):
+def gate(name, evidence, contact=1500, **extra):
     tap = {
         "held_ms": 1500,
         "first_ms": 13,
@@ -47,7 +47,8 @@ def gate(name, evidence, contact=1500):
             "expected": [name],
             "profile_recorded": True,
             "ran": {"build": "wasm", "own_thread": True},
-            "summary": {"moments": 1},
+            "summary": {"moments": 1, "pages": 1},
+            **extra,
         }
     )
 
@@ -105,6 +106,29 @@ class HeldBudget(unittest.TestCase):
         self.assertEqual(result["status"], "miss")
         self.assertEqual(result["checks"]["hold_content_ms"]["misses"], {CARD: 1000.1})
 
+    def test_old_map_cannot_make_a_new_capture_pass_without_cover_evidence(self):
+        held = {
+            "kind": "card",
+            "first_ms": 210,
+            "left_ms": 1040,
+            "span_ms": 0,
+            "frames": 1,
+        }
+        legacy = gate(CARD, {"held": held}, 1250)
+        self.assertEqual(legacy["status"], "pass")
+        self.assertIn("Covered image after lift · unmeasured", bar.render(legacy))
+        pages = [{"pageerror": 0, "crash": 0, "console_error": 0}]
+        fresh = gate(CARD, {"held": held}, 1250, runtime_by_page=pages)
+        self.assertEqual(fresh["status"], "partial")
+        self.assertIn("cover after lift", fresh["reason"])
+        self.assertEqual(fresh["checks"]["hold_content_ms"]["worst"], 210)
+        held["cover_ms"] = 1600
+        self.assertEqual(
+            gate(CARD, {"held": held}, 1250, runtime_by_page=pages)["status"], "pass"
+        )
+        held["cover_missing"] = "conflicting photos"
+        self.assertEqual(gate(CARD, {"held": held}, 1250)["status"], "partial")
+
 
 @unittest.skipUnless(importlib.util.find_spec("PIL"), "needs Pillow")
 class Pictures(unittest.TestCase):
@@ -133,9 +157,24 @@ class Pictures(unittest.TestCase):
         cls.expected = {
             "held": {"kind": "story", "box": BOX, "png": base64.b64encode(roi).decode()}
         }
+        # The covered picture can change once the player learns the gesture.
+        img = Image.new("L", (110, 200), 22)
+        ImageDraw.Draw(img).rectangle((23, 25, 47, 41), fill=220)
+        cls.restored = encode(img)
+        cls.after = encode(img, "PNG")
+        cls.moved = encode(
+            img.transform(img.size, Image.Transform.AFFINE, (1, 0, -7, 0, 1, 0))
+        )
+        cls.mapped = {
+            "held": {
+                **cls.expected["held"],
+                "kind": "card",
+                "cover_png": held_content._encode(img.crop((12, 12, 92, 137))),
+            }
+        }
 
-    def read(self, sequence, *, expected=None, touches=None, baseline=True):
-        before = (20 - 0.1, self.cover)
+    def read(self, sequence, *, expected=None, touches=None, baseline=True, base=None):
+        before = (20 - 0.1, base or self.cover)
         phone = SimpleNamespace(
             width=110,
             shots=[before, *[(20 + t / 1000, image) for t, image in sequence]],
@@ -181,6 +220,176 @@ class Pictures(unittest.TestCase):
         self.assertEqual(result["held"]["frames"], 1)
         self.assertEqual(result["held"]["span_ms"], 0)
         self.assertEqual(result["held"]["left_ms"], 440)
+
+    def test_cover_needs_the_last_run_of_the_restored_image_after_the_actual_lift(self):
+        result = self.read(
+            [
+                (320, self.face),
+                (1260, self.restored),
+                (1360, self.face),
+                (1400, self.cover),
+                (1430, self.moved),
+                (1700, self.restored),
+                (1490, self.restored),
+            ],
+            expected=self.mapped,
+        )
+        self.assertEqual(result["held"]["cover_ms"], 240)
+        self.assertEqual(result["held"]["first_ms"], 320)
+        report = bar.render(gate(CARD, result, 1250))
+        self.assertIn("Covered image after lift · 240 ms", report)
+        self.assertIn("measured on 1 / 1 holds", report)
+        self.assertNotIn("cover_png", str(result))
+
+    def test_missing_or_ambiguous_cover_does_not_become_zero_or_change_the_reveal(self):
+        cases = (
+            [(1250, self.restored)],
+            [(1340, self.cover)],
+            [(1390, self.restored), (1510, self.moved)],
+            [(1400, self.moved), (1400, self.restored)],
+            [(1400, self.restored), (1400, self.moved)],
+        )
+        for tail in cases:
+            result = self.read([(210, self.face), *tail], expected=self.mapped)
+            self.assertEqual(result["held"]["first_ms"], 210)
+            self.assertNotIn("cover_ms", result["held"])
+            self.assertIn("cover_missing", result["held"])
+            self.assertEqual(gate(CARD, result, 1250)["status"], "partial")
+        for extra in (
+            {},
+            {"cover_png": "!"},
+            {"cover_png": self.expected["held"]["png"]},
+            {"cover_png": base64.b64encode(self.after).decode()},
+        ):
+            result = self.read(
+                [(240, self.face), (1300, self.restored)],
+                expected={"held": {**self.expected["held"], "kind": "card", **extra}},
+            )
+            self.assertNotIn("cover_ms", result["held"])
+            self.assertIn(
+                "Covered image after lift · unmeasured",
+                bar.render(gate(CARD, result, 1250)),
+            )
+
+    def test_one_observed_cover_and_no_invented_timing(self):
+        result = self.read(
+            [(220, self.face), (1294, self.restored)], expected=self.mapped
+        )
+        self.assertEqual(result["held"]["cover_ms"], 44)
+        for value in (False, -2, "0", None, float("inf")):
+            result["held"]["cover_ms"] = value
+            self.assertEqual(gate(CARD, result, 1250)["status"], "partial")
+            self.assertIn(
+                "measured on 0 / 1 holds", bar.render(gate(CARD, result, 1250))
+            )
+        for touches in ([], [["pointerdown", 8], ["pointercancel", 1258]]):
+            result = self.read(
+                [(200, self.face), (1300, self.restored)],
+                expected=self.mapped,
+                touches=touches,
+            )
+            self.assertIn("missing", result["held"])
+            self.assertNotIn("cover_ms", result["held"])
+
+    @mock.patch("held_content.asyncio.sleep", new_callable=mock.AsyncMock)
+    def test_map_uses_a_stable_covered_area_at_the_original_position(self, _sleep):
+        label = say("SpokenCopy.hidden", target=say("CardCopy.headline"))
+        phone = mock.AsyncMock()
+        for changes, first, owed, saved in (
+            ({}, self.after, 0, True),
+            ({"y": 155}, self.after, 0, False),
+            ({"label": say("CardCopy.headline")}, self.after, 0, False),
+            ({}, self.after, 1, False),
+            ({}, self.reference, 0, False),
+        ):
+            ref = {**self.expected["held"], "kind": "card"}
+            returned = {**CONTROL, "label": label, "role": "button", **changes}
+            phone.page.screenshot.side_effect = [first, self.after] * 5
+            phone.page.evaluate.return_value = owed
+            asyncio.run(held_content.map_cover(phone, ref, CONTROL, returned))
+            self.assertEqual("cover_png" in ref, saved)
+            if saved:
+                self.assertEqual(ref["cover_png"], self.mapped["held"]["cover_png"])
+            else:
+                self.assertIn("cover_missing", ref)
+
+    @mock.patch("held_content.asyncio.sleep", new_callable=mock.AsyncMock)
+    def test_map_waits_for_the_card_turn_to_settle_and_rechecks_the_label(self, _sleep):
+        label = say("SpokenCopy.hidden", target=say("CardCopy.headline"))
+        hidden = {**CONTROL, "label": label, "role": "button"}
+        for status in (hidden, {**hidden, "y": 155}, None):
+            phone = mock.AsyncMock()
+            ref = {**self.expected["held"], "kind": "card"}
+            phone.page.screenshot.side_effect = [
+                self.reference,
+                self.after,
+                self.after,
+                self.after,
+            ]
+            phone.page.evaluate.side_effect = [0, 1, 0, status]
+            asyncio.run(held_content.map_cover(phone, ref, CONTROL, hidden))
+            self.assertEqual("cover_png" in ref, status == hidden)
+            phone.touch.assert_not_called()
+
+    @mock.patch("held_content.asyncio.sleep", new_callable=mock.AsyncMock)
+    def test_return_to_verified_board_includes_rail_and_this_rooms_badges(self, _sleep):
+        from PIL import Image, ImageDraw
+
+        control = {**CONTROL, "x": 16}
+        target = say("TalkCopy.myNight")
+        visible = {**control, "label": target, "role": "button"}
+        hidden = {**visible, "label": say("SpokenCopy.hidden", target=target)}
+        tag = {"x": 17, "y": 91, "w": 36, "h": 20}
+        phone = mock.AsyncMock()
+        phone.page.screenshot.side_effect = [self.after, self.after]
+        phone.page.evaluate.side_effect = [None, hidden, 0, tag]
+        ref = dict(self.expected["held"])
+        asyncio.run(held_content.map_cover(phone, ref, control, visible))
+        png = ref["cover_png"]
+        assert isinstance(png, str)
+        self.assertEqual(
+            held_content.checks.png(base64.b64decode(png)).width, 88
+        )  # 80px story + 8px rail
+        phone.touch.assert_not_called()
+
+        def changed(*areas):
+            image = Image.open(io.BytesIO(self.after)).copy()
+            for area in areas:
+                ImageDraw.Draw(image).rectangle(area, fill=222)
+            stream = io.BytesIO()
+            image.save(stream, "JPEG", quality=60)
+            return stream.getvalue()
+
+        badge = (22, 96, 38, 112)
+        mine = changed(badge)
+        marked = changed(badge, (92, 40, 99, 60))
+        wrong_deck = changed(badge, (61, 34, 76, 57))
+        result = self.read(
+            [(301, self.face), (1300, mine), (1340, marked), (1400, mine)],
+            expected={"held": ref},
+            base=mine,
+        )
+        self.assertNotIn("cover_missing", result["held"])
+        self.assertEqual(result["held"]["cover_ms"], 150)
+        self.assertIn(
+            "Covered image after lift · 150 ms",
+            bar.render(gate(STORY, result, 1250)),
+        )
+        for before, shots, board in (
+            (mine, [(1300, marked)], ref),
+            (mine, [(1300, mine), (1400, self.restored)], ref),
+            (mine, [(1300, mine), (1300, marked)], ref),
+            (mine, [(1250, mine)], ref),
+            (mine, [(-1, marked), (1300, mine)], ref),
+            (wrong_deck, [(1300, wrong_deck)], ref),
+            (mine, [(1300, mine)], {**ref, "deck_height": False}),
+            (mine, [(1300, mine)], {**ref, "cover_png": "invalid"}),
+        ):
+            outcome = self.read(
+                [(301, self.face), *shots], expected={"held": board}, base=before
+            )
+            self.assertNotIn("cover_ms", outcome["held"])
+            self.assertIn("cover_missing", outcome["held"])
 
     def test_unrelated_motion_missing_words_late_and_stuck_pictures_do_not_count(self):
         for sequence in (

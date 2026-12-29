@@ -28,6 +28,7 @@ import time
 
 import checks
 import field_samples
+import runtime_events
 from tap_numbers import SocketActions, http_lock
 
 # The phone's width in CSS px: speed numbers keep this one (`just speed-verdict`'s
@@ -261,8 +262,8 @@ class Page:
     """One phone: the page, its CDP session, its network log."""
 
     def __init__(self, page, cdp, width=WIDTH, film=None):
-        self.page = page
-        self.cdp = cdp
+        self.page, self.cdp = page, cdp
+        self.runtime = runtime_events.watch(page)
         self.width = width
         self.film = film  # film.Film: every frame kept, or None
         self.origin_ms = 0.0  # the page's time origin, for the film's page times

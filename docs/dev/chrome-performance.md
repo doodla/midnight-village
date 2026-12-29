@@ -16,8 +16,8 @@ On threaded Wasm a draw must start and finish between send and match.
 
 ## Repeat a player’s game
 
-Pause builds and tests. Run A B B A serially. Match browser, server,
-seed, device and network. Remap per build, density and table.
+Run A B B A alone. Match browser, server, seed, device and network.
+Remap per build, density and table.
 
 ```sh
 just phone-frames --table owners --games 2 --width 390 --dpr 1.5 --cpu 4 --memory --out /tmp/host.json
@@ -26,30 +26,31 @@ just phone-frames --deck-scroll --table owners --width 390 --dpr 1.5 --cpu 4 --m
 just phone-frames --openings --runs 3 --cpu 4 --net phone --out /tmp/open.json
 ```
 
-Repeat at native density and on `four` and `wakers`. Phone network adds 150 ms,
-9 Mbit/s down and 3 up. Openings restart Chrome with a worker. LCP can be
-the logo. Check the form separately. Three deck round trips precede a tap.
-Each drag targets 45 moves in 750 ms then 125 ms held. `drag_ms` ends
-at lift. Drawing includes settling.
+Try full DPR, `four`, `wakers`. Chrome’s 150 ms at 9/3 Mbit/s can skip WS.
+Use `--api-link` on both games for 75 ms each way on API HTTP and WS.
+Openings restart Chrome with a worker. Check the form. LCP may be a logo.
+Tap after three deck round trips. Drags target 45 moves in 750 ms then
+125 ms held. `drag_ms` ends at lift. Draws include settling.
 
 ## Read the evidence
 
-Check `ran`. Lost steps, expired waits and traces invalidate summaries.
+Check `ran` and `runtime_by_page` (absent on old runs). Errors or crashes,
+lost steps, timeouts and traces invalidate summaries. Console counts are diagnostic.
 
 | Reading | Meaning |
 | --- | --- |
-| `tap.contact_ms` | Actual down to lift. `held_ms` is requested. |
-| `tap.first_ms` | Down to first visible change on the control. |
-| `tap.answer_ms` | First sustained match of a new mapped answer. Blank if uncertain. |
-| Transitions | `trigger_done_ms` includes bot actions. `answer_ms` times the words. `content_ms` times the last substantial change from the same start. |
-| `tap.final_ms` | Last substantial change. For holds use the next row. |
-| `tap.held` | Time to face or report (≤1 s), observed span, time left until lift. Remap old runs. |
-| `tap.server_ms`, `tap.action_2xx_ms` | First reply, first successful action. `tap.actions` splits WS and HTTP. |
+| `tap.contact_ms` | Down to lift. `held_ms` is requested. |
+| `tap.first_ms` | First visible control change. |
+| `tap.answer_ms` | Sustained mapped answer, blank if uncertain. |
+| Transitions | `trigger_done_ms` includes bots. `answer_ms` times words, `content_ms` the last substantial change. |
+| `tap.final_ms` | Last substantial change except holds. |
+| `tap.held` | Face or report (≤1 s), span, time left, then `cover_ms` to mapped cover after lift. Remap old runs. |
+| `tap.server_ms`, `tap.action_2xx_ms` | First reply, first success. A 4xx cannot start a count change. Check `tap.actions` for retries. |
 | Callbacks | Page time through the next task. Several can share a frame. |
 | Drawing | Skwasm request through worker reply. Both must fall inside the moment. |
 | Capture gaps | Screencast intervals including holds. |
-| [Event Timing](https://www.w3.org/TR/event-timing/) | Longest browser event per interaction, across the page. Entries below 16 ms can be absent. |
-| Memory | JS heap and drawing Wasm capacity each second. Check process memory separately. |
+| [Event Timing](https://www.w3.org/TR/event-timing/) | Longest event per interaction. Under 16 ms may be missing. |
+| Memory | JS heap and drawing Wasm capacity each second. Check process memory too. |
 
 Chrome uses software WebGL and page CPU throttling. Check phone FPS on deals,
 reveals, votes and rematches. Test large text, reduced motion, backgrounding

@@ -10,6 +10,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "tool" / "phone_frames"))
+import api_link  # noqa: E402
 import bar  # noqa: E402
 import report  # noqa: E402
 
@@ -138,6 +139,88 @@ class AbsoluteTargets(unittest.TestCase):
                 action.update(flag)
                 rated = bar.evaluate(result(row))
                 self.assertIn(VOTE, rated["checks"]["vote_ms"]["missing"])
+
+    def test_rejected_send_cannot_explain_a_count_before_the_retry(self):
+        for kind, name in (("vote", VOTE), ("ready", "g1 Seer: 04 Ready")):
+            for status in (True, None, "200", 102, 301, 400, 403, 409, 429):
+                with self.subTest(kind=kind, status=status):
+                    row = vote(answer_ms=100, completed_draw_start_ms=50)
+                    row["name"] = name
+                    tap = row["tap"]
+                    first = tap["actions"][0]
+                    first.update(kind=kind, status=status)
+                    tap["actions"].append(
+                        dict(first, sent_ms=210, reply_ms=260, status=200)
+                    )
+                    data = result(row, checked={name: 0})
+                    key = f"{kind}_ms"
+                    check = bar.evaluate(data)["checks"][key]
+                    self.assertEqual(check["measured"], 0)
+                    self.assertIn("before send", check["missing"][name])
+                    # A later picture can still come from an earlier draw.
+                    tap["answer_ms"] = 250
+                    check = bar.evaluate(data)["checks"][key]
+                    self.assertIn("no completed draw", check["missing"][name])
+                    tap["completed_draw_start_ms"] = 211
+                    self.assertEqual(bar.evaluate(data)["checks"][key]["worst"], 260)
+
+    def test_lost_reply_can_explain_a_push_before_successful_replay(self):
+        for status in (None, 503):
+            with self.subTest(status=status):
+                row = vote(answer_ms=100, completed_draw_start_ms=50)
+                actions = row["tap"]["actions"]
+                actions[0].update(status=status, reply_ms=42 if status else None)
+                # Still need a successful reply, even with a matching count.
+                check = bar.evaluate(result(row))["checks"]["vote_ms"]
+                self.assertEqual(check["measured"], 0)
+                actions.append(dict(actions[0], sent_ms=210, reply_ms=260, status=200))
+                check = bar.evaluate(result(row))["checks"]["vote_ms"]
+                self.assertEqual(check["worst"], 260)
+
+    def test_a_linked_push_cannot_beat_propagation_even_if_it_beats_the_reply(self):
+        for kind, name in (("vote", VOTE), ("ready", "g1 Seer: 04 Ready")):
+            row = vote(answer_ms=114, completed_draw_start_ms=50)
+            row["name"] = name
+            tap = row["tap"]
+            first = tap["actions"][0]
+            first.update(
+                kind=kind,
+                transport="websocket",
+                sent_ms=40,
+                reply_ms=200,
+                round_trip_ms=160,
+            )
+            data = result(
+                row,
+                checked={name: 0},
+                api_link=api_link.MODE,
+                net=api_link.LIMITS,
+                link_counters={
+                    "app": 1,
+                    "api": 1,
+                    "blocked": 0,
+                    "faults": 0,
+                    "up": {"bytes": 10, "min_us": 75000},
+                    "down": {"bytes": 10, "min_us": 75000},
+                },
+                runtime_by_page=[{"pageerror": 0, "crash": 0, "console_error": 0}],
+                summary={"pages": 1, "moments": 1},
+            )
+            key = f"{kind}_ms"
+            early = bar.evaluate(data)
+            self.assertEqual(early["status"], "partial")
+            self.assertIn("controlled link", early["checks"][key]["missing"][name])
+            tap["answer_ms"] = 195
+            self.assertIn(
+                "no completed draw", bar.evaluate(data)["checks"][key]["missing"][name]
+            )
+            tap["completed_draw_start_ms"] = 189
+            self.assertEqual(bar.evaluate(data)["status"], "pass")
+            tap["actions"].append(
+                dict(first, transport="http", sent_ms=240, reply_ms=400)
+            )
+            first.update(status=None, reply_ms=None, round_trip_ms=None)
+            self.assertEqual(bar.evaluate(data)["checks"][key]["worst"], 400)
 
     def test_a_draw_begun_before_send_or_after_the_match_cannot_confirm_a_count(self):
         for start in (None, 11, 220):

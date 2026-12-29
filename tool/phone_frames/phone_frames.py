@@ -1,12 +1,12 @@
 """A whole game on a phone profile: every screen, transition and tap, measured.
 
 Headless Chrome plays the release build on a touch phone. Bots fill the remaining
-seats of `--table`. By default the CPU runs 4x slower, the network adds 150 ms
-latency at 9 Mbit/s down and 3 up, and SwiftShader draws in a separate process.
+seats of `--table`. By default the CPU runs 4x slower. Chrome's network profile
+sets 150 ms at 9 Mbit/s down and 3 up. Add `--api-link` to delay socket traffic.
 
 Checks the measured page and screencast against the map pass (checks.py).
 Exits 0 on completion even over budget, 3 on a lost step (keeps earlier
-measurements) or 2 for a failed or wrong build. See report.py for scoring.
+measurements) or 2 for setup, build or runtime errors. See report.py for scoring.
 `--list` prints moments. `--moments a,b` stops after the last partial match.
 `--film <folder>` draws strips at the owner's width unless `--width` is set.
 """
@@ -21,10 +21,12 @@ import sys
 import httpx
 from playwright.async_api import async_playwright
 
+import api_link
 import build_ran
 import deck_scroll
 import field_samples
 import lab_vitals
+import runtime_events
 import script
 import stillness
 import strip
@@ -72,8 +74,7 @@ class Bots:
         url = self.api + path
         if method == "POST" and seeds(url):
             kw["json"] = self.seeded.body(url, kw.get("json") or {})
-        r = await self.c.request(method, url, headers=self.players[name][1], **kw)
-        return r
+        return await self.c.request(method, url, headers=self.players[name][1], **kw)
 
     async def me(self, game, name):
         return (await self.call("GET", f"/onuw/games/{game}/me/", name)).json()
@@ -167,15 +168,7 @@ async def phone(browser, args, measuring, film=None):
     await cdp.send("Network.enable")
     if not measuring:
         return ctx, Page(page, cdp, args.width)
-    await cdp.send(
-        "Network.emulateNetworkConditions",
-        {
-            "offline": False,
-            "latency": NET["latency"],
-            "downloadThroughput": NET["down"],
-            "uploadThroughput": NET["up"],
-        },
-    )
+    await api_link.shape(cdp, args)
     await cdp.send("Emulation.setCPUThrottlingRate", {"rate": args.cpu})
     return ctx, Page(page, cdp, args.width, film)
 
@@ -297,7 +290,7 @@ async def leg(run, ctx, play_it):
                 lost["answer"] = {"word": answer["word"], "box": answer["box"]}
     await run.collect()
     await lab_vitals.collect(run)
-    await ctx.close()
+    await runtime_events.close_page(run, ctx)
     return more, lost
 
 
@@ -310,9 +303,10 @@ async def play(args, measuring, boxes, plan, legs, games, film=None):
     for n in dict.fromkeys([script.HOST_BOT, *seats.bots(), *seats.bots(True)]):
         await bots.guest(n)
     runs, lost, more = [], None, True
-    async with async_playwright() as p:
+    async with async_playwright() as p, api_link.launch(args, measuring) as proxy:
         memory = getattr(args, "memory", False)
         browser = await p.chromium.launch(
+            **proxy,
             executable_path=args.chrome or None,
             args=[
                 "--no-sandbox",
@@ -348,8 +342,7 @@ async def play(args, measuring, boxes, plan, legs, games, film=None):
             seen, me, tokens = {}, {}, {}
             watched(P.page, me, seen, tokens)
             table = Table(bots, api, seen, me, tokens, args.seeded.forced, seats.bots())
-            play_it = script.host_leg(run, table, seats, games)
-            more, lost = await leg(run, ctx, play_it)
+            more, lost = await leg(run, ctx, script.host_leg(run, table, seats, games))
         if "guest" in legs and more and seats.guest:
             # Leg 3: a guest's whole game, a bot hosting. The bots of the host leg still
             # sit at its table (nobody sits at two): new ones, of the same names.
@@ -380,6 +373,7 @@ def tap_ms(text):
 
 def options():
     a = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    a.add_argument("--api-link", action="store_true", help="shape local HTTP and WS")
     for name in ("--api", "--app", "--chrome"):
         a.add_argument(name, default="")
     field_samples.add_option(a)
@@ -507,6 +501,8 @@ def main():
             print(script.describe(args.table, args.guest, args.film, args.deck_scroll))
             sys.exit(0)
         plan, legs, games = planned(args)
+        if args.api_link:
+            api_link.ports(args)
         lab_vitals.prepare(args)
         if args.field_samples and not args.analyse:
             field_samples.require_local(args.app, args.api)
@@ -515,6 +511,7 @@ def main():
         sys.exit(2)
     profile = run_profile(args, NET, plan, games)
     if not args.analyse:
+        profile["runtime_counts"] = True
         if args.field_samples:
             profile["field_samples"] = True
         if plan.names is None:
@@ -560,6 +557,7 @@ def main():
             "lost": lost,
             "checked": checked,
             "profile": profile,
+            **({"link_counters": args.link_counters} if args.api_link else {}),
         }
         if args.out:
             save(args.out.rsplit(".", 1)[0] + ".raw.json", recording)
@@ -585,6 +583,9 @@ def main():
     )
     for g in result["gave_up"]:
         print(f"[phone-frames] {g['name']}: {stillness.said(g)}")
+    runtime = result.get("runtime_by_page")
+    if api_link.problem(result) or runtime_events.problem(runtime):
+        sys.exit(2)
     if lost:
         print(
             f"\n[phone-frames] NOT MEASURED from {lost['at']!r} on: {lost['why']}."

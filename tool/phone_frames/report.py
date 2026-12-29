@@ -17,9 +17,11 @@ import itertools
 import json
 import math
 
+import api_link
 import bar
 import event_timing
 import lab_vitals
+import runtime_events
 from bar import BUDGETS, FRAME
 from bar import hold as _hold
 from bar import opening as _opening
@@ -39,6 +41,7 @@ def run_profile(args, network, plan, games):
         "width": args.width,
         "tap_ms": getattr(args, "tap_ms", DEFAULT_TAP_MS),
         "net": network,
+        **({"api_link": api_link.MODE} if getattr(args, "api_link", False) else {}),
         "table": args.table,
         "guest": args.guest,
         "asked": sorted(plan.names) if plan.names else None,
@@ -261,15 +264,32 @@ def results(recording, profile):
     """The same report on a fresh run and on --analyse of its saved recording."""
     runs = recording["runs"]
     rows = [row for run in runs for row in measure(run["rec"], run["moments"])]
-    reason = _unmeasured(recording, profile, rows)
+    events = None
+    if runs and (
+        runtime_events.expected(profile)
+        or any("runtime_events" in run["rec"] for run in runs)
+    ):
+        events = runtime_events.checked(
+            [run["rec"].get("runtime_events") for run in runs], len(runs)
+        )
+    proof = {}
+    if "link_counters" in recording:
+        proof["link_counters"] = api_link.checked(recording["link_counters"])
+    reason = (
+        runtime_events.problem(events)
+        or api_link.problem({**profile, **proof, "rows": rows})
+        or _unmeasured(recording, profile, rows)
+    )
     result = {
         **profile,
+        **proof,
         "profile_recorded": "profile" in recording,
         "gpu": recording["gpu"],
         "ran": recording.get("ran"),
         "gave_up": recording.get("gave_up", []),
         "budgets": BUDGETS,
         "rows": rows,
+        **({"runtime_by_page": events} if events is not None else {}),
         "lost": recording.get("lost"),
         "checked": recording.get("checked", {}),
         "summary": None if reason else _summary(runs, rows),

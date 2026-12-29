@@ -410,7 +410,8 @@ class Run:
             if hold >= checks.HOLD_CHECKED:
                 # A face still up hides the button. Never save that empty
                 # crop as the answer to a successful hold.
-                await P.find(pattern, timeout=3)
+                returned = await P.find(pattern, timeout=3)
+                await held_content.map_cover(P, held, box, returned)
             await self.record(name, wall, final, before)
             if held is not None:
                 self.expect[name]["held"] = held

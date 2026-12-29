@@ -59,6 +59,12 @@ async def _screen(phone):
     return checks.png(await phone.page.screenshot(type="png", scale="css")).convert("L")
 
 
+def _encode(image):
+    data = io.BytesIO()
+    image.save(data, format="PNG", compress_level=1)
+    return base64.b64encode(data.getvalue()).decode()
+
+
 async def _reference(phone, name, control, before, end):
     from page_probe import OWED
 
@@ -79,12 +85,7 @@ async def _reference(phone, name, control, before, end):
                 ):
                     minimum = checks.HOLD_FACE if kind(name) == "card" else 0.08
                     if checks.differs(checks.cut(before, box), image) >= minimum:
-                        data = io.BytesIO()
-                        image.save(data, format="PNG", compress_level=1)
-                        return {
-                            "box": box,
-                            "png": base64.b64encode(data.getvalue()).decode(),
-                        }
+                        return {"box": box, "png": _encode(image)}
                 prior = box, image
         await asyncio.sleep(0.12)
     return {"missing": "no changed and stable held reference"}
@@ -118,6 +119,179 @@ def _matches(reference, crop):
         if delta.filter(ImageFilter.BoxBlur(3)).getextrema()[1] <= 40:
             return True
     return False
+
+
+def _distinct(kind, shown, cover):
+    # A blank canvas can also differ substantially from the secret.
+    low, high = cover.convert("L").getextrema()
+    return high - low > 40 and checks.differs(shown, cover) >= (
+        checks.HOLD_FACE if kind == "card" else 0.08
+    )
+
+
+def _control_problem(returned, control, hidden):
+    if not isinstance(returned, dict):
+        return "hidden control absent"
+    if not returned.get("label", "").startswith(hidden):
+        return "hidden control label missing"
+    if returned.get("role") != "button":
+        return "hidden control is not a button"
+    if any(
+        not _time(returned.get(k)) or abs(returned[k] - control[k]) > 1
+        for k in ("x", "y", "w", "h")
+    ):
+        return "hidden control moved"
+    return ""
+
+
+async def _board_map(phone, ref, control, first, last):
+    """TalkView centres the note under the board. Reflect the left edge of
+    NightStoryView about the note's centre to include NightRail's 'You' tag.
+    The deck above the first name tag is independent of lobby-code badges.
+    """
+    from page_probe import FIND_ANY
+    from tables import GUEST, HOST_BOT, NAMES
+
+    names = "|".join(map(re.escape, [*NAMES, HOST_BOT, GUEST, "Host"]))
+    tag = await phone.page.evaluate(FIND_ANY, [rf"^(?:{names})\b", 0])
+    if not isinstance(tag, dict) or not _time(tag.get("y")):
+        ref["cover_missing"] = "no public name tag"
+        return
+    box = ref["box"]
+    width = math.ceil(2 * (control["x"] - box["x"]) + control["w"])
+    height = int(tag["y"]) - int(box["y"])
+    if not (
+        int(box["w"]) <= width <= last.width - int(box["x"])
+        and 0 < height < int(box["h"])
+    ):
+        ref["cover_missing"] = "inconsistent board geometry"
+        return
+    board = {**box, "w": width}
+    if not _matches(checks.cut(first, board), checks.cut(last, board)):
+        ref["cover_missing"] = "public board still changing"
+        return
+    ref["deck_height"] = height
+    ref["cover_png"] = _encode(checks.cut(last, board))
+
+
+async def map_cover(phone, ref, control, returned):
+    """After put_down and settling, save the actual restored area. On 04
+    Ready and the teaching ring can differ from the picture before the hold.
+    Never use the measured run's last picture as its own proof.
+    """
+    from app_words import say
+    from page_probe import FIND, OWED
+
+    if not ref or "png" not in ref:
+        return
+    card = ref["kind"] == "card"
+    target = say("CardCopy.headline" if card else "TalkCopy.myNight")
+    hidden = say("SpokenCopy.hidden", target=target)
+    # The generic "My night" pattern also finds the still-open button.
+    # Wait for the actual hidden button at its original position. Never tap.
+    problem = _control_problem(returned, control, hidden)
+    for _ in range(10):
+        if not problem:
+            break
+        await asyncio.sleep(0.12)
+        result = await phone.page.evaluate(FIND, ["^" + re.escape(hidden), 0])
+        if result:
+            problem = _control_problem(result, control, hidden)
+    if problem:
+        ref["cover_missing"] = problem
+        return
+    box = ref["box"]
+    shown = checks.png(base64.b64decode(ref["png"]))
+    # The accessibility label may already be back while the last turn
+    # is still drawing. Only the map pass waits for this evidence.
+    prior = await _screen(phone)
+    for attempt in range(8):
+        await asyncio.sleep(0.12)
+        after = await _screen(phone)
+        last = checks.cut(after, box)
+        if (
+            not await phone.page.evaluate(OWED)
+            and _matches(checks.cut(prior, box), last)
+            and _distinct(ref["kind"], shown, last)
+        ):
+            if attempt:
+                returned = await phone.page.evaluate(FIND, ["^" + re.escape(hidden), 0])
+                if problem := _control_problem(returned, control, hidden):
+                    ref["cover_missing"] = problem
+                    return
+            if card:
+                ref["cover_png"] = _encode(last)
+            else:
+                await _board_map(phone, ref, control, prior, after)
+            return
+        prior = after
+    ref["cover_missing"] = "no stable, distinct covered reference"
+
+
+def _cover(ref, shown, shots, baseline, down, up, width):
+    """First of the final matching photos strictly after actual pointerup.
+    The secret may have become unreadable before this picture arrived.
+    """
+    if reason := ref.get("cover_missing"):
+        return {"cover_missing": reason}
+    if "cover_png" not in ref:
+        return {}  # An older map can still time the reveal.
+    try:
+        image = checks.png(base64.b64decode(ref["cover_png"], validate=True))
+        image.load()
+    except (TypeError, ValueError, OSError) as error:
+        return {"cover_missing": f"invalid covered reference ({type(error).__name__})"}
+    box = ref["box"]
+    story = ref["kind"] == "story"
+    if not (
+        image.height == shown.height
+        and shown.width <= image.width <= width - int(box["x"])
+        and (story or image.width == shown.width)
+        and _distinct(ref["kind"], shown, image.crop((0, 0, *shown.size)))
+    ):
+        return {"cover_missing": "covered reference not comparable"}
+    box = {**box, "w": image.width}
+
+    def crop(frame):
+        screen = checks.png(frame)
+        return checks.cut(screen, box, screen.width / width)
+
+    if story:
+        # Lobby codes change public badges. Verify the public deck against
+        # the map, then require this room's whole board and rail to return.
+        height = ref.get("deck_height")
+        if type(height) is not int or not 0 < height < image.height:
+            return {"cover_missing": "no public deck reference"}
+        visible = (0, 0, image.width, height)
+        deck = image.crop(visible)
+        low, high = deck.convert("L").getextrema()
+        before = crop(baseline[1])
+        if (
+            high - low <= 40
+            or before.size != image.size
+            or not _matches(deck, before.crop(visible))
+            or not _distinct("story", shown, before.crop((0, 0, *shown.size)))
+            or any(
+                not _matches(before, crop(frame))
+                for at, frame in shots
+                if baseline[0] <= at <= down and frame is not baseline[1]
+            )
+        ):
+            return {"cover_missing": "no settled public board before hold"}
+        image = before
+
+    first = None
+    for at, frame in reversed(shots):
+        if at <= up:
+            break
+        if not _matches(image, crop(frame)):
+            if first == at:
+                return {"cover_missing": "conflicting cover photos"}
+            break
+        first = at
+    if first is None:
+        return {"cover_missing": "no settled cover match after lift"}
+    return {"cover_ms": round((first - up) * 1000, 1)}
 
 
 def measure(expect, phone, baseline, down, touches):
@@ -173,6 +347,7 @@ def measure(expect, phone, baseline, down, touches):
             "span_ms": round((seen[0] - seen[-1]) * 1000, 1),
             "left_ms": round((up - seen[-1]) * 1000, 1),
             "frames": len(seen),
+            **_cover(ref, image, shots, baseline, down, up, phone.width),
         }
     }
 
