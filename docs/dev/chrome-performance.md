@@ -4,20 +4,21 @@ Goals #268, experiments #542 and [24 December baseline](https://github.com/doodl
 
 ## Does this build meet the targets?
 
-Read the target table first. A completed run can miss. Replay with
-`python tool/phone_frames/bar.py /tmp/host.json` (0 passes the named scope,
-1 misses or has gaps, 2 invalid or no data). Check host, guest and scroll separately.
-Repeat with `--tap-ms 0` to request immediate lift (default 70 ms). Holds keep their length.
+Score host, guest and scroll separately with
+`python tool/phone_frames/bar.py /tmp/host.json`. Exit 0 passes that scope,
+1 means misses or gaps, 2 invalid or empty. Repeat with `--tap-ms 0` for
+immediate lift (default 70 ms). Holds keep their length.
 
-Project limits in `bar.py` include [100 ms feedback](https://web.dev/articles/rail)
-and a [60 Hz](https://docs.flutter.dev/perf/ui-performance) drawing budget. Each sustained
-tap, drag or transition needs a worker p95 within 16.67 ms. Under ten draws is sparse.
-Keep misses. Require a 2xx for `lock: true` and the new vote count. Picks cannot qualify.
+Aim for [100 ms feedback](https://web.dev/articles/rail) and
+[60 Hz](https://docs.flutter.dev/perf/ui-performance). Each tap, drag or transition
+with ≥10 draws needs worker p95 ≤16.67 ms. Check maxima on shorter samples.
+Ready and Vote need a visible seal and count plus a 2xx (Vote requires
+`lock: true`). Threaded Wasm also needs a draw requested between send and match.
 
 ## Repeat a player’s game
 
-Stop builds and tests. Alternate builds in both orders in one browser at a time.
-Keep browser, server, seed, device and network fixed. Use fresh output paths.
+Pause builds and tests. Run A B B A sequentially with the same browser, server,
+seed, device and network. Use fresh paths.
 
 ```sh
 just phone-frames --table owners --games 2 --width 390 --dpr 1.5 --cpu 4 --memory --out /tmp/host.json
@@ -26,23 +27,23 @@ just phone-frames --deck-scroll --table owners --width 390 --dpr 1.5 --cpu 4 --m
 just phone-frames --openings --runs 3 --cpu 4 --net phone --out /tmp/open.json
 ```
 
-Repeat at native density and with `four` and `wakers`. Phone network adds 150 ms,
-9 Mbit/s down and 3 up. Openings restart Chrome with the service worker. Check the first
-complete picture. An engine frame can precede it.
+Repeat at native density and with `four` and `wakers`. Phone network adds
+150 ms, 9 Mbit/s down and 3 up. Openings restart Chrome with a service worker.
+Check the form separately from the first engine frame.
 
-`--deck-scroll` checks three round trips and the next tap. Each drag targets 45 moves
-in 750 ms and a 125 ms hold. `drag_ms` ends at lift. Drawing and capture include settling.
+Deck scroll tests three round trips then a tap. Each drag targets 45 moves
+in 750 ms and a 125 ms hold. `drag_ms` ends at lift. Drawing includes settling.
 
 ## Read the evidence
 
-Check `ran`, counts and misses. Lost steps, expired waits or traces invalidate the summary.
+Check `ran` and misses. Lost steps, expired waits and traces invalidate the summary.
 
 | Reading | Meaning |
 | --- | --- |
 | `tap.contact_ms` | Actual down to lift. `held_ms` is requested. |
 | `tap.first_ms` | Down to first visible change on the control. |
 | `tap.answer_ms` | First sustained match of a new mapped answer. Blank if uncertain. |
-| Transitions | `trigger_done_ms` includes the bots’ actions. `answer_ms` times the new words. `content_ms` times the last substantial change. All start together. |
+| Transitions | `trigger_done_ms` includes bot actions. `answer_ms` times the words. `content_ms` times the last substantial change from the same start. |
 | `tap.final_ms` | Last substantial change. Holds skip answer and final limits. |
 | `tap.server_ms`, `tap.action_2xx_ms` | First reply, first successful action. `tap.actions` splits WS and HTTP. |
 | Callbacks | Page time through the next task. Several can share a frame. |
@@ -57,26 +58,30 @@ backgrounding. Check no private art fetch gives a role away.
 
 ## Close the loop on phones
 
-Save `just field-report --commit "$BASE" --renderer skwasm --groups 12 --json` privately.
-Repeat with `--end end_board` and `--end hidden`. Summaries restart after hiding.
-Repeat one host game and device profile in order A B B A.
-Use `PHONE_FRAMES_DEFINES=FIELD_QUIET=true` with `just phone-frames --field-samples`.
-Keep a separate output path each time. The recorder captures frame counts and numeric
-vote data on loopback. Check the actual commits when local builds lack stamps.
+Run one host game per build in A B B A order with
+`PHONE_FRAMES_DEFINES=FIELD_QUIET=true just phone-frames --field-samples` on
+loopback. Verify unstamped builds. Save the baseline report privately.
+Review `--end hidden` separately. Hiding resets counters, so even an end
+summary can cover only part of a game.
 
 ```sh
+live=$(mktemp)
+just field-report --commit "$BASE" --renderer skwasm --groups 12 --end end_board --json > "$live"
 python tool/phone_frames/field_ratio.py --base "$BASE" --device 'android chrome' \
-  /tmp/live.json /tmp/a1.raw.json /tmp/b1.raw.json /tmp/b2.raw.json /tmp/a2.raw.json
+  "$live" /tmp/a1.raw.json /tmp/b1.raw.json /tmp/b2.raw.json /tmp/a2.raw.json
 ```
 
-Scale the matched group’s share of voting frames over 50 ms by each lab ratio.
-Check both orders, counts and partial games. Software graphics limit transfer to phones.
-A request ending can precede applying the reply. The next Flutter frame cannot prove
-visible confirmation. Check network delay on each transport. Recheck after release.
+Scale the matched group’s **share** above 50 ms in each order. Repeat with
+`--over 100`. Check counts too. More slow frames can still lower their share.
+Repeat independent games. Frames and revotes within a game are correlated.
+
+Match one end summary per confirmed vote per page. Check `vote_counts` for
+routes, failures and lost taps. Totals cannot assign frames to routes.
+Check delay on both transports. Flutter’s next frame cannot prove confirmation.
+Recheck on phones after release.
 
 [Web Vitals](https://web.dev/articles/vitals) require field p75 by device class
-(INP ≤200 ms, LCP ≤2.5 s, CLS ≤0.1). Leave unknowns open. Flutter frames and lab
-estimates cannot certify them.
+(INP ≤200 ms, LCP ≤2.5 s, CLS ≤0.1). Leave unknowns open.
 
 ## Find the cost
 

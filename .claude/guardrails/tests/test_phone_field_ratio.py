@@ -1,4 +1,4 @@
-"""Matched frame-rate scenarios and their limits."""
+"""Matched slow-frame shares and their limits."""
 
 import sys
 import unittest
@@ -19,8 +19,9 @@ def frames(slow, total):
     return {"frames": total, "over_50": slow, "over_100": slow // 2}
 
 
-def page(slow, total, stamp):
+def page(slow, total, stamp, game=1):
     return {
+        "moments": [{"kind": "tap", "name": f"g{game} Minion: 09 Vote for"}],
         "rec": {
             "field_samples_invalid": 0,
             "field_commit": stamp,
@@ -32,7 +33,7 @@ def page(slow, total, stamp):
                     "isolated": True,
                 }
             ],
-        }
+        },
     }
 
 
@@ -43,6 +44,46 @@ def game(slow, total, stamp):
         "profile": {"games": 1, "field_samples": True, "seed": 1},
         "runs": [page(slow, total, stamp)],
     }
+
+
+class VoteEvidence(unittest.TestCase):
+    def test_the_same_tap_needs_a_confirmed_lock_and_a_checked_picture(self):
+        raw = game(4, 8, BASE)
+        run = raw["runs"][0]
+        run["rec"].update(frames=[[1, 4, 6]], lt=[], loaf=[])
+        moment = run["moments"][0]
+        raw["checked"] = {moment["name"]: 0}
+        action = {
+            "kind": "vote",
+            "lock": True,
+            "status": 200,
+            "sent_ms": 20,
+            "reply_ms": 90,
+        }
+        run["rec"]["owed"] = {"jobs": [[98, 121]]}
+        moment.update(
+            t0=0,
+            t1=300,
+            tap={"answer_ms": 145, "count_checked": True, "actions": [action]},
+        )
+
+        def read():
+            return field_ratio.lab(raw, "vote", 50, "skwasm", BASE, True)
+
+        self.assertEqual(read()["games"], 1)
+        for item, changes in (
+            (action, {"lock": False}),
+            (action, {"status": 503}),
+            (moment["tap"], {"answer_ms": None}),
+            (moment["tap"], {"count_checked": False}),
+            (run["rec"], {"owed": {"jobs": [[13, 24], [180, 200]]}}),
+            (raw, {"checked": {}}),
+        ):
+            with (
+                patch.dict(item, changes),
+                self.assertRaisesRegex(ValueError, "successful vote"),
+            ):
+                read()
 
 
 class Estimates(unittest.TestCase):
@@ -95,13 +136,75 @@ class Estimates(unittest.TestCase):
         self.assertIn("direction", " ".join(result["gaps"]))
         self.assertAlmostEqual(self.compare(100)["pairs"][0]["estimate"], 0.02)
 
+    def test_a_lower_share_can_include_more_slow_frames_and_vice_versa(self):
+        self.runs[2] = game(4, 6, NEW)
+        self.runs[3] = game(6, 12, BASE)
+        result = self.compare()
+        warnings = [s for s in result["gaps"] if "opposite changes" in s]
+        self.assertEqual(len(warnings), 2)
+        self.assertIn("4/8 to 5/20", warnings[0])
+        self.assertIn("6/12 to 4/6", warnings[1])
+        self.runs[1] = game(3, 20, NEW)
+        self.runs[2] = game(7, 12, NEW)
+        self.assertNotIn("opposite changes", " ".join(self.compare()["gaps"]))
+
     def test_all_games_contribute_by_frame_count(self):
+        self.group["vote_transport"] = {"by": {"lock": {"socket": 5}}}
         for run in self.runs:
             run["profile"]["games"] = 2
             stamp = run["runs"][0]["rec"]["field_commit"]
-            run["runs"].append(page(2, 32, stamp))
+            run["runs"].append(page(2, 32, stamp, game=2))
+            for leg in run["runs"]:
+                sample = leg["rec"]["field_samples"][0]
+                sample["vote_transport"] = {"lock": {"socket": 1, "accepted": 1}}
         self.report["bar"]["checks"]["vote_ms"]["measured"] = 2
-        self.assertEqual(self.compare()["pairs"][0]["base"]["share"], 6 / 40)
+        result = self.compare()
+        base = result["pairs"][0]["base"]
+        self.assertEqual(base["share"], 6 / 40)
+        self.assertEqual(base["vote_counts"]["lock"], {"socket": 2, "accepted": 2})
+        self.assertNotIn("unavailable", " ".join(result["gaps"]))
+
+    def test_a_summary_on_the_wrong_page_cannot_cover_a_vote(self):
+        host = self.runs[1]["runs"][0]
+        join = page(2, 32, NEW)
+        join["moments"] = [{"kind": "tap", "name": "Join"}]
+        host["rec"]["field_samples"] = []
+        self.runs[1]["runs"].append(join)
+        with self.assertRaisesRegex(ValueError, "same page"):
+            self.compare()
+
+    def test_votes_use_matching_group_and_only_report_known_counts(self):
+        path = "POST /api/onuw/games/·/vote/"
+        self.live["vote_transport"] = {"by": {"lock": {"socket": 200}}}
+        self.group.update(
+            vote_transport={"by": {"lock": {"socket": 4, "accepted": 3}}},
+            failed={"by": {path: {"no_answer": 2}, "other": {"no_answer": 88}}},
+            lost_taps={"by": {"vote": {"lost": 1}, "ready": {"lost": 40}}},
+        )
+        self.rec["field_samples"][0]["vote_transport"] = {
+            "pick": {"socket": 1},
+            "lock": {"socket": 1, "fallback": 1, "private": "private"},
+        }
+        result = self.compare()
+        self.assertEqual(
+            result["field"]["vote_counts"],
+            {
+                "lock": {"socket": 4, "accepted": 3},
+                "failed": {"no_answer": 2},
+                "lost_taps": {"lost": 1},
+            },
+        )
+        first = result["pairs"][0]
+        self.assertEqual(first["base"]["vote_counts"], {})
+        self.assertEqual(
+            first["candidate"]["vote_counts"],
+            {"pick": {"socket": 1}, "lock": {"socket": 1, "fallback": 1}},
+        )
+        self.assertIn("Vote counts differ", " ".join(result["gaps"]))
+        self.assertIn("unavailable", " ".join(result["gaps"]))
+        self.group["lost_taps"]["by"]["vote"]["lost"] = True
+        with self.assertRaisesRegex(ValueError, "invalid vote count"):
+            self.compare()
 
     def test_only_matching_group_and_partial_summary_warning(self):
         other = {"device": DEVICE, "screen": "vote", **frames(90, 100)}

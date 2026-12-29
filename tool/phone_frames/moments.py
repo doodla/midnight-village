@@ -250,9 +250,8 @@ class Run:
         answer = exp.get("answer")
         if answer:
             got = checks.png(await self._crop(answer["box"]))
-            share = checks.differs(checks.png(base64.b64decode(answer["png"])), got)
+            share, why = checks.settled_answer(name, answer, got)
             self.checked[name] = round(share, 3)
-            why = checks.lost_answer(answer["word"], share)
             if why:
                 raise Lost(name, why)
 
@@ -469,6 +468,8 @@ class Run:
             settled = len(downs) == 1 and not any(
                 wait["name"] == name for wait in self.gave_up
             )
+            before = baseline if settled else None
+            proof = checks.tap_answer(name, answer, P.shots, before, down_s, P.width)
             self.moments.append(
                 {
                     "name": name,
@@ -478,11 +479,7 @@ class Run:
                     "tap": {
                         **tapped(P, box, hold, down_s, near, anywhere),
                         "contact_ms": contact_ms(touches),
-                        "answer_ms": checks.answer_ms(
-                            answer, P.shots, baseline, down_s, P.width
-                        )
-                        if settled
-                        else None,
+                        **proof,
                         "base": based,
                     },
                 }
@@ -569,12 +566,14 @@ class Run:
             return
         loaf = await P.page.evaluate("window.__pf.noLoaf || 'on'")
         note = {"first_frame": round(first), "files": ran["files"], "loaf": loaf}
+        answer = self.expect.get(name, {}).get("answer")
         self.moments.append(
             {
                 "name": name,
                 "t0": 0,
                 "t1": t1,
                 **checks.transition(steps, markers),
+                "answer_ms": checks.opening_ms(answer, P.shots, origin / 1000, P.width),
                 "note": note,
             }
         )

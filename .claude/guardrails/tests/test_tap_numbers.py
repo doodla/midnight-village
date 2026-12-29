@@ -1,6 +1,9 @@
 """Game commands in phone-frame taps, with a pretend Chrome session."""
 
 import asyncio
+import base64
+import importlib.util
+import io
 import json
 import sys
 import unittest
@@ -21,6 +24,52 @@ CLOCK = 1200
 
 
 class Clips(unittest.TestCase):
+    @unittest.skipUnless(importlib.util.find_spec("PIL"), "needs Pillow")
+    def test_the_depressed_button_can_still_show_zero_ready(self):
+        from PIL import Image, ImageDraw
+
+        name = "g1 Drunk: 04 Ready"
+
+        def frame(radius, shift=0):
+            picture = Image.new("RGB", (342, 53), "#d09640")
+            draw = ImageDraw.Draw(picture)
+            draw.text((150, 12 + shift), "Ready", fill="black")
+            draw.text(
+                (135, 34 + shift), f"{int(bool(radius))} of 4 ready", fill="black"
+            )
+            if radius:
+                draw.circle((134, 20 + shift), radius, fill="black")
+                draw.line(
+                    [(130, 20 + shift), (134, 23 + shift), (138, 17 + shift)],
+                    "#d09640",
+                    2,
+                )
+            return picture
+
+        def encode(pic, fmt="JPEG"):
+            out = io.BytesIO()
+            pic.save(out, format=fmt, quality=60)
+            return out.getvalue()
+
+        done = frame(8)
+        answer = {
+            "word": "1 of 4 ready",
+            "box": {"x": 0, "y": 0, "w": 342, "h": 53},
+            "png": base64.b64encode(encode(done, "PNG")).decode(),
+        }
+        pressed = encode(frame(0))
+        self.assertTrue(checks.shows(answer, pressed, 342))
+        self.assertFalse(checks.shows(answer, pressed, 342, count=True))
+        self.assertIsNotNone(checks.settled_answer(name, answer, frame(0))[1])
+        for shift in (-1, 0, 1):
+            first = encode(frame(7, shift))
+            shots = [(1.227, pressed), (1.294, first), (1.39, encode(done))]
+            proof = checks.tap_answer(name, answer, shots, (0.9, pressed), 1, 342)
+            self.assertEqual(proof, {"answer_ms": 294, "count_checked": True})
+            shots.append((1.45, pressed))
+            lost = checks.tap_answer(name, answer, shots, (0.9, pressed), 1, 342)
+            self.assertEqual(lost, {"answer_ms": None})
+
     def test_bot_actions_the_answer_and_settling_are_separate(self):
         step = {
             "name": "end board",
@@ -66,7 +115,7 @@ class VisibleAnswer(unittest.TestCase):
             self.assertIsNone(contact_ms(stream))
 
     def setUp(self):
-        def matches(answer, frame, width, *, detail=False):
+        def matches(answer, frame, width, *, detail=False, count=False):
             self.assertEqual(width, 390)
             if frame == "similar":
                 return not detail
@@ -119,6 +168,13 @@ class VisibleAnswer(unittest.TestCase):
                     checks.answer_ms({"word": self.done}, shots, baseline, 1, 390)
                 )
         self.assertIsNone(checks.answer_ms(None, [last], self.before, 1, 390))
+
+    def test_opening_takes_its_own_time_from_navigation(self):
+        shots = [(0.99, self.done), (1.20, "cover"), (1.49, self.done)]
+        answer = {"word": self.done}
+        self.assertEqual(checks.opening_ms(answer, shots, 1, 390), 490)
+        self.assertIsNone(checks.opening_ms(answer, shots[:-1], 1, 390))
+        self.assertIsNone(checks.opening_ms(None, shots, 1, 390))
 
     def test_the_answer_can_precede_a_reply_or_follow_it_or_have_none(self):
         for reply, issue in (

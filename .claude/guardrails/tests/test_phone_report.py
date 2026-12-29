@@ -268,6 +268,21 @@ class Summary(unittest.TestCase):
             len({line.count("|") for line in report.markdown(rows).splitlines()}), 1
         )
 
+    def test_short_window_lists_its_draw_and_caption_before_settling(self):
+        transition = {
+            "name": "new screen",
+            "t0": 0,
+            "t1": 900,
+            "kind": "transition",
+            "answer_ms": 322,
+            "content_ms": 858,
+        }
+        run = page(transition, owed={"jobs": [[25, 260]]})
+        rows = report.results(recording(run), {})["rows"]
+        for text in (report.table(rows), report.markdown(rows)):
+            self.assertIn("draws", text.splitlines()[0])
+            self.assertRegex(text.splitlines()[-1], r"1\D+235(?:\.0)?\D+858\D+322")
+
     def test_diagnostic_rows_survive_but_no_comparison_is_offered(self):
         run = page(tap("a"))
         for data, profile in (

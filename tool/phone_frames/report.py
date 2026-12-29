@@ -22,6 +22,7 @@ import event_timing
 from bar import BUDGETS, FRAME
 from bar import hold as _hold
 from bar import opening as _opening
+from checks import count_action
 
 DEFAULT_TAP_MS = 70
 
@@ -151,6 +152,23 @@ def measure(rec, moments):
                 row[k] = m[k]
         if m["kind"] == "drag":
             row["drag_ms"] = round(m["note"]["lift"] - m["t0"])
+        if m.get("tap") and count_action(m["name"]):
+            # Old films only checked the whole button. Don't pool those
+            # matches with samples checked for the seal and count.
+            tap = row["tap"] = dict(m["tap"])
+            if tap.get("count_checked") is not True:
+                tap["answer_ms"] = None
+            if tap.get("answer_ms") is not None:
+                a = m["t0"]
+                starts = (s - a for s, _ in (rec.get("owed") or {}).get("jobs", ()))
+                tap["draw_before_answer_ms"] = max(
+                    (
+                        round(t)
+                        for t in starts
+                        if 0 <= t and round(t) <= tap["answer_ms"]
+                    ),
+                    default=None,
+                )
         row.update(drawing(rec, m["t0"], m["t1"]))
         rows.append(row)
     return rows
@@ -361,7 +379,8 @@ def over_budget(rows, checks=None):
 def table(rows):
     head = (
         f"{'moment':44} {'s':>5} {'callbacks':>9} {'>16.7':>5} {'>50':>4} {'worst':>6} "
-        f"{'LT':>3} {'LTms':>5} {'content':>7} {'tap1st':>6} {'answer':>6} {'last visual':>11} "
+        f"{'LT':>3} {'LTms':>5} {'draws':>5} {'max ms':>6} {'settle':>7} "
+        f"{'tap1st':>6} {'answer':>6} {'last visual':>11} "
         f"{'reply':>5} {'action 2xx':>10}"
     )
     lines = [head]
@@ -374,9 +393,11 @@ def table(rows):
         lines.append(
             f"{(r['kind'][0] + ' ' + r['name'])[:44]:44} {r['seconds']:>5} "
             f"{r['frames']:>9} {r['over16']:>5} {r['over50']:>4} {r['worst_ms']:>6} "
-            f"{r['longtasks']:>3} {r['longtask_ms']:>5} {n(r.get('content_ms')):>7} "
+            f"{r['longtasks']:>3} {r['longtask_ms']:>5} "
+            f"{r.get('drawing_jobs', 0):>5} {n(r.get('drawing_ms_max')):>6} "
+            f"{n(r.get('content_ms')):>7} "
             f"{n(tap.get('first_ms')) if tap else '':>6} "
-            f"{n(tap.get('answer_ms')) if tap else '':>6} "
+            f"{n((tap or r).get('answer_ms')):>6} "
             f"{n(tap.get('final_ms')) if tap else '':>11} "
             f"{n(tap.get('server_ms')) if tap else '':>5} "
             f"{n(tap.get('action_2xx_ms')) if tap else '':>10}"
@@ -388,9 +409,10 @@ def table(rows):
 def markdown(rows):
     out = [
         "| moment | s | callbacks | >16.7 ms | >50 ms | worst callback ms | long tasks | LT ms "
-        "| content ms | first control change ms | mapped answer ms | last visual change ms | reply ms "
+        "| draws | longest draw ms | transition settle ms | first control change ms "
+        "| mapped answer ms | last visual change ms | reply ms "
         "| action 2xx ms | feedback before reply? |",
-        "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|",
+        "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|",
     ]
     for r in rows:
         tap = r.get("tap") or {}
@@ -403,9 +425,11 @@ def markdown(rows):
             r["worst_ms"],
             r["longtasks"],
             r["longtask_ms"],
+            r.get("drawing_jobs", 0),
+            r.get("drawing_ms_max", ""),
             r.get("content_ms", ""),
             tap.get("first_ms", ""),
-            tap.get("answer_ms") if tap else "",
+            (tap or r).get("answer_ms", ""),
             tap.get("final_ms", ""),
             tap.get("server_ms", ""),
             tap.get("action_2xx_ms", ""),

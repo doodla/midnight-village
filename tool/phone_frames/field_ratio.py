@@ -1,4 +1,4 @@
-"""Explore how a lab change would scale a field frame rate, in both run orders.
+"""Explore how a lab change would scale a field slow-frame share in both run orders.
 
 Run with the filtered field report and four --field-samples .raw.json files.
 The caller identifies the actual builds. Local builds can lack a commit stamp.
@@ -25,6 +25,31 @@ def counts(row, over):
     ):
         raise ValueError("invalid or missing frame counts")
     return {"slow": slow, "frames": total, "share": slow / total}
+
+
+def vote_counts(records, *, grouped=False):
+    """Optional context. The recorder cannot attribute a frame to a route."""
+    routes = ("socket", "accepted", "fallback", "http")
+    totals = {}
+    for record in records:
+        for key, label, fields in (
+            ("vote_transport", "pick", routes),
+            ("vote_transport", "lock", routes),
+            ("failed", field_samples._VOTE, ("no_answer", "server_error")),
+            ("lost_taps", "vote", ("lost", "landed")),
+        ):
+            data = record.get(key, {})
+            entry = (data.get("by", {}) if grouped else data).get(label, {})
+            for field in fields:
+                if field not in entry:
+                    continue
+                value = entry[field]
+                if type(value) is not int or value < 0:
+                    raise ValueError("invalid vote count")
+                name = label if key == "vote_transport" else key
+                bucket = totals.setdefault(name, {})
+                bucket[field] = bucket.get(field, 0) + value
+    return totals
 
 
 def cohort(live, device, screen, over, base, renderer, isolated, reference):
@@ -63,7 +88,7 @@ def cohort(live, device, screen, over, base, renderer, isolated, reference):
     ]
     if len(rows) != 1:
         raise ValueError("need one screen row in the matching field group")
-    return {
+    result = {
         "commit": commit,
         "renderer": renderer,
         "device": device,
@@ -74,6 +99,9 @@ def cohort(live, device, screen, over, base, renderer, isolated, reference):
         "partial": total - ends,
         **counts(rows[0], over),
     }
+    if screen == "vote":
+        result["vote_counts"] = vote_counts([group], grouped=True)
+    return result
 
 
 def same_build(*prefixes):
@@ -87,13 +115,13 @@ def lab(raw, screen, over, renderer, base, reference):
     profile = raw["profile"]
     if not profile.get("field_samples") or not profile.get("games"):
         raise ValueError("need --field-samples and at least one game")
-    result = report.results(raw, profile)
-    if result["summary_unavailable"] or not result["ran"]:
-        raise ValueError(result["summary_unavailable"] or "missing renderer evidence")
-    status = result["bar"]["status"]
+    measured = report.results(raw, profile)
+    if measured["summary_unavailable"] or not measured["ran"]:
+        raise ValueError(measured["summary_unavailable"] or "missing renderer evidence")
+    status = measured["bar"]["status"]
     if status not in ("pass", "miss", "partial"):
         raise ValueError("invalid lab recording")
-    votes = result["bar"]["checks"]["vote_ms"]
+    votes = measured["bar"]["checks"]["vote_ms"]
     if screen == "vote" and (votes["missing"] or votes["measured"] != profile["games"]):
         raise ValueError("each game needs a successful vote and a visible confirmation")
     samples = []
@@ -102,6 +130,15 @@ def lab(raw, screen, over, renderer, base, reference):
         rec = run["rec"]
         if rec["field_samples_invalid"]:
             raise ValueError("unreadable field sample")
+        if screen == "vote":
+            # The bar checks each lock's reply and image. A summary from
+            # another page cannot supply its missing recorder evidence.
+            locks = sum(
+                m["kind"] == "tap" and m["name"].rpartition(": ")[-1] == "09 Vote for"
+                for m in run["moments"]
+            )
+            if locks != len(rec["field_samples"]):
+                raise ValueError("need one summary per confirmed vote on the same page")
         if rec["field_samples"]:
             stamps.add(rec.get("field_commit"))
         samples.extend(rec["field_samples"])
@@ -134,7 +171,7 @@ def lab(raw, screen, over, renderer, base, reference):
         total += row["frames"]
     if len(fallbacks) != 1:
         raise ValueError("mixed renderer fallbacks in one lab run")
-    return {
+    result = {
         "games": ends,
         "commit": stamp,
         "fallback": fallbacks.pop(),
@@ -143,6 +180,9 @@ def lab(raw, screen, over, renderer, base, reference):
         "frames": total,
         "share": slow / total,
     }
+    if screen == "vote":
+        result["vote_counts"] = vote_counts(samples)
+    return result
 
 
 def settings(raw):
@@ -173,12 +213,20 @@ def compare(live, runs, *, device, base, screen="vote", over=50):
     if field["partial"]:
         gaps.append(
             "Field frame counts combine game-end and partial summaries. "
-            "The report cannot separate their frame rates. Lab games all ended."
+            "Repeat with --end end_board to match the completed lab games."
         )
     if any(r["commit"] is None for r in readings):
         gaps.append(
             "At least one local build lacks a stamp. Check the supplied build order."
         )
+    if screen == "vote":
+        if any("lock" not in r["vote_counts"] for r in [field, *readings]):
+            gaps.append("Lock transport counts are unavailable in at least one report.")
+        if any(r["vote_counts"] != readings[0]["vote_counts"] for r in readings[1:]):
+            gaps.append(
+                "Vote counts differ across lab runs. Check coverage, transport, failed "
+                "requests and lost taps before attributing the change to rendering."
+            )
     pairs = []
     for i, j in ((0, 1), (3, 2)):
         old, new = readings[i], readings[j]
@@ -188,6 +236,12 @@ def compare(live, runs, *, device, base, screen="vote", over=50):
         projected = field["share"] * ratio
         if projected > 1:
             raise ValueError("ratio would imply a share above 100%")
+        if (ratio - 1) * (new["slow"] - old["slow"]) < 0:
+            gaps.append(
+                f"Pair {len(pairs) + 1} has opposite changes in slow frame count and "
+                f"share ({old['slow']}/{old['frames']} to {new['slow']}/{new['frames']}). "
+                "Only the share is scaled."
+            )
         pairs.append(
             {"base": old, "candidate": new, "ratio": ratio, "estimate": projected}
         )

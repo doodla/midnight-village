@@ -13,7 +13,7 @@ import math
 import sys
 from pathlib import Path
 
-from checks import ANSWER_DIFF, HOLD_CHECKED
+from checks import ANSWER_DIFF, HOLD_CHECKED, count_action
 
 FRAME = 1000 / 60
 SUSTAINED = 10
@@ -23,14 +23,17 @@ SUSTAINED = 10
 _TARGETS = {
     "tap_first_ms": ("First visual feedback (RAIL)", 100, "ms"),
     "tap_answer_ms": ("Mapped answer, excluding holds", 1000, "ms"),
+    "ready_ms": ("Ready reply and visible confirmation", 1000, "ms"),
     "vote_ms": ("Vote reply and visible confirmation", 1000, "ms"),
     "tap_final_ms": ("Last substantial visual change, excluding holds", 1000, "ms"),
     "drawing_ms_p95": ("Sustained drawing round trip p95", FRAME, "ms"),
     "over16_share": ("Callbacks over 16.67 ms", 0.10, "share"),
     "worst_frame_ms": ("Worst callback", 100, "ms"),
     "rest_longtask_ms_per_s": ("Long tasks at rest", 100, "ms/s"),
-    "content_ms": ("Transition content", 1500, "ms"),
-    "first_content_ms": ("Opening content", 4000, "ms"),
+    "transition_answer_ms": ("Mapped transition answer", 1500, "ms"),
+    "content_ms": ("Last substantial change in a transition", 1500, "ms"),
+    "opening_answer_ms": ("Mapped opening control", 4000, "ms"),
+    "first_content_ms": ("Last substantial change on opening", 4000, "ms"),
 }
 BUDGETS = {key: limit for key, (_, limit, _) in _TARGETS.items()}
 
@@ -47,23 +50,39 @@ def _valid(value):
     return type(value) in (int, float) and math.isfinite(value) and value >= 0
 
 
-def _vote_reply(tap):
+def _confirmation(tap, kind, answer, why, own_thread):
     # A delayed pick can arrive during the lock tap. It cannot prove submission.
     # A failed socket action can be followed by a successful HTTP replay.
-    return min(
-        (
-            a["reply_ms"]
-            for a in tap.get("actions") or ()
-            if a.get("kind") == "vote"
-            and a.get("lock") is True
-            and type(a.get("status")) is int
-            and 200 <= a["status"] < 300
-            and _valid(a.get("reply_ms"))
-            and _valid(a.get("sent_ms"))
-            and a["sent_ms"] <= a["reply_ms"]
-        ),
-        default=None,
-    )
+    attempts = [
+        a
+        for a in tap.get("actions") or ()
+        if a.get("kind") == kind
+        and (kind != "vote" or a.get("lock") is True)
+        and _valid(a.get("sent_ms"))
+    ]
+    replies = [
+        a["reply_ms"]
+        for a in attempts
+        if type(a.get("status")) is int
+        and 200 <= a["status"] < 300
+        and _valid(a.get("reply_ms"))
+        and a["sent_ms"] <= a["reply_ms"]
+    ]
+    if not replies:
+        what = "vote lock" if kind == "vote" else "Ready"
+        return None, f"no successful {what} reply"
+    if answer is None:
+        return None, why
+    # A private push may beat the reply, but a draw begun before the first
+    # send cannot show the new count. Never shift a premature match forward.
+    sent = min(a["sent_ms"] for a in attempts)
+    if sent > answer:
+        return None, "count matched before send"
+    if own_thread:
+        start = tap.get("draw_before_answer_ms")
+        if not _valid(start) or not sent <= start <= answer:
+            return None, "no drawing request between send and visible count"
+    return max(answer, min(replies)), ""
 
 
 def _verified(name, checked):
@@ -77,10 +96,12 @@ def _answer(name, tap, checked):
     answer = tap.get("answer_ms")
     if not _valid(answer):
         return None, "no sustained answer match"
+    if count_action(name) and tap.get("count_checked") is not True:
+        return None, "count and check mark not verified"
     return answer, ""
 
 
-def _samples(row, checked):
+def _samples(row, checked, own_thread):
     """Yield (target, reading, missing reason). Zero is a reading."""
     name, kind = row["name"], row["kind"]
     frames = row.get("frames", 0)
@@ -99,6 +120,9 @@ def _samples(row, checked):
         yield "rest_longtask_ms_per_s", rate, "missing long tasks"
     if kind == "transition":
         key = "first_content_ms" if opening(row) else "content_ms"
+        if row.get("answer_expected"):
+            target = "opening_answer_ms" if opening(row) else "transition_answer_ms"
+            yield target, *_answer(name, row, checked)
         if row.get("answer_expected") and not _verified(name, checked):
             yield key, None, "no checked answer picture"
         else:
@@ -106,22 +130,19 @@ def _samples(row, checked):
     if kind == "tap":
         tap = row.get("tap") or {}
         yield "tap_first_ms", tap.get("first_ms"), "no visual feedback on the control"
-        vote = name.rpartition(": ")[-1] == "09 Vote for"
-        if vote or not hold(tap):
+        action = count_action(name)
+        if action or not hold(tap):
             yield "tap_final_ms", tap.get("final_ms"), "no substantial visual change"
             # A disappearance (e.g. taking a card out) has no new word to
             # map. The script always expects a confirmation picture on Vote.
             if name != "03 take it out" or name in checked:
                 answer, why = _answer(name, tap, checked)
                 yield "tap_answer_ms", answer, why
-                if vote:
-                    reply = _vote_reply(tap)
-                    if reply is None:
-                        yield "vote_ms", None, "no successful vote lock reply"
-                    elif answer is None:
-                        yield "vote_ms", None, why
-                    else:
-                        yield "vote_ms", max(answer, reply), ""
+                if action:
+                    yield (
+                        f"{action}_ms",
+                        *_confirmation(tap, action, answer, why, own_thread),
+                    )
 
 
 def _new_checks():
@@ -197,9 +218,10 @@ def evaluate(result):
     checks = _new_checks()
     draws = checks["drawing_ms_p95"]
     sparse = draws["sparse"] = {}
+    own_thread = (result.get("ran") or {}).get("own_thread")
     for row in rows:
         name = row["name"]
-        for key, value, why in _samples(row, checked):
+        for key, value, why in _samples(row, checked, own_thread):
             _record(checks[key], name, value, why)
         if row["kind"] not in ("tap", "transition", "drag") or opening(row):
             continue

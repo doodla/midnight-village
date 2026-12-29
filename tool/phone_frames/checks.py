@@ -82,11 +82,9 @@ def missing(expected, sent):
     return [a for a in expected if a not in sent]
 
 
-def differs(a, b, threshold=24, blur=2, shift=2):
-    """The share of picture `a` that differs from `b` (PIL images, any mode), at the
-    best of the alignments within `shift` px, both blurred by `blur` px: an answer's
-    box has fractional edges and the paper is speckled, so a crop one pixel off or a
-    JPEG of it read 9% different without them (see ANSWER_DIFF)."""
+def _deltas(a, b, blur, shift):
+    """Aligned differences in CSS pixels. A fractional crop and JPEG noise
+    can account for 9% of a speckled answer without alignment and smoothing."""
     from PIL import ImageChops, ImageFilter  # here: the rest runs without Pillow
 
     a, b = a.convert("L"), b.convert("L")
@@ -95,17 +93,46 @@ def differs(a, b, threshold=24, blur=2, shift=2):
     if blur:
         a, b = a.filter(ImageFilter.BoxBlur(blur)), b.filter(ImageFilter.BoxBlur(blur))
     w, h = a.size
-    best = 1.0
     for dx in range(-shift, shift + 1):
         for dy in range(-shift, shift + 1):
             here = (max(0, dx), max(0, dy), w + min(0, dx), h + min(0, dy))
             there = (max(0, -dx), max(0, -dy), w + min(0, -dx), h + min(0, -dy))
-            diff = ImageChops.difference(a.crop(here), b.crop(there))
-            hist = diff.point(lambda v: 255 if v > threshold else 0).histogram()
-            best = min(
-                best, hist[255] / max(1, (here[2] - here[0]) * (here[3] - here[1]))
-            )
-    return best
+            yield ImageChops.difference(a.crop(here), b.crop(there))
+
+
+def differs(a, b, threshold=24, blur=2, shift=2):
+    """Smallest share of pixels over the threshold at any alignment."""
+    return min(
+        sum(diff.histogram()[threshold + 1 :]) / max(1, diff.width * diff.height)
+        for diff in _deltas(a, b, blur, shift)
+    )
+
+
+def count_action(name):
+    """Actions whose confirmation is a new count with a check mark."""
+    return {
+        "04 Ready": "ready",
+        "08 Ready to vote": "ready",
+        "09 Vote for": "vote",
+    }.get(name.rpartition(": ")[-1])
+
+
+def _count_matches(reference, crop):
+    """A depressed button can still say 0 ready. Its missing check and the
+    old count together changed just 1.8% of a wide button. Check every 13 px
+    patch inside the edges. On a four-player film the missing seal differed
+    by 125 levels, the entering seal by 35 and the settled one by 5.
+    """
+    from PIL import ImageFilter
+
+    for delta in _deltas(reference, crop, blur=1, shift=2):
+        w, h = delta.size
+        if w <= 14 or h <= 14:
+            continue
+        means = delta.filter(ImageFilter.BoxBlur(6))
+        if means.crop((7, 7, w - 7, h - 7)).getextrema()[1] <= 48:
+            return True
+    return False
 
 
 def png(data):
@@ -183,7 +210,16 @@ class Settling:
         )
 
 
-def shows(answer, frame, width, *, detail=False):
+def settled_answer(name, answer, got):
+    reference = png(base64.b64decode(answer["png"]))
+    share = differs(reference, got)
+    why = lost_answer(answer["word"], share)
+    if not why and count_action(name) and not _count_matches(reference, got):
+        why = "the settled count or check mark differs from the mapped answer"
+    return share, why
+
+
+def shows(answer, frame, width, *, detail=False, count=False):
     """Does a screencast frame (JPEG bytes, of a phone `width` CSS px wide) show the
     answer (the map pass's PNG crop, at CSS scale) where the map pass saw it? The width
     is the run's own: a box read at another one is read at the wrong scale (a film at
@@ -194,10 +230,19 @@ def shows(answer, frame, width, *, detail=False):
     reference = png(base64.b64decode(answer["png"]))
     if differs(reference, crop) > ANSWER_DIFF:
         return False
+    if count and not _count_matches(reference, crop):
+        return False
     return not detail or differs(reference, crop, blur=1) <= ANSWER_DIFF
 
 
-def answer_ms(answer, shots, baseline, down, width):
+def tap_answer(name, answer, shots, baseline, down, width):
+    count = bool(count_action(name))
+    ms = answer_ms(answer, shots, baseline, down, width, count=count)
+    proof = {"count_checked": True} if count and ms is not None else {}
+    return {"answer_ms": ms, **proof}
+
+
+def answer_ms(answer, shots, baseline, down, width, *, count=False):
     """After the settled crop passes, time the start of the last uninterrupted
     run of matching frames. Work back so earlier animation needs no inspection.
     The explicit screenshot from Page.base is essential: an initial screencast
@@ -211,7 +256,7 @@ def answer_ms(answer, shots, baseline, down, width):
     detail = shows(answer, baseline[1], width)
 
     def matches(frame):
-        return shows(answer, frame, width, detail=detail)
+        return shows(answer, frame, width, detail=detail, count=count)
 
     if (detail and matches(baseline[1])) or any(
         matches(frame)
@@ -219,6 +264,17 @@ def answer_ms(answer, shots, baseline, down, width):
         if baseline[0] <= at <= down and frame is not baseline[1]
     ):
         return None
+    return _sustained(shots, down, matches)
+
+
+def opening_ms(answer, shots, origin, width):
+    """A new page has no before picture. Start its clock at navigation."""
+    if not answer:
+        return None
+    return _sustained(shots, origin, lambda frame: shows(answer, frame, width))
+
+
+def _sustained(shots, down, matches):
     first = None
     for at, frame in sorted(shots, key=lambda s: s[0], reverse=True):
         if at <= down:

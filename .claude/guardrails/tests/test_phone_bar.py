@@ -30,6 +30,8 @@ def vote(**changes):
             "first_ms": 100,
             "final_ms": 1000,
             "answer_ms": 1000,
+            "count_checked": True,
+            "draw_before_answer_ms": 115,
             "actions": [
                 {
                     "kind": "vote",
@@ -137,6 +139,31 @@ class AbsoluteTargets(unittest.TestCase):
                 rated = bar.evaluate(result(row))
                 self.assertIn(VOTE, rated["checks"]["vote_ms"]["missing"])
 
+    def test_a_draw_begun_before_send_or_after_the_match_cannot_confirm_a_count(self):
+        for start in (None, 11, 220):
+            row = vote(answer_ms=200, draw_before_answer_ms=start)
+            rated = bar.evaluate(result(row))
+            self.assertIn(VOTE, rated["checks"]["vote_ms"]["missing"])
+        plain = result(vote(answer_ms=200, draw_before_answer_ms=None))
+        plain["ran"] = {"build": "js", "own_thread": False}
+        self.assertEqual(bar.evaluate(plain)["checks"]["vote_ms"]["worst"], 200)
+        plain["rows"][0]["tap"]["answer_ms"] = 8
+        self.assertIn(VOTE, bar.evaluate(plain)["checks"]["vote_ms"]["missing"])
+
+    def test_both_ready_buttons_need_the_count_and_a_successful_ready(self):
+        for suffix in ("04 Ready", "08 Ready to vote"):
+            name = "g1 Seer: " + suffix
+            row = vote(answer_ms=310)
+            row["name"] = name
+            data = result(row, checked={name: 0})
+            self.assertIn(name, bar.evaluate(data)["checks"]["ready_ms"]["missing"])
+            row["tap"]["actions"][0].update(kind="ready", reply_ms=360)
+            self.assertEqual(bar.evaluate(data)["checks"]["ready_ms"]["worst"], 360)
+            del row["tap"]["count_checked"]
+            checks = bar.evaluate(data)["checks"]
+            self.assertIn(name, checks["ready_ms"]["missing"])
+            self.assertIn(name, checks["tap_answer_ms"]["missing"])
+
     def test_holds_disappearances_and_missing_answer_pictures(self):
         hold = {**vote(held_ms=300, final_ms=4000), "name": "04 hold the card"}
         remove = {**vote(answer_ms=None), "name": "03 take it out"}
@@ -162,7 +189,12 @@ class AbsoluteTargets(unittest.TestCase):
             rated = bar.evaluate(result(row, checked=checked))
             self.assertEqual(rated["status"], "partial")
             self.assertIn(name, rated["checks"]["content_ms"]["missing"])
-        matched = bar.evaluate(result(row, checked={name: 0.001}))
+        data = result(row, checked={name: 0.001})
+        missing = bar.evaluate(data)
+        self.assertIn(name, missing["checks"]["transition_answer_ms"]["missing"])
+        row["answer_ms"] = 185
+        matched = bar.evaluate(data)
+        self.assertEqual(matched["checks"]["transition_answer_ms"]["worst"], 185)
         self.assertEqual(matched["checks"]["content_ms"]["worst"], 350)
         self.assertEqual(matched["status"], "pass")
 
