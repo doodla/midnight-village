@@ -516,7 +516,9 @@ class _HoldToRevealState extends State<HoldToReveal>
     press: press,
     reach: widget.reach,
     back: widget.cover,
-    face: (context) => _drawn(fill: true),
+    // The face side still faces the table until the turn crosses its
+    // edge. The secret goes away in the very first closed frame.
+    face: (context) => _visible ? _drawn(fill: true) : HeldFace.barePaper,
   );
 
   Widget _drawn({Key? key, bool fill = false}) => IgnorePointer(
