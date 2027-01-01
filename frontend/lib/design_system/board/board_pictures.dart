@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/widgets.dart';
 
+import '../load_once_bundle.dart';
 import '../primitives/asked_again.dart';
 import '../skin/art_set.dart';
 import '../skin/card_back.dart';
@@ -146,7 +147,7 @@ class PictureReader {
     _lost[asking] = come;
 
     late final VoidCallback again;
-    void lost(Object error) => asking.lost(art.path, bundle, error, again);
+    void lost(Object error) => asking.lost(art.path, error, again, bundle);
     Future<void> ask() async {
       final ui.Image image;
       try {
@@ -177,8 +178,13 @@ class PictureReader {
   static Future<ui.Image> _once(ArtImage art, AssetBundle bundle) async {
     final read = Object();
     underway.add(read);
+    final picture = readPicture(art, bundle);
+    final discard = discardThisRead(bundle, art.path);
     try {
-      return await readPicture(art, bundle);
+      return await picture;
+    } on Object {
+      discard();
+      rethrow;
     } finally {
       underway.remove(read);
     }

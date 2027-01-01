@@ -86,6 +86,14 @@ The release tools' tests judge from a clone that holds only what a real one woul
 The live watch's test reads the real `tool/deployed_check.py`, so a failure it words differently is still named, with each word `tool/deployed_deep.py` may add.
 Each step's line in the log ends with its seconds; what the watch is handed does not carry them.
 
+**Phone replays.** `test_phone_page.py`, `test_phone_waits.py`, `test_phone_report.py` and
+`test_phone_bar.py` cover guests, gaps and targets. `test_phone_link.py` covers API delay,
+`test_phone_runtime.py` browser errors, `test_held_content.py` holds and covers,
+`test_deck_scroll.py` drags, `test_tap_numbers.py` retries. `test_openings.py`,
+`test_chrome_bench.py` and `test_lab_vitals.py` check startup and presentation.
+`test_phone_field_samples.py` checks that the recorder probe stays local and counts retries once.
+`test_phone_field_ratio.py` and `test_speed_runs.py` check comparisons. See [Chrome](dev/chrome-performance.md).
+
 **A hold behind a switch.** `test_tap_hold_parts.py` wants every hold in the app touched by `just tap-hold`, also one that only a build
 with a switch on shows: its part in `tool/tap_hold/parts.py` names the switch, and `tool/tap_hold/run.sh` plays a second game on such a build. It releases nothing.
 
@@ -102,7 +110,9 @@ a skip is no pass), and said in one issue, "main is red" (`tool/main_red.py`).
 repeats its checks (`tool/live_proof.py`) reads GitHub's runs, not a claim, and a change to what
 checks, builds or releases the game always waits for main: it could vouch for itself.
 Tools may still be joined and checked once, but never what the required checks or the release
-run: `tool/checks_reach.py` finds that, and a test holds the list (`ALONE`, `tool/train.py`) to it.
+run: `tool/checks_reach.py` finds that, and a test holds the list (`ALONE`, `tool/protected.py`) to it.
+A tool none of them runs (filming, timing), a known test of one, a backend test set-up (conftest) and the app's `pubspec` files may ride with
+players' changes: every required check still runs on the exact files. `tool/protected.py` answers this for both.
 A hand-over waits for GitHub's tests the same way (`tool/handover_github.py`).
 
 ## Adding a check

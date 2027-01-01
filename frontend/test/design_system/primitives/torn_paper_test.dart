@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/feel/press_paint.dart';
 import 'package:midnight_village/design_system/primitives/deckle.dart';
 import 'package:midnight_village/design_system/primitives/torn_paper.dart';
+import 'package:midnight_village/design_system/skin/elevation.dart';
 import 'package:midnight_village/features/game/presentation/shell/your_card_screen.dart';
 import 'package:midnight_village/features/lobby/presentation/at_table_screen.dart';
 
@@ -85,6 +86,23 @@ Future<FramePixels> _again(WidgetTester tester, {required bool kept}) async {
 
 void main() {
   tearDown(() => TornPaper.keeps = true);
+
+  test('a paper and all six layers of its shadow share a single cut', () {
+    final shadows = PaperShadow.of(const Offset(1.25, 6), _edge.color);
+    expect(shadows, hasLength(6));
+    final painter = _rest.but(shadows: shadows).createBoxPainter();
+    addTearDown(painter.dispose);
+    final recorder = ui.PictureRecorder();
+    addTearDown(() => recorder.endRecording().dispose());
+    DeckleBorder.forget();
+    final before = DeckleBorder.tornCount;
+    painter.paint(
+      Canvas(recorder),
+      const Offset(9.25, 13.5),
+      const ImageConfiguration(size: Size(210, 56)),
+    );
+    expect(DeckleBorder.tornCount - before, 1);
+  });
 
   group('the kept drawing is the drawing, pixel for pixel', () {
     for (final entry in paperScreens.entries) {

@@ -18,6 +18,7 @@ final _pages08 = <ScreenEntry>[
     '-held': pumpTalkHeld,
     '-held-doppelganger': pumpTalkDoppelgangerHeld,
     '-ready': pumpTalkReady,
+    '-ready-focused': pumpTalkReadyFocused,
     '-sending': _NoMain(
       _onItsWay,
       (tester) => pumpTalkTapped(tester, Sent.onItsWay),

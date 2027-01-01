@@ -4,11 +4,13 @@ import 'package:material_ui/material_ui.dart';
 
 import '../copy/copy.dart';
 import '../feel/ambient.dart';
+import '../layout/set_words.dart';
 import '../layout/space.dart';
 import '../primitives/hold_press.dart';
 import '../skin/skin.dart';
 import '../primitives/paper_light.dart';
 import '../primitives/paper_piece.dart';
+import '../primitives/text_backing.dart';
 import '../skin/dress.dart';
 import '../skin/dress_style.dart';
 import 'teach_once.dart';
@@ -59,6 +61,32 @@ class HoldCue extends StatefulWidget {
 
   /// The word's share of the ring's width at most.
   static const _wordShare = 0.72;
+
+  /// A ring keeps its word at the reading floor or leaves it out.
+  static double _fit(double ring, SetWords word, TextStyle cue) {
+    final fit = math.min(1.0, ring * _wordShare / word.width);
+    return word.scaler.scale(cue.fontSize!) * fit >= wordFloor ? fit : 0;
+  }
+
+  /// On a very short card the ring has no room for the word, but
+  /// the same touch target has space for it beside the card.
+  static Widget? beside(BuildContext context, double ring, Size room) {
+    final cue = context.skin.typography.cue;
+    final word = SetWords.of(context, CommonCopy.hold, cue);
+    if (_fit(ring, word, cue) > 0 ||
+        word.width > room.width ||
+        word.height > room.height) {
+      return null;
+    }
+    return TextBacking(
+      id: CommonCopy.hold,
+      bleed: const Offset(Space.sm, Space.xxs),
+      child: Text(
+        CommonCopy.hold,
+        style: cue.copyWith(color: TextBacking.inkOf(context)),
+      ),
+    );
+  }
 
   @override
   State<HoldCue> createState() => _HoldCueState();
@@ -118,16 +146,9 @@ class _HoldCueState extends State<HoldCue> with SingleTickerProviderStateMixin {
           if (room.hasBoundedHeight) room.maxHeight,
         ].reduce(math.min);
         // The word at its size, set smaller to fit the ring, or left out.
-        final scaler = MediaQuery.textScalerOf(context);
-        final painter = TextPainter(
-          text: TextSpan(text: CommonCopy.hold, style: cue),
-          textScaler: scaler,
-          textDirection: TextDirection.ltr,
-        )..layout();
-        final fit = math.min(1.0, ring * HoldCue._wordShare / painter.width);
-        painter.dispose();
-        final drawn = scaler.scale(cue.fontSize!) * fit;
-        final showWord = widget.word && drawn >= HoldCue.wordFloor;
+        final word = SetWords.of(context, CommonCopy.hold, cue);
+        final fit = HoldCue._fit(ring, word, cue);
+        final showWord = widget.word && fit > 0;
         // Its own layer (`Ambient`'s): the breathing ring repaints itself,
         // never the paper round it (`paint_cache_test.dart`).
         return Ambient(

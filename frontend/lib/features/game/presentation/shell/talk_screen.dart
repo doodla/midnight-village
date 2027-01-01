@@ -96,9 +96,10 @@ class _TalkScreenState extends ConsumerState<TalkScreen> with SentTap, LaneTap {
 /// ([BoardTags]: with the hourglass while still to go, flat and dim once
 /// ready, torn and dark for one who left), then "My night" sealed at the
 /// board's foot, its night shown on the board, from the top, while it is held
-/// or a moment after a tap ([MyNightPanel]); on the cobbles the one amber "Ready to vote" with
-/// how many are ready under its words; once tapped, one line on quiet paper,
-/// a check and the count, tapped again to take it back; never locked.
+/// or a moment after a tap ([MyNightPanel]); on the cobbles the one amber
+/// "Ready to vote" with how many are ready under its words; once tapped it
+/// stays pressed down, with a check, tapped again to take it back; never
+/// locked.
 ///
 /// The tags never scroll and are never under the fade: who the table waits on
 /// is on the screen at every size. Where the board is short the deck's
@@ -247,8 +248,14 @@ class _TalkViewState extends ConsumerState<TalkView> {
   void _shown(bool shown) {
     if (shown == _held) return;
     setState(() => _held = shown);
-    if (!shown) _cover();
-    if (shown) widget.onMyNightSeen?.call();
+    if (!shown) return _cover();
+    // A hold takes the board from the dawn card. Its onIn acknowledges
+    // both, and a slow lift must not reopen the report as a tap.
+    if (_out) {
+      _putAway = true;
+    } else {
+      widget.onMyNightSeen?.call();
+    }
   }
 
   @override
@@ -315,6 +322,7 @@ class _TalkViewState extends ConsumerState<TalkView> {
     return NightCardOver(
       card: widget.card,
       calls: _calls,
+      reading: _held,
       now: ref.read(clockProvider),
       note: _noteKey,
       room: _boardKey,
@@ -447,7 +455,7 @@ class _TalkViewState extends ConsumerState<TalkView> {
         box.maxHeight - _tagsGap - plan.height - under,
       );
       final rail = _railAtRest(context, me, deck);
-      if (_held) {
+      if (_held && !_out) {
         // Drawn at rest, the order stays where it stood; else it has the
         // whole height.
         return _besideRail(
@@ -545,8 +553,8 @@ class _TalkViewState extends ConsumerState<TalkView> {
     return ChangePart(name: ScreenPart.note, child: note);
   }
 
-  /// On the cobbles: the one button, how many are ready under its words, and
-  /// alone on it once this phone is ready.
+  /// On the cobbles: the one button, how many are ready under its words; it
+  /// stays pressed down once this phone is ready.
   Widget _foot(GameMe me) {
     final progress = me.progress;
     final count = progress == null
@@ -554,12 +562,12 @@ class _TalkViewState extends ConsumerState<TalkView> {
         : CommonCopy.progress.fill({'d': progress.done, 'n': progress.needed});
     final button = me.ready ?? false
         ? PrimaryButton.on(
-            label: count ?? CommonCopy.readyDone,
+            label: TalkCopy.readyToVote,
+            detail: count,
             roomForDetail: true,
             roomForMark: true,
-            roomFor: TalkCopy.readyToVote,
             tap: widget.tap,
-            tries: TalkCopy.notReady,
+            tries: TalkCopy.takeBack,
             onPressed: widget.onReady,
           )
         : PrimaryButton(
@@ -568,6 +576,7 @@ class _TalkViewState extends ConsumerState<TalkView> {
             roomForDetail: true,
             roomForMark: true,
             tap: widget.tap,
+            stays: true,
             onPressed: widget.onReady,
           );
     return SquareFoot(

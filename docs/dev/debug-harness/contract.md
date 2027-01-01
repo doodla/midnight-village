@@ -26,6 +26,7 @@ Whole games driven against a real backend: DEBUG-only server endpoints
 - **Forced deal**: `POST /api/onuw/lobbies/<code>/start/` with
   `{"debug": {"forced_assignment": {"player_roles": {"<user id>": "Werewolf", ...}, "center": [3 roles]}}}`
   or `{"debug": {"seed": n}}` or both (`POST /api/lobbies/` too: `backend/apps/core/seed.py`).
+  The same seed matches card backs and wolf portraits by round across fresh tables.
   Role names TitleCase; cards equal the deck, every player once, else 400.
 - **Oracle**: `GET /api/onuw/games/<id>/debug-state/`: `phase`, `current_wave` (0, 1 or 2),
   `center_cards`, `dealt_center_cards`, `players[]` (`user_id`, `display_name`, `is_host`,

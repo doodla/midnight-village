@@ -18,10 +18,12 @@ import '../../../../design_system/skin/card_back_scope.dart';
 import '../../../../design_system/skin/skin.dart';
 import '../../../../design_system/skin/werewolf_portrait.dart';
 import '../../../../design_system/village/village_scope.dart';
+import '../../../lobby/domain/lobby_state.dart';
 import '../../../lobby/presentation/at_table_screen.dart';
 import '../../../lobby/presentation/deal_heard.dart';
 import '../../../lobby/presentation/deck_screen.dart';
 import '../../../lobby/presentation/join_screen.dart';
+import '../../../lobby/presentation/lobby_notifier.dart';
 import '../../../lobby/presentation/where_am_i_provider.dart';
 import '../../domain/game_me.dart' show GamePhase;
 import '../../domain/screen_table.dart';
@@ -104,9 +106,8 @@ class _TableShellState extends ConsumerState<TableShell>
   /// night's own `/me/` lands, the night's first screen is the card's frame.
   var _dealt = false;
 
-  /// The game whose card back has been decoded (the fallback's is decoded at
-  /// start).
-  String? _backWarmFor;
+  String? _artWarmFor;
+  VoidCallback? _releaseGameArt;
 
   /// The night board that is up, and what it hands on.
   final _turn = BoardTurn();
@@ -121,7 +122,7 @@ class _TableShellState extends ConsumerState<TableShell>
     if (!mounted || keeps == _turn.keeps || _last?.screen == AppScreen.talk) {
       return;
     }
-    setState(() => _turn.keep(keeps, ref.read(clockProvider)()));
+    if (_turn.keep(keeps, ref.read(clockProvider)())) setState(() {});
   }
 
   @override
@@ -154,40 +155,60 @@ class _TableShellState extends ConsumerState<TableShell>
     });
   }
 
-  /// The back this game draws, decoded once, when the game is first named:
-  /// only the back in use (`gameCardBackProvider`).
-  void _warmBack(String gameId) {
-    if (_backWarmFor == gameId) return;
-    _backWarmFor = gameId;
-    final wolf = ref.read(gameWerewolfPortraitProvider(gameId));
-    if (wolf != WerewolfPortrait.fallback) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted) return;
-        unawaited(precacheWerewolf(context, wolf));
-      });
+  /// Start from the table's game, even while its stage is still unknown.
+  /// Join any outstanding reads before letting go of the previous game.
+  void _warmGame(String? gameId) {
+    if (_artWarmFor == gameId) return;
+    _artWarmFor = gameId;
+    final old = _releaseGameArt;
+    if (gameId == null) {
+      old?.call();
+      _releaseGameArt = null;
+      return;
     }
+    final wolf = ref.read(gameWerewolfPortraitProvider(gameId));
     final back = ref.read(gameCardBackProvider(gameId));
-    if (back == CardBack.fallback) return;
+    _releaseGameArt = warmGameArt(
+      context.skin,
+      bundle: DefaultAssetBundle.of(context),
+      devicePixelRatio: MediaQuery.devicePixelRatioOf(context),
+      back: back,
+      wolf: wolf,
+    );
+    old?.call();
+    if (wolf == WerewolfPortrait.fallback && back == CardBack.fallback) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      unawaited(precacheCardBack(context, back));
+      if (!mounted || _artWarmFor != gameId) return;
+      if (wolf != WerewolfPortrait.fallback) {
+        unawaited(precacheWerewolf(context, wolf));
+      }
+      if (back != CardBack.fallback) unawaited(precacheCardBack(context, back));
     });
   }
 
   /// The screen whose [ArtAhead] is being decoded; a new one stops it.
   String? _aheadFor;
 
-  /// [ArtAhead] for the screen up now, once per screen of a game, from the
-  /// frame after it shows.
+  /// [ArtAhead] for the screen up now, once per screen of a game (again when
+  /// the table's practice players are switched on), from the frame after it
+  /// shows.
   void _warmAhead(TableScreen shown, LiveGame? game) {
     final me = game?.me;
     final gameId = shown.gameId;
-    if (me == null || gameId == null) return;
-    final key = '${shown.screen.name}|$gameId|${me.playerId}';
+    final practice = _practiceAt(shown.screen);
+    final key = '${shown.screen.name}|$gameId|${me?.playerId}|$practice';
     if (_aheadFor == key) return;
     _aheadFor = key;
-    final wolf = ref.read(gameWerewolfPortraitProvider(gameId));
-    final uses = ArtAhead.of(shown.screen, me, context.skin, wolf);
+    final wolf = gameId == null
+        ? WerewolfPortrait.fallback
+        : ref.read(gameWerewolfPortraitProvider(gameId));
+    final uses = ArtAhead.of(
+      shown.screen,
+      me,
+      context.skin,
+      wolf,
+      practice: practice,
+    );
     if (uses.isEmpty) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -197,14 +218,25 @@ class _TableShellState extends ConsumerState<TableShell>
           devicePixelRatio: MediaQuery.devicePixelRatioOf(context),
           bundle: DefaultAssetBundle.of(context),
           paced: true,
+          together: ArtAhead.atTable(shown.screen),
           stop: () => !mounted || _aheadFor != key,
         ),
       );
     });
   }
 
+  /// Whether practice players may sit at the table [screen] shows (02, 03);
+  /// null until the table is read, and off those screens.
+  bool? _practiceAt(AppScreen screen) {
+    if (!ArtAhead.atTable(screen)) return null;
+    final code = ref.watch(myTableProvider.select((t) => t.value?.lobbyCode));
+    if (code == null) return null;
+    return ref.watch(lobbyProvider(code).select((l) => l.value?.practiceOn));
+  }
+
   @override
   void dispose() {
+    _releaseGameArt?.call();
     WidgetsBinding.instance.removeObserver(this);
     _keepAwake(_wakelock.disable(this));
     super.dispose();
@@ -228,7 +260,9 @@ class _TableShellState extends ConsumerState<TableShell>
 
   @override
   Widget build(BuildContext context) {
-    final shown = _arrived(ref.watch(tableScreenProvider).value);
+    final named = ref.watch(tableScreenProvider).value;
+    _warmGame(named?.gameId);
+    final shown = _arrived(named);
     switch (shown?.screen) {
       case AppScreen.table || AppScreen.deck || AppScreen.end:
         _dealt = true;
@@ -241,7 +275,6 @@ class _TableShellState extends ConsumerState<TableShell>
       myTableProvider.select((table) => table.hasError),
     );
     final gameId = shown?.gameId;
-    if (gameId != null) _warmBack(gameId);
     // A phone at the game's night, talk or vote is in it when the results
     // come: its end board plays the reveal.
     if (gameId != null &&
@@ -254,14 +287,16 @@ class _TableShellState extends ConsumerState<TableShell>
         }) {
       ref.read(endRevealLatchProvider).inPlay(gameId);
     }
-    final gameAsync = gameId == null
-        ? null
-        : ref.watch(liveGameProvider(gameId));
-    final game = gameAsync?.value;
+    final (game, failing) = gameId == null
+        ? (null, false)
+        : ref.watch(
+            liveGameProvider(
+              gameId,
+            ).select((reading) => (reading.value?.forTable, reading.hasError)),
+          );
     if (shown != null) _warmAhead(shown, game);
     // The wait for a game's first `/me/`: failing is told in the wait's own
     // frame, with "Try again" to read it now.
-    final failing = gameAsync?.hasError ?? false;
     void readNow() {
       if (gameId != null) {
         unawaited(ref.read(liveGameProvider(gameId).notifier).refresh());
@@ -369,7 +404,9 @@ class _TableShellState extends ConsumerState<TableShell>
                         portrait: gameId == null
                             ? null
                             : ref.watch(gameWerewolfPortraitProvider(gameId)),
-                        child: screen,
+                        child: gameId == null
+                            ? screen
+                            : GameArtScope(child: screen),
                       ),
                     ),
                   ),

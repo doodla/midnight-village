@@ -683,6 +683,7 @@ class TheOtherSide(unittest.TestCase):
         "docs/specs/onuw/recommended-setups.md": ["tests/onuw/test_auto_deck.py"],
         "tool/deployed_check.py": ["tests/core/test_deployed_check.py"],
         "tool/field_report.py": [
+            "tests/observe/test_diary.py",
             "tests/observe/test_failures.py",
             "tests/observe/test_field_report_tool.py",
             "tests/observe/test_field_since_release.py",

@@ -9,6 +9,7 @@ its line out.
 ## Where information a player asks for appears
 
 - It opens as a sheet from the bottom edge (`showSkinSheet` with a `SheetScaffold`), the same place whatever was tapped, never a popover at the touch point.
+- However it closes, a double tap on its button presses nothing in the foot under it: `showSkinSheet` and `showSkinDialog` tell `FootGuard`.
 - Not yet moved to the sheet: the held face of "You" on the night board, and the night on the end board (the owner asked for the sheet, 23 November 2026).
 
 ## The dress: plain, or paper (one switch per screen)
@@ -43,17 +44,11 @@ its line out.
      (`board_evening_test.dart`). While two stages change over, the arriving one decides.
   3. `pictures` are the ones it needs beside `BoardPictures.stock`; they are read now and kept as long as a stage names them. No bundle: a
      stage builds its own list (`BoardPictures.back`, `art.token(...)`).
-  4. A part that draws one asks for that one, where it draws it: `BoardPiece(art, shape:)` for a paper, `BoardPicture(art)` for any other
-     (both by `BoardHost.picture`), and only that part is built again when it comes. One not here is drawn without: a paper is plain, any
-     other leaves its place empty. The `child` is seen from its first frame, whatever is on its way, and one slow, lost or hanging picture
-     never holds the others back (`board_hangs_test.dart`, `board_lost_test.dart`). `onReady` says the ground is there and nothing of
-     `pictures` is on its way for the first time: a movement begins once they have been on the page after that (`frameShown`), or after
-     `HealTiming.firstRetry` without the slow ones.
-     A stage is handed all the server tells: it keeps the widgets of a part and makes them anew only when what that part shows is another
-     (`Kept`), and what a finger opens is a value only its own part listens to. `bold_rebuilds_test.dart` counts.
-  5. `child` fills the screen and has no ground of its own. Its places come from `BoardPlaces`, which every
-     part shares: `title` (`BoardTitlePlace`), the friends' cards and names, the center cards and their paper (`BoardTrio`), `hand` for
-     the open card, and `bands`.
+  4. A part asks for its own picture where it draws it (`BoardPiece(art, shape:)` for a paper, `BoardPicture(art)` for any other), and is
+     alone built again when it comes. Until then a paper is plain and any other place empty: nothing slow, lost or hanging holds the rest
+     back (`board_hangs_test.dart`). A movement begins after `onReady` and `frameShown`, or after `HealTiming.firstRetry`.
+     A part's widgets are kept until what it shows changes (`Kept`; `bold_rebuilds_test.dart` counts).
+  5. `child` fills the screen and has no ground of its own. Its places come from `BoardPlaces`, which every part shares.
   6. A foot of papers is `BoardWithFoot` inside `child`: it tells the layer how high the foot reaches. The ground never moves for it.
   7. The lamp is part of the hour's light (`BoardHour.pictures`), whatever the line does. A lost line shows one thing: the paper "Try again"
      left of it, `LampWords` in `child`, which says a wait or a loss aloud too. Give it what hangs there (`taken`): it covers no card and
@@ -64,20 +59,14 @@ its line out.
   10. A test puts a `BoardHost` over it, as `bold_harness.dart` does.
 - A lost picture is asked for again until it comes (`PictureReader`, by `AskedAgain`'s own waits);
   a paper that is not here is plain. The board comes up without what is lost or hangs, and an hour waits for its own pictures.
-- The ground is one painting laid in bands (`BoardBands`): a short phone gives up cobbles first, then roof, for the cards; nothing in
-  it is squeezed.
-- `BoardPlaces` tries three places for "You" (beside the last friends, tucked up between them, on a row alone) and takes the one with
-  the largest cards. A center card is as large as a friend's, "You" hangs under the middle one, and "Center" hangs under the row or, where
-  it has no room, stays away. All three center cards are seen whole on every phone (`board_places_test.dart`).
-- A sign is as wide as its name is written, never more than the board planned (`NameFit.widest`). One name over 12 letters with a space
-  puts each such name on two lines, and the sign grows up over its card. The longest word sets the size: 14 at least, and only where no
-  card would have a place, or for one long word, down to 12. The viewer's own is blue, its round sign dark on bone (`BoardPaper`).
-- The open card stands high, over roofs and lamp, and leaves the center cards and "You" free at every size, the first names as well where
-  it can be read above them. On a low phone (320x568, 360x640) it cannot, and covers part of the first two rows' names. Its words follow the
-  reader's text size as far as its paper holds them whole; the portrait gives up height for them first.
-- An hour comes in two movements: the moon goes to its place, then the light changes and the lamp swings with it.
-- What stands still is not painted again (`board_paints_test.dart` counts): each picture that fades or moves has a layer of its own, and so
-  has what lies in a `LayoutBuilder`, which paints anew whenever anything in it is built.
+- The ground is one painting in bands (`BoardBands`): a short phone gives up cobbles first, then roof; nothing is squeezed.
+- `BoardPlaces` takes the place for "You" that leaves the largest cards. All three center cards are seen whole on every phone
+  (`board_places_test.dart`); "Center" stays away where it has no room.
+- A sign is as wide as its name is written (`NameFit.widest`). One name over 12 letters with a space puts each such name on two lines. The
+  longest word sets the size. The viewer's own is blue (`BoardPaper`).
+- The open card leaves the center cards and "You" free at every size; on 320x568 and 360x640 it covers part of the first two rows' names.
+  For large text its portrait gives up height before its words do.
+- What stands still is not painted again (`board_paints_test.dart` counts): what fades, moves or lies in a `LayoutBuilder` has its own layer.
 - The app loads its papers and draws none: `frontend/tool/board_papers.py` cuts them.
 - No picture may go up to the graphics side inside a movement: `frontend/tool/board_moment.py --check` counts them, by hand, not on GitHub.
   What a movement will need is taken in while the board stands still (`TakenIn`), without a word or a role said.
@@ -94,11 +83,31 @@ its line out.
 - A finger down as the page goes to the back or loses its focus is let go for everything it was on (`LostFingers`, once, in `App`): its lift may never come.
 - A phone held sideways sees only `UprightSign` (`Upright`, once, in `App`). The app under it stays mounted, running and laid out as when last upright; fingers are let go, Back does nothing.
 - A tap or hold presses its own `Pressable` (`settled_parts.dart` finds each), not a barrier, `UntilTouched` or fields; a hold showing its face gives the press back.
-- A button only the server can answer: `PrimaryButton.tap`, `SentTap`; one whose next tap undoes it, in `DoublePressOnce`.
+- A button only the server can answer: `PrimaryButton.tap`, `SentTap`; one whose next tap undoes it, in `DoublePressOnce`; one that stays pressed once answered, `PrimaryButton.stays` (08, 04).
 - A locked part keeps `enabled` and still answers a press; only a part that must not move turns it off.
 - `ControlTaps` hears every tap a `Pressable` takes or a screen reader makes.
 - `Ambient.continuous` is only for something whose job is to show a wait (`HangingLantern`, `BusyGlow`).
 - An `Ambient` loop drives paint only: hand it to a painter's `repaint:` or a `FadeTransition`, never an `AnimatedBuilder` round the child.
+
+## Keeping a new screen fast
+
+- Build the static child once. If an animation only changes its position, size on screen or angle,
+  pass it to `MotionTransform`. Flutter uses the same transform for paint, hit testing and semantics.
+  Resolve inherited values during build. The matrix function runs on ticks outside build.
+- A component that receives a fresh copy of unchanged input can extend `RetainedArt`. If it owns local
+  state, mix `RetainedDrawing` into that state. Compare immutable values, including anything a reader hears.
+  A retained callback should read the current `widget` when called. Local state, inherited dependencies and
+  hot reload invalidate the drawing. Keep mutable or secret data scoped to its owner.
+- Draw a skin picture with `ArtPicture`. Plan what the next screen needs with `ArtAhead` and the same
+  `ArtImage.decodedFor` used by the picture. One cache key covers a bundle, file and decode size.
+  `SkinLoader` prepares every potential private face before a reveal. Keep those files static.
+- Wrap a changing layer in a `RepaintBoundary` when a repaint would spread to a large still area.
+  A boundary saves Flutter paint work. Skwasm can still replay its paths on every frame.
+  `TornPaper` owns the optional image of a static decoration and drops it on movement or memory pressure.
+  Text, game information and controls stay outside that image.
+- Add a catalogue example. Use `recordWork` from `frontend/test/helpers/still_screen.dart` around the update
+  or animation in a widget test. Check the changed state, a tap during movement and an unchanged update.
+  Compare a real release in Chrome using the [phone bench](../../../docs/dev/chrome-performance.md).
 
 ## Changes of screen (`PhaseChange`)
 
