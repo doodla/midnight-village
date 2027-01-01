@@ -12,7 +12,9 @@ script time was in (through `--map main.dart.js.map` when the build has one), th
 page's drawing thread (a --wasm build draws on a worker of the page's process: its busy
 time by kind and its functions; a build that draws on the main thread has none), the
 graphics process's busy time, the frame's phases (build, layout, paint, torn edges, text
-layout, picture decoding: phases.py) and the same for the moment's worst frame. It ends
+layout, picture decoding: phases.py) and the same for the moment's worst frame.
+The compositor counts use the page's renderer and the end of each presentation.
+The image resizer runs on a separate worker when present. This report ends
 with the ranking: every moment's phases in one table, the dearest first. The clocks are
 tied by one mark the page makes and the trace holds.
 
@@ -23,7 +25,9 @@ import argparse
 import json
 import sys
 from collections import defaultdict
+from urllib.parse import urlsplit
 
+import compositor
 import phases
 from chrome_trace import GPU_WAIT, SourceMap, Trace, wasm_symbols
 
@@ -39,7 +43,20 @@ UNKNOWN = {
 def drawing(trace, pid, a, b, top):
     """The page's drawing thread in [a, b): None (never 0) where the trace does not
     know it, as the graphics number; `no_drawing_thread` for a build without one."""
-    keys = [k for k, name in trace.names.items() if name == WORKER and k[0] == pid]
+    keys, art = [], []
+    urls = getattr(trace, "worker_urls", {})
+    for key, name in trace.names.items():
+        if name == WORKER and key[0] == pid:
+            path = urlsplit(urls.get(key, "")).path
+            (art if path.endswith("/art_resize.js") else keys).append(key)
+    result = _workers(trace, keys, a, b, top)
+    if art:
+        resize = _workers(trace, art, a, b, top)
+        result.update({f"art_{k}": v for k, v in resize.items()})
+    return result
+
+
+def _workers(trace, keys, a, b, top):
     if not keys:
         return {**UNKNOWN, "no_drawing_thread": True}
     workers = [trace.threads.get(k) for k in keys]
@@ -72,6 +89,7 @@ def cut(trace, top, zero, main, pid, tid, a_ms, b_ms):
     busy = sum(kinds.values()) / 1000
     blocked = kinds.get(GPU_WAIT, 0) / 1000
     parts = trace.groups(pid, tid, a, b)
+    track = trace.compositors.get(pid)
     return {
         "ms": round(b_ms - a_ms),
         # From the trace's slices: the thread was in a task.
@@ -83,6 +101,7 @@ def cut(trace, top, zero, main, pid, tid, a_ms, b_ms):
             k: round(v / 1000) for k, v in sorted(kinds.items(), key=lambda kv: -kv[1])
         },
         "gpu_busy_ms": None if gpu is None else round(gpu / 1000),
+        "compositor": None if trace.partial or track is None else track.counts(a, b),
         # From the profiler's samples, a second measure of the same time: it
         # cannot tell blocked from working inside the hand-over.
         "groups_ms": parts,
@@ -97,23 +116,28 @@ def moment_rows(raw, trace, top):
     rows = []
     for run in raw["runs"]:
         rec = run["rec"]
-        mark = [m for m in trace.marks if m[0] == rec.get("mark")]
-        if not mark:
-            continue
-        _, ts, pid, tid = mark[0]
-        zero = ts - rec["markAt"] * 1000  # trace µs at the page's time 0
-        main = trace.threads.get((pid, tid))
-        if main is None:
-            continue
+        mark = next((m for m in trace.marks if m[0] == rec.get("mark")), None)
+        main = trace.threads.get(mark[2:]) if mark else None
+        if mark is not None and main is not None:
+            _, ts, pid, tid = mark
+            zero = ts - rec["markAt"] * 1000  # trace µs at the page's time 0
 
         for m in run["moments"]:
-            row = {
-                "name": m["name"],
-                "kind": m["kind"],
-                **cut(trace, top, zero, main, pid, tid, m["t0"], m["t1"]),
-            }
             frames = [f for f in rec["frames"] if m["t0"] <= f[0] < m["t1"]]
-            row["frames"] = len(frames)
+            row = {"name": m["name"], "kind": m["kind"], "frames": len(frames)}
+            # A full buffer can lose a later page altogether. Keep its moments
+            # visible and out of the ranking even if earlier pages were traced.
+            if main is None:
+                rows.append(
+                    {
+                        **row,
+                        "ms": round(m["t1"] - m["t0"]),
+                        "outside_trace": True,
+                        "missing_page": True,
+                    }
+                )
+                continue
+            row.update(cut(trace, top, zero, main, pid, tid, m["t0"], m["t1"]))
             if frames and not row.get("outside_trace"):
                 worst = max(frames, key=lambda f: max(f[1], f[2]))
                 row["worst_frame"] = cut(
@@ -159,9 +183,14 @@ def worker_said(part):
 
 def show(rows):
     for r in rows:
-        print(f"\n{r['kind']} {r['name']}: {r['ms']} ms, {r['frames']} frames")
+        print(f"\n{r['kind']} {r['name']}: {r['ms']} ms, {r['frames']} page callbacks")
         if r.get("outside_trace"):
-            print("  NOT IN THE TRACE (it ends before this moment): no numbers")
+            why = (
+                "missing page clock or main thread"
+                if r.get("missing_page")
+                else "trace ends before this moment"
+            )
+            print(f"  NOT IN THE TRACE ({why})")
             continue
         for label, part in (
             ("all of it", r),
@@ -177,6 +206,7 @@ def show(rows):
                 f" + blocked on graphics {part['blocked_ms']} + idle {part['idle_ms']};"
                 f" graphics process busy {gpu_said(part['gpu_busy_ms'])}"
             )
+            print("    " + compositor.said(part["compositor"]))
             print(
                 "    by kind: "
                 + "; ".join(f"{k} {v}" for k, v in part["kinds_ms"].items())
@@ -193,6 +223,10 @@ def show(rows):
             print("    " + worker_said(part))
             for fn, ms in part["worker_functions_ms"] or []:
                 print(f"      {ms:8.1f} ms  {fn}")
+            if "art_worker_busy_ms" in part:
+                print(
+                    f"    art resize worker busy {gpu_said(part['art_worker_busy_ms'])}"
+                )
 
 
 def main():
@@ -212,8 +246,11 @@ def main():
         wasm_symbols(args.wasm_symbols) if args.wasm_symbols else None,
     )
     rows = moment_rows(raw, trace, args.top)
-    if not rows:
-        print("[causes] the trace holds none of the run's clock marks", file=sys.stderr)
+    if not rows or all(r.get("missing_page") for r in rows):
+        print(
+            "[causes] no page has both a clock mark and a main thread in the trace",
+            file=sys.stderr,
+        )
         sys.exit(2)
     if trace.partial:
         print(

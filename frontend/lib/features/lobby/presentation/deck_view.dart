@@ -68,20 +68,27 @@ class DeckViewState extends State<DeckView> {
   /// with that same count again goes. Null while the count is right.
   int? _shownAt;
 
+  // The grid reads one projection per update, not a new map of every role
+  // for each card. Actions still read the live deck in _change.
+  late Map<RoleId, int> _displayCards = lobby.tableCards;
+
   /// The deck has held a Doppelganger since the page was opened: its length
   /// has a row.
   late bool _doppelganger = _holdsDoppelganger;
-  bool get _holdsDoppelganger =>
-      lobby.tableCards.containsKey(RoleId.doppelganger);
+  bool get _holdsDoppelganger => _displayCards.containsKey(RoleId.doppelganger);
 
   @override
   void didUpdateWidget(DeckView oldWidget) {
     super.didUpdateWidget(oldWidget);
+    _displayCards = lobby.tableCards;
     _doppelganger |= _holdsDoppelganger;
     if ((lobby.deckOff ?? 0) == 0) _shownAt = null;
   }
 
   LobbyState get lobby => widget.lobby;
+  // Draw the snapshot above. Act on the latest state at the lift, even when
+  // two steps or a socket message arrive before another frame is drawn.
+  LobbyState get _current => widget.now?.call() ?? widget.lobby;
   DeckChanged get onDeck => widget.onDeck;
 
   /// "Done", and Back: with the right number of cards it leaves. With the
@@ -109,7 +116,7 @@ class DeckViewState extends State<DeckView> {
   /// A card in or out: the deck as it now stands, sent whole. All of it is
   /// read from the one lobby of this instant, never from the page's.
   void _change(RoleId role, int by) {
-    final lobby = widget.now?.call() ?? widget.lobby;
+    final lobby = _current;
     final deck = {...lobby.tableCards};
     final next = (deck[role] ?? 0) + by;
     if (next < 0 || next > RoleConfig.maxCount(role)) return;
@@ -122,6 +129,31 @@ class DeckViewState extends State<DeckView> {
       },
       // A deck of one's own is for a number: an open table takes who is here.
       seats: lobby.table.seats == null ? _seatsRange(lobby).$1 : null,
+    );
+  }
+
+  void _stepSeats({required bool higher}) {
+    final step = _Players.nextSeats(_current, higher: higher);
+    if (step != null) widget.onSeats(step.seats);
+  }
+
+  void _stepPractice({required bool higher}) {
+    final lobby = _current;
+    if (!lobby.practiceOn) return;
+    final count = lobby.practiceCount;
+    if (higher ? count >= lobby.practiceLimit : count <= 0) return;
+    widget.onPractice?.call(higher ? count + 1 : count - 1);
+  }
+
+  void _stepLength(Length length, {required bool higher}) {
+    final lobby = _current;
+    final seconds = lobby.secondsOf(length);
+    if (seconds == null) return;
+    final (least, most) = lobby.rangeOf(length);
+    if (higher ? seconds >= most : seconds <= least) return;
+    widget.onLength(
+      length,
+      higher ? Length.up(seconds, most) : Length.down(seconds, least),
     );
   }
 
@@ -188,11 +220,8 @@ class DeckViewState extends State<DeckView> {
               id: 'lengths',
               child: _Part(
                 read: _Lengths.read,
-                build: (context, rows) => _Lengths(
-                  rows: rows,
-                  onLength: (length, seconds) =>
-                      widget.onLength(length, seconds),
-                ),
+                build: (context, rows) =>
+                    _Lengths(rows: rows, onStep: _stepLength),
               ),
             ),
             Glide(
@@ -238,21 +267,18 @@ class DeckViewState extends State<DeckView> {
   Widget _players(BuildContext context, _PlayersRead shows) => _Players(
     seats: shows.seats,
     present: shows.present,
-    range: shows.range,
-    open: shows.open,
-    onSeats: (seats) => widget.onSeats(seats),
+    onLower: shows.canLower ? () => _stepSeats(higher: false) : null,
+    onHigher: shows.canRaise ? () => _stepSeats(higher: true) : null,
     practice: shows.practice,
     onPracticeSwitch: shows.canSwitch
         ? () => widget.onPracticeSwitch?.call()
         : null,
-    onPractice: shows.canPractise
-        ? (count) => widget.onPractice?.call(count)
-        : null,
+    onPracticeStep: shows.canPractise ? _stepPractice : null,
   );
 }
 
 /// The [DeckView] as it is now, for the [_Part]s of its page.
-class _PageScope extends InheritedWidget {
+class _PageScope extends InheritedModel<Length> {
   const _PageScope({
     required this.view,
     required this.state,
@@ -264,6 +290,22 @@ class _PageScope extends InheritedWidget {
 
   @override
   bool updateShouldNotify(_PageScope old) => !identical(view, old.view);
+
+  // Below a LayoutBuilder, even a notification that returns the same child
+  // schedules layout. Only notify a timer row when its own seconds change.
+  // The surrounding _Part still observes the list of lengths and ranges.
+  static int? secondsOf(BuildContext context, Length length) =>
+      InheritedModel.inheritFrom<_PageScope>(
+        context,
+        aspect: length,
+      )!.view.lobby.secondsOf(length);
+
+  @override
+  bool updateShouldNotifyDependent(_PageScope old, Set<Length> lengths) =>
+      lengths.any(
+        (length) =>
+            old.view.lobby.secondsOf(length) != view.lobby.secondsOf(length),
+      );
 }
 
 /// A part of 03 that is built again only when what it shows changes: [read]

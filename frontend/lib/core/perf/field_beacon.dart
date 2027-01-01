@@ -4,19 +4,10 @@ import 'field_recorder.dart';
 import 'field_summary.dart';
 import 'perf.dart';
 
-/// The quiet recorder's way out: a summary (`field_summary.dart`) goes to
-/// the server at the end of each game, and one of the play before the tab is
-/// hidden; what was sent is forgotten.
-///
-/// Never on a tap's path and never waited for. At the end board it waits
-/// for the phone to be at rest (no touch, socket message, screen change or
-/// answer for [FieldRecorder.busyFor]), with a plain timer looked at once a
-/// second while the end board is shown: never a summary built as someone
-/// taps "Play again", never a loop of empty timers while it animates. Leaving
-/// the end board first leaves it for the next send. It goes by
-/// `navigator.sendBeacon`, which the browser sends on its own, also as the
-/// tab goes. Nothing is sent when nothing was tapped or asked for, and
-/// nothing it does can throw into the app (`quietly`).
+/// Captures one summary at the next quiet moment after results, even
+/// when the player immediately leaves the board. A hidden tab may never
+/// run another timer, so hand it off straight away. Sending the saved
+/// summary and confirming delivery are the transport's responsibility.
 class FieldBeacon {
   FieldBeacon({
     required this.recorder,
@@ -31,7 +22,7 @@ class FieldBeacon {
   /// This build's commit (`BuildId.mine`).
   final String commit;
 
-  /// Hands one summary (JSON) to the browser; false if it would not take it.
+  /// Returns true when the delivery queue takes ownership of this summary.
   final bool Function(String summary) send;
 
   /// What the phone says about itself (`perfEnvironment`): read once, when
@@ -50,56 +41,83 @@ class FieldBeacon {
   /// What a summary sent at the end board says of its end.
   static const endOfGame = 'end_board';
 
-  Timer? _atEnd;
+  Timer? _idle;
+  String? _pending;
 
-  /// The recorder's screen changed to [screen].
+  void dispose() {
+    _idle?.cancel();
+    _idle = null;
+    _pending = null;
+  }
+
   void screenShown(String screen) {
-    _atEnd?.cancel();
-    _atEnd = null;
-    if (screen != endBoard) return;
-    _atEnd = Timer.periodic(
+    if (screen == endBoard) {
+      _pending = endOfGame;
+      retry();
+    }
+  }
+
+  /// Save before a possible restart, off the input path. An upcoming
+  /// end-of-game summary already covers this disconnect.
+  void offline() {
+    _pending ??= 'disconnect';
+    retry();
+  }
+
+  /// On resume or reconnection, retry a refused handoff. Do not start
+  /// a new report for every connection change or poll a full queue.
+  void retry() {
+    if (_pending == null) return;
+    _idle ??= Timer.periodic(
       Duration(milliseconds: FieldRecorder.busyFor.round()),
       (timer) {
         if (!recorder.atRest) return;
         timer.cancel();
-        _atEnd = null;
-        flush(endOfGame);
+        _idle = null;
+        flush(_pending!);
       },
     );
   }
 
-  /// The tab is being hidden (switched away, locked, closed). A phone locked
-  /// and opened again while nothing but polls went out sends nothing: they
-  /// go with the next summary (phones lock often in a game). A failure or a
-  /// lost tap is worth sending by itself.
-  void hidden() => quietly(() {
-    final something =
-        recorder.taps.any((t) => t.done) ||
-        recorder.lostTaps.lost.isNotEmpty ||
-        recorder.requests.any(
-          (q) =>
-              q.doneAt != null && (!q.isPoll || q.unanswered || q.serverFailed),
-        );
-    if (something) flush('hidden');
-  });
+  void hidden() => flush(_pending == endOfGame ? endOfGame : 'hidden');
 
-  /// Sends what was recorded since the last send, and forgets it. Returns
-  /// whether anything was sent.
+  /// Only polls since the last lock? Save them for the next real action.
+  bool _hasSamples(String end) =>
+      // Bundle otherwise idle connection drops until hide or results. A
+      // flapping connection alone must not cause an upload per retry.
+      (end != 'disconnect' && droppedSockets(recorder) > 0) ||
+      recorder.hasTapCounts ||
+      recorder.taps.any((t) => t.done) ||
+      recorder.requests.any(
+        (q) =>
+            q.doneAt != null &&
+            (end == endOfGame || !q.isPoll || q.unanswered || q.serverFailed),
+      );
+
+  /// On refusal keep the samples and their end reason. The next pagehide,
+  /// reconnect or resume can try again.
   bool flush(String end) =>
       quietly(() {
-        if (recorder.taps.isEmpty && recorder.requests.isEmpty) return false;
-        _environment ??= environment?.call();
+        recorder.finishWaiting();
+        if (!_hasSamples(end)) {
+          dispose();
+          return false;
+        }
+        _pending = end;
+        _environment ??= quietly(
+          () => environment?.call() ?? recorder.environment,
+        );
         final summary = fieldSummaryJson(
           recorder,
           commit: commit,
           end: end,
           environment: _environment,
         );
-        if (summary == null) return false;
-        recorder.clear();
-        final took = send(summary);
-        sent?.call();
-        return took;
+        if (summary == null || !send(summary)) return false;
+        dispose();
+        recorder.clear(keepPending: true);
+        quietly(() => sent?.call());
+        return true;
       }) ??
       false;
 }

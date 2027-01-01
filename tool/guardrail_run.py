@@ -1,7 +1,7 @@
 #!/usr/bin/env -S uv run --quiet --script
 # /// script
 # requires-python = ">=3.14"
-# dependencies = []
+# dependencies = ["pillow==12.3.0"]
 # ///
 """Every guardrail test file, run side by side: `just test-guardrails` (GitHub, gate-full,
 the hand-over) and the commit gate's guardrail block run this same thing.

@@ -129,9 +129,12 @@ class LobbyService {
   }
 
   /// Where am I: GET /me/table/. Null when at no table.
-  Future<MyTable?> fetchMyTable() async {
+  Future<MyTable?> fetchMyTable({bool retryOnSilence = true}) async {
     try {
-      final response = await _client.get<Map<String, dynamic>>('/me/table/');
+      final response = await _client.get<Map<String, dynamic>>(
+        '/me/table/',
+        retryOnSilence: retryOnSilence,
+      );
       return MyTable.parse(response.data!);
     } on DioException catch (e) {
       throw mapDioException(e);

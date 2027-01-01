@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show mapEquals;
 import 'package:flutter/widgets.dart';
 
 import '../copy/copy.dart';
@@ -14,6 +15,7 @@ import '../skin/werewolf_portrait.dart';
 import 'art_picture.dart';
 import 'paper_light.dart';
 import 'paper_piece.dart';
+import 'retained_art.dart';
 import 'twine.dart';
 import 'you_tag.dart';
 
@@ -31,7 +33,7 @@ import 'you_tag.dart';
 /// moves when the note is held. It sits at the top of its room; where that
 /// is short, the gaps close first, then the faces shrink. Nothing in it
 /// moves.
-class NightRail extends StatelessWidget {
+class NightRail extends RetainedArt {
   const NightRail({super.key, required this.deck, this.you});
 
   /// The deck in play (public: the game's set-up).
@@ -79,7 +81,11 @@ class NightRail extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
+  bool sameDrawing(NightRail previous) =>
+      previous.you == you && mapEquals(previous.deck, deck);
+
+  @override
+  Widget draw(BuildContext context) {
     final roles = rolesIn(deck);
     if (roles.isEmpty) return const SizedBox.shrink();
     final rail = _Rail.of(context);

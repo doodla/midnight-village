@@ -401,7 +401,8 @@ class TestPresenceChecksOnTheQueue:
         SocketPresence.objects.update(last_seen=timezone.now() - timedelta(seconds=100))
         queue.make_due(key)
 
-        assert queue.deliver(key) == "ran"
+        with patch.object(timezone, "now", return_value=timezone.now()):
+            assert queue.deliver(key) == "ran"
 
         assert not SocketPresence.objects.filter(user_id=user_id).exists()
         assert PlayerRole.objects.get(game=n.game, user_id=user_id).disconnected_at

@@ -228,6 +228,10 @@ ONUW_TIMER_QUEUE_TOPIC = "onuw-timers"
 # refuses everything.
 ONUW_CRON_SECRET = os.environ.get("CRON_SECRET", "")
 
+# Set to 0 to stop advertising and accepting game actions over new sockets.
+# HTTP works independently on every build.
+ONUW_SOCKET_ACTIONS = os.environ.get("ONUW_SOCKET_ACTIONS", "1") == "1"
+
 # Presence: a socket row is "fresh" while its heartbeat is newer than the stale
 # timeout; consumers refresh it every heartbeat interval (apps/core/presence.py).
 # A frame goes to the phone oftener than that, so it soon notices a dead line.
