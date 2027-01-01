@@ -24,7 +24,7 @@ def main():
         "--pictures", type=Path, help="a folder for the start and result pages"
     )
     parser.add_argument(
-        "--within", type=int, default=420, help="seconds to wait for the result"
+        "--within", type=int, default=1200, help="seconds to wait for the result"
     )
     parser.add_argument(
         "--ratio",

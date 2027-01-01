@@ -22,7 +22,8 @@ bool opensSpeedRun(Uri page) =>
 
 /// `main` at `/speed`: the live start without what a measured phone must not
 /// have: no beacon, analytics, sound or service worker of a first visit, and
-/// memory in place of the phone's storage. `?auto=1` presses Start.
+/// memory in place of the phone's storage. `?auto=1` presses Start, once the
+/// recorded game is there.
 Future<void> speedMain(Uri page, Skin skin) async {
   // The router starts at the table, and the address stays as it is.
   setUrlStrategy(null);
@@ -40,5 +41,7 @@ Future<void> speedMain(Uri page, Skin skin) async {
   runApp(SpeedApp(run: run));
   await waitForWebRaster(WidgetsBinding.instance.waitUntilFirstFrameRasterized);
   webFirstPicture();
-  if (page.queryParameters['auto'] == '1') unawaited(run.start());
+  if (page.queryParameters['auto'] == '1' && run.value is SpeedWaiting) {
+    unawaited(run.start());
+  }
 }

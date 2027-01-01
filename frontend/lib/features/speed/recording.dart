@@ -3,20 +3,26 @@ import 'dart:convert';
 /// One phone's game at a table of ten, as `just speed-record` heard it from a
 /// local server (`tool/speed_run/README.md`). Fetched by the speed run alone.
 class Recording {
-  Recording._(this.playerId, this.playerName, this.steps);
+  Recording._(this.playerId, this.playerName, this.taps, this.steps);
 
   factory Recording.parse(String text) {
     final json = jsonDecode(text) as Map<String, dynamic>;
     final me = json['me'] as Map<String, dynamic>;
-    return Recording._(me['id'] as int, me['display_name'] as String, [
-      for (final step in json['steps'] as List) RecordedStep._(step as Map),
-    ]);
+    return Recording._(
+      me['id'] as int,
+      me['display_name'] as String,
+      json['taps'] as Map<String, dynamic>,
+      [for (final step in json['steps'] as List) RecordedStep._(step as Map)],
+    );
   }
 
   static const asset = 'assets/speed_run/ten.json';
 
   final int playerId;
   final String playerName;
+
+  /// By moment: the names tapped in it, in order.
+  final Map<String, dynamic> taps;
   final List<RecordedStep> steps;
 }
 

@@ -8,6 +8,7 @@ abstract final class SpeedCopy {
   static const start = Words._('Start');
 
   static const smooth = Template('Smooth {n} of 100.');
+  static const firstFour = Template('First four: {n} of 100.');
   static const worst = Template(
     'Worst: {moment}, {n} of 100, longest pause {seconds} s.',
   );
@@ -17,9 +18,7 @@ abstract final class SpeedCopy {
   static const notEvery = Words._('Not every moment was measured.');
 
   /// In the table, for a moment without pictures.
-  static const notMeasured = Words._('not measured');
-
-  static const covers = Words._('Four moments only, not the whole game.');
+  static const notMeasured = Words._('–');
 
   /// What was new to the phone as the run began.
   static const gameNew = Words._('First run. The game was new here.');
@@ -37,8 +36,17 @@ abstract final class SpeedCopy {
   static const card = Words._('the card');
   static const nightfall = Words._('nightfall');
   static const dawn = Words._('the dawn');
+  static const scroll = Words._('the fast scroll');
+  static const drag = Words._('the slow scroll');
+  static const choice = Words._('the choice');
+  static const vote = Words._('the vote');
+  static const change = Words._('the new vote');
+  static const reveal = Words._('the reveal');
+  static const board = Words._('the end board');
 
-  static const tooClose = Template('Within {n} points: too close to call.');
+  /// Of two results: their scores, and the same moment in both.
+  static const tooClose = Template('Scores within {n} are too close to call.');
+  static const momentTooClose = Template('For one moment, within {n}.');
 
   static const copyResult = Words._('Copy result');
   static const again = Words._('Run again');

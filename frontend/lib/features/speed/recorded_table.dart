@@ -11,7 +11,7 @@ import 'recording.dart';
 /// its sockets from a [Recording], one step at a time. Nothing it is asked
 /// leaves the phone: what was not recorded fails here and is in [missed].
 class RecordedTable implements HttpClientAdapter {
-  RecordedTable(this._recording, {DateTime Function()? now})
+  RecordedTable(this.recording, {DateTime Function()? now})
     : _now = now ?? DateTime.now {
     _enter(0);
   }
@@ -24,7 +24,7 @@ class RecordedTable implements HttpClientAdapter {
   /// are never worked out in one picture.
   static const roundTrip = Duration(milliseconds: 50);
 
-  final Recording _recording;
+  final Recording recording;
   final DateTime Function() _now;
 
   final missed = <String>[];
@@ -34,7 +34,7 @@ class RecordedTable implements HttpClientAdapter {
   var _step = 0;
 
   String get step => _steps[_step].name;
-  List<RecordedStep> get _steps => _recording.steps;
+  List<RecordedStep> get _steps => recording.steps;
 
   void _enter(int index) {
     _step = index;

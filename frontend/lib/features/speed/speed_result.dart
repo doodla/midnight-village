@@ -10,6 +10,7 @@ class SpeedRound {
     required this.restless,
     required this.picturesReady,
     required this.missed,
+    this.touched = false,
   });
 
   final Map<Moment, PaceStats> moments;
@@ -20,6 +21,18 @@ class SpeedRound {
 
   /// Requests the recording has no answer for.
   final List<String> missed;
+
+  /// A finger that is not the run's own came down.
+  final bool touched;
+
+  /// This round with the moments of [rest], played in a game of their own.
+  SpeedRound and(SpeedRound rest) => SpeedRound(
+    moments: {...moments, ...rest.moments},
+    restless: {...restless, ...rest.restless},
+    picturesReady: picturesReady,
+    missed: [...missed, ...rest.missed],
+    touched: touched || rest.touched,
+  );
 }
 
 /// What one run measured, for the result page and to be copied.
@@ -34,10 +47,11 @@ class SpeedResult {
     Map<String, Object?>? phone,
   }) : phone = phone ?? perfEnvironment();
 
-  /// Points of smoothness within which two results are not told apart. Between
-  /// three like runs in the lab the whole run moved by up to 8, a single moment
-  /// by up to 15. To be set again from the phone's runs.
-  static const tooClose = 10;
+  /// Points within which two scores are not told apart, and two shares of one
+  /// moment. Between three like runs in the lab the first four's score moved by
+  /// up to 8, a single moment by up to 15. To be set again from the phone's
+  /// runs.
+  static const tooClose = 10, momentTooClose = 15;
 
   final List<SpeedRound> rounds;
   final double period;
@@ -67,17 +81,19 @@ class SpeedResult {
     }
   }
 
-  Iterable<({int round, Moment moment, PaceStats stats})> get _measured =>
-      _all.where((one) => share(one.stats) != null);
-
-  /// A moment of some round has no pictures.
-  bool get incomplete => _measured.length < _all.length;
-
   /// Of 100 sixtieths of a second with something moving, how many had their
-  /// picture; null where that is not the score of the whole run.
-  int? get smooth => reducedMotion || incomplete
+  /// picture; null where a moment has none or the animations are off.
+  int? get smooth => _score(_all);
+
+  /// The same of [Moment.firstFour] alone: what a run was before the rest of
+  /// the game was measured too.
+  int? get firstFour =>
+      _score(_all.where((one) => Moment.firstFour.contains(one.moment)));
+
+  int? _score(Iterable<({int round, Moment moment, PaceStats stats})> of) =>
+      reducedMotion || of.any((one) => share(one.stats) == null)
       ? null
-      : percent(_all.map((one) => one.stats), PaceStats.sixty);
+      : percent(of.map((one) => one.stats), PaceStats.sixty);
 
   /// The share of [stats]' slots of [length] a picture came in; null where
   /// nothing moved.
@@ -89,10 +105,11 @@ class SpeedResult {
   }
 
   /// The moment of one round with the lowest share; of equals, the one with
-  /// the longest pause. Null where nothing was measured.
+  /// the longest pause. Null where nothing was measured or the animations are
+  /// off.
   ({int round, Moment moment, PaceStats stats})? get worst {
-    final measured = _measured.toList();
-    if (measured.isEmpty) return null;
+    final measured = _all.where((one) => share(one.stats) != null).toList();
+    if (reducedMotion || measured.isEmpty) return null;
     return measured.reduce((a, b) {
       final more = share(b.stats)! - share(a.stats)!;
       if (more != 0) return more < 0 ? b : a;
@@ -106,11 +123,28 @@ class SpeedResult {
   static String seconds(double ms) =>
       (ms / 1000).toStringAsFixed(ms < 100 ? 2 : 1);
 
+  /// How to read it. A picture counts when it is handed over to the screen, not
+  /// when it is on the glass.
+  ///
+  /// - `smooth`, and `first_four`, which is what `smooth` was in `"v": 2`: null
+  ///   where the animations are off or a moment had no pictures. `worst`: null
+  ///   where they are off.
+  /// - A moment's numbers stand in the order of `columns`. `smooth_own_rate`:
+  ///   the share at `screen_hz`. `late`: a gap over 25 ms. `late_page` and
+  ///   `late_drawing`: our code, or the drawing, took over 16.7 ms; both can be
+  ///   true. Low `smooth` with `pictures` near `due` means uneven drawing times,
+  ///   not missing pictures.
+  /// - `never_still`: moments cut off while something still moved.
+  ///   `not_recorded`: requests the recording has no answer for.
+  /// - Round 2 keeps the pictures and effects of round 1. The start makes the
+  ///   secret cards' pictures ready before the deal, as the live start does, and
+  ///   warms no effect. Chrome's own store of compiled effects cannot be seen
+  ///   from a page: round 1 may not be cold.
   Map<String, Object?> toJson() {
     final agent = '${phone['agent'] ?? ''}';
     final worst = this.worst;
     return {
-      'v': 2,
+      'v': 3,
       'commit': BuildId.mine,
       for (final name in const [
         'renderer',
@@ -133,6 +167,7 @@ class SpeedResult {
       'run_since_open': run,
       'visit': visit,
       'smooth': smooth,
+      'first_four': firstFour,
       'worst': worst == null
           ? null
           : {
@@ -141,9 +176,11 @@ class SpeedResult {
               'smooth': share(worst.stats),
               'ms': worst.stats.worst.round(),
             },
+      'columns': _columns,
       'rounds': [
         for (final round in rounds)
           {
+            'touched': round.touched,
             'pictures_ready_before_deal': round.picturesReady,
             'moments': {
               for (final MapEntry(:key, :value) in round.moments.entries)
@@ -151,45 +188,42 @@ class SpeedResult {
             },
             if (round.restless.isNotEmpty)
               'never_still': [for (final moment in round.restless) moment.name],
-            if (round.missed.isNotEmpty) 'not_recorded': round.missed,
+            if (round.missed.isNotEmpty)
+              'not_recorded': {...round.missed}.toList(),
           },
       ],
-      'notes': _notes,
+      'notes': 'frontend/lib/features/speed/speed_result.dart',
     };
   }
 
-  Map<String, Object?> _count(PaceStats stats) => {
-    'smooth': percent([stats], PaceStats.sixty),
-    'smooth_own_rate': percent([stats], period),
-    'pictures': stats.pictures,
-    'due': stats.due,
-    'missed': stats.missed,
-    'moving_ms': stats.ms.round(),
-    'longest_gap_ms': stats.worst.round(),
-    'late': stats.late,
-    'late_page': stats.page,
-    'late_drawing': stats.drawing,
-    'over_50_ms': stats.over50,
-    'over_100_ms': stats.over100,
-  };
+  static const _columns = [
+    'smooth',
+    'smooth_own_rate',
+    'pictures',
+    'due',
+    'missed',
+    'moving_ms',
+    'longest_gap_ms',
+    'late',
+    'late_page',
+    'late_drawing',
+    'over_50_ms',
+    'over_100_ms',
+  ];
 
-  static const _notes = [
-    'Four moments only, not the whole game. smooth is null where animations '
-        'are off or a moment had no pictures.',
-    'A picture counts when it is handed over to the screen, not when it is '
-        'on the glass.',
-    'Both rounds start as on a new phone. Round 2 keeps the pictures and '
-        'effects of round 1.',
-    'The start makes the secret cards\' pictures ready before the deal, as '
-        'the live start does. No effect is warmed.',
-    'Chrome\'s own store of compiled effects cannot be seen from a page: '
-        'round 1 may not be cold.',
-    'smooth: of the 60ths of a second with something moving, the share that '
-        'had a picture; smooth_own_rate: the same at screen_hz.',
-    'Low smooth with pictures near due means uneven drawing times, not '
-        'missing pictures.',
-    'late: a gap over 25 ms; late_page and late_drawing: our code, or the '
-        'drawing, took over 16.7 ms. Both can be true.',
-    'Two results within $tooClose points of each other are too close to call.',
+  /// [stats] in the order of [_columns].
+  List<int?> _count(PaceStats stats) => [
+    share(stats),
+    percent([stats], period),
+    stats.pictures,
+    stats.due,
+    stats.missed,
+    stats.ms.round(),
+    stats.worst.round(),
+    stats.late,
+    stats.page,
+    stats.drawing,
+    stats.over50,
+    stats.over100,
   ];
 }

@@ -1,11 +1,11 @@
 # The speed run
 
 `/speed` on the live app plays a recorded game on the real screens and measures the pictures
-(`frontend/lib/features/speed/`): the deal, the card turn, nightfall and dawn, twice. Open
-it in Chrome on a phone, press Start, put the phone down. `?renderer=js` runs the JavaScript
-build for that visit. It asks no server for anything and leaves the phone's own storage
-alone. Both rounds start as on a new phone. There is no score where the phone's animations
-are off, or where a moment had no pictures; the copied result says which.
+(`frontend/lib/features/speed/`). Open it in Chrome on a phone, press Start, put the phone
+down. `?renderer=js` runs the JavaScript build for that visit. It asks no server for anything
+and leaves the phone's own storage alone. A run is the first four moments (deal to dawn)
+twice, then the rest of the game twice, each from the table as on a new phone. What the
+copied numbers mean: `SpeedResult.toJson` in `speed_result.dart`.
 
 - `just speed-record` (`record.py`) remakes `frontend/assets/speed_run/ten.json`: one
   phone's answers and socket messages, step by step, from a game of ten on a local server.

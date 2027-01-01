@@ -44,7 +44,8 @@ class SpeedBroken extends SpeedState {
   final SpeedHalt halt;
 }
 
-/// One visit's speed runs: two rounds of the recorded game each.
+/// One visit's speed runs: two rounds of the recorded game each, the first four
+/// moments of both before the rest of either.
 class SpeedRun extends ValueNotifier<SpeedState> with WidgetsBindingObserver {
   SpeedRun({
     required this.load,
@@ -70,7 +71,7 @@ class SpeedRun extends ValueNotifier<SpeedState> with WidgetsBindingObserver {
   })
   pacing;
 
-  static const _rounds = 2;
+  static const loadWithin = Duration(seconds: 10);
 
   Recording? _recording;
   var _runs = 0;
@@ -117,7 +118,7 @@ class SpeedRun extends ValueNotifier<SpeedState> with WidgetsBindingObserver {
 
   Future<Recording> _recorded() async {
     try {
-      return _recording ??= await load();
+      return _recording ??= await load().timeout(loadWithin);
     } catch (e) {
       throw SpeedHalt(SpeedCopy.notLoaded, where: '$e');
     }
@@ -132,14 +133,13 @@ class SpeedRun extends ValueNotifier<SpeedState> with WidgetsBindingObserver {
     if (_on) return;
     _on = true;
     _halt = null;
-    _touched = false;
     _held = _orientation;
     final binding = WidgetsBinding.instance..addObserver(this);
     final touches = GestureBinding.instance.pointerRouter
       ..addGlobalRoute(_felt);
     unawaited(wakelock.enable(this));
     try {
-      final result = await _play(++_runs);
+      final result = await _play();
       tellPage(jsonEncode(result.toJson()));
       value = SpeedDone(result);
     } catch (e) {
@@ -152,28 +152,37 @@ class SpeedRun extends ValueNotifier<SpeedState> with WidgetsBindingObserver {
     }
   }
 
-  Future<SpeedResult> _play(int run) async {
+  Future<SpeedResult> _play() async {
     final recording = await _recorded();
+    _runs++;
     await picturesReady;
     final period = await _ownPeriod();
     final visit = visitFacts();
     final asked = MediaQueryData.fromView(
       WidgetsBinding.instance.platformDispatcher.views.first,
     );
-    final rounds = <SpeedRound>[
-      for (var i = 0; i < _rounds; i++) await _round(recording, period),
+    final plays = [
+      for (final rest in const [false, false, true, true])
+        await _game(recording, period, rest: rest),
     ];
     return SpeedResult(
-      rounds: rounds,
+      rounds: [plays[0].and(plays[2]), plays[1].and(plays[3])],
       period: period,
-      run: run,
+      run: _runs,
       visit: visit,
       reducedMotion: asked.disableAnimations,
       textScale: asked.textScaler.scale(1),
     );
   }
 
-  Future<SpeedRound> _round(Recording recording, double period) async {
+  /// The recorded game once, from the table on: its first four moments, or the
+  /// [rest].
+  Future<SpeedRound> _game(
+    Recording recording,
+    double period, {
+    required bool rest,
+  }) async {
+    _touched = false;
     await storeInMemory(recording);
     final table = RecordedTable(recording);
     late final SpeedScript script;
@@ -196,15 +205,17 @@ class SpeedRun extends ValueNotifier<SpeedState> with WidgetsBindingObserver {
       value = SpeedPlaying(table);
       await script.opening();
       final ready = PaintingBinding.instance.imageCache.currentSize;
-      await script.play();
+      await (rest ? script.theRest() : script.firstFour());
       return SpeedRound(
         moments: {
           for (final moment in Moment.values)
-            moment: pacing.screens[moment.name] ?? PaceStats(),
+            if (Moment.firstFour.contains(moment) != rest)
+              moment: pacing.screens[moment.name] ?? PaceStats(),
         },
         restless: script.restless,
         picturesReady: ready,
         missed: table.missed,
+        touched: _touched,
       );
     } on SpeedHalt {
       rethrow;
