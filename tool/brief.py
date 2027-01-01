@@ -280,40 +280,29 @@ def others_in(files: set[str]) -> dict[str, list[str]]:
         subprocess.run(["git", "-C", ROOT, *fetch], capture_output=True, timeout=20)
     except subprocess.TimeoutExpired:
         print("brief: GitHub did not answer: who else is as of before", file=sys.stderr)
-    refs = subprocess.run(
-        [
-            "git",
-            "-C",
-            str(ROOT),
-            "for-each-ref",
-            "--format=%(refname:short)",
-            "--no-merged",
-            MAIN,
-            "refs/remotes/origin",
-        ],
-        capture_output=True,
-        text=True,
-    ).stdout.split()
-    mine = subprocess.run(
-        ["git", "-C", str(ROOT), "rev-parse", "--abbrev-ref", "HEAD"],
-        capture_output=True,
-        text=True,
-    ).stdout.strip()
 
-    def changed(base: str, ref: str) -> set[str]:
-        names = ["diff", "--name-only", f"{base}...{ref}"]
-        command = ["git", "-C", str(ROOT), *names]
-        done = subprocess.run(command, capture_output=True, text=True)
-        return set(done.stdout.split())
+    def git(*args: str) -> list[str]:
+        command = ["git", "-C", str(ROOT), *args]
+        return subprocess.run(command, capture_output=True, text=True).stdout.split()
+
+    remote, short = "refs/remotes/origin", "--format=%(refname:short)"
+    refs = git("for-each-ref", short, "--no-merged", MAIN, remote)
+    mine = "".join(git("rev-parse", "--abbrev-ref", "HEAD"))
+
+    # Only a branch that holds the first commit a spec branch made can be cut from it.
+    # Asking base_ref of every branch took a brief 26 s.
+    tickets: set[str] = set()
+    for spec in (ref for ref in refs if ref.startswith("origin/spec/")):
+        own = git("rev-list", "--first-parent", spec, f"^{MAIN}")
+        if own:
+            holds = f"--contains={own[-1]}"
+            tickets |= set(git("for-each-ref", short, holds, remote))
 
     def touched(ref: str) -> list[str]:
-        """Against main first: which branch a branch was cut from takes six times as
-        long to find, and only one that touches the files needs it."""
-        if not files & changed(MAIN, ref):
-            return []
-        return sorted(files & changed(base_ref(ROOT, ref), ref))
+        base = base_ref(ROOT, ref) if ref in tickets else MAIN
+        return sorted(files & set(git("diff", "--name-only", f"{base}...{ref}")))
 
-    # a release/ branch only joins others that are in the list themselves
+    # a release/ branch only joins others, in the list themselves or already merged
     skip = ("origin/live-", "origin/release/")
     refs = [
         ref

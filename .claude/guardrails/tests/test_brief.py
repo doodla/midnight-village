@@ -8,6 +8,7 @@ import io
 import re
 import subprocess
 import sys
+import tempfile
 import unittest
 import unittest.mock
 from pathlib import Path
@@ -183,33 +184,58 @@ class WhoElse(unittest.TestCase):
             self.assertEqual(tool.others_in(set()), {})
         self.assertIn("GitHub did not answer", said.getvalue())
 
-    def test_a_branch_is_compared_with_where_it_was_cut_once_it_touches_the_files(self):
-        """Finding where each of 340 branches was cut from took a brief 26 s."""
+    def test_every_branch_is_compared_with_the_branch_it_was_cut_from(self):
+        """In a real repository: a ticket that takes out what its spec added differs from
+        the spec and not from main. Only tickets are asked where they were cut from."""
         tool, asked = load(), []
-        names = {
-            f"{tool.MAIN}...origin/ticket": "a.py b.py",
-            "origin/spec/one...origin/ticket": "b.py c.py",
-            f"{tool.MAIN}...origin/elsewhere": "d.py",
-        }
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
 
-        def run(command, **how):
-            out = names.get(command[-1], "")
-            if "for-each-ref" in command:
-                out = "origin/ticket origin/elsewhere origin/release/1-2-on-x origin/me"
-            elif "rev-parse" in command:
-                out = "me"
-            return subprocess.CompletedProcess(command, 0, stdout=out)
+            def git(*args):
+                who = ["-c", "user.name=t", "-c", "user.email=t@t"]
+                subprocess.run(
+                    ["git", "-C", folder, *who, *args], check=True, capture_output=True
+                )
 
-        def base_ref(root, ref):
-            asked.append(ref)
-            return "origin/spec/one"
+            def branch(name, start, files):
+                git("checkout", "-q", "-B", "work", start)
+                for file, text in files.items():
+                    (root / file).unlink() if text is None else (
+                        root / file
+                    ).write_text(text)
+                git("add", "-A")
+                git("commit", "-q", "--allow-empty", "-m", name)
+                git("update-ref", f"refs/remotes/origin/{name}", "HEAD")
 
-        with (
-            unittest.mock.patch.object(tool.subprocess, "run", run),
-            unittest.mock.patch.object(tool, "base_ref", base_ref),
-        ):
-            self.assertEqual(tool.others_in({"b.py", "a.py"}), {"ticket": ["b.py"]})
-        self.assertEqual(asked, ["origin/ticket"])
+            git("init", "-q", "-b", "start")
+            git("commit", "-q", "--allow-empty", "-m", "first")
+            branch("main", "start", {"a.py": "1", "b.py": "1"})
+            branch("spec/one", "origin/main", {"new.py": "1"})
+            branch("undoes", "origin/spec/one", {"new.py": None})
+            branch("builds", "origin/spec/one", {"b.py": "2"})
+            branch("plain", "origin/main", {"a.py": "2"})
+            branch("release/1-2-on-x", "origin/main", {"a.py": "3"})
+            real = tool.base_ref
+
+            def base_ref(where, ref):
+                asked.append(ref)
+                return real(where, ref)
+
+            with (
+                unittest.mock.patch.object(tool, "ROOT", root),
+                unittest.mock.patch.object(tool, "base_ref", base_ref),
+            ):
+                found = tool.others_in({"a.py", "b.py", "new.py"})
+        self.assertEqual(
+            found,
+            {
+                "builds": ["b.py"],
+                "plain": ["a.py"],
+                "spec/one": ["new.py"],
+                "undoes": ["new.py"],
+            },
+        )
+        self.assertNotIn("origin/plain", asked)
 
 
 class TheScreensBrief(unittest.TestCase):
