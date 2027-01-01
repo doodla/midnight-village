@@ -159,8 +159,6 @@ void main() {
     );
     expect(_seen(tester), {_Seen.table});
     me['lobby_code'] = setup.code;
-    await setup.dropLobbySocket();
-    await tester.pump();
     final status = phase == 'results' ? 'finished' : 'in_game';
     final gameId = me['game_id'] as String;
     setup.serverAt({...setup.lobby!, 'status': status});
@@ -182,6 +180,8 @@ void main() {
         recordedResults('results'),
       );
     }
+    // A reconnect may read immediately. Install the new server state first.
+    await setup.dropLobbySocket();
     return setup;
   }
 
@@ -336,6 +336,8 @@ void main() {
           seen.addAll(await _watch(tester, trip * 2));
           expect(seen, {_Seen.opening});
 
+          // The seat endpoint recovers for subsequent reads too.
+          setup.http.stopHolding(method: 'GET', path: '/me/table/');
           table.releaseAll();
           seen.addAll(await _watch(tester, trip * 2));
           view.releaseAll();

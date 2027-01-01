@@ -20,7 +20,7 @@ screen gallery, films and the cold-read pack). Server payloads in tests:
 - A test reads nothing an earlier test left. GitHub deals whole files over parts by their measured
   time (`just test-widgets`, `tool/test_parts.py`): cut a file of over two minutes into files.
 - No sleeps: a fake clock, or a bounded wait on the condition.
-- Lists of what does not hold yet (`not_yet_swept.dart`, `restNotYet`, `settled_not_yet.dart`,
+- Lists of what does not hold yet (`not_yet_swept.dart`, `settled_not_yet.dart`,
   `_notYetSwept`) only shrink.
 - Scans of `frontend/lib`: `frontend/test/helpers/lib_scan.dart`.
 - Goldens: one set in `frontend/test/design_system/goldens`, made on Linux and skipped

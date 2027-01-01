@@ -257,7 +257,7 @@ void main() {
         RoleSteps.of(RoleId.insomniac, live: true),
         RoleSteps(
           RoleText.copied(RoleId.insomniac),
-          act: RoleSteps.actOf(RoleId.insomniac, live: true),
+          act: RoleSteps.actOf(RoleText.of(RoleId.insomniac), live: true),
         ),
       ]) {
         expect(live.act.last, at);

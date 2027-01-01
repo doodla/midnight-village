@@ -11,8 +11,7 @@ copy_page.py's parser, the one that makes the copy page.
 - `say(key, **values)`: the words; a template with its gaps filled, or, with no values,
   its words before the first gap (a prefix: "Vote for "). `Class.key[i]`: a list's item.
 - `starts(key, **values)`: a pattern for a control whose label begins with the words;
-  `whole(...)`: one whose label is them; `first_line(...)`: one with more lines under
-  them (a panel's "Edit", never the button "Edit your name").
+  `whole(...)`: one whose label is them.
 - `check(frontend)`: every key the bench names (the first argument of say/starts/whole,
   written as a string in tool/phone_frames/), with the gaps it fills, is in that
   frontend's copy; else one line each: where the bench names it, the key, the copy file.
@@ -38,7 +37,7 @@ import copy_page  # noqa: E402
 COPY = Path("lib") / "design_system" / "copy"
 KEY = re.compile(r"([A-Z]\w*)\.(\w+)(?:\[(\d+)\])?\Z")
 GAP = re.compile(r"\{(\w+)\}")
-NAMED_BY = ("say", "starts", "whole", "first_line")
+NAMED_BY = ("say", "starts", "whole")
 _KEYS_ONLY = []
 _READ = {}
 
@@ -71,9 +70,6 @@ class _Words:
         if not filled:
             raise Unworded(f"{key} has gaps: give their values for its whole words")
         return "^" + re.escape(words) + "$"
-
-    def first_line(self, key, **values):
-        return self.whole(key, **values)[:-1] + "\\n"
 
 
 class Keys(_Words):
@@ -161,10 +157,6 @@ def starts(key, **values):
 
 def whole(key, **values):
     return words().whole(key, **values)
-
-
-def first_line(key, **values):
-    return words().first_line(key, **values)
 
 
 def ready_shows(table):

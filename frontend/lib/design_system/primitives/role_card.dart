@@ -135,8 +135,13 @@ class RoleCard extends StatelessWidget {
       ),
     );
     final remove = onRemove;
-    if (remove == null || !lit || size.thumbnail != null) return card;
+    if (remove == null || size.thumbnail != null) return card;
+    // Keep both presses when a tap lights or dims this card before the
+    // browser paints. Replacing the stack also clears the tap's ink.
     return Stack(
+      // Keep the full hit area in both states. A loose child can be
+      // shorter than its cell, losing the next tap below the name.
+      fit: StackFit.passthrough,
       children: [
         card,
         // Inside the card's corner, so the whole 48 is hit-testable.
@@ -145,7 +150,7 @@ class RoleCard extends StatelessWidget {
           top: 0,
           width: removeTarget,
           height: removeTarget,
-          child: _Minus(onTap: remove, label: removeLabel),
+          child: _Minus(onTap: lit ? remove : null, label: removeLabel),
         ),
       ],
     );
@@ -321,42 +326,59 @@ class RoleCard extends StatelessWidget {
 class _Minus extends StatelessWidget {
   const _Minus({required this.onTap, this.label});
 
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
   final String? label;
 
   @override
   Widget build(BuildContext context) {
+    final tap = onTap;
+    return Semantics(
+      button: tap == null ? null : true,
+      label: tap == null ? null : label,
+      excludeSemantics: true,
+      onTap: tap,
+      // A change from elsewhere while a finger is still down cancels
+      // that press too. Its late lift must not notify ControlTaps.
+      child: PressHandedOver(
+        took: tap == null || PressHandedOver.of(context),
+        child: Pressable(
+          contactEnabled: tap != null,
+          builder: (context, press, child) => child == null
+              ? const SizedBox.shrink()
+              : PressFade(
+                  press: press,
+                  to: IconAction.pressedInk,
+                  child: child,
+                ),
+          // No detector, icon or label when the whole card adds the role.
+          child: tap == null ? null : _disc(context, tap),
+        ),
+      ),
+    );
+  }
+
+  Widget _disc(BuildContext context, VoidCallback tap) {
     final ground = context.ground;
     final side = RoleCard._removeDisc.size;
-    return Semantics(
-      button: true,
-      label: label,
-      excludeSemantics: true,
-      onTap: onTap,
-      child: Pressable(
-        builder: (context, press, child) =>
-            PressFade(press: press, to: IconAction.pressedInk, child: child),
-        child: GestureDetector(
-          onTap: onTap,
-          behavior: HitTestBehavior.opaque,
-          child: Align(
-            alignment: Alignment.topLeft,
-            child: Padding(
-              padding: const EdgeInsets.all(Space.xs),
-              child: Container(
-                width: side,
-                height: side,
-                decoration: BoxDecoration(
-                  color: ground.mark,
-                  shape: BoxShape.circle,
-                  boxShadow: ground.elevation.badge.litBy(context),
-                ),
-                child: Icon(
-                  Icons.remove,
-                  size: side * Sizes.glyphInDisc,
-                  color: ground.onMark,
-                ),
-              ),
+    return GestureDetector(
+      onTap: tap,
+      behavior: HitTestBehavior.opaque,
+      child: Align(
+        alignment: Alignment.topLeft,
+        child: Padding(
+          padding: const EdgeInsets.all(Space.xs),
+          child: Container(
+            width: side,
+            height: side,
+            decoration: BoxDecoration(
+              color: ground.mark,
+              shape: BoxShape.circle,
+              boxShadow: ground.elevation.badge.litBy(context),
+            ),
+            child: Icon(
+              Icons.remove,
+              size: side * Sizes.glyphInDisc,
+              color: ground.onMark,
             ),
           ),
         ),

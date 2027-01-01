@@ -1,0 +1,8 @@
+{
+  "type": "action_reply",
+  "id": 1,
+  "status": 403,
+  "body": {
+    "detail": "You are not a player in this game."
+  }
+}

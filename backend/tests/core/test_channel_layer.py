@@ -2,8 +2,7 @@
 quiet connection open and waits briefly for a Redis that does not answer
 (``apps/core/channel_layer.py``), against a real Redis.
 
-Redis: ``REDIS_TEST_URL`` (GitHub's backend job runs one), else a ``redis-server``
-started here on a free port, else these tests are skipped.
+Redis: ``tests/a_redis.py``.
 """
 
 from __future__ import annotations
@@ -11,14 +10,10 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import importlib
-import os
-import shutil
-import socket
-import subprocess
 import sys
 import time
 import uuid
-from collections.abc import AsyncGenerator, Awaitable, Callable, Coroutine, Iterator
+from collections.abc import AsyncGenerator, Awaitable, Callable, Coroutine
 from typing import Any
 from unittest.mock import patch
 
@@ -38,43 +33,6 @@ from apps.core.channel_layer import BatchingRedisChannelLayer
 from apps.core.consumers import TolerantJsonWebsocketConsumer
 
 pytestmark = pytest.mark.unit
-
-
-def _free_port() -> int:
-    with socket.socket() as probe:
-        probe.bind(("127.0.0.1", 0))
-        return probe.getsockname()[1]
-
-
-@pytest.fixture(scope="module")
-def redis_url(tmp_path_factory: pytest.TempPathFactory) -> Iterator[str]:
-    given = os.environ.get("REDIS_TEST_URL")
-    if given:
-        yield given
-        return
-    binary = shutil.which("redis-server")
-    if binary is None:
-        if os.environ.get("CI"):
-            pytest.fail("no Redis on CI: REDIS_TEST_URL is not set")
-        pytest.skip("no Redis: set REDIS_TEST_URL or install redis-server")
-    port = _free_port()
-    folder = tmp_path_factory.mktemp("redis")
-    server = subprocess.Popen(  # noqa: S603  (a fixed local binary)
-        [binary, "--port", str(port), "--save", "", "--dir", str(folder)],
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
-    )
-    try:
-        deadline = time.monotonic() + 10
-        while time.monotonic() < deadline:
-            with socket.socket() as probe:
-                if probe.connect_ex(("127.0.0.1", port)) == 0:
-                    break
-            time.sleep(0.05)
-        yield f"redis://127.0.0.1:{port}/0"
-    finally:
-        server.terminate()
-        server.wait(timeout=10)
 
 
 def _layers(url: str) -> tuple[BatchingRedisChannelLayer, RedisChannelLayer]:
@@ -105,9 +63,12 @@ def test_every_socket_hears_a_batch_in_order_even_one_in_two_groups(redis_url):
         new, old = _layers(redis_url)
         try:
             # Three phones on the game; Ana's socket also hears her own group.
-            for channel in ("ana", "ben", "cleo"):
+            for channel in ("ben", "cleo"):
                 await new.group_add("game_1", channel)
-            await new.group_add("player_ana", "ana")
+            await new.join_game("game_1", "player_ana", "ana")
+            for group in ("game_1", "player_ana"):
+                key = new._group_key(group)
+                assert await new.connection(0).ttl(key) > 0
             await new.group_send_many(
                 [
                     ("game_1", {"type": "t", "text": "progress"}),
@@ -260,6 +221,37 @@ def _deployed_layers(monkeypatch: pytest.MonkeyPatch, url: str) -> dict[str, Any
         layers[name] = importlib.import_module(module).CHANNEL_LAYERS["default"]
         monkeypatch.delitem(sys.modules, module)
     return layers
+
+
+def test_ten_tables_reveal_together_on_one_worker(redis_url, monkeypatch):
+    """Redis shares one queue across a worker. Each phone needs just 12 frames."""
+
+    async def run(config):
+        layer = BatchingRedisChannelLayer(
+            **config, prefix=f"test{uuid.uuid4().hex[:8]}"
+        )
+        try:
+            phones = [await layer.new_channel() for _ in range(10)]
+            assert len({layer.non_local_name(phone) for phone in phones}) == 1
+            for i, phone in enumerate(phones):
+                await layer.group_add(f"table_{i}", phone)
+            await layer.group_send_many(
+                [
+                    (f"table_{i}", {"type": "news", "text": f"{i}-{j}"})
+                    for j in range(12)
+                    for i in range(10)
+                ]
+            )
+            for i, phone in enumerate(phones):
+                assert await _received(layer, phone, 12) == [
+                    f"{i}-{j}" for j in range(12)
+                ]
+            assert layer.capacity == 100
+        finally:
+            await _closed(layer)
+
+    for setting in _deployed_layers(monkeypatch, redis_url).values():
+        asyncio.run(run(setting["CONFIG"]))
 
 
 class _Phone(TolerantJsonWebsocketConsumer):
