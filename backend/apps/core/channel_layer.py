@@ -199,6 +199,25 @@ class BatchingRedisChannelLayer(RedisChannelLayer):
         read_timeout = self.brpop_timeout + READ_MARGIN_SECONDS
         return create_pool({**self.hosts[index], "socket_timeout": read_timeout})
 
+    async def join_game(self, table: str, private: str, channel: str) -> None:
+        """Subscribe to both groups before accept, in one trip on a single shard."""
+        self.require_valid_channel_name(channel)
+        groups = (table, private)
+        for group in groups:
+            self.require_valid_group_name(group)
+        shard = self.consistent_hash(table)
+        async with self._patience.answer():
+            if self.consistent_hash(private) != shard:
+                for group in groups:
+                    await self.group_add(group, channel)
+                return
+            pipe = self.connection(shard).pipeline(transaction=False)
+            for group in groups:
+                key = self._group_key(group)
+                pipe.zadd(key, {channel: time.time()})
+                pipe.expire(key, self.group_expiry)
+            await pipe.execute()
+
     async def group_discard(self, group: str, channel: str) -> None:
         async with self._patience.answer():
             await super().group_discard(group, channel)

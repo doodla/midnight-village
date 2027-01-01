@@ -1,9 +1,11 @@
+import 'package:flutter_test/flutter_test.dart' show contains, expect;
 import 'package:midnight_village/core/debug/debug_api_client.dart';
 import 'package:midnight_village/core/debug/debug_models.dart';
 import 'package:midnight_village/core/debug/debug_table_controller.dart';
 
 import 'harness_config.dart';
 import 'night_wire.dart';
+import 'time_budget.dart';
 
 /// A [DebugApiClient] and a [DebugTableController] aimed at the harness backend.
 /// The controller's session hooks do nothing: the API runners never change the
@@ -172,6 +174,28 @@ class LiveTable {
   /// `host_handover`, ...
   Future<List<String>> pendingTimers() async =>
       ((await oracleJson())['pending_timers'] as List).cast<String>();
+
+  /// The offline event is sent before the server writes the player's timer.
+  /// Wait only for that write, inside the original grace period. A timer
+  /// already running [alongside] it must be present on every read.
+  Future<void> expectDropTimer(
+    DebugPlayer dropped,
+    TimeBox grace, {
+    String? alongside,
+  }) async {
+    final key = 'grace:${dropped.userId}';
+    var timers = const <String>[];
+    await pollUntil(
+      () async {
+        timers = await grace.readInside(pendingTimers);
+        if (alongside != null) expect(timers, contains(alongside));
+        return timers.contains(key);
+      },
+      reason: 'the dropped phone timer $key to appear',
+      timeout: grace.length - grace.elapsed,
+      context: () => 'Last pending timers: $timers',
+    );
+  }
 
   Future<String> phase() async => (await oracleJson())['phase'] as String;
 

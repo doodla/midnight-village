@@ -16,7 +16,7 @@ bringing it back to 02. Each game: the deal, 04 (hold the card, Ready), the nigh
 phone's turn, whatever its role, and a touch on its result), the talk (hold My night, Ready to vote), the vote (a
 pick, Vote for), the end board's reveal, the next game.
 
-phone-frames (no film) plays the join and host legs of `four` as it always has. A film
+phone-frames plays the join and host legs by default. `--guest` selects only the guest leg. A film
 (`--film`) plays the host and guest legs and adds moments that only a reader of the
 frames needs: the first seconds of 01, the clock on each screen that has one, the card
 held while the night opens.
@@ -36,7 +36,9 @@ import asyncio
 import re
 from types import SimpleNamespace
 
+import deck_scroll
 from app_words import keys_only, ready_shows, say, starts, whole
+from moment_plan import plain as plain
 from tables import (  # noqa: F401
     GUEST,
     HOST_BOT,
@@ -127,8 +129,17 @@ def filming(run):
     return bool(getattr(run.args, "film", ""))
 
 
-def legs(table, film):
+GUEST_TABLES = ", ".join(name for name, seats in TABLES.items() if seats.guest)
+
+
+def legs(table, film, guest=False):
     """The legs a run plays when no moment is named."""
+    if guest:
+        if not TABLES[table].guest:
+            raise LookupError(
+                f"{table} has no guest game; choose a guest table ({GUEST_TABLES})"
+            )
+        return {"guest"}
     if not film:
         return {"join", "host"}
     return {"host", "guest"} if TABLES[table].guest else {"host"}
@@ -195,21 +206,26 @@ async def host_leg(run, t, table, games):
     # The deck panel is one button; its "Edit" is at the top right.
     await run.tap(
         "Edit -> 03 set-up",
-        starts("TableCopy.editDeck") + "\\s",
+        # The player's own row also starts with "Edit" ("Edit your name").
+        f"(?!{starts('SpokenCopy.changeName')})"
+        + starts("TableCopy.editDeck")
+        + r"(?:\s|$)",
         [say("DeckCopy.chips[1]")],
         at=(0.92, 0.15),
         screen=True,
     )
+    if getattr(run.args, "deck_scroll", False):
+        await deck_scroll.play(run, starts("DeckCopy.done"))
     await run.rest("03 set-up")
     take_out = say("SpokenCopy.takeOut", role="Minion")
-    await run.tap("03 add a Minion", "^Minion$", [take_out])
+    await run.tap(deck_scroll.CARD, "^Minion$", [take_out])
     await run.tap(
         "03 take it out",
         starts("SpokenCopy.takeOut", role="Minion"),
         ["!" + take_out],
     )
     await run.tap(
-        "Done -> 02",
+        deck_scroll.DONE,
         starts("DeckCopy.done"),
         [say("TableCopy.start"), say("TableCopy.needMore")],
         screen=True,
@@ -294,6 +310,7 @@ async def game(run, t, tag, mine, table, guest=False):
         f"{tag}: 04 Ready",
         starts("CardCopy.ready"),
         ready_shows(table),
+        table=t,
         tolerate=True,
     )
     await run.event(
@@ -356,6 +373,7 @@ async def game(run, t, tag, mine, table, guest=False):
         f"{tag}: 08 Ready to vote",
         starts("TalkCopy.readyToVote"),
         ready_shows(table),
+        table=t,
         tolerate=True,
     )
     await run.event(
@@ -370,12 +388,14 @@ async def game(run, t, tag, mine, table, guest=False):
         f"{tag}: 09 pick Bea",
         "^Bea",
         [say("VoteCopy.voteFor", name="Bea")],
+        table=t,
         tolerate=True,
     )
     await run.tap(
         f"{tag}: 09 Vote for",
         starts("VoteCopy.voteFor"),
         [say("VoteCopy.progress", d=1, n=table.seats)],
+        table=t,
         tolerate=True,
     )
     # A guest's end board has Leave and who starts the next game where the host's Play again is
@@ -474,15 +494,25 @@ def names(games=3, table="four", film=False, played=None):
         return asyncio.run(walk())
 
 
-def pick(wanted, games, table="four", film=False):
+def expected(games, table, film, played):
+    """The rows a full run will save, including rests and excluding untimed waits."""
+    return [
+        m["name"]
+        for m in names(games, table, film, played)
+        if m["kind"] in (*TIMED, "screen")
+    ]
+
+
+def pick(wanted, games, table="four", film=False, guest=False):
     """The moments named by `wanted` (comma-separated, each a case-insensitive part of
     a name), and the fewest games that reach them all. A word that names nothing is a
     LookupError that lists the names."""
-    every = names(max(len(TABLES[table].games), games), table, film)
+    played = legs(table, film, guest)
+    every = names(max(len(TABLES[table].games), games), table, film, played)
     timed = [m for m in every if m["kind"] in TIMED]
     if not wanted:
         chosen = [m for m in timed if _game(m) <= games]
-        return chosen, games
+        return chosen, 1 if guest else games
     chosen, missing = [], []
     for word in [w.strip() for w in wanted.split(",") if w.strip()]:
         hits = [m for m in timed if word.lower() in m["name"].lower()]
@@ -496,9 +526,11 @@ def pick(wanted, games, table="four", film=False):
             f"no moment is named {', '.join(repr(w) for w in missing)}. The moments"
             " (`--list`):\n" + listing(every)
         )
+    if not chosen:
+        raise LookupError("give --moments at least one moment name")
     order = [m["name"] for m in every]
     chosen.sort(key=lambda m: order.index(m["name"]))
-    return chosen, max(_game(m) for m in chosen)
+    return chosen, 1 if guest else max(_game(m) for m in chosen)
 
 
 def _game(moment):
@@ -512,52 +544,14 @@ def listing(moments):
     )
 
 
-# Each moment in the owner's words (`just speed-verdict`'s sentence), by its name
-# without the game ("g1 Drunk: ") or the leg ("guest: ").
-PLAIN = {
-    "first screen by a link (join)": "opening a table's link",
-    "first screen by a link": "opening a table's link",
-    "first screen 01 (cold)": "opening the app",
-    "Start a table -> 02": "Start a table",
-    "Join -> 02": "Join",
-    "02 the number of seats is set (socket)": "the number of seats arriving",
-    **{f"02 {n} joins (socket)": "a friend joining" for n in NAMES},
-    "02 the host sets the deck (socket)": "the host's deck arriving",
-    "Edit -> 03 set-up": "opening the set-up",
-    "03 add a Minion": "adding a role",
-    "03 take it out": "taking a role out",
-    "Done -> 02": "Done on the set-up",
-    "Start the game -> deal -> 04": "Start the game",
-    "the host deals -> 04": "the deal arriving",
-    "04 hold the card": "holding your card",
-    "04 Ready": "Ready on your card",
-    "04 -> night (others ready)": "the night arriving",
-    "night pick Left": "picking a card at night",
-    "night pick Bea": "picking a player at night",
-    "night pick Cal": "picking a player at night",
-    "night Swap": "Swap at night",
-    "night See": "See at night",
-    "night Copy": "Copy at night",
-    "night -> talk (window closes)": "the talk arriving",
-    "08 hold My night": "holding My night",
-    "08 Ready to vote": "Ready to vote",
-    "08 -> 09 vote (others ready)": "the vote arriving",
-    "09 pick Bea": "picking a name to vote",
-    "09 Vote for": "Vote for",
-    "09 -> end board reveal": "the end board arriving",
-    "Play again -> 02": "Play again",
-    "the host plays again -> 02": "the next game arriving",
-}
-
-
-def plain(name):
-    """The owner's words for a moment (its name when it has none yet)."""
-    return PLAIN.get(name.split(": ", 1)[-1], name)
-
-
-def describe(table=None):
+def describe(table=None, guest=False, film=False, scroll=False):
     """Every table's moments (or one table's): what a film plays, every kind, and
     which of them phone-frames (no film) leaves out."""
+    if scroll:
+        return "\n".join(deck_scroll.DRAGS)
+    if guest:
+        table = table or "four"
+        return listing(names(1, table, film, legs(table, film, guest)))
     out = [
         "The moments of each table, in order, as `--moments` names the timed ones (a"
         "\npart of a name is enough: 'hold the card' is each game's hold; with"
@@ -582,5 +576,15 @@ def describe(table=None):
 if __name__ == "__main__":
     a = argparse.ArgumentParser(description="the moments of each table")
     a.add_argument("--table", default="", choices=["", *TABLES])
+    a.add_argument("--guest", action="store_true")
+    a.add_argument("--deck-scroll", action="store_true")
+    a.add_argument("--film", default="")
     known, _ = a.parse_known_args()
-    print(describe(known.table or None))
+    try:
+        print(
+            describe(
+                known.table or None, known.guest, bool(known.film), known.deck_scroll
+            )
+        )
+    except LookupError as e:
+        a.error(str(e))
