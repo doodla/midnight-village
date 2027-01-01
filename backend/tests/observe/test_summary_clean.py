@@ -34,6 +34,29 @@ def _kept(sent: dict) -> dict:
     return _cleaned(sent)[0]
 
 
+@pytest.mark.parametrize(
+    "bad",
+    [
+        {"frames": 4},
+        {"frames": 4, "over_50": 0},
+        {"frames": 4, "over_100": 0},
+        {"frames": 0, "over_50": 0, "over_100": 0},
+        {"frames": 4.5, "over_50": 2, "over_100": 1},
+        {"frames": True, "over_50": 0, "over_100": 0},
+        {"frames": 4, "over_50": False, "over_100": 0},
+        {"frames": 4, "over_50": 1.5, "over_100": 0},
+        {"frames": 4, "over_50": 2, "over_100": "0"},
+        {"frames": 4, "over_50": 5, "over_100": 1},
+        {"frames": 4, "over_50": 2, "over_100": 3},
+        {"frames": 4, "over_50": 1, "over_100": -1},
+    ],
+)
+def test_only_measured_frame_counts_survive(bad: dict) -> None:
+    fast = {"frames": 4, "over_50": 0, "over_100": 0}
+    kept = _kept(summary(frames={"vote": bad, "talk": fast}))
+    assert kept["frames"] == {"talk": fast}
+
+
 def test_a_summary_as_the_app_sends_it_is_kept_whole_but_the_browser_name() -> None:
     sent = summary()
     kept, kind = _cleaned(sent)

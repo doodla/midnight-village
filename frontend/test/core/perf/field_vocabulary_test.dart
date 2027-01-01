@@ -88,7 +88,11 @@ void main() {
       'wait',
     });
     expect(quotedWords(summary, 'TAP_COUNTS'), {'idle'});
-    expect(quotedWords(summary, 'ENDS'), {FieldBeacon.endOfGame, 'hidden'});
+    expect(quotedWords(summary, 'ENDS'), {
+      FieldBeacon.endOfGame,
+      'hidden',
+      'disconnect',
+    });
     expect(quotedWords(summary, 'COLD_KINDS'), {'boot', 'db_wake'});
   });
 }

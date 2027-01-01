@@ -11,7 +11,6 @@ import 'package:midnight_village/core/websocket/websocket_channel.dart';
 import 'package:midnight_village/design_system/skin/skin_choice.dart';
 import 'package:midnight_village/features/auth/domain/auth_state.dart';
 import 'package:midnight_village/features/auth/domain/user.dart';
-import 'package:midnight_village/features/auth/presentation/auth_notifier.dart';
 import 'package:midnight_village/features/game/domain/game_me.dart'
     show GamePhase;
 import 'package:midnight_village/features/lobby/data/lobby_service.dart';
@@ -28,6 +27,7 @@ import '../../../helpers/contract/server_json.dart';
 import '../../../helpers/game_events.dart';
 import '../../../helpers/live_game_setup.dart' show testHealTiming;
 import '../../../helpers/mock_websocket.dart';
+import '../../../helpers/signed_in.dart';
 
 // `game_started` while a lobby read is out: acted on at once (the read may
 // hang on a dead connection), the other events held for that read as before,
@@ -92,9 +92,7 @@ class _Phone {
     );
     container = ProviderContainer(
       overrides: [
-        authProvider.overrideWithValue(
-          AuthState.authenticated(User(id: _ana, displayName: 'Ana')),
-        ),
+        accountOf(AuthState.authenticated(User(id: _ana, displayName: 'Ana'))),
         lobbyServiceProvider.overrideWithValue(service),
         lobbyWebSocketFactoryProvider.overrideWithValue(
           (_) => heardBeat ? ws : _JustOpened(ws),

@@ -19,6 +19,10 @@ final class _Throwing implements PerfRecorder {
   @override
   RequestMark? playerRequestStarted() => _ThrowingRequest();
   @override
+  void voteRoute(VoteRoute route, {required bool lock}) =>
+      throw StateError('vote');
+
+  @override
   void tapLost(PlayerTap kind) => throw StateError('lost');
   @override
   void tapLanded(PlayerTap kind) => throw StateError('landed');
@@ -89,6 +93,7 @@ void main() {
     expect(r, isA<GuardedRecorder>());
     expect(r.on, isFalse);
     r
+      ..voteRoute(VoteRoute.socket, lock: true)
       ..tapLost(PlayerTap.vote)
       ..tapLanded(PlayerTap.vote)
       ..socketMessage('/ws/game/1/', '{}')

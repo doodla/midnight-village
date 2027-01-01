@@ -12,6 +12,12 @@ class Env {
     'ENV',
     defaultValue: 'prod',
   );
+
+  /// Turn off both the offer and all writes on game sockets.
+  static const bool gameSocketActions = bool.fromEnvironment(
+    'GAME_SOCKET_ACTIONS',
+    defaultValue: true,
+  );
   static const String _apiOrigin = String.fromEnvironment('API_ORIGIN');
 
   /// True in dev builds. Declared as a `const bool` (not a getter) so that

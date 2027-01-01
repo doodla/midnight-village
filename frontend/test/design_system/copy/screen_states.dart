@@ -118,7 +118,7 @@ final _you = <String, (NightPrompt, List<Object>)>{
       _stepsShown(
         RoleSteps(
           RoleText.copied(role),
-          act: RoleSteps.actOf(role),
+          act: RoleSteps.actOf(RoleText.of(role)),
           over: NightCopy.youAreNow,
         ),
       ),
@@ -128,7 +128,7 @@ final _you = <String, (NightPrompt, List<Object>)>{
     _stepsShown(
       RoleSteps(
         RoleText.copied(RoleId.drunk, inGame: const {RoleId.drunk}),
-        act: RoleSteps.actOf(RoleId.drunk),
+        act: RoleSteps.actOf(RoleText.of(RoleId.drunk)),
         over: NightCopy.youAreNow,
       ),
     ),
@@ -146,7 +146,7 @@ final _you = <String, (NightPrompt, List<Object>)>{
       _stepsShown(
         RoleSteps(
           RoleText.copied(role).tonight([for (final l in lines) '$l']),
-          act: RoleSteps.actOf(role),
+          act: RoleSteps.actOf(RoleText.of(role)),
           over: NightCopy.youAreNow,
         ),
       ),
@@ -169,15 +169,23 @@ final _you = <String, (NightPrompt, List<Object>)>{
   },
 };
 
+/// What a board of [prompt] asks for with nothing picked: its button, and the
+/// line at 0 (the app reads it from the prompt's shapes).
+(Words, Words) _asked(NightPrompt prompt) => switch (prompt.kind) {
+  'troublemaker' => (NightCopy.chooseTwo, NightCopy.momentTwo),
+  'seer' => (NightCopy.chooseCards, NightCopy.momentCards),
+  _ => (NightCopy.chooseNone, NightCopy.momentNone),
+};
+
 /// The buttons a board of [prompt] shows: waiting for a pick, the picks
 /// whole (what will happen), passing, and chosen; a sleeper's asks them
 /// to look at their card, then is quiet (and carries the plain fallback words no board shows).
 List<Object> _buttons(NightPrompt prompt) => [
   if (prompt.instruction == NightCopy.noChoice) ...[
-    NightCopy.whoIsWithYou,
+    TalkCopy.myNight,
     NightCopy.nothingToDo,
   ] else ...[
-    NightCopy.chooseNone,
+    _asked(prompt).$1,
     NightCopy.chooseMore,
     NightCopy.chosen,
   ],
@@ -428,7 +436,7 @@ final screens = <String, Screen>{
   ),
   '03 Deck': (
     // The set-up page: the number of players, the deck face up (role names
-    // are exempt; the count is digits), every length with its value. The
+    // are exempt), its count, every length with its value. The
     // Practice stepper, only for a host who held "Players", has its own
     // allowance ([stateAllowances]).
     states: {
@@ -436,8 +444,13 @@ final screens = <String, Screen>{
         open ? 'an open table' : 'set for a number': [
           headline(DeckCopy.headline),
           text(DeckCopy.players),
-          if (open) text(DeckCopy.any) else text(TableCopy.seated),
+          if (open) ...[
+            text(DeckCopy.any),
+            text(DeckCopy.here),
+          ] else
+            text(TableCopy.seated),
           for (final chip in DeckCopy.chips) button(chip),
+          text(DeckCopy.count),
           for (final length in _lengths) text(length),
           text(CommonCopy.seconds),
           text(DeckCopy.minutes),
@@ -469,6 +482,7 @@ final screens = <String, Screen>{
         text(TableCopy.seated),
         text(DeckCopy.practice),
         for (final chip in DeckCopy.chips) button(chip),
+        text(DeckCopy.count),
         for (final length in _lengths) text(length),
         text(CommonCopy.seconds),
         text(DeckCopy.minutes),
@@ -567,7 +581,7 @@ final screens = <String, Screen>{
       for (final prompt in NightPrompt.values)
         if (prompt.instruction != NightCopy.noChoice)
           for (final (missing, label) in [
-            (NightCopy.momentNone, NightCopy.chooseNone),
+            (_asked(prompt).$2, _asked(prompt).$1),
             (NightCopy.momentMore, NightCopy.chooseMore),
             (null, prompt.go),
           ])
@@ -648,6 +662,13 @@ final screens = <String, Screen>{
         text(VoteCopy.progress),
         text(VoteCopy.noOne),
       ],
+      for (final label in [VoteCopy.voteFor, VoteCopy.changeTo])
+        'waiting for $label': [
+          headline(VoteCopy.headline),
+          button(BannerCopy.confirming),
+          text(label),
+          text(VoteCopy.noOne),
+        ],
       // Given: the plaque rests as a check and the count, no button.
       'given': [
         headline(VoteCopy.headline),
@@ -894,6 +915,8 @@ final spoken = [
   ScanCopy.light,
   // 02's Share glyph.
   TableCopy.share,
+  // Your own name on 02.
+  SpokenCopy.changeName,
   // 02's sound switch.
   SpokenCopy.sound,
   // 08's soundboard: the horn, and each picture.

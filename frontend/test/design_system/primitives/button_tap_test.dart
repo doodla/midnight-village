@@ -58,6 +58,45 @@ void main() {
     reader.dispose();
   });
 
+  testWidgets(
+    'a slow answer keeps its name, announces progress once and clears immediately',
+    (tester) async {
+      final reader = tester.ensureSemantics();
+      PrimaryButton at(ButtonTap tap) => PrimaryButton(
+        label: VoteCopy.voteFor.fill({'name': 'Cleo'}),
+        detail: '2 of 5 voted',
+        roomForDetail: true,
+        againNames: true,
+        tap: tap,
+        onPressed: () => pressed++,
+      );
+      for (final state in [ButtonTap.sending, ButtonTap.sendingAgain]) {
+        await show(tester, at(state));
+        await tester.pump(const Duration(milliseconds: 900));
+        expect(find.text(BannerCopy.confirming), findsNothing);
+        await show(tester, at(state));
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(find.text(BannerCopy.confirming), findsOneWidget);
+        expect(find.text('Vote for Cleo'), findsOneWidget);
+        final node = tester.getSemantics(button);
+        expect(node.label, 'Vote for Cleo');
+        expect(node.value, BannerCopy.confirming);
+        expect(node.getSemanticsData().flagsCollection.isLiveRegion, isTrue);
+        await pressLikeAFinger(tester, button);
+        expect(pressed, 0);
+        await show(tester, at(ButtonTap.rest));
+        expect(find.text(BannerCopy.confirming), findsNothing);
+        expect(find.text('2 of 5 voted'), findsOneWidget);
+      }
+      await show(tester, at(ButtonTap.sending));
+      await tester.pump(const Duration(milliseconds: 250));
+      await show(tester, at(ButtonTap.rest));
+      await tester.pump(const Duration(seconds: 2));
+      expect(find.text(BannerCopy.confirming), findsNothing);
+      reader.dispose();
+    },
+  );
+
   testWidgets('lost: up, "Try again", said with what it does; a tap acts', (
     tester,
   ) async {
@@ -112,6 +151,16 @@ void main() {
           for (final tap in ButtonTap.values) {
             await show(tester, textScale: scale, at(tap));
             expect(tester.getSize(button), box.size, reason: '$tap, $why');
+            if (tap.held) {
+              await tester.pump(const Duration(seconds: 1));
+              expect(find.text(BannerCopy.confirming), findsOneWidget);
+              expect(find.text(words), findsOneWidget);
+              expect(
+                tester.getSize(button),
+                box.size,
+                reason: 'slow $tap, $why',
+              );
+            }
           }
           await show(tester, textScale: scale, at(ButtonTap.lost));
           await tester.pump(Motion.settle);

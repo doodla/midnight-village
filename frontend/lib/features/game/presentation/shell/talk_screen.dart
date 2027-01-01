@@ -248,8 +248,14 @@ class _TalkViewState extends ConsumerState<TalkView> {
   void _shown(bool shown) {
     if (shown == _held) return;
     setState(() => _held = shown);
-    if (!shown) _cover();
-    if (shown) widget.onMyNightSeen?.call();
+    if (!shown) return _cover();
+    // A hold takes the board from the dawn card. Its onIn acknowledges
+    // both, and a slow lift must not reopen the report as a tap.
+    if (_out) {
+      _putAway = true;
+    } else {
+      widget.onMyNightSeen?.call();
+    }
   }
 
   @override
@@ -316,6 +322,7 @@ class _TalkViewState extends ConsumerState<TalkView> {
     return NightCardOver(
       card: widget.card,
       calls: _calls,
+      reading: _held,
       now: ref.read(clockProvider),
       note: _noteKey,
       room: _boardKey,
@@ -448,7 +455,7 @@ class _TalkViewState extends ConsumerState<TalkView> {
         box.maxHeight - _tagsGap - plan.height - under,
       );
       final rail = _railAtRest(context, me, deck);
-      if (_held) {
+      if (_held && !_out) {
         // Drawn at rest, the order stays where it stood; else it has the
         // whole height.
         return _besideRail(

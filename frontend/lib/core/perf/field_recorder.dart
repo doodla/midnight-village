@@ -13,11 +13,6 @@ import 'perf_records.dart';
 
 part 'field_marks.dart';
 
-/// Names what a finger went down on: a kind of control (`main_button`,
-/// `player_row`), or null when nothing there takes a tap. Never words from
-/// the screen.
-typedef ControlAt = String? Function(Offset position, int viewId);
-
 /// The recorder the live app runs quietly: everything is kept in memory on
 /// this phone, and leaves it only as a summary (`FieldBeacon`).
 ///
@@ -27,11 +22,9 @@ typedef ControlAt = String? Function(Offset position, int viewId);
 /// - Every frame (`FrameTiming`), counted per screen.
 /// - Every request, socket message and screen change.
 ///
-/// A frame's time is when the engine finished drawing it (its own
-/// `FrameTiming`, found by a time taken inside the frame); until that
-/// timing arrives (the engine hands timings over in batches), that time
-/// stands in (no timer is started for it). A request's round trip is the
-/// browser's own record of it (Resource Timing), so the time its answer
+/// The first raster finish for a frame or its replacement updates the
+/// estimate made during its callbacks. A request's round trip comes from
+/// Resource Timing, so the time its answer
 /// waited for a busy page is told apart. Nothing here schedules a frame or
 /// waits for anything.
 class FieldRecorder implements PerfRecorder {
@@ -70,6 +63,17 @@ class FieldRecorder implements PerfRecorder {
   final screens = <ScreenRecord>[];
   final frames = <String, FrameStats>{};
   final lostTaps = LostTaps();
+  final voteRoutes = <String, Map<String, int>>{};
+  bool get hasTapCounts =>
+      voteRoutes.isNotEmpty ||
+      lostTaps.lost.isNotEmpty ||
+      lostTaps.landed.isNotEmpty;
+
+  @override
+  void voteRoute(VoteRoute route, {required bool lock}) {
+    final counts = voteRoutes[lock ? 'lock' : 'pick'] ??= {};
+    counts[route.name] = (counts[route.name] ?? 0) + 1;
+  }
 
   final errors = Broken();
 
@@ -129,19 +133,20 @@ class FieldRecorder implements PerfRecorder {
     SchedulerBinding.instance.removeTimingsCallback(_onTimings);
   }
 
-  /// Forgets everything recorded (the sheet's "Clear") but the requests still
-  /// out: how they end is for the next summary.
-  void clear() {
-    taps.clear();
+  /// A report only contains completed taps. A tap still in flight while
+  /// the tab hides belongs to the next report, like a pending request.
+  void clear({bool keepPending = false}) {
+    taps.removeWhere((t) => !keepPending || t.done);
+    if (!keepPending) _down.clear();
     requests.removeWhere((q) => q.doneAt != null);
     sockets.clear();
     screens.clear();
     frames.clear();
     lostTaps.clear();
     errors.byScreen.clear();
+    voteRoutes.clear();
     moves.clear();
     _moving.clear();
-    _down.clear();
   }
 
   // ---------------------------------------------------------------------------
@@ -170,11 +175,11 @@ class FieldRecorder implements PerfRecorder {
         // belongs to this tap: a tap's handler runs as the finger lifts,
         // before this route hears the lift, and a hold's while it is down.
         _current = tap;
-        _finishWaiting();
-        _frameAfter((mark, at) {
+        finishWaiting();
+        _frameAfter((mark) {
           tap
             ..downFrameMark = mark
-            ..downFrameAt ??= at;
+            ..downFrameAt ??= mark.at;
           _maybeFinish(tap);
         });
       case PointerUpEvent():
@@ -203,10 +208,10 @@ class FieldRecorder implements PerfRecorder {
             _idleIf(tap, screens);
           }),
         );
-        _frameAfter((mark, at) {
+        _frameAfter((mark) {
           tap
             ..upFrameMark = mark
-            ..upFrameAt ??= at;
+            ..upFrameAt ??= mark.at;
           _maybeFinish(tap);
         });
       case PointerCancelEvent():
@@ -240,16 +245,13 @@ class FieldRecorder implements PerfRecorder {
     _ => null,
   };
 
-  /// Calls [then] once the next frame is drawn, with a time inside it (its
-  /// own callbacks, before the engine finishes it): the mark its timing is
-  /// found by, and the stand-in until that timing arrives.
-  void _frameAfter(void Function(double mark, double at) then) {
-    // No timer: the time inside the frame stands in until the frame's own
-    // timing arrives (`_refine`), so a frame leaves nothing behind it.
-    SchedulerBinding.instance.addPostFrameCallback(
+  /// Record the callback as an estimate until the engine sends timings.
+  void _frameAfter(void Function(RecordedFrame mark) then) {
+    final binding = SchedulerBinding.instance;
+    binding.addPostFrameCallback(
       (_) => quietly(() {
-        final mark = now();
-        then(mark, mark);
+        final number = binding.platformDispatcher.frameData.frameNumber;
+        then((number: number, at: now()));
         _refine();
       }),
     );
@@ -258,14 +260,17 @@ class FieldRecorder implements PerfRecorder {
   /// Finishes [tap] once every frame it waits for is known: by its own
   /// timing, or with [force] by the stand-in (a new touch came first).
   void _maybeFinish(TapRecord tap, {bool force = false}) {
-    if (tap.done || tap.upAt == null || tap.screenAt == null) return;
+    if (tap.done && !tap.provisional) return;
+    if (tap.upAt == null || tap.screenAt == null) return;
     final request = tap.request;
     final last = (tap.madePlayerRequest || request != null)
         ? tap.shownMark
         : (tap.hold ? tap.downFrameMark : tap.upFrameMark);
     if (last == null) return;
-    if (_timed && !force && _frameOf(last) == null) return;
+    final pending = _frameOf(last) == null;
+    if (_timed && !force && pending) return;
     tap
+      ..provisional = pending
       ..done = true
       ..worstFrame = _worstBetween(tap.from, tap.shownAt ?? tap.screenAt!);
   }
@@ -329,22 +334,21 @@ class FieldRecorder implements PerfRecorder {
 
   void _applied(TapRecord tap) {
     tap.appliedAt = now();
-    _frameAfter((mark, at) {
+    _frameAfter((mark) {
       tap
         ..shownMark = mark
-        ..shownAt ??= at;
+        ..shownAt ??= mark.at;
       _maybeFinish(tap);
     });
   }
 
-  /// A new touch: the taps still waiting for their frames' timings finish
-  /// on what is known (on a still screen the engine holds the last timings
-  /// until it draws again).
   /// The last few taps, oldest first (so the newest finishes last).
   Iterable<TapRecord> get _lastTaps =>
       taps.length <= 8 ? taps.toList() : taps.sublist(taps.length - 8);
 
-  void _finishWaiting() {
+  /// Before another touch or a report, use the known frame callbacks if
+  /// the engine is still holding the last timing batch on a still screen.
+  void finishWaiting() {
     for (final tap in _lastTaps) {
       _maybeFinish(tap, force: true);
     }
@@ -352,7 +356,6 @@ class FieldRecorder implements PerfRecorder {
 
   // ---------------------------------------------------------------------------
   // The socket
-  // ---------------------------------------------------------------------------
 
   static final _type = RegExp(r'"type"\s*:\s*"([a-z_]+)"');
   static final _word = RegExp(r'^[a-z_]+$');
@@ -381,8 +384,10 @@ class FieldRecorder implements PerfRecorder {
     _keep(sockets, record, _keptSockets);
   }
 
+  void Function()? disconnected;
   @override
   void socketState(String url, Enum state) {
+    if (state.name == 'disconnected') disconnected?.call();
     _keep(
       sockets,
       SocketRecord(_socketKind(url), state.name, now(), state: true),
@@ -415,7 +420,7 @@ class FieldRecorder implements PerfRecorder {
     _screenSince = at;
     _activity(at);
     _keep(screens, change, _keptScreens);
-    _frameAfter((mark, at) => _firstFrame(change, mark, at));
+    _frameAfter((mark) => _firstFrame(change, mark));
     screenChanged?.call(name);
   }
 
@@ -440,15 +445,10 @@ class FieldRecorder implements PerfRecorder {
   /// Told each new screen's name (the quiet mode's beacon: `FieldBeacon`).
   void Function(String screen)? screenChanged;
 
-  void _firstFrame(ScreenRecord change, double mark, double at) {
-    change.firstMark ??= mark;
-    change.firstFrameAt ??= at;
-    if (_waiting == 0) {
-      change
-        ..contentMark ??= mark
-        ..contentAt ??= at;
-    } else if (identical(screens.lastOrNull, change)) {
-      _frameAfter((m, t) => _firstFrame(change, m, t));
+  void _firstFrame(ScreenRecord change, RecordedFrame mark) {
+    change.observe(mark, ready: _waiting == 0);
+    if (_waiting > 0 && identical(screens.lastOrNull, change)) {
+      _frameAfter((m) => _firstFrame(change, m));
     }
   }
 
@@ -462,12 +462,14 @@ class FieldRecorder implements PerfRecorder {
   // Frames
   // ---------------------------------------------------------------------------
 
-  /// Recent frames (build start, raster finish, total ms): a tap's worst
+  /// Recent frames (build start, raster finish, total ms, number): the worst
   /// frame, and each leg's frame by its own timing.
-  final _recent = ListQueue<(double, double, double)>();
+  final _recent = ListQueue<(double, double, double, int)>();
+  static const _capacity = 600;
 
   void _timings(List<FrameTiming> timings) {
     _timed = true;
+    var added = 0;
     for (final timing in timings) {
       final start =
           timing.timestampInMicroseconds(FramePhase.buildStart) / 1000;
@@ -495,8 +497,11 @@ class FieldRecorder implements PerfRecorder {
               rest: false,
             );
       }
-      _recent.addLast((start, end, total));
-      if (_recent.length > 600) _recent.removeFirst();
+      _recent.addLast((start, end, total, timing.frameNumber));
+      if (_recent.length > _capacity) _recent.removeFirst();
+      // Even an unusually large batch must be read before its first entries
+      // are evicted.
+      if (++added % _capacity == 0) _refine();
       // A tap that finished before its last frames' timings came in.
       for (final tap in taps.reversed.take(4)) {
         final end = tap.shownAt ?? tap.screenAt;
@@ -508,15 +513,14 @@ class FieldRecorder implements PerfRecorder {
     _refine();
   }
 
-  /// When the frame that [mark] (a time inside it) belongs to was drawn:
-  /// the first frame the engine finished after it.
-  double? _frameOf(double? mark) {
+  /// The worker can finish an older frame well after the marked scene.
+  /// If that scene was replaced in the queue, use the next surviving frame.
+  double? _frameOf(RecordedFrame? mark) {
     if (mark == null) return null;
-    // From the newest back: a mark is recent, so this stops in a few steps.
     double? found;
     for (var i = _recent.length - 1; i >= 0; i--) {
-      final end = _recent.elementAt(i).$2;
-      if (end < mark) break;
+      final (_, end, _, number) = _recent.elementAt(i);
+      if (end < mark.at || number < mark.number) break;
       found = end;
     }
     return found;
@@ -527,7 +531,7 @@ class FieldRecorder implements PerfRecorder {
   void _refine() {
     if (!_timed) return;
     for (final tap in _lastTaps) {
-      if (tap.done) continue;
+      if (tap.done && !tap.provisional) continue;
       tap
         ..downFrameAt = _frameOf(tap.downFrameMark) ?? tap.downFrameAt
         ..upFrameAt = _frameOf(tap.upFrameMark) ?? tap.upFrameAt
@@ -535,9 +539,7 @@ class FieldRecorder implements PerfRecorder {
       _maybeFinish(tap);
     }
     for (final change in screens.reversed.take(4)) {
-      change
-        ..firstFrameAt = _frameOf(change.firstMark) ?? change.firstFrameAt
-        ..contentAt = _frameOf(change.contentMark) ?? change.contentAt;
+      change.refine(_frameOf);
     }
   }
 
@@ -549,7 +551,7 @@ class FieldRecorder implements PerfRecorder {
   double _worstBetween(double from, double to) {
     var worst = 0.0;
     for (var i = _recent.length - 1; i >= 0; i--) {
-      final (start, _, total) = _recent.elementAt(i);
+      final (start, _, total, _) = _recent.elementAt(i);
       if (start < from) break;
       if (start <= to && total > worst) worst = total;
     }
@@ -591,10 +593,5 @@ class FieldRecorder implements PerfRecorder {
     _closeRest(at);
     _screenSince = at;
     if (_lastActivity + busyFor < at) _lastActivity = at - busyFor;
-  }
-
-  static void _keep<T>(List<T> list, T item, int most) {
-    list.add(item);
-    if (list.length > most) list.removeAt(0);
   }
 }

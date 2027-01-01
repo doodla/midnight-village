@@ -94,7 +94,7 @@ void main() {
 
     testWidgets('$name: the role sheet keeps them whole', (tester) async {
       for (final role in _longest) {
-        await _pumpAt360(tester, skin, RoleSheetBody(role));
+        await _pumpAt360(tester, skin, RoleSheetBody(role, inGame: null));
         expect(tester.takeException(), isNull);
         _expectWhole(tester, role, find.byType(RoleSheetBody));
       }

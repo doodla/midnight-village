@@ -74,6 +74,11 @@ urlpatterns = [
         name="ready",
     ),
     path(
+        "games/<str:game_id>/knock/",
+        views_play.KnockView.as_view(),
+        name="knock",
+    ),
+    path(
         "games/<str:game_id>/vote/",
         views_play.VoteView.as_view(),
         name="vote",

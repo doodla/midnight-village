@@ -1,5 +1,16 @@
 part of 'field_recorder.dart';
 
+/// Names what a finger went down on: a kind of control (`main_button`,
+/// `player_row`), or null when nothing there takes a tap. Never words from
+/// the screen.
+typedef ControlAt = String? Function(Offset position, int viewId);
+
+/// Adds [item] and lets go of the oldest past [most].
+void _keep<T>(List<T> list, T item, int most) {
+  list.add(item);
+  if (list.length > most) list.removeAt(0);
+}
+
 /// One HTTP request on its way, as the field recorder sees it.
 class _HttpMark implements HttpMark {
   _HttpMark(this._recorder, this._record);

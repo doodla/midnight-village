@@ -22,6 +22,7 @@ const notAComponent = <String, String>{
   'primitives/art_precache.dart': 'decodes art ahead; draws nothing',
   'primitives/broken_part.dart':
       'what stands where a widget broke: the ground and a LostSign',
+  'primitives/retained_art.dart': 'reuses a drawing and has no look of its own',
   'primitives/asked_again.dart':
       'asks again for a picture that did not load; its caller draws it',
   'primitives/card_back_paper.dart':
@@ -65,6 +66,7 @@ const notAComponent = <String, String>{
   'primitives/paper_grain.dart': 'the paper\'s grain tile',
   'primitives/paper_light.dart': 'the screen\'s one light',
   'primitives/paper_piece.dart': 'the body of every paper component',
+  'primitives/paper_surface.dart': 'the pixel cache for mounted torn paper',
   'primitives/scene_switcher.dart': 'a scene change',
   'primitives/until_touched.dart':
       'a mark, nothing drawn: a layer up until one touch puts it away',
