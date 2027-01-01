@@ -6,8 +6,8 @@ import '../domain/game_me.dart';
 /// The kinds of tap this phone sends during a game. Each is a lane of the
 /// [Outbox]: at most one request of a kind in flight, in tap order.
 ///
-/// A pick and a lock share the vote lane, so a lock always goes out after
-/// the picks before it.
+/// A lock replaces pending picks immediately. The server rejects a pick
+/// that arrives after a lock.
 enum OutboxLane { choose, vote, ready, ack }
 
 /// Where a request is.

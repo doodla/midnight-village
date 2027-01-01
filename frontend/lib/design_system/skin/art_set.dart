@@ -5,6 +5,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
 
 import '../models/role.dart';
+import 'art_resize_stub.dart'
+    if (dart.library.js_interop) 'art_resize_web.dart';
 import 'card_back.dart';
 import 'end_art.dart';
 import 'werewolf_portrait.dart';
@@ -344,9 +346,13 @@ class ArtImage {
 
   /// The image to draw for a [box] of logical pixels at [devicePixelRatio].
   /// The asset bundle comes from the image configuration (the widget tree's
-  /// `DefaultAssetBundle`).
-  ImageProvider decodedFor(Size box, double devicePixelRatio) =>
-      _DecodedOnce(AssetImage(path), decodeWidth(box, devicePixelRatio));
+  /// `DefaultAssetBundle`). A skin names exact files and chooses its own
+  /// decode widths. Resolving a variant here would put a manifest request
+  /// ahead of the opening pictures and repeat that lookup on every screen.
+  ImageProvider decodedFor(Size box, double devicePixelRatio) {
+    final width = decodeWidth(box, devicePixelRatio);
+    return _DecodedOnce(artAsset(path, width), width);
+  }
 
   @override
   bool operator ==(Object other) =>

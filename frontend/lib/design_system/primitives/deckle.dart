@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
@@ -15,15 +16,15 @@ import 'paper_grain.dart';
 /// Only the paint changes: the layout box, the hit target and the text inside
 /// are the plain rectangle's (`dimensions` is zero).
 ///
-/// It is painted in parts ([DeckleParts]): the whole paper in its middle is
-/// a plain rectangle (a disc's, the square inside it), and each thin band
-/// round it is drawn with its own short run of the torn edge, so the phone
-/// never rasterises a torn shape as big as the piece (on the web it did so
-/// for the fill, the [grain], the line and each shadow copy, on every
-/// frame). Wax and pieces too thin for a middle are drawn whole. A piece
-/// gives the pixels the whole shape did, its middle exactly, its edge pixels
-/// within a few shades of smoothing (`deckle_parts_test.dart`).
+/// On native platforms [DeckleParts] paints a rectangle in the middle and
+/// draws the torn edge in four thin bands. Browser renderers can round the
+/// two sides of a hard clip differently, leaving a line of background right
+/// through a sheet. Draw a single path on the web, including the clips and
+/// shadows, whether or not a retained image fits the paper budget.
 class DeckleBorder extends ShapeBorder {
+  @visibleForTesting
+  static bool whole = kIsWeb;
+
   const DeckleBorder({
     required this.seed,
     this.depth = 2.4,
@@ -77,20 +78,23 @@ class DeckleBorder extends ShapeBorder {
     return middle;
   }
 
+  DeckleParts _split(_Cut cut, [List<Offset>? points]) {
+    if (cut.parts.length >= _readings) cut.parts.clear();
+    if (whole) return DeckleParts.whole(cut.path);
+    final middle = plainMiddle(cut.rect);
+    if (middle == null) return DeckleParts.whole(cut.path);
+    return DeckleParts.round(
+      cut.path,
+      points ?? _points(cut.rect),
+      middle,
+      reach - depth,
+      smoothing,
+    );
+  }
+
   DeckleParts _parts(Rect rect) {
-    final (cut, by) = _find(rect);
-    final parts = cut.parts[reach] ??= () {
-      if (cut.parts.length >= _readings) cut.parts.clear();
-      final middle = plainMiddle(cut.rect);
-      if (middle == null) return DeckleParts.whole(cut.path);
-      return DeckleParts.round(
-        cut.path,
-        _points(cut.rect),
-        middle,
-        reach - depth,
-        smoothing,
-      );
-    }();
+    final (cut, by) = _find(rect, split: true);
+    final parts = cut.parts[reach] ??= _split(cut);
     return by == Offset.zero ? parts : parts.shift(by);
   }
 
@@ -137,6 +141,7 @@ class DeckleBorder extends ShapeBorder {
   /// The points of the edge cut at [rect], in order round it: a disc's rim
   /// (wax's pulls) or the four torn sides of a rectangle.
   List<Offset> _points(Rect rect) {
+    assert(++pointSets > 0);
     if (round) {
       final centre = rect.center;
       final radius = math.min(rect.width, rect.height) / 2;
@@ -167,8 +172,17 @@ class DeckleBorder extends ShapeBorder {
     ];
   }
 
-  Path _path(Rect rect) {
+  /// A fill needs both the edge and the bands. Share the vertices while
+  /// building them without keeping a second copy beside the finished paths.
+  _Cut _make(Rect rect, bool split) {
+    tornCount++;
     final points = _points(rect);
+    final cut = _Cut(rect, _path(points));
+    if (split) cut.parts[reach] = _split(cut, points);
+    return cut;
+  }
+
+  Path _path(List<Offset> points) {
     final path = Path();
     if (!blob) return path..addPolygon(points, true);
     // Wax: the rim runs through the midpoints, the points pulling it.
@@ -206,6 +220,13 @@ class DeckleBorder extends ShapeBorder {
       <(int, double, double, bool, bool, bool, Size), (_Cut, Offset)>{};
   static var _moving = false;
 
+  /// Drop cached paths and their positions under memory pressure.
+  static void forget() {
+    _cut.clear();
+    _restAt.clear();
+    _shapes.clear();
+  }
+
   /// Paints a frame of a piece on its way between two resting places (a
   /// press's blend): its edges are moved copies, not cut again, and its
   /// passing rects are not kept. At rest every edge is cut where it lies and
@@ -225,21 +246,24 @@ class DeckleBorder extends ShapeBorder {
   @visibleForTesting
   static int tornCount = 0;
 
+  /// How often the vertices were calculated, including a split into bands.
+  @visibleForTesting
+  static int pointSets = 0;
+
   /// How many moved edges are kept ([whileMoving]'s, one per size).
   @visibleForTesting
   static int get movedKept => _shapes.length;
 
   /// The edge cut at [rect], and how far it must be moved to lie there: at
   /// rest it lies there already.
-  (_Cut, Offset) _find(Rect rect) {
+  (_Cut, Offset) _find(Rect rect, {bool split = false}) {
     final key = (seed, depth, step, torn, round, blob, rect);
     final found = _cut.remove(key);
     if (found != null) return (_cut[key] = found, Offset.zero);
-    if (_moving) return _moved(rect);
+    if (_moving) return _moved(rect, split);
     // At rest: cut where it lies and kept, as before a press could move it;
     // only where it lies is noted for one.
-    tornCount++;
-    final cut = _Cut(rect, _path(rect));
+    final cut = _make(rect, split);
     if (_cut.length >= _cutMost) _cut.remove(_cut.keys.first);
     final size = (seed, depth, step, torn, round, blob, rect.size);
     _restAt.remove(size);
@@ -250,7 +274,7 @@ class DeckleBorder extends ShapeBorder {
 
   /// While moving: the edge of this size, from the resting one where there
   /// is one, else cut once at the origin. Its passing rects are not kept.
-  (_Cut, Offset) _moved(Rect rect) {
+  (_Cut, Offset) _moved(Rect rect, bool split) {
     final size = (seed, depth, step, torn, round, blob, rect.size);
     var shape = _shapes.remove(size);
     if (shape == null) {
@@ -261,9 +285,8 @@ class DeckleBorder extends ShapeBorder {
       if (rest != null) {
         shape = (rest, at!.topLeft);
       } else {
-        tornCount++;
         final origin = Offset.zero & rect.size;
-        shape = (_Cut(origin, _path(origin)), Offset.zero);
+        shape = (_make(origin, split), Offset.zero);
       }
       if (_shapes.length >= _cutMost) _shapes.remove(_shapes.keys.first);
     }
@@ -297,7 +320,23 @@ class DeckleBorder extends ShapeBorder {
       canvas.drawPath(_cached(rect), paint);
       return;
     }
-    _parts(rect).paint(
+    final (cut, by) = _find(rect, split: true);
+    final parts = cut.parts[reach] ??= _split(cut);
+    if (by == Offset.zero) return _fill(canvas, rect, paint, parts);
+    // A shader is anchored to the caller's coordinates. For a moving shadow
+    // or solid fill move the canvas instead of copying nine paths per copy.
+    if (paint.shader != null) {
+      return _fill(canvas, rect, paint, parts.shift(by));
+    }
+    canvas
+      ..save()
+      ..translate(by.dx, by.dy);
+    _fill(canvas, cut.rect, paint, parts);
+    canvas.restore();
+  }
+
+  void _fill(Canvas canvas, Rect rect, Paint paint, DeckleParts parts) {
+    parts.paint(
       canvas,
       (fill, _) => fill == null
           ? canvas.drawRect(rect, paint)
@@ -311,14 +350,7 @@ class DeckleBorder extends ShapeBorder {
     final line = side.style != BorderStyle.none && side.width > 0;
     if (!grain && !line) return;
     final parts = _parts(rect);
-    if (grain) {
-      parts.paint(
-        canvas,
-        (fill, _) => fill == null
-            ? PaperGrain.paintOver(canvas, rect)
-            : PaperGrain.paintIn(canvas, rect, fill),
-      );
-    }
+    if (grain) PaperGrain.paintParts(canvas, rect, parts);
     if (!line) return;
     final stroke = Paint()
       ..style = PaintingStyle.stroke

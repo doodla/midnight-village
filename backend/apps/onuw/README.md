@@ -31,6 +31,7 @@ imports only the ones before it (`backend/tests/onuw/test_module_directions.py`)
 | `choose_night.py`, `settled.py` | the night's requests (a tapped card, a choice, the prompt); early results |
 | `night_picks.py` | cards tapped and not confirmed: how picks are read and kept, and counted at the close |
 | `views.py` | HTTP: dealing a game, a player's own page (`GET /me/`), the timer sweep |
+| `socket_actions.py` | Game command allowlist, POST dispatch and private replies |
 | `views_play.py` | HTTP: what a player sends during a game (night choice, vote, ready, a knock, ...) |
 | `views_read.py` | HTTP: pages that only read (players, current and recent games, results) |
 | `view_helpers.py` | what the views share: the common refusals, reading the stage a request names |
