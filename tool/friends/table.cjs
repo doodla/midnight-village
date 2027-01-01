@@ -95,6 +95,9 @@ async function open(browser, name) {
     if (res.status() < 400) deals++;
     await route.fulfill({ response: res });
   });
+  // What the phone does may travel on the game's socket; only what kind it was is kept, never the choice.
+  page.on('websocket', ws => ws.on('framesent', f => { try { const m = JSON.parse(f.payload); if (m.type === 'action') log({ ev: m.kind === 'knock' ? 'knock' : 'sent', who: name, kind: m.kind, by: 'socket' }); } catch {} }));
+  page.on('request', q => { const k = q.method() === 'POST' && q.url().match(/\/onuw\/games\/[^/]+\/([a-z-]+)\//); if (k && k[1] !== 'knock') log({ ev: 'sent', who: name, kind: k[1], by: 'http' }); });
   page.on('websocket', ws => ws.on('framereceived', f => { try { const m = JSON.parse(f.payload); const ty = m.type || m.event; log({ ev: 'ws', who: name, type: ty }); if (ty === 'phase_change') { const at = Date.now(); setTimeout(() => page.evaluate(at => ({ fr: window.__fr.filter(x => x > at - 2500 && x < at + 4500).map(x => x - at), pt: window.__pt.filter(p => p[2] > at - 3000 && p[2] < at + 5000).map(p => [p[0], p[1] - at, p[2] - at, p[3], p[4]]) }), at).then(r => log({ ev: 'edge', who: name, at, ...r }), () => {}), 5000); }
     if (name === names[1] && ['lobby_update','player_joined','player_left','game_started','progress','player_presence','night_window','phase_change','vote_reveal','game_results','again_mark','play_again','host_changed'].includes(ty)) fs.appendFileSync(path.join(OUT, 'ref', 'frames.jsonl'), JSON.stringify({ t: now(), ...m }) + '\n'); } catch {} }));
 }

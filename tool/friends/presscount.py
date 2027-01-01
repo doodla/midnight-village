@@ -1,3 +1,4 @@
+# needs the output folder of press2.cjs under press/
 import glob
 import json
 import os

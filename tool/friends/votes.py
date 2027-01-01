@@ -1,3 +1,4 @@
+# votes.py <evening>: each vote, from pick to button
 import itertools
 import json
 import sys

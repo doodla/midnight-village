@@ -37,6 +37,99 @@ class PartPair {
   }
 }
 
+/// A path up to the screen, split at each clip so that the part's
+/// outline can be tested in the clip's own coordinates.
+class _Path {
+  const _Path(this.transform, this.alpha, this.depth, this.holder, this.clip);
+
+  final Matrix4 transform;
+  final double alpha;
+  final int depth;
+  final RenderPartMark? holder;
+  final (Rect, _Path)? clip;
+}
+
+/// Each child-to-parent step is read once, however many parts share it.
+class _Paths {
+  _Paths(this.screen) {
+    _paths[screen] = _Path(Matrix4.identity(), 1, 0, null, null);
+  }
+
+  final RenderPartedScreen screen;
+  final _paths = <RenderObject, _Path?>{};
+
+  _Path? _path(RenderObject child) =>
+      _paths.putIfAbsent(child, () => _step(child));
+
+  _Path? _step(RenderObject child) {
+    final parent = child.parent;
+    if (parent == null) return null;
+    final above = _path(parent);
+    if (above == null) return null;
+    var alpha = above.alpha;
+    var depth = above.depth;
+    var holder = above.holder;
+    switch (parent) {
+      case RenderPartMark() when screen._roll.holds(parent):
+        depth++;
+        holder = parent;
+      case RenderShaderMask():
+      case RenderOffstage(offstage: true):
+        return null;
+      case RenderIndexedStack(:final index):
+        var i = 0;
+        for (
+          var at = parent.firstChild;
+          at != child;
+          at = parent.childAfter(at!)
+        ) {
+          i++;
+        }
+        if (i != index) return null;
+      case RenderOpacity(:final opacity):
+        alpha *= opacity;
+      case RenderAnimatedOpacity(:final opacity):
+        alpha *= opacity.value;
+    }
+    final clip = parent.describeApproximatePaintClip(child);
+    final transform = clip == null
+        ? above.transform.clone()
+        : Matrix4.identity();
+    parent.applyPaintTransform(child, transform);
+    return _Path(
+      transform,
+      alpha,
+      depth,
+      holder,
+      clip == null ? above.clip : (clip.inflate(0.5), above),
+    );
+  }
+
+  /// The transform, ink, nesting depth and innermost holder of a part
+  /// drawn on its own. A clipped or masked part stays on its paper.
+  (Matrix4, double, int, RenderPartMark?)? place(RenderPartMark mark) {
+    final path = _path(mark);
+    if (path == null) return null;
+    final transform = path.clip == null
+        ? path.transform
+        : path.transform.clone();
+    var clip = path.clip;
+    while (clip != null) {
+      final (room, above) = clip;
+      final rect = MatrixUtils.transformRect(
+        transform,
+        Offset.zero & mark.size,
+      );
+      if (!room.contains(rect.topLeft) || !room.contains(rect.bottomRight)) {
+        return null;
+      }
+      transform.leftMultiply(above.transform);
+      clip = above.clip;
+    }
+    return (transform, path.alpha, path.depth, path.holder);
+  }
+}
+
 /// How a part, or the ground, looks at a moment of its change.
 class PartLook {
   const PartLook({this.height = 1, this.alpha = 1, this.moving = false});

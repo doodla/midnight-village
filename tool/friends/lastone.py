@@ -1,3 +1,4 @@
+# lastone.py <evening>: who the table waited for
 import itertools
 import json
 import sys

@@ -1,3 +1,4 @@
+# follow.py <evening> <from second> <wait>: what was said and felt, and the stages
 import json
 import os
 import sys

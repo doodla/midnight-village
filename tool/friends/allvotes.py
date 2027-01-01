@@ -1,3 +1,4 @@
+# allvotes.py [evenings to leave out]: pick to button over every evening in FRIENDS_DIR
 import collections
 import glob
 import itertools

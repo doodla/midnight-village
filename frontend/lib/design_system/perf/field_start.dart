@@ -23,14 +23,15 @@ void startPerfField() {
   try {
     perfPrepare();
     final url = '${Env.apiUrl}/observe/summary/';
+    final delivery = deliveryFor(url);
     final (beacon, _) = startQuietField(
       now: perfNow,
-      send: (summary) => sendBeacon(url, summary),
+      send: delivery.enqueue,
       environment: perfEnvironment,
       resourceTiming: perfResourceTiming,
       sent: perfClearResourceTimings,
     );
-    whenHidden(beacon.hidden);
+    watchField(beacon, delivery);
   } catch (_) {
     Perf.recorder = const PerfOff();
   }
@@ -61,10 +62,11 @@ void startPerfField() {
     sent: sent,
   );
   recorder.screenChanged = beacon.screenShown;
+  recorder.disconnected = beacon.offline;
   return (
     beacon,
     () {
-      beacon.screenShown('');
+      beacon.dispose();
       recorder.uninstall();
       Perf.recorder = const PerfOff();
     },
