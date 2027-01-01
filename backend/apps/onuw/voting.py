@@ -12,7 +12,7 @@ from datetime import timedelta
 from typing import Any
 
 from django.db import transaction
-from django.db.models import F
+from django.db.models import Exists, F
 from django.utils import timezone
 
 from apps.core import asked as ask
@@ -187,9 +187,13 @@ def submit_vote(
         require_stage(game, stage, expected=(VOTE,))  # the vote stage: VOTING
 
         try:
-            voter_pr = PlayerRole.objects.select_for_update().get(
-                game=game, user_id=voter_id
-            )
+            # Test the target in the voter's query, without locking the
+            # target or loading the whole table while the game lock is held.
+            voters = PlayerRole.objects.select_for_update()
+            if not no_one:
+                target = PlayerRole.objects.filter(game=game, user_id=target_player_id)
+                voters = voters.annotate(target_in_game=Exists(target))
+            voter_pr = voters.get(game=game, user_id=voter_id)
         except PlayerRole.DoesNotExist:
             return [VOTE_NOT_A_PLAYER]
 
@@ -201,8 +205,7 @@ def submit_vote(
         if not repeated:
             if voter_id == target_player_id:
                 return [VOTE_SELF]
-            game_player_ids = set(game.player_roles.values_list("user_id", flat=True))
-            if not no_one and target_player_id not in game_player_ids:
+            if not no_one and not voter_pr.target_in_game:  # ty: ignore[missing-attribute]
                 return [VOTE_BAD_TARGET]
         newest = ask.newer(voter_pr.asked, "vote", stage, asked)
         if newest is not None:
@@ -212,6 +215,14 @@ def submit_vote(
             if told is not None:  # the same answer: the vote and the count
                 told["progress"] = readiness.vote_progress(game)
             return []
+        # A raced HTTP copy of a pick can still be a sign of life.
+        # Skip its UPDATE only if neither the pick nor presence changed.
+        same_pick = (
+            not lock
+            and asked is not None
+            and entries == voter_pr.asked
+            and stored == (target_player_id, no_one)
+        )
         voter_pr.vote_target_id = target_player_id
         voter_pr.vote_no_one = no_one
         voter_pr.asked = entries
@@ -219,6 +230,8 @@ def submit_vote(
         noted = [] if asked is None else ["asked"]
         was_gone = readiness.grace_is_over(game, voter_pr.disconnected_at)
         heard = readiness.note_life(game, voter_pr)
+        if same_pick and not heard:
+            return []
         noted += heard
         voter_pr.save(update_fields=["vote_target", "vote_no_one", "has_acted", *noted])
         if not lock or given:

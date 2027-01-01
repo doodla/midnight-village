@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/widgets.dart';
 
 import '../copy/copy.dart';
+import '../layout/set_words.dart';
 import '../layout/space.dart';
 import '../models/role.dart';
 import '../primitives/story_card.dart';
@@ -105,40 +106,21 @@ class StoryPlan {
     InlineSpan span,
     TextScaler scaler, {
     double maxWidth = double.infinity,
-  }) {
-    final painter = TextPainter(
-      text: span,
-      textDirection: TextDirection.ltr,
-      textScaler: scaler,
-      textAlign: TextAlign.center,
-    )..layout(maxWidth: maxWidth);
-    final size = painter.size;
-    painter.dispose();
-    return size;
-  }
+  }) => _set(span, scaler).sizeIn(maxWidth);
 
-  static int _lines(InlineSpan span, TextScaler scaler, double maxWidth) {
-    final painter = TextPainter(
-      text: span,
-      textDirection: TextDirection.ltr,
-      textScaler: scaler,
-    )..layout(maxWidth: maxWidth);
-    final lines = painter.computeLineMetrics().length;
-    painter.dispose();
-    return lines;
-  }
+  static SetWords _set(InlineSpan span, TextScaler scaler) => SetWords(
+    span,
+    direction: TextDirection.ltr,
+    scaler: scaler,
+    align: TextAlign.center,
+  );
+
+  static int _lines(InlineSpan span, TextScaler scaler, double maxWidth) =>
+      _set(span, scaler).linesIn(maxWidth);
 
   /// The width of [span]'s widest word: narrower, a word (a name) is broken.
-  static double _widestWord(InlineSpan span, TextScaler scaler) {
-    final painter = TextPainter(
-      text: span,
-      textDirection: TextDirection.ltr,
-      textScaler: scaler,
-    )..layout();
-    final width = painter.minIntrinsicWidth;
-    painter.dispose();
-    return width;
-  }
+  static double _widestWord(InlineSpan span, TextScaler scaler) =>
+      _set(span, scaler).widestWord;
 
   static double _gap(NightStory story, int row) {
     final n = story.rows[row].length;

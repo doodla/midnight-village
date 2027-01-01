@@ -83,6 +83,7 @@ SOCKET_EVENTS = frozenset(
         "game_results",
         "game_started",
         "host_changed",
+        "knock",
         "lobby_update",
         "night_window",
         "phase_change",
@@ -96,6 +97,8 @@ SOCKET_EVENTS = frozenset(
         # (which the phone swallows: it never names it, but the server sends it)
         "me",
         "beat",
+        "actions",
+        "action_reply",
         # the recorder's word for a message with no type it knows
         "message",
     }

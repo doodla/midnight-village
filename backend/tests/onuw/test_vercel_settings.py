@@ -58,6 +58,19 @@ def test_the_settings_come_from_the_environment(monkeypatch):
     assert s.CSRF_TRUSTED_ORIGINS == ["https://api.example.com"]
 
 
+def test_the_burst_pool_is_bounded_and_optional(monkeypatch):
+    monkeypatch.delenv("DB_CONN_MAX_AGE", raising=False)
+    monkeypatch.delenv("DB_POOL_SIZE", raising=False)
+    assert load(monkeypatch).DATABASES["default"]["CONN_HEALTH_CHECKS"]
+    pool = load(monkeypatch).DATABASES["default"]["OPTIONS"]["pool"]
+    assert pool == {"min_size": 0, "max_size": 16, "max_idle": 15, "timeout": 5}
+    monkeypatch.setenv("DB_POOL_SIZE", "0")
+    assert "pool" not in load(monkeypatch).DATABASES["default"]["OPTIONS"]
+    monkeypatch.setenv("DB_POOL_SIZE", "12")
+    monkeypatch.setenv("DB_CONN_MAX_AGE", "60")
+    assert "pool" not in load(monkeypatch).DATABASES["default"]["OPTIONS"]
+
+
 def test_timers_use_the_queue_and_nothing_recovers_at_start_up(monkeypatch):
     s = load(monkeypatch)
 

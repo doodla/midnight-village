@@ -29,6 +29,8 @@ class TurnedAccount extends AuthNotifier {
       AuthState.authenticated(User(id: id, displayName: 'P$id'));
 
   void become(int id) => state = _as(id);
+  void rename(String name) =>
+      state = AuthState.authenticated(User(id: 1, displayName: name));
   void signOut() => state = const AuthState.unauthenticated();
 }
 
@@ -37,6 +39,9 @@ const noLine = NetworkException('no line');
 
 class SendingsPhone {
   SendingsPhone() {
+    when(
+      () => service.fetchMyTable(retryOnSilence: false),
+    ).thenAnswer((_) async => MyTable.parse(serverMyTable(code: sendingsCode)));
     when(
       () => service.fetchMyTable(),
     ).thenAnswer((_) async => MyTable.parse(serverMyTable(code: sendingsCode)));

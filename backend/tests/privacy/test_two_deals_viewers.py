@@ -242,6 +242,9 @@ NO_CARD = {
     "GET api/onuw/games/<str:game_id>/debug-state/": "DEBUG only: 403 on the live server",
     "POST api/onuw/games/<str:game_id>/debug-fire-timer/": "DEBUG only: 403 live",
     "POST api/lobbies/<code:code>/practice/": "refused once dealt; before, no card is",
+    # no game here knocks: tests/onuw/test_knock.py asks it with every pair of cards
+    "POST api/onuw/games/<str:game_id>/knock/": "whether it went out: from who is done",
+    "game.knock": "who is knocked: an id, the one the count already names",
     # sent when the host's phone drops, which no game here plays (core/host._announce)
     "lobby.host_changed": "who hosts now: an id, a name, why, from the lobby's seats",
     "game.host_changed": "who hosts now: an id, a name, why, from the lobby's seats",
@@ -261,7 +264,17 @@ AFTER_THE_END = {
     "game.player_left": "a leave from the end board",
 }
 CONSUMERS = {"lobby": LobbyConsumer, "game": GameConsumer}
-NOT_FRAMES = {"connect", "disconnect", "receive_json", "dispatch", "websocket_connect"}
+# receive and receive_json handle input from one phone. The private replies
+# are compared with authenticated POSTs in test_contract_privacy and
+# test_socket_actions. Only channel-layer messages belong in this inventory.
+NOT_FRAMES = {
+    "connect",
+    "disconnect",
+    "receive",
+    "receive_json",
+    "dispatch",
+    "websocket_connect",
+}
 
 
 def _frames() -> set[str]:
