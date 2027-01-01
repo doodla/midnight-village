@@ -554,21 +554,18 @@ async def main():
                 "My night",
                 xy,
                 [
-                    (ms, h)
-                    for ms, h in [
-                        (80, "quiet"),
-                        (600, "quiet"),
-                        (100, "move"),
-                        (600, "move"),
-                        (150, "busy"),
-                        (600, "busy"),
-                        (100, "busy"),
-                        (150, "quiet"),
-                        (80, "move"),
-                        (600, "move"),
-                        (150, "move"),
-                        (600, "quiet"),
-                    ]
+                    (80, "quiet"),
+                    (600, "quiet"),
+                    (100, "move"),
+                    (600, "move"),
+                    (150, "busy"),
+                    (600, "busy"),
+                    (100, "busy"),
+                    (150, "quiet"),
+                    (80, "move"),
+                    (600, "move"),
+                    (150, "move"),
+                    (600, "quiet"),
                 ],
                 0.1,
                 toggles,
@@ -597,4 +594,5 @@ async def main():
                 )
 
 
-asyncio.run(main())
+if __name__ == "__main__":
+    asyncio.run(main())
