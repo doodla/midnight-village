@@ -87,7 +87,47 @@ void main() {
     expect(SpeedResult.percent([PaceStats()], PaceStats.sixty), isNull);
   });
 
-  test('the headline counts both rounds and names the longest stop', () {
+  test('an evenly slow moment is worse than one with a single long pause', () {
+    final paused = _stats([for (var i = 0; i < 100; i++) 16.7, 300]);
+    final slow = _stats([for (var i = 0; i < 40; i++) 33.4]);
+    final rounds = [
+      _round({Moment.deal: paused, Moment.card: slow, Moment.dawn: paused}),
+      _round({Moment.nightfall: paused}),
+    ];
+
+    for (final order in [rounds, rounds.reversed.toList()]) {
+      final worst = _result(order).worst;
+      expect(worst.moment, Moment.card);
+      expect(SpeedResult.share(worst.stats), 50);
+    }
+    expect(SpeedResult.share(paused), greaterThan(80));
+  });
+
+  test('of two moments equally smooth, the longer pause is worse', () {
+    final even = _stats([50, 50, 50, 50]);
+    final paused = _stats([150, 16.7, 16.7, 16.7]);
+    expect(SpeedResult.share(even), SpeedResult.share(paused));
+
+    for (final moments in [
+      {Moment.deal: even, Moment.dawn: paused},
+      {Moment.deal: paused, Moment.dawn: even},
+    ]) {
+      expect(_result([_round(moments)]).worst.stats, same(paused));
+    }
+  });
+
+  test('a moment in which nothing moved is not the worst', () {
+    final result = _result([
+      _round({
+        Moment.deal: PaceStats(),
+        Moment.card: _stats([33.4]),
+      }),
+    ]);
+
+    expect(result.worst.moment, Moment.card);
+  });
+
+  test('the headline counts both rounds and names the worst moment', () {
     final result = _result([
       _round({
         Moment.deal: _stats([200]),

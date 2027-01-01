@@ -844,6 +844,7 @@ final screens = <String, Screen>{
           text(SpeedCopy.card),
           text(SpeedCopy.nightfall),
           text(SpeedCopy.dawn),
+          text(SpeedCopy.tooClose),
           button(SpeedCopy.copyResult),
           button(SpeedCopy.again),
         ],

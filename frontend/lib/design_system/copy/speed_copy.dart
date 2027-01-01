@@ -8,7 +8,9 @@ abstract final class SpeedCopy {
   static const start = Words._('Start');
 
   static const smooth = Template('Smooth {n} of 100.');
-  static const worst = Template('Worst: {moment}, {seconds} s.');
+  static const worst = Template(
+    'Worst: {moment}, {n} of 100, longest pause {seconds} s.',
+  );
 
   static const covers = Words._('Four moments only, not the whole game.');
 
@@ -26,6 +28,8 @@ abstract final class SpeedCopy {
   static const card = Words._('the card');
   static const nightfall = Words._('nightfall');
   static const dawn = Words._('the dawn');
+
+  static const tooClose = Template('Within {n} points: too close to call.');
 
   static const copyResult = Words._('Copy result');
   static const again = Words._('Run again');

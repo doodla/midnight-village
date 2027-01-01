@@ -32,6 +32,11 @@ class SpeedResult {
     Map<String, Object?>? phone,
   }) : phone = phone ?? perfEnvironment();
 
+  /// Points of smoothness within which two results are not told apart. Between
+  /// three like runs in the lab the whole run moved by up to 8, a single moment
+  /// by up to 15. To be set again from the phone's runs.
+  static const tooClose = 10;
+
   final List<SpeedRound> rounds;
   final double period;
 
@@ -65,8 +70,16 @@ class SpeedResult {
     return due == 0 ? null : (100 * (due - missed)) ~/ due;
   }
 
+  /// The moment of one round with the lowest share; of equals, the one with
+  /// the longest pause.
   ({int round, Moment moment, PaceStats stats}) get worst =>
-      _all.reduce((a, b) => b.stats.worst > a.stats.worst ? b : a);
+      _all.reduce((a, b) {
+        final more = share(b.stats) - share(a.stats);
+        if (more != 0) return more < 0 ? b : a;
+        return b.stats.worst > a.stats.worst ? b : a;
+      });
+
+  static int share(PaceStats stats) => percent([stats], PaceStats.sixty) ?? 100;
 
   /// Seconds as they are read: 0.02, 0.2, 1.3.
   static String seconds(double ms) =>
@@ -99,6 +112,7 @@ class SpeedResult {
       'worst': {
         'round': worst.round,
         'moment': worst.moment.name,
+        'smooth': share(worst.stats),
         'ms': worst.stats.worst.round(),
       },
       'rounds': [
@@ -142,5 +156,6 @@ class SpeedResult {
         'had a picture; smooth_own_rate: the same at screen_hz.',
     'late: a gap over 25 ms; late_page and late_drawing: our code, or the '
         'drawing, took over 16.7 ms. Both can be true.',
+    'Two results within $tooClose points of each other are too close to call.',
   ];
 }

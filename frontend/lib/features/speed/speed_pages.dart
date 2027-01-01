@@ -175,6 +175,7 @@ class _SpeedResultPageState extends State<SpeedResultPage> {
         Text(
           SpeedCopy.worst.fill({
             'moment': worst.moment.words,
+            'n': SpeedResult.share(worst.stats),
             'seconds': SpeedResult.seconds(worst.stats.worst),
           }),
           textAlign: TextAlign.center,
@@ -205,6 +206,11 @@ class _SpeedResultPageState extends State<SpeedResultPage> {
                 ),
             ],
           ),
+        ),
+        Text(
+          SpeedCopy.tooClose.fill({'n': SpeedResult.tooClose}),
+          textAlign: TextAlign.center,
+          style: type.body,
         ),
       ],
       actions: [
