@@ -34,8 +34,8 @@ commit.
   deadline; window 2 never before `night_min_window_seconds`, at most `night_extra_seconds` after its deadline.
   A lost timer, once mended, gives phones 15 s to return.
 - **A phone is told, not asked.** When a stage opens, each person's own `/me/` goes to that person's own socket
-  group just before the table's event, and a phone that comes back behind the table is sent its own as its socket opens
-  (section 8); a tap's answer carries what was stored. A phone reads `/me/`
+  group just before the table's event, and a phone that comes back behind the table is sent its own as its socket opens,
+  with the results once the game is over (section 8); a tap's answer carries what was stored. A phone reads `/me/`
   only when what it holds is behind what it hears.
 
 ## 2. Tables (core)
@@ -87,7 +87,7 @@ shows no number. `Server-Now` never says how long the work took, so it tells not
 talk, the vote, the results) and happens once. Of two views the later (`phase`, `current_wave`) is newer; at the
 same stage a read made after it opened is as new or newer. The phone keeps the newest; an older one changes
 nothing. The socket's `me` is the same body (one builder, `own_view.me_body`); the one a phone coming back is sent
-(section 8, `at`) also goes through the same look-up and the same refusals (`me.read_me`).
+(section 8, `at`) also goes through the same look-up and the same refusals (`me.read`).
 
 ## 5. The night
 
@@ -137,6 +137,14 @@ revealed when every present player has given one, at the deadline, or on the hos
 counts, given or not. The results body rides on `game_results`, public at the end, so nothing is asked for the end
 board.
 
+**Knock.** When exactly one name is still missing in the talk or the vote (`progress.pending` is that one id), anyone
+who is done may knock on that phone: `POST .../knock/` with `player_id` and `stage`. `{"knocked": true}` when it went
+out. `{"knocked": false}`, and nothing is sent, when that phone was knocked on less than 5 s ago (whoever did it),
+when they are done meanwhile or not the only one missing, or when their phone has no open line. Refused: `409
+wrong_stage`; `409 not_ready` for someone not done themselves; `400` for oneself, a practice player or someone not in
+this game. A knock is nobody's ready or vote, no sign of life, and moves no clock. No answer, event or page says who
+knocked.
+
 ## 7. Results and history
 
 `GET .../results/` answers only in the results phase (`403` before, and for someone who did not play): everything
@@ -168,9 +176,15 @@ socket alone, and is a message it knows already.
 
 | Socket | `at` | Sent when | Message |
 |---|---|---|---|
-| game | `<phase>.<window>`, in the beat's words (`night.2`, `discussion.0`) | the table is at a later stage than that (`protocol.is_later`: section 4's order) | `me`, the body of `GET /me/` now |
+| game | `<phase>.<window>`, in the beat's words (`night.2`, `discussion.0`) | the table is at a later stage than that (`protocol.is_later`: section 4's order) | `me`, the body of `GET /me/` now; at the results then `game_results`, as the table heard it |
 | game | `none`: no game loaded | always | the same |
 | lobby | `waiting`: for the deal | a game of the table is running and this player is in it | `game_started` |
+
+**At the end** `game_results` follows that `me` and comes before the first beat: `data.results` is the body of
+`GET .../results/` now, from the same read as the `me`, for whoever that endpoint would answer (one test,
+`results.refusal`). `results.0` brings neither: a phone that has its `me` of the results but not yet the results must
+say `none` or an earlier stage to be sent them (today's app says `results.0`, and reads them). They can come twice, from `at` and as the game ends: the second changes
+nothing. Results that cannot be built are left out, and the phone reads them (`test_game_socket_at_results.py`).
 
 This `game_started` comes whatever stage that game is in, the talk or the vote too: a phone must not take it for the
 start of the night. It can come twice, once for `at` and once from the deal itself: the same `game_id` again changes nothing.
@@ -186,13 +200,56 @@ read anew every 15), the same bytes for every socket of one table, nothing about
 (`test_contract_privacy.py` pins the keys). A phone behind the token on it reads once, so a frame lost on a live
 socket costs one read, never a stuck screen. The work beside it, every 15 s, also runs the game's lazy repair.
 
+**`knock`:** `player_id`, who is knocked on, to the whole table (section 6).
+
 **`player_left`:** on the game socket it carries `player_id`; on the lobby socket nothing.
+
+### Private game commands
+
+With `actions=1` and a valid access token, a game socket may offer
+`{"type":"actions","version":1}` after its first beat. Use that connection for the first
+attempt of each command below. Lobby, host, sign-in and recovery reads use HTTP.
+
+Send one JSON text frame ≤16 KiB. Its only fields are `type` (`action`), `id` (integer
+1…2^53 − 1), `kind` (path suffix below) and `body` (the POST body).
+
+| Kind | What must survive a retry |
+| --- | --- |
+| `action` | `action_type=choose`, stage, chosen count and picks |
+| `ready` | stage, ready value and asked time |
+| `vote` | stage, target (including null), lock and asked time |
+| <code>night-results/seen</code> | seen count |
+
+POST views recheck the socket’s game, credential, membership and rules. Only the sending
+socket gets `{"type":"action_reply","id":1,"status":200,"body":{...}}` with matching id
+and HTTP result. No other socket gets it, even for the same player. No group broadcast of choices. Ids match replies only. Section 9
+covers duplicates, including lost replies. Refusals and stale clocks follow HTTP rules.
+
+Resend the same body over HTTP immediately on disconnect, failed send, expired token
+or server failure. Without an offer use HTTP directly. For silence wait 250 ms (vote
+lock), 450 ms (pick) or 2 s (other). Either vote reply can win. Only the latest request
+can retry or update the displayed vote. Locks send their target immediately, superseding
+pending picks and locks. Reconnect once immediately, then back off. Reconcile with the server
+and wait for a fresh offer before sending socket commands.
+
+While voting in foreground on an offered socket, ping after 500 ms of silence. Replace
+after another 900 ms of silence. `{"type":"ping"}` gets one ordered private
+`{"type":"pong"}` without changing presence or game state.
+
+When HTTP starts for an unanswered vote, check the sender. Ping with a 900 ms deadline
+even during incoming updates. Keep an active probe’s deadline. If that probe predates
+a newer unanswered vote, check that vote when the earlier probe answers. Account for
+older pings first. A lost pong can cause a reconnect. A private reply for the checked
+vote or a known newer command also proves the sender works, even after HTTP wins.
+Do not apply a late result twice.
+Leaving voting or hiding cancels the check. Heartbeat and disconnect grace stay unchanged.
 
 ## 9. Sending a request twice
 
 A phone whose answer is lost sends the request again; the game ends as if sent once
 (`backend/tests/onuw/test_resend.py`). While the stage is open a resend gets the same answer and stores nothing
-(`choose` by `chosen`, `ready` the same value, a given vote the same 200, the `seen` ack by `GREATEST`); after its
+(`choose` by `chosen`, `ready` the same value, a given vote the same 200, the `seen` ack by `GREATEST`); a `knock`
+answers `false`, or knocks again once 5 s have passed. After its
 first copy ended the stage it is `409 wrong_stage`. A second `join` is `400 already_in_lobby` (also at a full or dealt
 table), a `leave` `400 not_in_lobby` (`404` once the table is gone), a `start` `400 lobby_not_waiting`: the app counts
 its resend as done and rereads the table. A second `play-again` is 200 and changes nothing (409 once a game runs).

@@ -92,6 +92,13 @@ Future<ShellSetup> _became(
   return s;
 }
 
+/// Window 2 as it follows her own: recorded in another game, it is 20 s from
+/// the end of hers.
+Map<String, dynamic> _windowAfter(RoleId role, HerTurn turn) =>
+    herWindowTwo(role, turn)
+      ..['stage_started_at'] = herEnd.toIso8601String()
+      ..['deadline'] = herEnd.add(_second * 20).toIso8601String();
+
 void _windowTwo(ShellSetup s, Map<String, dynamic> me) {
   s.answerMe(me);
   s.ws
@@ -238,13 +245,13 @@ void main() {
     final s = await _became(tester, RoleId.drunk, left: _second * 10);
     await _wait(tester, s, _second * 9);
     expect(_card, findsNothing);
-    _windowTwo(s, herWindowTwo(RoleId.drunk, HerTurn.passed));
+    _windowTwo(s, _windowAfter(RoleId.drunk, HerTurn.passed));
     await _wait(tester, s, _second * 2);
     expect(_card, findsOneWidget);
     await s.close(tester);
   });
 
-  testWidgets('a window of the recorded 10 s is all the question\'s, and "You" '
+  testWidgets('a window with 10 s left is all the question\'s, and "You" '
       'held still says who she is', (tester) async {
     final s = await _became(tester, RoleId.seer, left: _second * 10);
     expect(_reading(tester), greaterThan(_second * 9));
@@ -381,7 +388,7 @@ void main() {
     await pressLikeAFinger(tester, _button);
     await _wait(tester, s, _second * 12);
     expect(_newRole, findsOneWidget);
-    _windowTwo(s, herWindowTwo(RoleId.drunk, HerTurn.acted));
+    _windowTwo(s, _windowAfter(RoleId.drunk, HerTurn.acted));
     await _wait(tester, s, _second);
     expect(_newRole, findsNothing);
     await s.close(tester);
@@ -449,7 +456,7 @@ void main() {
         'what was missed', (tester) async {
       final s = await _became(tester, RoleId.seer, left: _second * 17);
       expect(_card, findsOneWidget);
-      final me = herWindowTwo(RoleId.seer, HerTurn.passed);
+      final me = _windowAfter(RoleId.seer, HerTurn.passed);
       if (slept) {
         s
           ..slept = _second * 17
@@ -481,7 +488,7 @@ void main() {
 
   testWidgets('her window ends on the look itself: the card opens on the '
       'running turn', (tester) async {
-    final s = await _tooLate(tester, herWindowTwo(RoleId.seer, HerTurn.passed));
+    final s = await _tooLate(tester, _windowAfter(RoleId.seer, HerTurn.passed));
     expect(_title(tester), CommonCopy.nightTitle);
     expect(_clock(tester), greaterThan(15));
     expect(_onCard(NightCopy.youAreNow), findsOneWidget);
@@ -490,7 +497,7 @@ void main() {
 
   testWidgets('a copied Werewolf alone is asked in the next window: her card '
       'gives way there too', (tester) async {
-    final me = herWindowTwo(RoleId.werewolf, HerTurn.acted);
+    final me = _windowAfter(RoleId.werewolf, HerTurn.acted);
     me['night_results'] = [(me['night_results'] as List).first];
     final lone = recordedMe('me_choose_prompt_werewolf_lone')['action_prompt'];
     (me['action_prompt'] as Map)

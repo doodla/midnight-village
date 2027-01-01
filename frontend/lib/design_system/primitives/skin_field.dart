@@ -63,6 +63,12 @@ class SkinField extends StatelessWidget {
   static const paperHeight = 48.0;
   static const codeHeight = 48.0;
 
+  /// The drop under the cursor after a tap: it hangs over the edge of a
+  /// [SkinField.paper], so it is halfway between the paper and its ink, which
+  /// reads on the field and on the night alike.
+  static Color handleOn(Skin skin) =>
+      Color.lerp(skin.paper.ground, skin.paper.text, 0.5)!;
+
   /// The height a [SkinField.paper] takes at the phone's text size, as its
   /// build lays it out: the line as the text sets it, padded out to the
   /// paper's height (large text grows it).
@@ -114,10 +120,16 @@ class SkinField extends StatelessWidget {
               ? null
               : ExcludeSemantics(
                   excluding: semanticLabel != null,
-                  child: FitLine(
-                    hint!,
-                    style: style.copyWith(color: hintColor),
-                    alignment: AlignmentDirectional.centerStart,
+                  child: Padding(
+                    // The cursor of an empty name stands clear of the hint.
+                    padding: EdgeInsetsDirectional.only(
+                      start: _paper ? Space.xxs : 0,
+                    ),
+                    child: FitLine(
+                      hint!,
+                      style: style.copyWith(color: hintColor),
+                      alignment: AlignmentDirectional.centerStart,
+                    ),
                   ),
                 ),
           counterText: '',
@@ -146,7 +158,7 @@ class SkinField extends StatelessWidget {
     // sinks (the owner, 28 November 2026).
     final dressed = context.dress.isPaper;
     // One field to a screen reader: its name and what is typed in it together.
-    return MergeSemantics(
+    final body = MergeSemantics(
       child: Semantics(
         label: semanticLabel,
         child: dressed
@@ -178,6 +190,13 @@ class SkinField extends StatelessWidget {
                 child: field,
               ),
       ),
+    );
+    if (!_paper) return body;
+    return TextSelectionTheme(
+      data: TextSelectionTheme.of(
+        context,
+      ).copyWith(selectionHandleColor: handleOn(skin)),
+      child: body,
     );
   }
 }

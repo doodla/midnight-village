@@ -22,6 +22,7 @@ class NightFrame extends StatelessWidget {
     this.titleHeard,
     required this.countdown,
     this.stripExtra = 0,
+    this.minBodyHeight,
     required this.body,
     this.actions = const [],
   });
@@ -47,6 +48,9 @@ class NightFrame extends StatelessWidget {
 
   /// Plain: how much taller than its layout the village strip is.
   final double stripExtra;
+
+  /// [ScreenFrame.minBodyHeight] for the board. Its wait has no cards.
+  final double? minBodyHeight;
   final Widget body;
   final List<Widget> actions;
 
@@ -63,6 +67,19 @@ class NightFrame extends StatelessWidget {
   /// which would sit under the seconds.
   static const villageFrom = 360.0;
 
+  // The board sweep fits 3–10 seats, including wrapping names and 2x
+  // text, on the 320 × 568 SE. Keep its ordinary, non-scrolling layout
+  // whenever at least that much safe space is available.
+  double? _minimum(BuildContext context) {
+    if (minBodyHeight == null) return null;
+    final window = MediaQuery.sizeOf(context);
+    final inset = MediaQuery.paddingOf(context);
+    final fits =
+        window.width - inset.horizontal >= 320 &&
+        window.height - inset.vertical >= 568;
+    return fits ? null : minBodyHeight;
+  }
+
   @override
   Widget build(BuildContext context) {
     final dressed = (dress ?? DressScope.of(context)).isPaper;
@@ -72,6 +89,7 @@ class NightFrame extends StatelessWidget {
         ground: GroundKind.night,
         dress: dress,
         fitsHeight: true,
+        minBodyHeight: _minimum(context),
         // Dressed up the village is the mood behind the whole screen.
         topScene: dressed ? null : LayeredSceneId.nightVillage,
         topSceneFrom: dressed ? null : villageFrom,

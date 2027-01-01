@@ -2,12 +2,13 @@ import 'package:flutter/widgets.dart';
 
 import '../skin/art_set.dart';
 import 'asked_again.dart';
+import 'retained_art.dart';
 
 /// The one way a skin's picture is drawn: cropped to cover the space it is
 /// given, around its focus, and decoded at the size it is shown (times the
 /// screen's pixel ratio, rounded up to one of a few steps), never at the
 /// asset's full size when it is shown small. See [ArtImage.decodedFor].
-class ArtPicture extends StatelessWidget {
+class ArtPicture extends RetainedArt {
   const ArtPicture(
     this.image, {
     super.key,
@@ -47,7 +48,16 @@ class ArtPicture extends StatelessWidget {
   static void Function(ArtImage image)? debugBeforeDraw;
 
   @override
-  Widget build(BuildContext context) {
+  bool sameDrawing(ArtPicture previous) =>
+      previous.image == image &&
+      previous.focus == focus &&
+      previous.decodeAt == decodeAt &&
+      previous.inset == inset &&
+      identical(previous.opacity, opacity) &&
+      previous.tint == tint;
+
+  @override
+  Widget draw(BuildContext context) {
     debugBeforeDraw?.call(image);
     final ratio = MediaQuery.maybeDevicePixelRatioOf(context) ?? 1;
     return LayoutBuilder(

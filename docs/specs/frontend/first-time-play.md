@@ -55,7 +55,8 @@ like is its picture (`just look <state>`, `just screens`); what it says is the c
      `CardCopy.nightNext` with the check. A given vote (09) is one line, a check and the count. The navy plate only
      ever means "not yet".
    - **Done is what the server has:** the check, the count, the red row, "Chosen", your own hourglass
-     gone. Until then the button stays down with its words and takes no second tap; lost, it says
+     gone. Until then the button stays down with its words and takes no second tap. After one second,
+     `BannerCopy.confirming` appears above the full action in the same space. Lost, it says
      `BannerCopy.tryAgain` over what it tries ("Vote for Cleo") until it lands. A lost taking back leaves Ready
      down with its check, over `TalkCopy.takeBack`.
    A practice player is done at once. No copy says whom anyone voted for before the end board; the night names no one.
@@ -179,7 +180,15 @@ do not hold for them (operator, 24 December 2026), and for nothing else.
 **Only roles in the game are named** (operator, 24 December 2026). In a game (04, the held `NightCopy.you`, 03b from the
 talk's deck) a card names the Tanner or the Insomniac only when that role is in `roles_in_game`: the whole deck everybody
 sees, dealt and center, never who was dealt what. Each line says in itself which part needs which role (`RoleLine`). 03b
-from the deck page, where the host is still choosing, says the whole text. The Werewolf team's name always stays.
+at the table and from the deck page goes by the deck as it is chosen at that moment, with the role held added when it is not in
+it. The Werewolf team's name always stays, but in the Robber's and the Drunk's "It may be ...", which
+names only what the deck holds.
+**Only roles in the game are drawn** too: an example card (the Seer's three, the Robber's, the Insomniac's, the Doppelganger's)
+is another role in the deck, the same on every phone, but never a Werewolf, a Minion or a Tanner: on a `RoleCopy.player` card that reads
+as a hint. A card back where none is left; the Seer's player is filled before the center. A copied
+card never shows the Doppelganger: its holder is the only one. A picture that is the rule itself
+(`RoleCopy.winsIf`, the Werewolves' and the Minion's partners) keeps its Werewolf.
+The win row shows the act's own example (`examplesFor`).
 **Tag** (owner, 24 November 2026: a double label was seen): a team's tag never repeats the role's name.
 
 **Where the team shows** (#341): the other Werewolves, the Minion's Werewolves and the other Mason are told when the
@@ -244,6 +253,8 @@ The faces: `frontend/lib/design_system/faces/face_content.dart`.
   are selected), for host and guests; a deck that does not fit is said once, by the main button.
 - Guest: waiting is said by the shape, not a sentence.
 - A dropped member's token dims, with no words; a host handover changes that phone's layout, with no words.
+- A tap on your own name opens the sheet you change it on (issue #34), until a game starts; nothing on the screen
+  says so, and a screen reader hears `SpokenCopy.changeName` with the name.
 - A practice player's row carries `TableCopy.practice`, is never dimmed (no phone to drop) and counts as seated.
 - Pass: guest "Wait or scan"; host "Show the code, then deal".
 
@@ -340,7 +351,9 @@ The faces: `frontend/lib/design_system/faces/face_content.dart`.
 - **A given vote**: the seal is pressed on the row at the tap;
   the server has it: the row turns dried-blood red (owner, 22 November 2026, option B).
   A change takes seal and red off the old row at once.
-  Every other row stays tappable (#339): a tap asks `VoteCopy.changeTo`, which moves the seal.
+  Every other row stays tappable (#339), even while waiting for confirmation.
+  Tapping another name previews the change locally. Pressing `VoteCopy.changeTo` sends it immediately.
+  A late answer to the earlier vote cannot replace the new choice.
   One seal, ever: a lost vote's lifts off and its name stays lifted. Only a lost pick is `BannerCopy.notSent`.
 - Who is still to vote is rule 8's. A player who left stays tappable. At rest the
   plaque says the count, or `VoteCopy.voted` where there is none.

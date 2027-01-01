@@ -212,6 +212,18 @@ void main() {
     });
   });
 
+  test('a new name for the same player stops nothing and sends nothing '
+      'more', () {
+    onSendingsPhone((phone) {
+      phone.leave();
+      (phone.container.read(authProvider.notifier) as TurnedAccount).rename(
+        'Anna',
+      );
+      phone.pass(20);
+      expect(phone.leaves, [0, 1, 3, 7, 15]);
+    });
+  });
+
   group('a Leave with no answer stops', () {
     void lostThen(void Function(SendingsPhone phone) happens) =>
         onSendingsPhone((phone) {
@@ -478,7 +490,9 @@ void main() {
   test('off the table by where the server says this phone sits: left, though '
       'every copy hangs', () {
     onSendingsPhone((phone) {
-      when(() => phone.service.fetchMyTable()).thenAnswer((_) async => null);
+      when(
+        () => phone.service.fetchMyTable(retryOnSilence: false),
+      ).thenAnswer((_) async => null);
       phone
         ..line = (() => Completer<void>().future)
         ..leave()

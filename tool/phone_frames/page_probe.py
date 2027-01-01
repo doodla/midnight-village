@@ -22,10 +22,14 @@
 
 import asyncio
 import base64
+import contextlib
 import io
 import time
 
 import checks
+import field_samples
+import runtime_events
+from tap_numbers import SocketActions, http_lock
 
 # The phone's width in CSS px: speed numbers keep this one (`just speed-verdict`'s
 # history); a film is made at the owner's (Chrome on Android, 411.43 points wide).
@@ -72,7 +76,7 @@ RECORDER = r"""
     for (const m of R.want) {
       // "!words": the moment the words are gone.
       // "~": the moment the screen's words or boxes change at all.
-      // "=words": the words anywhere, plain text too ("3 of 6"): never an answer.
+      // "=words": match plain text too ("3 of 6"). Only a stable crop counts.
       const hit = m === '~' ? text !== R.base
         : m[0] === '!' ? !text.includes(m.slice(1))
         : m[0] === '=' ? (document.querySelector('flt-semantics-host') || {})
@@ -110,17 +114,23 @@ RECORDER = r"""
   new PerformanceObserver(l => { for (const e of l.getEntries())
     R.lt.push([e.startTime, e.duration]); }).observe({type: 'longtask', buffered: true});
   window.addEventListener('flutter-first-frame', () => { R.first = performance.now(); });
-  // With `--trace` only (the measured numbers' page runs no timer of the tool's):
+  // With `--trace` or `--memory`, sample
   // memory once a second: the script heap, and the drawing library's own (LIBRARY_MEMORY).
   R.mem = [];
   if (window.__pfMem) setInterval(() => {
     R.mem.push([performance.now(),
       performance.memory ? performance.memory.usedJSHeapSize : 0, LIBRARY_MEMORY()]);
   }, 1000);
-  for (const k of ['pointerdown', 'pointerup'])
+  for (const k of ['pointerdown', 'pointerup', 'pointercancel'])
     window.addEventListener(k, e => R.touches.push([k, e.timeStamp]), true);
 })();
 """.replace("LIBRARY_MEMORY()", f"({LIBRARY_MEMORY})()")
+
+SNAPSHOT = r"""() => {
+  const R = window.__pf;
+  return {frames: R.frames, loaf: R.loaf, lt: R.lt, mark: R.mark, markAt: R.markAt,
+          mem: R.mem, owed: window.__pfOwed, event_timing: window.__pfEventTiming?.() ?? null};
+}"""
 
 SLOW = r"""
 (() => {
@@ -171,8 +181,12 @@ FIND_ANY = r"""([re, nth]) => {
   if (!host) return null;
   const rx = new RegExp(re);
   for (const e of host.querySelectorAll('flt-semantics, input')) {
+    // The QR image shares its label with the caption but changes with each table.
+    if (e.getAttribute('role') === 'img') continue;
+    // A caption may contain a span. Exclude ancestors of other semantics nodes.
     const label = (e.getAttribute('aria-label') || '') ||
-                  (e.childElementCount ? '' : (e.innerText || ''));
+                  (e.childElementCount && e.querySelector('flt-semantics, input')
+                    ? '' : (e.innerText || ''));
     if (!rx.test(label.trim())) continue;
     const r = e.getBoundingClientRect();
     if (r.width < 2 || r.height < 2) continue;
@@ -192,7 +206,7 @@ FIND_ANY = r"""([re, nth]) => {
 CARET = 500  # ms between two frames of a text field's caret (Flutter's)
 OWING = r"""
 (() => {
-  const D = window.__pfOwed = {asked: 0, drawn: 0, at: -1e9, slow: 0}, since = [];
+  const D = window.__pfOwed = {asked: 0, drawn: 0, at: -1e9, slow: 0, jobs: []}, since = [];
   const says = function pfOwedSays(data, word) {
     return !!data && typeof data === 'object' && Object.values(data).includes(word); };
   const heard = new WeakSet();
@@ -202,8 +216,11 @@ OWING = r"""
       heard.add(this);
       this.addEventListener('message', function pfOwedHeard(e) {
         if (!says(e.data, 'onRenderComplete')) return;
+        const start = since.shift();
+        if (start === undefined) return;
         D.drawn++; D.at = performance.now();
-        if (D.at - since.shift() >= CARET) D.slow = D.at; });
+        D.jobs.push([start, D.at]);
+        if (D.at - start >= CARET) D.slow = D.at; });
     }
     if (says(data, 'renderPictures')) { D.asked++; since.push(performance.now()); }
     return post.call(this, data, ...rest);
@@ -245,20 +262,34 @@ class Page:
     """One phone: the page, its CDP session, its network log."""
 
     def __init__(self, page, cdp, width=WIDTH, film=None):
-        self.page = page
-        self.cdp = cdp
+        self.page, self.cdp = page, cdp
+        self.runtime = runtime_events.watch(page)
         self.width = width
         self.film = film  # film.Film: every frame kept, or None
         self.origin_ms = 0.0  # the page's time origin, for the film's page times
-        self.requests = []  # (url, method, start epoch s, end epoch s)
+        self.requests = []  # (url, method, start epoch s, end epoch s, status, lock)
+        self.socket_actions = SocketActions(cdp)
+        self.compositor_ms = []  # Page.screencastFrame times, no images retained
         self.shots = []  # (epoch s, jpeg bytes) while a screencast runs
         cdp.on("Page.screencastFrame", self._frame)
 
-        def done(req):
+        statuses = {}
+
+        def response(reply):
+            if reply.request.method == "POST":
+                statuses[reply.request] = reply.status
+
+        def done(req, failed=False):
+            if (failed and req.method != "POST") or field_samples.is_beacon(req.url):
+                return
             t = req.timing
             start = t["startTime"] / 1000
-            end = start + max(t.get("responseEnd", 0), 0) / 1000
-            self.requests.append((req.url, req.method, start, end))
+            duration = -1 if failed else t.get("responseEnd", -1)
+            end = start + duration / 1000 if duration >= 0 else None
+            status = None if failed else statuses.get(req)
+            self.requests.append(
+                (req.url, req.method, start, end, status, http_lock(req))
+            )
 
         self.inflight = 0
         self.loading = set()  # every request under way, the app's files too
@@ -272,19 +303,23 @@ class Page:
                 self.sent.append((req.url, req.method, time.time()))
 
         def over(req):
+            statuses.pop(req, None)
             self.loading.discard(req)
             self.ended += 1
             if "/api/" in req.url:
                 self.inflight = max(0, self.inflight - 1)
 
         page.on("request", sent)
+        page.on("response", response)
         page.on("requestfinished", done)
         page.on("requestfinished", over)
+        page.on("requestfailed", lambda req: done(req, failed=True))
         page.on("requestfailed", over)
 
     def _frame(self, f):
         at, jpeg = f["metadata"]["timestamp"], base64.b64decode(f["data"])
         self.shots.append((at, jpeg))
+        self.compositor_ms.append(at * 1000 - self.origin_ms)
         if self.film:
             self.film.frame(jpeg, at * 1000 - self.origin_ms, "motion")
         ack = asyncio.ensure_future(
@@ -292,6 +327,18 @@ class Page:
         )
         _ACKS.add(ack)
         ack.add_done_callback(_ACKS.discard)
+
+    async def retained(self):
+        """Collect only once the last timed moment on this page has finished.
+
+        Chrome reports this page's JS heap, embedder heap and backing storage
+        separately. None alone measures a process or the drawing worker.
+        """
+        await self.cdp.send("HeapProfiler.collectGarbage")
+        return {
+            "heap": await self.cdp.send("Runtime.getHeapUsage"),
+            "dom": await self.cdp.send("Memory.getDOMCounters"),
+        }
 
     async def now(self):
         return await self.page.evaluate("performance.now()")
@@ -320,6 +367,18 @@ class Page:
             "m => { const R = window.__pf; R.base = R.sem(); R.want = m; R.seen = {}; }",
             list(markers),
         )
+
+    async def reader_on(self, markers):
+        """The touch that switches semantics on. 01's name already open: the page
+        starts once more for the reader (`ReaderStart`), and is asked again."""
+        await self.page.evaluate("window.__pf.first_page = true")
+        await self.touch(self.width / 2, HEIGHT / 2)
+        end = time.monotonic() + 3
+        while time.monotonic() < end:
+            await asyncio.sleep(0.05)
+            with contextlib.suppress(Exception):  # asked between the two pages
+                if await self.page.evaluate("!!window.__pf && !window.__pf.first_page"):
+                    return await self.want(markers)
 
     async def seen(self, timeout=30.0):
         """The page time the first wanted word showed, or None."""
@@ -353,26 +412,37 @@ class Page:
         return False
 
     async def touch(self, x, y, hold=0.07):
-        point = [{"x": x, "y": y, "radiusX": 6, "radiusY": 6, "force": 1}]
-        await self.cdp.send(
-            "Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": point}
-        )
-        await asyncio.sleep(hold)
-        await self.cdp.send(
-            "Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []}
-        )
+        # Start the hold at dispatch. A busy page can acknowledge the press late.
+        async def release():
+            await asyncio.sleep(hold)
+            await self.lift()
+
+        await asyncio.gather(self.press(x, y), release())
 
     async def put_down(self, pattern, box, at=(0.5, 0.5)):
         """A screen reader's tap leaves the card up, what is under it faded: a second
         one puts it down, as a hold's end does. Nothing when `pattern` is still there."""
+        # On rematches Flutter can already be covering the card while the
+        # reader tree still describes its face. Tapping then reopens it.
+        # Give the cover time to appear before sending a reader's second tap.
+        for _ in range(6):
+            if await self.page.evaluate(FIND, [pattern, 0]):
+                return
+            await asyncio.sleep(0.1)
         if not await self.page.evaluate(FIND, [pattern, 0]):
             await self.touch(box["x"] + box["w"] * at[0], box["y"] + box["h"] * at[1])
 
     async def press(self, x, y):
         """A finger down that stays down (`lift` takes it away)."""
+        await self._finger("touchStart", x, y)
+
+    async def move(self, x, y):
+        await self._finger("touchMove", x, y)
+
+    async def _finger(self, kind, x, y):
         point = [{"x": x, "y": y, "radiusX": 6, "radiusY": 6, "force": 1}]
         await self.cdp.send(
-            "Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": point}
+            "Input.dispatchTouchEvent", {"type": kind, "touchPoints": point}
         )
 
     async def hold_open(self, box, face, most):
@@ -504,3 +574,27 @@ def changes(shots, since, box=None, scale=1.0, threshold=24, width=WIDTH):
             out.append((round(t - since, 3), round(share, 3)))
         prev = cur
     return out
+
+
+def watched(page, me, seen, tokens):
+    """The phone's own account, table and game, and its token, as its requests go."""
+
+    async def seen_response(resp):
+        if resp.request.method != "POST" or resp.status != 201:
+            return
+        if resp.url.endswith("/auth/guest/"):
+            me.update((await resp.json())["user"])
+        elif resp.url.endswith("/api/lobbies/"):
+            seen["code"] = (await resp.json())["code"]
+        elif resp.url.endswith("/start/"):
+            seen["game"] = (await resp.json())["game_id"]
+
+    page.on("response", seen_response)
+    page.on(
+        "request",
+        lambda req: (
+            tokens.__setitem__("h", req.headers["authorization"])
+            if "authorization" in req.headers
+            else None
+        ),
+    )
