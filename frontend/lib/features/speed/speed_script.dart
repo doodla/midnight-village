@@ -28,10 +28,15 @@ enum Moment {
 
 /// Why a run ended before its last moment.
 class SpeedHalt implements Exception {
-  const SpeedHalt(this.words, [this.where = '']);
+  const SpeedHalt(this.words, {this.where = '', this.moment});
 
   final Words words;
+
+  /// For whoever mends it: told with the result, never on the page.
   final String where;
+
+  /// The moment it got stuck in or after, for the page.
+  final Moment? moment;
 
   @override
   String toString() => '$words $where';
@@ -59,6 +64,9 @@ class SpeedScript {
 
   /// The moments whose screen had not come to rest when they were ended.
   final restless = <Moment>{};
+
+  /// The moment being played, or else the last one that was.
+  Moment? get reached => _playing?.moment ?? _spans.lastOrNull?.moment;
 
   /// The moment a picture begun [at] belongs to.
   Moment? at(double at) {
@@ -125,7 +133,7 @@ class SpeedScript {
       if (middleOf<T>(where) case final at?) return at;
       await _wait(_look);
     }
-    throw SpeedHalt(SpeedCopy.stuck, 'at ${table.step}: no $T');
+    throw StateError('at ${table.step}: no $T');
   }
 
   static const _seenWithin = Duration(seconds: 15);

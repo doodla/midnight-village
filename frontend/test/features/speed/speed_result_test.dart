@@ -1,9 +1,16 @@
 import 'dart:ui' show FrameTiming;
 
+import 'package:flutter/widgets.dart' show Size;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/core/perf/field_pacing.dart';
+import 'package:midnight_village/design_system/copy/copy.dart';
+import 'package:midnight_village/features/speed/speed_pages.dart';
 import 'package:midnight_village/features/speed/speed_result.dart';
+import 'package:midnight_village/features/speed/speed_run.dart';
+import 'package:midnight_village/features/speed/speed_scope.dart';
 import 'package:midnight_village/features/speed/speed_script.dart';
+
+import '../../helpers/fake_wakelock_service.dart';
 
 const _own = 1000 / 120;
 
@@ -55,11 +62,17 @@ SpeedRound _round(Map<Moment, PaceStats> moments) => SpeedRound(
   missed: const [],
 );
 
-SpeedResult _result(List<SpeedRound> rounds) => SpeedResult(
+SpeedResult _result(
+  List<SpeedRound> rounds, {
+  bool reducedMotion = false,
+  Map<String, Object?> visit = const {'code_kept': true},
+}) => SpeedResult(
   rounds: rounds,
   period: _own,
   run: 1,
-  visit: const {'code_kept': true},
+  visit: visit,
+  reducedMotion: reducedMotion,
+  textScale: 1.3,
   phone: const {
     'agent': 'Mozilla/5.0 (Linux; Android 10; K) Chrome/140.0.0.0 Mobile',
   },
@@ -96,7 +109,7 @@ void main() {
     ];
 
     for (final order in [rounds, rounds.reversed.toList()]) {
-      final worst = _result(order).worst;
+      final worst = _result(order).worst!;
       expect(worst.moment, Moment.card);
       expect(SpeedResult.share(worst.stats), 50);
     }
@@ -112,20 +125,25 @@ void main() {
       {Moment.deal: even, Moment.dawn: paused},
       {Moment.deal: paused, Moment.dawn: even},
     ]) {
-      expect(_result([_round(moments)]).worst.stats, same(paused));
+      expect(_result([_round(moments)]).worst!.stats, same(paused));
     }
   });
 
-  test('a moment in which nothing moved is not the worst', () {
-    final result = _result([
-      _round({
-        Moment.deal: PaceStats(),
-        Moment.card: _stats([33.4]),
-      }),
-    ]);
+  test(
+    'a moment in which nothing moved is not the worst, and ends the score',
+    () {
+      final result = _result([
+        _round({
+          Moment.deal: PaceStats(),
+          Moment.card: _stats([33.4]),
+        }),
+      ]);
 
-    expect(result.worst.moment, Moment.card);
-  });
+      expect(result.worst!.moment, Moment.card);
+      expect(result.smooth, isNull);
+      expect(result.toJson(), containsPair('smooth', null));
+    },
+  );
 
   test('the headline counts both rounds and names the worst moment', () {
     final result = _result([
@@ -138,7 +156,7 @@ void main() {
       }),
     ]);
 
-    expect(result.worst.moment, Moment.deal);
+    expect(result.worst!.moment, Moment.deal);
     expect(result.smooth, 100 * 3 ~/ 14);
     expect(SpeedResult.seconds(200), '0.2');
     expect(result.gameKept, isTrue);
@@ -148,7 +166,87 @@ void main() {
         containsPair('browser', 'Chrome/140.0.0.0'),
         containsPair('android', true),
         containsPair('screen_hz', 120),
+        containsPair('reduced_motion', false),
+        containsPair('text_scale', 1.3),
       ),
     );
+  });
+
+  group('the result page', () {
+    final steady = _stats([16.7, 16.7]);
+    SpeedRound round({PaceStats? nightfall}) => _round({
+      for (final moment in Moment.values) moment: steady,
+      Moment.nightfall: ?nightfall,
+    });
+    Future<void> show(WidgetTester tester, SpeedResult result) async {
+      tester.view
+        ..physicalSize = const Size(1080, 2400)
+        ..devicePixelRatio = 2.625;
+      addTearDown(tester.view.reset);
+      await storeInMemory();
+      final run = SpeedRun(
+        load: () => throw StateError('not asked for'),
+        picturesReady: Future.value(),
+        wakelock: FakeWakelockService(),
+      )..value = SpeedDone(result);
+      addTearDown(run.dispose);
+      await tester.pumpWidget(SpeedApp(run: run));
+    }
+
+    testWidgets('shows a score when every moment was measured', (tester) async {
+      await show(tester, _result([round(), round()]));
+
+      expect(find.text('Smooth 100 of 100.'), findsOneWidget);
+      expect(find.text(SpeedCopy.notMeasured), findsNothing);
+    });
+
+    testWidgets('shows no score when animations are off', (tester) async {
+      final result = _result([
+        round(nightfall: PaceStats()),
+        round(nightfall: PaceStats()),
+      ], reducedMotion: true);
+      await show(tester, result);
+
+      expect(find.text(SpeedCopy.animationsOff), findsOneWidget);
+      expect(find.textContaining('of 100'), findsNothing);
+      expect(find.textContaining('Worst'), findsNothing);
+      expect(
+        result.toJson(),
+        allOf(
+          containsPair('smooth', null),
+          containsPair('reduced_motion', true),
+        ),
+      );
+    });
+
+    testWidgets('says which moment has no pictures in place of a score', (
+      tester,
+    ) async {
+      await show(tester, _result([round(nightfall: PaceStats()), round()]));
+
+      expect(find.text(SpeedCopy.notEvery), findsOneWidget);
+      expect(find.text(SpeedCopy.notMeasured), findsOneWidget);
+      expect(find.textContaining('Smooth'), findsNothing);
+    });
+
+    for (final (kept, words) in [
+      (true, SpeedCopy.gameKept),
+      (false, SpeedCopy.gameNew),
+      (null, SpeedCopy.firstRun),
+    ]) {
+      testWidgets('a phone whose code_kept is $kept reads "$words"', (
+        tester,
+      ) async {
+        await show(
+          tester,
+          _result([round(), round()], visit: {'code_kept': kept}),
+        );
+
+        expect(
+          find.textContaining('${SpeedCopy.covers}\n$words\n'),
+          findsOneWidget,
+        );
+      });
+    }
   });
 }

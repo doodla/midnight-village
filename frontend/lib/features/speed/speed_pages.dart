@@ -6,7 +6,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app.dart';
-import '../../core/perf/field_pacing.dart';
 import '../../design_system/copy/copy.dart';
 import '../../design_system/layout/space.dart';
 import '../../design_system/load_once_bundle.dart';
@@ -59,7 +58,7 @@ class SpeedApp extends StatelessWidget {
                       onAgain: () => unawaited(run.start()),
                     ),
                     SpeedBroken(:final halt) => SpeedStartPage(
-                      broke: halt.words,
+                      broke: halt,
                       onStart: () => unawaited(run.start()),
                     ),
                     _ => SpeedStartPage(onStart: () => unawaited(run.start())),
@@ -79,12 +78,18 @@ class SpeedStartPage extends StatelessWidget {
   const SpeedStartPage({super.key, required this.onStart, this.broke});
 
   final VoidCallback onStart;
-  final Words? broke;
+  final SpeedHalt? broke;
 
   @override
   Widget build(BuildContext context) => _Page(
     words: [
-      _Headline(broke ?? SpeedCopy.title),
+      _Headline(broke?.words ?? SpeedCopy.title),
+      if (broke?.moment case final moment?)
+        Text(
+          SpeedCopy.stoppedAt.fill({'moment': moment.words}),
+          textAlign: TextAlign.center,
+          style: context.skin.typography.body,
+        ),
       Text(
         SpeedCopy.lede,
         textAlign: TextAlign.center,
@@ -167,51 +172,62 @@ class _SpeedResultPageState extends State<SpeedResultPage> {
   Widget build(BuildContext context) {
     final type = context.skin.typography;
     final result = widget.result;
-    final worst = result.worst;
+    final scored = !result.reducedMotion;
+    final worst = scored ? result.worst : null;
     final rounds = result.rounds;
     return _Page(
       words: [
-        _Headline(SpeedCopy.smooth.fill({'n': result.smooth})),
-        Text(
-          SpeedCopy.worst.fill({
-            'moment': worst.moment.words,
-            'n': SpeedResult.share(worst.stats),
-            'seconds': SpeedResult.seconds(worst.stats.worst),
-          }),
-          textAlign: TextAlign.center,
-          style: type.title,
-        ),
+        _Headline(switch (result.smooth) {
+          final n? => SpeedCopy.smooth.fill({'n': n}),
+          _ when result.reducedMotion => SpeedCopy.animationsOff,
+          _ => SpeedCopy.notEvery,
+        }),
+        if (worst != null)
+          Text(
+            SpeedCopy.worst.fill({
+              'moment': worst.moment.words,
+              'n': SpeedResult.share(worst.stats)!,
+              'seconds': SpeedResult.seconds(worst.stats.worst),
+            }),
+            textAlign: TextAlign.center,
+            style: type.title,
+          ),
         Text(
           '${SpeedCopy.covers}\n'
           '${switch (result.run) {
-            1 when result.gameKept => SpeedCopy.gameKept,
-            1 => SpeedCopy.gameNew,
+            1 => switch (result.gameKept) {
+              true => SpeedCopy.gameKept,
+              false => SpeedCopy.gameNew,
+              null => SpeedCopy.firstRun,
+            },
             final n => SpeedCopy.notFirst.fill({'n': n}),
           }}\n'
           '${SpeedCopy.pictures.fill({'n': rounds.first.picturesReady})}',
           textAlign: TextAlign.center,
           style: type.body,
         ),
-        DefaultTextStyle.merge(
-          style: type.body,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _row('', SpeedCopy.first, SpeedCopy.second),
-              for (final moment in Moment.values)
-                _row(
-                  moment.words,
-                  _cell(rounds.first, moment),
-                  _cell(rounds.last, moment),
-                ),
-            ],
+        if (scored)
+          DefaultTextStyle.merge(
+            style: type.body,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _row('', SpeedCopy.first, SpeedCopy.second),
+                for (final moment in Moment.values)
+                  _row(
+                    moment.words,
+                    _cell(rounds.first, moment),
+                    _cell(rounds.last, moment),
+                  ),
+              ],
+            ),
           ),
-        ),
-        Text(
-          SpeedCopy.tooClose.fill({'n': SpeedResult.tooClose}),
-          textAlign: TextAlign.center,
-          style: type.body,
-        ),
+        if (scored)
+          Text(
+            SpeedCopy.tooClose.fill({'n': SpeedResult.tooClose}),
+            textAlign: TextAlign.center,
+            style: type.body,
+          ),
       ],
       actions: [
         PrimaryButton(
@@ -229,12 +245,10 @@ class _SpeedResultPageState extends State<SpeedResultPage> {
     ],
   );
 
-  static String _cell(
-    SpeedRound round,
-    Moment moment,
-  ) => switch (round.moments[moment]) {
-    final stats? when stats.pictures > 0 =>
-      '${SpeedResult.percent([stats], PaceStats.sixty)} · ${SpeedResult.seconds(stats.worst)} s',
-    _ => '-',
-  };
+  static String _cell(SpeedRound round, Moment moment) =>
+      switch (round.moments[moment]) {
+        final stats? when SpeedResult.share(stats) != null =>
+          '${SpeedResult.share(stats)} · ${SpeedResult.seconds(stats.worst)} s',
+        _ => SpeedCopy.notMeasured,
+      };
 }

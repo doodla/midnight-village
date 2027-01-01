@@ -23,18 +23,21 @@ import 'recorded_table.dart';
 import 'recording.dart';
 
 /// Puts memory where the phone's own storage is, for as long as this page is
-/// open, signed in as the recording's player. Before anything reads: the
-/// phone's sign-in, seat, learned cues and settings are never touched.
-Future<void> storeInMemory(Recording recording) async {
+/// open, signed in as [recording]'s player. Before anything reads: the
+/// phone's sign-in, seat, learned cues and settings are never touched. Each
+/// call empties it, so every round starts as on a new phone.
+Future<void> storeInMemory([Recording? recording]) async {
   // The plugins' own stand-ins: all this app stores goes through these two.
   // ignore: invalid_use_of_visible_for_testing_member
   SharedPreferences.setMockInitialValues({});
   // ignore: invalid_use_of_visible_for_testing_member
   FlutterSecureStorage.setMockInitialValues({
-    'access_token': _token('access'),
-    'refresh_token': _token('refresh'),
-    'user_id': '${recording.playerId}',
-    'display_name': recording.playerName,
+    if (recording != null) ...{
+      'access_token': _token('access'),
+      'refresh_token': _token('refresh'),
+      'user_id': '${recording.playerId}',
+      'display_name': recording.playerName,
+    },
   });
   await restoreLearned();
   await restoreLocalSteps();

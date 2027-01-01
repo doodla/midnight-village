@@ -30,7 +30,9 @@ import 'features/speed/speed_main.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized().addObserver(ArtMemory());
-  if (opensSpeedRun(Uri.base)) return speedMain(Uri.base);
+  if (opensSpeedRun(Uri.base)) {
+    return speedMain(Uri.base, SkinId.fallback.skin);
+  }
   // A table's link is `<origin>/join/<code>`, with no `#` (nothing changes on
   // other platforms). The web host serves the app for it (`vercel.json`).
   usePathUrlStrategy();

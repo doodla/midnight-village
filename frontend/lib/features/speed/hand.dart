@@ -18,7 +18,12 @@ class Hand {
   final void Function(PointerMoveEvent move) onMoved;
 
   // Far from any real finger's number.
-  static var _pointer = 1 << 20;
+  static const _first = 1 << 20;
+  static var _pointer = _first;
+
+  /// Whether [pointer] is a finger on the glass and not this one.
+  static bool isReal(int pointer) => pointer < _first;
+
   static const _tap = Duration(milliseconds: 90);
 
   Future<void> tap(Offset at) => press(at, _tap);
