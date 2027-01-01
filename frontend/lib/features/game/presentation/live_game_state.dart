@@ -4,7 +4,7 @@ part of 'live_game.dart';
 /// the taps it has not seen yet ([outbox]), and the results once over.
 @immutable
 class LiveGame {
-  const LiveGame._({
+  LiveGame._({
     required this.server,
     required this.outbox,
     this.outcome,
@@ -29,6 +29,11 @@ class LiveGame {
 
   /// Who has a phone connected (public), from `player_presence`.
   final Map<int, bool> presence;
+
+  /// The table shows game changes but has no connection indicators.
+  /// Keep presence on the original state for everyone who needs it.
+  LiveGame get forTable =>
+      presence.isEmpty ? this : copyWith(presence: const {});
 
   /// The latest host change, for the quiet line about it (until cleared).
   final HostChange? hostNotice;
@@ -62,12 +67,14 @@ class LiveGame {
   /// `/me/` with this phone's taps on it, landed or not: what it asked for (a
   /// name picked). What says ready, voted or chosen is [settledMe]'s, on the
   /// answer, never on the tap.
-  GameMe get me => outbox.on(server);
+  // Both inputs are immutable. Share each projection across readers of
+  // this snapshot only. A new tap or server update creates a new LiveGame.
+  late final GameMe me = outbox.on(server);
 
   /// [me] with only what the server has for ready and vote: a tap still on
   /// its way, or lost, is not in it (nor in its count). For a screen that
   /// shows "done" only once it is.
-  GameMe get settledMe => outbox.settledOn(server);
+  late final GameMe settledMe = outbox.settledOn(server);
 
   /// How far this phone's latest tap of [lane] has come in this stage.
   TapState tapOf(OutboxLane lane) => outbox.stateOf(lane, server);

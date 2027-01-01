@@ -63,7 +63,9 @@ Each moment lives in the code and its tests; these are the rulings a picture doe
 - **Your card (04):** the card dips under the finger the frame it lands and turns over after the hold delay; release
   turns it back at once, from wherever it is.
 - **Night (06):** every card, any role, dips under a finger alike, and so does Choose.
-- **Vote (09):** a pick lifts its row; a vote is stamped at the tap, and the red runs from the seal once the server has it; others giving theirs move the count, and the hourglass leaves their row.
+- **Vote (09):** a pick lifts its row. The seal starts landing at the tap.
+  The whole row turns red as soon as the server confirms the vote.
+  When others vote, the count changes and the hourglass leaves their row.
 - **Waiting:** nothing shows for the first `signAfter`, so nothing flashes; it delays the sign, never the loading.
   A failure is calm: no shake, no red, no vibration.
 - **A disabled tap** presses and returns as any does; its words say what is missing.

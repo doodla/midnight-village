@@ -14,6 +14,7 @@ import '../../../../design_system/primitives/player_row.dart';
 import '../../../../design_system/primitives/screen_frame.dart';
 import '../../../../design_system/primitives/vote_slip.dart';
 import '../../../../design_system/skin/skin.dart';
+import '../../../../design_system/skin/skin_type.dart';
 import '../../../../design_system/teach/cue_wave.dart';
 import '../../domain/game_me.dart';
 
@@ -97,17 +98,15 @@ class VoteRows extends StatefulWidget {
   @visibleForTesting
   static var measured = 0;
 
-  /// The height [seats] and the No one row take at [size] with [gap]
-  /// between, [width] wide.
-  static double heightOf(
+  /// The minimum height for each slip's name and token. Stretch changes
+  /// only the paper's height, so each size needs one pass over the names.
+  static List<double> _minimums(
     BuildContext context,
     List<NightSeat> seats,
     PlayerRowSize size,
-    double gap,
-    double width, {
-    Set<int> practice = const {},
-    double stretch = 0,
-  }) {
+    double width,
+    Set<int> practice,
+  ) {
     final skin = context.skin;
     final scaler = MediaQuery.textScalerOf(context);
     final style = size.nameStyle(skin.typography);
@@ -120,7 +119,7 @@ class VoteRows extends StatefulWidget {
         size.endPadding;
     final forName = nameRoom();
     final forPractice = nameRoom(practice: true);
-    var total = 0.0;
+    final minimums = <double>[];
     final names = [
       for (final seat in seats)
         // A practice player's tag sits on the name's line: measured as one
@@ -139,9 +138,9 @@ class VoteRows extends StatefulWidget {
         maxLines: 2,
       ).sizeIn(math.max(1, room));
       final content = math.max(size.token.size, set.height);
-      total += math.max(size.height + stretch, content + 2 * Space.xxs) + _lift;
+      minimums.add(content + 2 * Space.xxs);
     }
-    return total + (gap - _lift) * math.max(0, names.length - 1) + overNoOne;
+    return minimums;
   }
 
   /// The room each row keeps above it for the lift, lifted or not, so the
@@ -178,47 +177,55 @@ class _VoteRowsState extends State<VoteRows> {
   /// it, and a scroll cuts what hangs past its own box.
   static const _inset = EdgeInsets.all(Space.md);
 
-  /// What [_layout] was measured for: the names (and who is practice), the
-  /// room and the text scale. The screen rebuilds every second for its
-  /// timer; the names are measured again only when one of these changes.
-  (List<String>, Set<int>, Size, TextScaler)? _measured;
+  /// Measure again only when the text of a row, its type or its room
+  /// changes. The practice label belongs to a row in the current order.
+  (List<(String, bool)>, SkinType, Size, TextScaler)? _measured;
   late _Layout _layout;
+
+  // One immutable subtree per visible choice. A timer tick or another
+  // player's vote should leave the rest of the ballot alone. CueWave
+  // stays outside so a fresh teaching cue can still reach every row.
+  final _rows = <(Object, Widget)>[];
 
   _Layout _layoutFor(BuildContext context, Size room) {
     final seats = widget.seats;
     final practice = widget.practice;
     final key = (
-      [for (final seat in seats) seat.name],
-      {...practice},
+      [for (final seat in seats) (seat.name, practice.contains(seat.id))],
+      context.skin.typography,
       room,
       MediaQuery.textScalerOf(context),
     );
     final last = _measured;
     if (last != null &&
         listEquals(last.$1, key.$1) &&
-        setEquals(last.$2, key.$2) &&
+        last.$2 == key.$2 &&
         last.$3 == key.$3 &&
         last.$4 == key.$4) {
       return _layout;
     }
-    double height(PlayerRowSize size, double gap, [double stretch = 0]) =>
-        VoteRows.heightOf(
-          context,
-          seats,
-          size,
-          gap,
-          room.width,
-          practice: practice,
-          stretch: stretch,
-        );
-    final (size, gap) = VoteRows.sizes.firstWhere(
-      (s) => height(s.$1, s.$2) <= room.height,
-      orElse: () => VoteRows.sizes.last,
-    );
-    final fits = height(size, gap) <= room.height;
+    late PlayerRowSize size;
+    late double gap;
+    late List<double> minimums;
+    double height([double stretch = 0]) {
+      var total = 0.0;
+      for (final minimum in minimums) {
+        total += math.max(size.height + stretch, minimum) + VoteRows._lift;
+      }
+      return total + (gap - VoteRows._lift) * seats.length + VoteRows.overNoOne;
+    }
+
+    late double requiredHeight;
+    for (final candidate in VoteRows.sizes) {
+      (size, gap) = candidate;
+      minimums = VoteRows._minimums(context, seats, size, room.width, practice);
+      requiredHeight = height();
+      if (requiredHeight <= room.height) break;
+    }
+    final fits = requiredHeight <= room.height;
     // What the room still holds is shared out between the rows, so a table
     // of few fills the screen instead of leaving the foot empty.
-    final spare = room.height - height(size, gap);
+    final spare = room.height - requiredHeight;
     final rows = seats.length + 1;
     var stretch = !fits
         ? 0.0
@@ -234,10 +241,10 @@ class _VoteRowsState extends State<VoteRows> {
           );
     // A row whose name wraps is already taller than its size: take back
     // what that leaves too little room for.
-    while (stretch > 0 && height(size, gap, stretch) > room.height) {
+    while (stretch > 0 && height(stretch) > room.height) {
       stretch = math.max(0, stretch - 2);
     }
-    final rest = math.max(0.0, room.height - height(size, gap, stretch));
+    final rest = math.max(0.0, room.height - height(stretch));
     final spread = fits && rows > 1 ? math.min(rest / (rows + 1), gap) : 0.0;
     _measured = key;
     return _layout = (
@@ -259,6 +266,8 @@ class _VoteRowsState extends State<VoteRows> {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) widget.onFits?.call(_layout.fits);
       });
+      final count = widget.seats.length + 1;
+      if (_rows.length > count) _rows.length = count;
       final rows = Padding(
         padding: _inset,
         child: Column(
@@ -300,6 +309,27 @@ class _VoteRowsState extends State<VoteRows> {
     final picked = choice == widget.pick;
     final sealed = choice == widget.sealed;
     final stamped = choice == (widget.sent ?? widget.sealed);
+    final practice = seat != null && widget.practice.contains(seat.id);
+    final state = widget.states[seat?.id] ?? TagState.plain;
+    final unsigned = seat != null && seat.id == widget.onTag;
+    final inputs = (
+      choice,
+      seat?.name,
+      seat?.token,
+      practice,
+      state,
+      unsigned,
+      size,
+      stretch,
+      picked,
+      sealed,
+      stamped,
+    );
+    if (index < _rows.length && _rows[index].$1 == inputs) {
+      return _rows[index].$2;
+    }
+
+    // Retained taps read the current callbacks through State.widget.
     // The picked slip stays a button (it reads as selected); a tap on it
     // changes nothing. A tick each time the pick moves; none for a tap the
     // phone declines.
@@ -323,9 +353,9 @@ class _VoteRowsState extends State<VoteRows> {
             name: seat.name,
             size: size,
             stretch: stretch,
-            practice: widget.practice.contains(seat.id),
-            state: widget.states[seat.id] ?? TagState.plain,
-            unsigned: seat.id == widget.onTag,
+            practice: practice,
+            state: state,
+            unsigned: unsigned,
             picked: picked,
             sealed: sealed,
             stamped: stamped,
@@ -333,11 +363,20 @@ class _VoteRowsState extends State<VoteRows> {
           );
     // The room a lift needs sits above every row (lifted or not), so the
     // gaps stay even and a pick rises into it ([PlayerRow] moves the paper).
-    return Padding(
+    // A seat that replaces another at the same index must not inherit
+    // a finger already down on that other player's slip.
+    final child = Padding(
+      key: ValueKey(choice),
       padding: EdgeInsets.only(
         top: VoteRows._lift + (seat == null ? VoteRows.overNoOne : 0),
       ),
       child: ChangePart(name: ScreenPart.row(index), child: row),
     );
+    if (index == _rows.length) {
+      _rows.add((inputs, child));
+    } else {
+      _rows[index] = (inputs, child);
+    }
+    return child;
   }
 }

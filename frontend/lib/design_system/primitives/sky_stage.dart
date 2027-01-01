@@ -1,5 +1,7 @@
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart' show kIsWasm;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
@@ -259,6 +261,9 @@ class SkyStage extends StatelessWidget {
     final pictures = _Pictures.of(skin);
     final parts = skin.parts;
     final safeTop = MediaQuery.paddingOf(context).top;
+    // Skwasm defers toImageSync to the drawing thread. CanvasKit reads
+    // pixels on the page thread. It and native apps paint the gradient directly.
+    final stripRatio = kIsWasm ? MediaQuery.devicePixelRatioOf(context) : null;
     final lead = home == MoonHome.backdrop ? SceneLead.linkOf(context) : null;
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -278,6 +283,7 @@ class SkyStage extends StatelessWidget {
         final bottom = origin.dy + roofLine * scale;
         final CustomPainter sky = switch (turn) {
           SkyTurn.dawn => _Sky(
+            stripRatio: stripRatio,
             from: parts.nightSky,
             to: parts.dawnSky,
             bottomFirst: true,
@@ -286,6 +292,7 @@ class SkyStage extends StatelessWidget {
             turn: Watched(clock, Motion.dayBreaks.transform),
           ),
           SkyTurn.nightfall => _Dusk(
+            stripRatio: stripRatio,
             night: parts.nightSky,
             palette: skin.mood,
             lightAt: skin.mood.lanternHighAt,
@@ -294,6 +301,7 @@ class SkyStage extends StatelessWidget {
             turn: _Dusk.turnOf(clock),
           ),
           SkyTurn.evening => _Dusk(
+            stripRatio: stripRatio,
             night: parts.nightSky,
             palette: skin.mood,
             lightAt: skin.mood.lanternHighAt,
@@ -302,6 +310,7 @@ class SkyStage extends StatelessWidget {
             turn: const AlwaysStoppedAnimation((0, 0)),
           ),
           SkyTurn.afternoon || SkyTurn.dusk => _Sky(
+            stripRatio: stripRatio,
             from: parts.dawnSky,
             to: parts.dawnSky,
             bottomFirst: true,
@@ -327,7 +336,13 @@ class SkyStage extends StatelessWidget {
           ),
           builder: (context, disc, _) => switch (disc) {
             _Disc.moon => _Drift(
-              clock: clock,
+              clock: _during(
+                clock,
+                turn == SkyTurn.dawn ? Motion.moonSets : Motion.moonRises,
+                until: turn == SkyTurn.nightfall && rest != null
+                    ? Motion.moonHome.end
+                    : null,
+              ),
               size: moonBox * scale,
               at: (t) => _moonAt(turn, t, moonBox, place, rest),
               child: switch (lead) {
@@ -339,7 +354,11 @@ class SkyStage extends StatelessWidget {
               },
             ),
             _Disc.sun => _Drift(
-              clock: clock,
+              clock: _during(clock, switch (turn) {
+                SkyTurn.afternoon => Motion.sunSteps,
+                SkyTurn.dusk => Motion.sunSets,
+                _ => Motion.sunRises,
+              }),
               size: sunBox * reach,
               at: (t) => _sunAt(turn, t, place, sunBox * reach, reach),
               child: Stack(
@@ -427,6 +446,14 @@ class SkyStage extends StatelessWidget {
       },
     );
   }
+
+  // A still transform must not invalidate the entire stage on every tick.
+  // Keep the original clock coordinates for the path and its easing curve.
+  static Animation<double> _during(
+    Animation<double> clock,
+    Interval motion, {
+    double? until,
+  }) => Watched(clock, (t) => t.clamp(motion.begin, until ?? motion.end));
 
   /// The moon at [t]: turned about its centre and moved to its place; with
   /// a [home] (the arriving screen's own moon, on the screen), from its rest

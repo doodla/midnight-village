@@ -38,7 +38,7 @@ export 'vote_rows.dart';
 /// vote only once the server has it), the clock counting to the stage's
 /// deadline ([stageCountdown]: a second going by redraws the clock alone). A
 /// tap on a slip is a pick and "Vote for {name}" gives it, both through the
-/// game's outbox (one lane, so the vote goes after the picks before it);
+/// game's outbox (the vote supersedes unanswered picks);
 /// "Change to {name}" gives it again. A restart opens on `/me/`'s own
 /// `my_vote`. The first vote the server takes teaches the slips' nudge away.
 /// The vote ends on the server (every vote given, or its deadline); this screen
@@ -70,8 +70,8 @@ class _VoteScreenState extends ConsumerState<VoteScreen> with SentTap, LaneTap {
 
   @override
   Widget build(BuildContext context) {
-    // The first vote the server takes teaches the rows' nudge away (it can
-    // wait behind a pick, so it is read from the game, not the tap).
+    // The first vote the server takes teaches the rows' nudge away (read
+    // acceptance from the game, since sending alone proves nothing).
     ref.listen(liveGameProvider(widget.gameId), (_, next) {
       final game = next.value;
       if (game != null && _lockTaken(game)) {
@@ -283,14 +283,17 @@ class _VoteViewState extends State<VoteView> {
     _ => null,
   };
 
-  bool _accepts() => !widget.tap.held && widget.accepts();
+  // While a lock is pending, another row is a draft, just as it is
+  // after confirmation. Only an explicit second vote replaces the first.
+  bool _accepts() => widget.accepts();
 
   void _picked(VoteChoice choice) {
-    if (widget.tap.held) return;
     final given = _given;
     if (given == null && widget.tap == ButtonTap.rest) {
       widget.onPick(choice);
-    } else if (choice == given && given != widget.pick) {
+    } else if (!_accepts()) {
+      return;
+    } else if (!widget.tap.held && choice == given && given != widget.pick) {
       // The change that was lost is still sent by itself: the vote given
       // before it takes its place.
       setState(() => _changing = null);
@@ -431,7 +434,9 @@ class _VoteViewState extends State<VoteView> {
     VoteChoice? pick,
     VoteChoice? given,
   ) {
-    if (given != null && (pick == null || pick == given)) {
+    if (widget.tap == ButtonTap.rest &&
+        given != null &&
+        (pick == null || pick == given)) {
       return PrimaryButton.done(
         label: count ?? VoteCopy.voted,
         roomForDetail: true,
@@ -449,7 +454,8 @@ class _VoteViewState extends State<VoteView> {
       );
     }
     final tap = pick == widget.pick ? widget.tap : ButtonTap.rest;
-    final words = given == null ? VoteCopy.voteFor : VoteCopy.changeTo;
+    final changing = given != null || (widget.tap.held && pick != widget.pick);
+    final words = changing ? VoteCopy.changeTo : VoteCopy.voteFor;
     // Under the frame (and [OpenDay]), where a knock is allowed.
     return Builder(
       builder: (context) => PrimaryButton(

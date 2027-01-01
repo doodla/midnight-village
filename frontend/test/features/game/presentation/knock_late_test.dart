@@ -102,6 +102,22 @@ void main() {
     });
   }
 
+  testWidgets('a finger held on the name as the vote comes picks nobody', (
+    tester,
+  ) async {
+    for (final after in [0, 70, 300, 900]) {
+      final (s, at) = await waiting(tester, const Size(360, 640));
+      final finger = await tester.startGesture(at);
+      await theVote(tester, s);
+      await tester.pump(_ms * after);
+      await finger.up();
+      await tester.pump(_ms * 400);
+      expect(s.posts('/vote/'), 0);
+      await s.close(tester);
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
   testWidgets('half a second on, a tap there is a pick', (tester) async {
     final (s, _) = await waiting(tester, const Size(360, 640));
     final tag = tester.getRect(name).deflate(3);

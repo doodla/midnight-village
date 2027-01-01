@@ -4,6 +4,8 @@ import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
 
+import 'deckle_parts.dart';
+
 /// The grain of paper.
 ///
 /// A small tile of speckle and fibre, drawn once (seeded, so every phone
@@ -33,7 +35,7 @@ abstract final class PaperGrain {
   static ImageProvider get provider => _provider ??= _GrainProvider(tileImage);
 
   /// The tiled grain over a paper fill, for a [BoxDecoration.image].
-  static DecorationImage get image => DecorationImage(
+  static final image = DecorationImage(
     image: provider,
     repeat: ImageRepeat.repeat,
     scale: density,
@@ -57,13 +59,13 @@ abstract final class PaperGrain {
     );
   }
 
-  /// The grain [paintOver] gives over [rect], only within [shape], with no
-  /// clip to [shape]: [shape] filled once with the tile, laid and repeated
+  /// The grain [paintOver] gives over [rect], only within [parts]. A
+  /// single tile shader serves all four bands, laid and repeated
   /// as [paintOver] lays its tiles. A torn band paints its grain so, one
   /// draw as cheap as its fill on every frame, however many tiles it crosses.
   /// Where two tiles meet, a smoothed grain at a ratio that is not the
   /// tile's own blends across the seam instead of stopping at it.
-  static void paintIn(Canvas canvas, Rect rect, Path shape) {
+  static void paintParts(Canvas canvas, Rect rect, DeckleParts parts) {
     if (rect.isEmpty) return;
     final grain = image;
     final tile = tileImage;
@@ -87,22 +89,30 @@ abstract final class PaperGrain {
       at.left - source.left * sx, at.top - source.top * sy, 0, 1,
     ]);
     final mode = repeat ? TileMode.repeated : TileMode.clamp;
-    canvas.save();
-    canvas.clipRect(repeat ? rect : at, doAntiAlias: repeat);
-    canvas.drawPath(
-      shape,
-      Paint()
+    final shader = ImageShader(
+      tile,
+      mode,
+      mode,
+      place,
+      filterQuality: grain.filterQuality,
+    );
+    try {
+      final paint = Paint()
         ..color = Color.fromRGBO(0, 0, 0, grain.opacity)
         ..filterQuality = grain.filterQuality
-        ..shader = ImageShader(
-          tile,
-          mode,
-          mode,
-          place,
-          filterQuality: grain.filterQuality,
-        ),
-    );
-    canvas.restore();
+        ..shader = shader;
+      // DeckleParts saves and restores the canvas around each part.
+      parts.paint(canvas, (fill, _) {
+        if (fill == null) {
+          paintOver(canvas, rect);
+        } else {
+          canvas.clipRect(repeat ? rect : at, doAntiAlias: repeat);
+          canvas.drawPath(fill, paint);
+        }
+      });
+    } finally {
+      shader.dispose();
+    }
   }
 
   static ui.Image _make() {
@@ -134,7 +144,12 @@ abstract final class PaperGrain {
         fibre,
       );
     }
-    return recorder.endRecording().toImageSync(side.round(), side.round());
+    final picture = recorder.endRecording();
+    try {
+      return picture.toImageSync(side.round(), side.round());
+    } finally {
+      picture.dispose();
+    }
   }
 }
 

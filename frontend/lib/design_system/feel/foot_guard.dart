@@ -197,7 +197,8 @@ class FootGuard with WidgetsBindingObserver {
     }
 
     binding.addPostFrameCallback((now) {
-      binding.hasScheduledFrame
+      // A sheet closes over a screen that stands there already.
+      footStands != null && binding.hasScheduledFrame
           ? binding.addPostFrameCallback(drawn)
           : drawn(now);
     });

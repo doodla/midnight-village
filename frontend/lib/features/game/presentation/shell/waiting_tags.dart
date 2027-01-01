@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
+import '../../../../design_system/faces/held_face.dart';
 import '../../../../design_system/feel/foot_guard.dart';
 import '../../../../design_system/feel/haptics.dart';
 import '../../../../design_system/feel/press.dart';
@@ -10,6 +11,8 @@ import '../../../../design_system/feel/press_paint.dart';
 import '../../../../design_system/layout/space.dart';
 import '../../../../design_system/night/night_pick.dart';
 import '../../../../design_system/primitives/name_tag.dart';
+import '../../../../design_system/primitives/paper_piece.dart';
+import '../../../../design_system/skin/dress.dart';
 import '../../../../design_system/skin/skin.dart';
 import '../../domain/game_me.dart';
 import '../../domain/knock.dart';
@@ -174,8 +177,7 @@ class TagPlan {
 /// A [TagPlan] kept while what it was made for is the same: a `progress` event
 /// measures no name again.
 class TagPlanner {
-  (List<String>, List<int>, List<TextStyle>, double, double, double, double)?
-  _for;
+  (List<NightSeat>, List<TextStyle>, double, double, double, double)? _for;
   late TagPlan _plan;
 
   /// [seats]' tags with names at most [most] tall (the phone's text size not
@@ -189,21 +191,19 @@ class TagPlanner {
     double least = 0,
   }) {
     final drawn = MediaQuery.textScalerOf(context).scale(most);
-    final names = [for (final seat in seats) seat.name];
-    final ids = [for (final seat in seats) seat.id];
     final styles = NameTag.stylesOf(context.skin);
     final last = _for;
     if (last != null &&
-        listEquals(last.$1, names) &&
-        listEquals(last.$2, ids) &&
-        listEquals(last.$3, styles) &&
-        last.$4 == drawn &&
-        last.$5 == width &&
-        last.$6 == room &&
-        last.$7 == least) {
+        listEquals(last.$1, seats) &&
+        listEquals(last.$2, styles) &&
+        last.$3 == drawn &&
+        last.$4 == width &&
+        last.$5 == room &&
+        last.$6 == least) {
       return _plan;
     }
-    _for = (names, ids, styles, drawn, width, room, least);
+    // The plan holds the seats themselves, including their emblems.
+    _for = (List.of(seats), styles, drawn, width, room, least);
     return _plan = TagPlan.of(
       context.skin,
       seats,
@@ -382,21 +382,68 @@ class WaitingTags extends StatelessWidget {
     least: least,
   );
 
+  // A short, wide browser window may have less height than even the
+  // revealed card needs. Keep one whole line under Ready in that case.
+  // The card's reach and the tags must agree, including after a resize.
+  static double _height(BuildContext context, TagPlan plan) {
+    final size = MediaQuery.sizeOf(context);
+    if (size.width > size.height &&
+        plan.rows.length > 1 &&
+        size.height < HeldFace.readable(context)) {
+      return plan.step;
+    }
+    return plan.height;
+  }
+
   /// The height they take in [width], whoever is done.
   static double heightOf(
     BuildContext context,
     GameMe me,
     TagPlanner planner,
     double width,
-  ) => planOf(context, me.seats, planner, width).height;
+  ) => _height(context, planOf(context, me.seats, planner, width));
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, box) => TagsToGo(
-      me: me,
-      plan: planOf(context, me.seats, planner, box.maxWidth),
-      width: box.maxWidth,
-    ),
+    builder: (context, box) {
+      final plan = planOf(context, me.seats, planner, box.maxWidth);
+      final tags = TagsToGo(me: me, plan: plan, width: box.maxWidth);
+      final height = _height(context, plan);
+      if (height == plan.height) return tags;
+
+      // Only the names scroll. Count nonempty rows as TagsToGo does so
+      // the last waiter comes into view even from the end of a long list.
+      final rows = plan.rows
+          .where(
+            (row) => row.any(
+              (seat) => Waiting.stateOf(me, seat.id) == TagState.pending,
+            ),
+          )
+          .length;
+      return SizedBox(
+        height: height,
+        child: ClipRect(
+          child: SingleChildScrollView(
+            primary: false,
+            // Let a reader ask for any name with showOnScreen. Page
+            // physics alone would refuse that request. Keep its snapping
+            // for a swipe so a row settles with every name in full.
+            physics: const ScrollPhysics(parent: PageScrollPhysics()),
+            child: SizedBox(
+              height: math.max(1, rows) * plan.step,
+              // A waiting scrap is raised by paint alone. Put its paper
+              // inside its own row, clear of the row above.
+              child: Padding(
+                padding: EdgeInsets.only(
+                  top: context.dress.isPaper ? -PaperPiece.lift.dy : 0,
+                ),
+                child: tags,
+              ),
+            ),
+          ),
+        ),
+      );
+    },
   );
 }
 
