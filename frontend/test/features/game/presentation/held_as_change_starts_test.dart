@@ -336,6 +336,30 @@ void main() {
         await s.close(tester);
       });
 
+      for (final before in [false, true]) {
+        testWidgets('the page blocked until just before the hold, '
+            '${before ? 'then the talk' : 'the talk just up'}, a frame on '
+            'time, then the lift it kept back: never a card (reduce motion: '
+            '$still)', (tester) async {
+          final s = await _at(tester, _night, still: still);
+          final finger = await _lands(tester, _own);
+          _comes(s, _talk);
+          var down = _ahead;
+          if (!before) down += await _until(tester, s, TalkScreen);
+          const blockedTo = Duration(milliseconds: 110);
+          (tester.binding as AutomatedTestWidgetsFlutterBinding).elapseBlocking(
+            blockedTo - down,
+          );
+          if (before) await _until(tester, s, TalkScreen);
+          // The lift comes 32 ms after the page is free: LiftFirst.quiet is 40.
+          await _shows(tester, s, findsNothing, frames: before ? 1 : 2);
+          await finger.up(timeStamp: const Duration(milliseconds: 80));
+          await _shows(tester, s, findsNothing, frames: 300);
+          expect(find.byType(TalkScreen), findsOneWidget);
+          await s.close(tester);
+        });
+      }
+
       for (final loads in [false, true]) {
         testWidgets('a late card goes as the finger lifts, 220 ms after it '
             'landed (reduce motion: $still, the talk loads: $loads)', (

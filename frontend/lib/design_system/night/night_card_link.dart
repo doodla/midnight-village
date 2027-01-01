@@ -75,19 +75,36 @@ class NightFinger extends ValueNotifier<int?> {
   Offset get at => _at;
   var _at = Offset.zero;
 
-  /// How long until its hold is reached, from its own landing (past it, less
-  /// than nothing); null when no hold is to come of it: it lifted or slid off,
-  /// or a card has opened under it.
-  Duration? get toHold => value == null || !_mayHold
-      ? null
-      : HoldToReveal.holdDelay - _sinceLanding.elapsed;
+  /// A hold may still come of it: it has not lifted or slid off, and no card
+  /// has opened under it.
+  bool get mayHold => value != null && _mayHold;
   var _mayHold = false;
+
+  /// That hold is reached ([LiftFirst]), counted from its own landing.
+  bool get holds => mayHold && _holds;
+  var _holds = false;
+  late final _lift = LiftFirst(() {
+    _holds = true;
+    notifyListeners();
+  });
+
+  /// The talk asks for the hold now ([HoldToCome]): one reached while the talk
+  /// still loaded is asked for again, since the finger may have lifted since.
+  void asked() {
+    _holds = false;
+    if (mayHold) _lift.again();
+  }
+
+  void _holdsNoMore() {
+    _mayHold = _holds = false;
+    _lift.cancel();
+  }
 
   /// No hold comes of the finger that is down: the app is left, or another
   /// opens My night.
   void noHold() {
     if (!_mayHold) return;
-    _mayHold = false;
+    _holdsNoMore();
     notifyListeners();
   }
 
@@ -96,8 +113,6 @@ class NightFinger extends ValueNotifier<int?> {
   var _late = false;
 
   void comesLate() => _late = value != null;
-
-  late Stopwatch _sinceLanding;
 
   var _landed = Duration.zero;
   var _onOpen = false;
@@ -111,7 +126,7 @@ class NightFinger extends ValueNotifier<int?> {
 
   /// A card opened: under the finger, or by none (a key, a screen reader).
   void opened() {
-    _mayHold = false;
+    _holdsNoMore();
     if (value == null) _putAway = false;
   }
 
@@ -119,7 +134,7 @@ class NightFinger extends ValueNotifier<int?> {
   /// the card: that finger's lift leaves it to be read.
   void told() {
     _told = true;
-    _mayHold = false;
+    _holdsNoMore();
     _putAway = false;
   }
 
@@ -130,9 +145,10 @@ class NightFinger extends ValueNotifier<int?> {
     _told = false;
     _putAway = false;
     _at = event.position;
+    _holdsNoMore();
     _mayHold = !open;
+    if (_mayHold) _lift.wait(HoldToReveal.holdDelay);
     _late = false;
-    _sinceLanding = GestureBinding.instance.samplingClock.stopwatch()..start();
     GestureBinding.instance.pointerRouter.addRoute(event.pointer, _moves);
     value = event.pointer;
   }
@@ -145,6 +161,7 @@ class NightFinger extends ValueNotifier<int?> {
   void up(PointerEvent event) {
     if (value != event.pointer) return;
     GestureBinding.instance.pointerRouter.removeRoute(event.pointer, _moves);
+    _holdsNoMore();
     final lasted = fingerTime(_landed, event.timeStamp);
     _putAway =
         !_told &&
@@ -160,30 +177,26 @@ class NightFinger extends ValueNotifier<int?> {
 /// went: [ends] says, once, whether it was reached.
 class HoldToCome {
   HoldToCome(this.finger, this.ends) {
-    finger.addListener(_told);
-    _timer = Timer(finger.toHold ?? Duration.zero, () {
-      final left = finger.toHold;
-      left == null ? _end(false) : _lift.wait(late: -left);
-    });
+    finger
+      ..addListener(_told)
+      ..asked();
+    _gone = Timer(Duration.zero, _told);
   }
 
   final NightFinger finger;
   final ValueChanged<bool> ends;
-  late final Timer _timer;
-  late final _lift = LiftFirst(() => _end(finger.toHold != null));
+
+  /// Says, once the talk is built, that the finger lifted before it was.
+  late final Timer _gone;
 
   void _told() {
-    if (finger.toHold == null) _end(false);
-  }
-
-  void _end(bool reached) {
+    if (finger.mayHold && !finger.holds) return;
     cancel();
-    ends(reached);
+    ends(finger.holds);
   }
 
   void cancel() {
     finger.removeListener(_told);
-    _timer.cancel();
-    _lift.cancel();
+    _gone.cancel();
   }
 }

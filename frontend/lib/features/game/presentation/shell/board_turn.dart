@@ -117,7 +117,7 @@ class BoardTurn {
     // Covered while the talk's `/me/` was still loading, it stays covered.
     final open = link.up && (held || keeps.shows && !link.finger.putAway);
     // Not a hold yet: the same finger gets the card once it is.
-    final onHold = !news && !open && link.finger.toHold != null;
+    final onHold = !news && !open && link.finger.mayHold;
     if (!news && !open && !onHold) return;
     final asked = keeps == BoardKeep.coming || keeps == BoardKeep.looksComing;
     // The next game's board has its own.
