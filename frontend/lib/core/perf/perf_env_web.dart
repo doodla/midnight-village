@@ -36,18 +36,14 @@ Map<String, Object?> perfEnvironment() {
     () => '${web.window.screen.width}x${web.window.screen.height}',
   );
   read('window', () => '${web.window.innerWidth}x${web.window.innerHeight}');
-  Object? isolated;
   Object? startFailed;
-  try {
-    isolated = web.window.crossOriginIsolated;
-  } catch (_) {}
   try {
     startFailed = (web.window as JSObject)
         .getProperty<JSAny?>(wasmStartFailedFlag.toJS)
         .dartify();
   } catch (_) {}
   env.addAll(
-    drawingEnv(wasm: kIsWasm, isolated: isolated, startFailed: startFailed),
+    drawingEnv(wasm: kIsWasm, isolated: _isolated(), startFailed: startFailed),
   );
   read('main_bundle_ms', () => _loaded(RegExp(r'main\.dart\.(js|wasm)$')));
   read('engine_ms', () => _loaded(RegExp(r'(canvaskit|skwasm)\.wasm$')));
@@ -59,6 +55,19 @@ Map<String, Object?> perfEnvironment() {
         .round();
   });
   return env;
+}
+
+final bool drawsOnItsOwnThread = hasDrawingThread(
+  wasm: kIsWasm,
+  isolated: _isolated(),
+);
+
+bool? _isolated() {
+  try {
+    return web.window.crossOriginIsolated;
+  } catch (_) {
+    return null;
+  }
 }
 
 /// Lets the browser keep a record of every request of a long game (it keeps

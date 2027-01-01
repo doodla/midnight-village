@@ -190,6 +190,11 @@ test-contract:
 phone-frames *args:
     tool/jobs.py front phone-frames -- tool/heavy.py --alone --name phone-frames -- tool/phone_frames/run.sh "$@"
 
+# Which graphics programs the deal still has to build as it moves, with and without the moments the table draws ahead (deal_ahead.dart); own backend and web build. Run it when the deal, 02 or 04 is drawn another way, and after a Flutter upgrade. Exit 0 none missing, 1 named, 2 or 3 not played. Usage: just deal-effects [--guest] [--dpr 1] [--out f.json]
+[positional-arguments]
+deal-effects *args:
+    tool/jobs.py front deal-effects -- tool/heavy.py --name deal-effects -- tool/phone_frames/run.sh --deal-effects "$@"
+
 # One bot game filmed at the owner's phone width (411), the branch (default HEAD) merged with main beside main's own film (made once per main commit, kept): strips side by side, READ-ME-FIRST.md (what differs, changed pages first), rules.md (what the play-tester judges by) and changed.json, in frontend/build/play-through/<branch>/; one slot of the heavy queue. Exit 0 filmed or nothing a player sees changed, 3 a moment lost (named), 2 not played or the merge has conflicts. Usage: just play-through [<branch>] [--always] [--table four] [--moments a,b] [--slow-at a,b] [--intent <file or words>]
 [positional-arguments]
 play-through *args:

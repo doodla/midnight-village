@@ -15,6 +15,19 @@ void main() {
     });
   });
 
+  test('only the WebAssembly build on an isolated page has a drawing thread: '
+      'not the JavaScript one on the web, nor a page that did not say', () {
+    expect(hasDrawingThread(wasm: true, isolated: true), isTrue);
+    expect(hasDrawingThread(wasm: false, isolated: true), isFalse);
+    for (final no in [false, null, 'true', 1]) {
+      expect(
+        hasDrawingThread(wasm: true, isolated: no),
+        isFalse,
+        reason: '$no',
+      );
+    }
+  });
+
   test('a page that lost its isolation headers says so: the WebAssembly '
       'build on the main thread', () {
     expect(drawingEnv(wasm: true, isolated: false, startFailed: null), {

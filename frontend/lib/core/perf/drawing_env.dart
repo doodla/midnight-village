@@ -14,3 +14,9 @@ Map<String, Object?> drawingEnv({
   if (isolated is bool) 'isolated': isolated,
   if (startFailed == true) 'fallback': wasmStartFailed,
 };
+
+/// Whether a worker of the engine's draws the page, all in one graphics
+/// context: the WebAssembly build on a cross-origin isolated page. The
+/// JavaScript build, or a page not isolated, draws on the page's own thread.
+bool hasDrawingThread({required bool wasm, required Object? isolated}) =>
+    wasm && isolated == true;

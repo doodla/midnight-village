@@ -89,7 +89,7 @@ Each step's line in the log ends with its seconds; what the watch is handed does
 **Phone replays.** `test_phone_page.py`, `test_phone_waits.py`, `test_phone_report.py` and
 `test_phone_bar.py` cover guests, gaps and targets. `test_phone_link.py` covers API delay,
 `test_phone_runtime.py` browser errors, `test_held_content.py` holds and covers,
-`test_deck_scroll.py` drags, `test_tap_numbers.py` retries. `test_openings.py`,
+`test_deck_scroll.py` drags, `test_tap_numbers.py` retries, `test_deal_effects.py` the deal's graphics programs. `test_openings.py`,
 `test_chrome_bench.py` and `test_lab_vitals.py` check startup and presentation.
 `test_phone_field_samples.py` checks that the recorder probe stays local and counts retries once.
 `test_phone_field_ratio.py` and `test_speed_runs.py` check comparisons. See [Chrome](dev/chrome-performance.md).

@@ -9,6 +9,9 @@ phone ran another build than run.sh asked for (`--build`), or drew on another th
 opening, with no number.
 """
 
+import asyncio
+import time
+
 NAMES = {"wasm": "WebAssembly", "js": "JavaScript"}
 
 # CanvasKit draws for the JavaScript build only, skwasm for the WebAssembly one only
@@ -26,6 +29,21 @@ RAN = r"""() => {
   return {build: window.flutterCanvasKit ? 'js' : window._flutter_skwasmInstance ? 'wasm' : null,
           own_thread: !!D && D.asked > 0, isolated: !!window.crossOriginIsolated, files};
 }"""
+
+
+FIRST_PICTURE = 10  # s, at most, from the app's first frame to its first picture
+
+
+async def of(page, thread="any"):
+    """What ran in `page`. Its words can be up before the thread of its own is started and
+    its first picture is asked for: that is waited for, where that thread is asked for."""
+    end = time.monotonic() + FIRST_PICTURE
+    while True:
+        ran = await page.evaluate(RAN)
+        awaited = thread == "own" and ran["build"] == "wasm" and ran["isolated"]
+        if ran["own_thread"] or not awaited or time.monotonic() >= end:
+            return ran
+        await asyncio.sleep(0.1)
 
 
 def said(ran):

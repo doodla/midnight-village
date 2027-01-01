@@ -20,6 +20,8 @@
 # compressed files: pack.cjs), once per build. A game's phone keeps no worker; `--openings`
 # measures opening the app instead, first visits and repeat ones
 # (tool/chrome_bench/openings.py takes the other arguments).
+# `--deal-effects` (`just deal-effects`) plays to the deal and tells which graphics
+# programs it still had to build (deal_effects.py).
 # It stops everything it started when it ends, however it ends.
 # Not in the required checks: it needs Chrome, a web build and a few minutes.
 set -euo pipefail
@@ -146,6 +148,8 @@ if [ -n "$openings" ]; then
     ${chrome:+--chrome "$chrome"} "$@"
   exit
 fi
-PHONE_FRAMES_FRONTEND=$front uv run --quiet --no-project "${with[@]}" --with httpx==0.29.0 python tool/phone_frames/phone_frames.py \
+play=phone_frames.py
+case " $* " in *" --deal-effects "*) play=deal_effects.py ;; esac
+PHONE_FRAMES_FRONTEND=$front uv run --quiet --no-project "${with[@]}" --with httpx==0.29.0 python "tool/phone_frames/$play" \
   --build "$build" --thread "$thread" --api "http://127.0.0.1:$api_port" --app "http://127.0.0.1:$app_port" \
   ${chrome:+--chrome "$chrome"} "$@"

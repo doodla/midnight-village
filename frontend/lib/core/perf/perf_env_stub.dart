@@ -8,6 +8,9 @@ double perfNow() => _clock.elapsedMicroseconds / 1000;
 
 Map<String, Object?> perfEnvironment() => const {};
 
+/// Off the web nothing is known of who draws the page.
+const drawsOnItsOwnThread = false;
+
 void perfPrepare() {}
 
 NetTiming? perfResourceTiming(String url, double after) => null;

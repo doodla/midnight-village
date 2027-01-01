@@ -6,6 +6,7 @@ another ends the run (build_ran.py).
 Run with: uv run --no-project python -m unittest discover -s .claude/guardrails/tests
 """
 
+import asyncio
 import http.client
 import json
 import os
@@ -21,6 +22,7 @@ import time
 import unittest
 from pathlib import Path
 from typing import ClassVar
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[3]
 FRAMES = ROOT / "tool" / "phone_frames"
@@ -494,6 +496,36 @@ class TheBuildThatRan(unittest.TestCase):
         )
         self.assertIsNone(build_ran.other(ran, "wasm"))
         self.assertIn("WebAssembly build ran, drawing on a thread", build_ran.said(ran))
+
+    def of(self, *answers, thread="own"):
+        class Phone:
+            left = list(answers)
+
+            async def evaluate(self, js):
+                return self.left.pop(0) if len(self.left) > 1 else self.left[0]
+
+        with (
+            mock.patch.object(build_ran, "FIRST_PICTURE", 0.25),
+            mock.patch.object(build_ran.asyncio, "sleep", mock.AsyncMock()),
+        ):
+            return asyncio.run(build_ran.of(Phone(), thread))
+
+    def test_the_first_picture_asked_for_a_little_late_is_waited_for(self):
+        early = {"build": "wasm", "own_thread": False, "isolated": True}
+        heard = {**early, "own_thread": True}
+        self.assertEqual(self.of(early, early, heard), heard)
+        self.assertEqual(self.of(early), early, "never asked for: it ends")
+
+    def test_what_will_never_draw_on_its_own_thread_is_told_at_once(self):
+        never = {"own_thread": False, "isolated": True, "build": "wasm"}
+        told_later = {**never, "own_thread": True}
+        for first, thread in (
+            ({**never, "build": "js"}, "own"),
+            ({**never, "isolated": False}, "own"),
+            (never, "any"),
+        ):
+            with self.subTest(first=first, thread=thread):
+                self.assertEqual(self.of(first, told_later, thread=thread), first)
 
     def test_a_fall_back_to_javascript_is_not_the_build_asked_for(self):
         for page in (self.CANVASKIT, self.SKWASM + self.CANVASKIT):
