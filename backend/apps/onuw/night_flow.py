@@ -14,7 +14,7 @@ import logging
 from django.db import transaction
 from django.utils import timezone
 
-from . import basics, look_stage, night_window, readiness, settled
+from . import basics, look_stage, night_picks, night_window, readiness, settled
 from .models import Game, Phase, PlayerRole
 from .protocol import (
     NIGHT_WINDOWS,
@@ -153,13 +153,16 @@ def advance_wave(game: Game) -> None:
         start_night_phase(game)
         return
     basics._cancel_after_commit(basics._window_timer_key(game, window))
+    # Cards tapped and never confirmed count: from here on they are chooses.
+    rows = night_picks.count_at_close(game, window)
     if window == 1:
         # A Doppelganger always copies: her stored look, else the server's seeded
         # one, resolved before the rest, so an unsubmitted follow-up (a Drunk must
         # swap, a Minion still looks) gets the same default as any other timeout.
         night_window._resolve_doppelganger_look(game)
-    state = basics.build_game_state(game)
-    night_actions = night_window._collect_window_actions(game, window)
+        rows = list(game.player_roles.all())
+    state = basics.game_state_from(game, rows)
+    night_actions = night_window._collect_window_actions(game, window, state, rows)
 
     _, new_state, results = night_window._resolve_window_safely(
         game, state, night_actions, window

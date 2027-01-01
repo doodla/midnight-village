@@ -269,15 +269,74 @@ void main() {
   );
 
   group('a newer tap', () {
+    for (final heard in [false, true]) {
+      test(
+        'heard server: $heard. A lock leaves immediately without repeating the pick, '
+        'then once more while both answers hang',
+        () {
+          fakeAsync((time) {
+            const timing = HealTiming();
+            final setup = LiveGameSetup.create(
+              recordedMe('me_voting_unpicked'),
+              timing: timing,
+            );
+            unawaited(setup.load());
+            time.elapse(const Duration(seconds: 1));
+            final posts = hold(setup, 'vote');
+            setup.answerPost('/vote/', 'game/vote_picked');
+            unawaited(setup.notifier.pickVote(30));
+            time.elapse(Duration.zero);
+            final picked = setup.game;
+            expect(picked.me, same(picked.me));
+            expect(picked.settledMe.myVote, isNull);
+            setup.answerPost('/vote/', 'game/vote_locked');
+            unawaited(setup.notifier.lockVote(29));
+            time.elapse(Duration.zero);
+            expect(posts.length, 2);
+            expect(picked.me.myVote, MyVote.local(30, locked: false));
+            expect(setup.game.me.myVote, MyVote.local(29, locked: true));
+            expect(setup.game.settledMe.myVote, isNull);
+
+            // Only the lock can repeat, even after hearing the server.
+            if (heard) {
+              unawaited(setup.notifier.refresh());
+              time.elapse(Duration.zero);
+            }
+            final sent = bodies(setup, 'vote');
+            expect(sent, hasLength(2));
+            expect(sent.last['lock'], isTrue);
+            expect(sent.last['target_player_id'], 29);
+            expect(sent.last['asked'], greaterThan(sent.first['asked'] as int));
+            const tick = Duration(milliseconds: 1);
+            time.elapse(timing.doubtAfter - tick);
+            expect(posts.length, 2);
+            time.elapse(tick);
+            expect(posts.length, 3);
+            expect(bodies(setup, 'vote').last, sent.last);
+            time.elapse(timing.doubtAfter * 2);
+            expect(posts.length, 3, reason: 'only one extra copy');
+
+            posts.release(2);
+            time.elapse(Duration.zero);
+            expect(setup.game.tapOf(OutboxLane.vote), TapState.landed);
+            posts.releaseAll();
+            time.elapse(timing.lostAfter);
+            expect(setup.game.settledMe.myVote, MyVote.local(29, locked: true));
+            expect(setup.posts('/vote/'), 3);
+            setup.dispose();
+          });
+        },
+      );
+    }
+
     test('a pick without an answer does not hold the vote given behind it: '
-        'back on the line the vote alone goes', () async {
+        'even without a network event', () async {
       final setup = await phone(recordedMe('me_voting_unpicked'));
       setup.answerPost('/vote/', 'game/vote_locked');
       final posts = hold(setup, 'vote');
       final pick = setup.notifier.pickVote(29);
       await setup.settle();
-      expect(await setup.notifier.lockVote(29), const Queued());
-      setup.networkBack();
+      unawaited(setup.notifier.lockVote(29));
       await setup.settle();
       final sent = bodies(setup, 'vote');
       expect(sent, hasLength(2));
@@ -301,7 +360,7 @@ void main() {
       final posts = hold(setup, 'vote');
       unawaited(setup.notifier.pickVote(29));
       await setup.settle();
-      expect(await setup.notifier.lockVote(29), const Queued());
+      unawaited(setup.notifier.lockVote(29));
       posts.lose();
       await setup.settle();
       expect([for (final b in bodies(setup, 'vote')) b['lock']], [false, true]);
@@ -553,9 +612,12 @@ void main() {
         final target = setup.game.server.seats
             .firstWhere((s) => s.id != setup.game.server.playerId)
             .id;
-        setup
-          ..failGet('/onuw/games/${setup.gameId}/me/')
-          ..answerPost('/vote/', 'game/vote_locked');
+        setup.failGet('/onuw/games/${setup.gameId}/me/');
+        setup.http.answer(
+          'POST',
+          '/onuw/games/${setup.gameId}/vote/',
+          withValues(answerOf('vote_locked'), {'target_player_id': target}),
+        );
         // Each sending hangs as long as a request waits, then fails.
         final posts = hold(setup, 'vote');
         unawaited(setup.notifier.lockVote(target));

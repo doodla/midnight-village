@@ -20,7 +20,7 @@ import '../../helpers/pump_skinned.dart';
 final _held = <RoleId>[];
 var _tapped = 0;
 
-Widget _app({required bool inPlace}) => MaterialApp(
+Widget _app({required bool inPlace, VoidCallback? onRevealed}) => MaterialApp(
   theme: skinTheme(skinsUnderTest.values.first),
   builder: (context, child) => LostFingers(
     child: GroundScope(ground: GroundKind.night, child: child!),
@@ -41,6 +41,7 @@ Widget _app({required bool inPlace}) => MaterialApp(
         HoldToReveal(
           target: 'Your card',
           face: FaceContent.roleText(RoleId.seer),
+          onRevealed: onRevealed,
           inPlace: inPlace,
           cover: const SizedBox.square(dimension: 200),
         ),
@@ -87,6 +88,36 @@ bool _shown(WidgetTester tester) =>
     tester.widgetList(find.byType(HeldFace)).isNotEmpty;
 
 void main() {
+  for (final inPlace in [true, false]) {
+    testWidgets('losing focus before the hold deadline keeps the secret '
+        'hidden while inactive (in place: $inPlace)', (tester) async {
+      var reveals = 0;
+      await tester.pumpWidget(
+        _app(inPlace: inPlace, onRevealed: () => reveals++),
+      );
+      final card = find.byType(HoldToReveal);
+      final lost = await tester.startGesture(tester.getCenter(card));
+      await tester.pump(const Duration(milliseconds: 40));
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      await tester.pump();
+      await tester.pump(HoldToReveal.holdDelay);
+      await tester.pump(_long);
+      expect(reveals, 0, reason: 'a lost finger cannot unlock Ready');
+      expect(_shown(tester), isFalse);
+      expect(tester.getSemantics(card).label, startsWith('Your card, hidden'));
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump();
+      expect(_shown(tester), isFalse);
+      tester.semantics.tap(find.semantics.byLabel(RegExp('^Your card')));
+      await tester.pumpAndSettle();
+      await lost.up();
+      await tester.pump();
+      expect(reveals, 1, reason: 'the screen reader can still reveal it');
+      expect(_shown(tester), isTrue);
+    });
+  }
+
   for (final way in _ways.keys) {
     for (final inPlace in [true, false]) {
       testWidgets('a card held as the page went $way opens to the next '

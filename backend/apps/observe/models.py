@@ -43,3 +43,13 @@ class ServerCount(models.Model):
 
     def __str__(self) -> str:
         return f"{self.hour:%Y-%m-%d %H}h {self.word} {self.n}"
+
+
+class DeliveryReceipt(models.Model):
+    """A random delivery's digest and the hour it arrived. No link to a row."""
+
+    digest = models.BinaryField(primary_key=True, max_length=32)
+    hour = models.DateTimeField(db_index=True)
+
+    def __str__(self) -> str:
+        return f"{self.hour:%Y-%m-%d %H}h summary receipt"

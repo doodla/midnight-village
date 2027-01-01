@@ -28,7 +28,7 @@ from apps.onuw import services
 from apps.onuw.consumers import GameConsumer
 from apps.onuw.models import Game, Phase
 from tests.onuw.seating import seat_game
-from tests.sockets import heard
+from tests.sockets import heard, up_to_the_beat
 
 pytestmark = pytest.mark.integration
 
@@ -506,9 +506,10 @@ class TestClientsHearIt(TransactionTestCase):
         )
         lobby_ws.scope["user"] = other
         lobby_ws.scope["url_route"] = {"kwargs": {"code": lobby.code}}
-        assert (await game_ws.connect())[0]
-        assert (await lobby_ws.connect())[0]
+        # Finish game presence registration before listening for lobby changes.
+        await up_to_the_beat(game_ws)
         await heard(game_ws)  # its own presence
+        await up_to_the_beat(lobby_ws)
 
         await sync_to_async(play_again)(lobby.code, host.id)
 

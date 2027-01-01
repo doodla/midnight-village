@@ -27,13 +27,14 @@ function storage(blocked) {
     localStorage: {
       getItem: (k) => (kept.has(k) ? kept.get(k) : null),
       setItem: (k, v) => kept.set(k, String(v)),
+      removeItem: (k) => kept.delete(k),
     },
   };
 }
 
 async function open({
   worker = false, launch = true, fails = 0, engine = 'starts', wasm = true, store = storage(), version = '1234',
-  phone = {}, opened = 'https://x.test/', loaded = [], tells = false, observes = true, beforeStart = () => {},
+  hints = [], phone = {}, opened = 'https://x.test/', loaded = [], tells = false, observes = true, namePage, then, beforeStart = () => {},
 } = {}) {
   const told = [];
   let takesOver;
@@ -56,7 +57,7 @@ async function open({
             runApp: () => (broken === 'runApp throws'
               ? Promise.reject(new Error('runApp')) : (started.push(settings.config ?? {}), Promise.resolve())),
           };
-          if (settings.onEntrypointLoaded) {
+          if (settings.onEntrypointLoaded && broken !== 'never comes') {
             settings.onEntrypointLoaded({
               initializeEngine: () => (broken === 'engine throws'
                 ? Promise.reject(new Error('initializeEngine')) : Promise.resolve(runner)),
@@ -80,7 +81,11 @@ async function open({
       }
     } : undefined,
     URL,
-    document: { getElementById: (id) => (id === 'launch' && page.launch ? {} : null) },
+    document: {
+      getElementById: (id) => (id === 'launch' && page.launch ? {} : null),
+      createElement: (tag) => ({ tag }),
+      head: { appendChild: (link) => hints.push(link) },
+    },
     navigator: {
       serviceWorker: {
         controller: worker ? {} : null,
@@ -106,7 +111,10 @@ async function open({
   };
   Object.defineProperty(page, 'localStorage', { get: () => store.localStorage });
   page.window = page;
-  page.addEventListener = () => {};
+  const heard = {};
+  page.addEventListener = (kind, run) => { (heard[kind] ??= new Set()).add(run); };
+  page.removeEventListener = (kind, run) => { heard[kind]?.delete(run); };
+  if (namePage) page.mvNamePage = namePage;
   vm.createContext(page);
   surfaced.length = 0;
   vm.runInContext(built(version), page);
@@ -133,10 +141,32 @@ async function open({
   beforeStart(visit);
   page.mvStarted?.();
   await settle();
+  const fire = async (kind, event) => { for (const run of [...(heard[kind] ?? [])]) run(event); await settle(); };
+  await then?.({ page, fire, settle });
   return { asked: plain(asked), started: plain(started), flagged: page.mvWasmStartFailed === true, ...(tells ? { visit } : {}) };
 }
 
 const JS = { config: { renderer: 'canvaskit' } };
+
+test('the first load hints the fonts once, even on fallback, outside the worker cache', async () => {
+  const fonts = require('../release_assets.json').files.filter((name) => name.endsWith('.ttf'));
+  const files = ['FontManifest.json', 'fonts/MaterialIcons-Regular.otf', ...fonts];
+  for (const options of [{}, { fails: 1 }, { wasm: false }]) {
+    const hints = [];
+    await open({ ...options, hints });
+    assert.deepStrictEqual(hints.map((h) => h.href).sort(), files.map((f) => 'assets/' + f).sort());
+    for (const { href, ...link } of hints) {
+      assert.deepStrictEqual(link, {
+        tag: 'link', rel: 'preload', as: 'fetch', crossOrigin: 'anonymous', fetchPriority: 'low',
+      }, href);
+    }
+  }
+  for (const options of [{ worker: true }, { version: null }]) {
+    const hints = [];
+    await open({ ...options, hints });
+    assert.deepStrictEqual(hints, []);
+  }
+});
 
 test('a WebAssembly build that fails to load starts the JavaScript one, once', async () => {
   const { asked, started } = await open({ fails: 1 });
@@ -210,6 +240,58 @@ test('storage that cannot be read or written never stops the start', async () =>
   const failed = await open({ engine: 'engine throws', store });
   assert.deepStrictEqual(failed.asked, [{}, JS]);
   assert.strictEqual(failed.flagged, true);
+});
+
+test('neither build came: the name page is told, and asked again the app starts as a first time', async () => {
+  const store = storage();
+  const told = [];
+  const namePage = { lost: () => told.push('lost'), again: () => false };
+  const { asked, started, flagged } = await open({
+    fails: 2, store, namePage,
+    then: async ({ page, settle }) => {
+      assert.deepStrictEqual(told, ['lost']);
+      assert.strictEqual(store.kept.size, 0, 'the line failed, not WebAssembly');
+      page.mvAgain();
+      await settle();
+      assert.strictEqual(page.mvAgain, undefined);
+    },
+  });
+  assert.deepStrictEqual(asked, [{}, JS, {}]);
+  assert.deepStrictEqual(started, [{}]);
+  assert.strictEqual(flagged, false);
+});
+
+test("the JavaScript build's file that does not come is heard, though Flutter's loader says nothing", async () => {
+  const script = { target: { tagName: 'SCRIPT', src: 'https://x.test/main.dart.js' } };
+  const { asked } = await open({
+    wasm: false, engine: 'never comes',
+    then: async ({ page, fire }) => {
+      await fire('error', { target: { tagName: 'IMG', src: 'https://x.test/a.webp' } });
+      assert.strictEqual(page.mvAgain, undefined);
+      await fire('error', script);
+      assert.strictEqual(typeof page.mvAgain, 'function');
+      await fire('online');
+      assert.strictEqual(page.mvAgain, undefined);
+      await fire('online');
+    },
+  });
+  assert.deepStrictEqual(asked, [{}, {}], 'back on a line it is asked for once, by itself');
+});
+
+test('back on a line, a name page that says so sends its own name again', async () => {
+  let sent = 0;
+  const namePage = { lost() {}, again: () => { sent += 1; return true; } };
+  const { asked } = await open({ wasm: false, engine: 'engine throws', namePage, then: ({ fire }) => fire('online') });
+  assert.strictEqual(sent, 1);
+  assert.deepStrictEqual(asked, [{}]);
+});
+
+test('once the app has drawn, nothing is lost and nothing asked again', async () => {
+  const { asked } = await open({
+    wasm: false, launch: false, engine: 'engine throws',
+    then: ({ page }) => assert.strictEqual(page.mvAgain, undefined),
+  });
+  assert.deepStrictEqual(asked, [{}]);
 });
 
 const URL_1234 = 'flutter_service_worker.js?v=1234';

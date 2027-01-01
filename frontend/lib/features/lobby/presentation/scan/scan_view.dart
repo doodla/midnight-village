@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/router/back_policy.dart';
 import '../../../../design_system/copy/copy.dart';
 import '../../../../design_system/layout/space.dart';
 import '../../../../design_system/primitives/busy_glow.dart';
@@ -49,7 +52,7 @@ class ScanView extends StatefulWidget {
   /// A table's code, in capitals, was read.
   final ValueChanged<String> onCode;
 
-  /// The Back glyph (the phone's Back is the caller's [BackHandler]).
+  /// The Back glyph and the phone's Back.
   final VoidCallback onBack;
 
   /// "Type the code": the camera cannot be used.
@@ -61,43 +64,125 @@ class ScanView extends StatefulWidget {
   State<ScanView> createState() => _ScanViewState();
 }
 
-class _ScanViewState extends State<ScanView> {
+class _ScanViewState extends State<ScanView> with WidgetsBindingObserver {
   late String? _code = widget.code;
   ScanProblem? _problem;
   CodeScanner? _scanner;
   Widget? _camera;
 
+  ModalRoute<dynamic>? _route;
+  bool _onStage = false;
+  bool _left = false;
+
+  bool get _looking =>
+      !_left &&
+      _code == null &&
+      _problem == null &&
+      _onStage &&
+      _route?.isCurrent != false;
+
+  bool get _here => switch (WidgetsBinding.instance.lifecycleState) {
+    null || AppLifecycleState.resumed => true,
+    _ => false,
+  };
+
   @override
   void initState() {
     super.initState();
-    if (_code == null) {
-      final scanner = _scanner = widget.makeScanner();
-      _camera = scanner.view(onText: _seen, onProblem: _failed);
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _route = ModalRoute.of(context);
+    _onStage =
+        Visibility.of(context) &&
+        TickerMode.valuesOf(context).enabled &&
+        !BackMute.of(context);
+    _sync();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // A hidden tab may get no more frames until it comes back.
+    setState(_sync);
+  }
+
+  void _sync() {
+    if (!_looking) return _release();
+    // A permission prompt can borrow focus. Leave its answer to this
+    // camera, but never accept a detection while the page is inactive.
+    if (WidgetsBinding.instance.lifecycleState == AppLifecycleState.inactive &&
+        _scanner?.running.value != true) {
+      return;
     }
+    if (!_here) return _release();
+    if (_scanner != null) return;
+    final scanner = _scanner = widget.makeScanner();
+    scanner.running.addListener(_started);
+    // Hide and return can happen without a frame in between. The new
+    // camera needs its own widget, controller and event subscription.
+    _camera = KeyedSubtree(
+      key: ObjectKey(scanner),
+      child: scanner.view(
+        onText: (text) {
+          if (!identical(_scanner, scanner) || !_looking || !_here) return;
+          // The shared detection stream subscribes before startup finishes.
+          if (!scanner.running.value) return;
+          final code = tableCodeFrom(text);
+          if (code == null) return;
+          setState(() => _code = code);
+          unawaited(scanner.stop());
+          widget.onCode(code);
+        },
+        onProblem: (problem) {
+          if (!identical(_scanner, scanner) || !_looking) return;
+          setState(() => _problem = problem);
+          _release();
+        },
+      ),
+    );
   }
 
-  void _seen(String text) {
-    if (_code != null || _problem != null) return;
-    final code = tableCodeFrom(text);
-    if (code == null) return;
-    setState(() => _code = code);
-    _scanner?.stop();
-    widget.onCode(code);
+  void _started() {
+    final scanner = _scanner;
+    if (scanner == null || !scanner.running.value || _here) return;
+    // An inactive permission request became a live camera. Wait only until
+    // its notification has returned, then recheck this exact opening.
+    scheduleMicrotask(() {
+      if (identical(_scanner, scanner) && !_here) setState(_sync);
+    });
   }
 
-  void _failed(ScanProblem problem) {
-    if (!mounted || _code != null) return;
-    setState(() => _problem = problem);
+  // Retire the callbacks first. Disposing also cancels a pending start,
+  // for which the plugin's stop alone would do nothing.
+  void _release() {
+    final scanner = _scanner;
+    _scanner = null;
+    _camera = null;
+    scanner?.running.removeListener(_started);
+    scanner?.dispose();
+  }
+
+  void _back() {
+    _left = true;
+    _release();
+    widget.onBack();
   }
 
   @override
   void dispose() {
-    _scanner?.dispose();
+    WidgetsBinding.instance.removeObserver(this);
+    _release();
     super.dispose();
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      BackHandler(onBack: _back, child: _view(context));
+
+  Widget _view(BuildContext context) {
     final skin = context.skin;
     final ground = skin.ground(GroundKind.night);
     final problem = _problem;
@@ -129,7 +214,7 @@ class _ScanViewState extends State<ScanView> {
     } else if (problem != null) {
       inside = const ShutteredWindow(key: ValueKey('off'));
     } else {
-      inside = KeyedSubtree(key: const ValueKey('looking'), child: _camera!);
+      inside = _camera ?? const SizedBox.expand();
     }
 
     return ScreenFrame(
@@ -144,7 +229,7 @@ class _ScanViewState extends State<ScanView> {
               GlyphButton(
                 glyph: (ink) => Icon(Icons.arrow_back, color: ink),
                 semanticLabel: ScanCopy.back,
-                onPressed: widget.onBack,
+                onPressed: _back,
                 size: ButtonSize.regular,
               ),
               const Spacer(),

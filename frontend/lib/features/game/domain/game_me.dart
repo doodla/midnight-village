@@ -171,10 +171,10 @@ class GameMe {
       seats: NightSeat.seatsOf(me),
       practiceIds: _practiceIds(me['players'] as List),
       prompt: me['action_prompt'] == null ? null : ChoosePrompt.fromMe(me),
-      deck: {
+      deck: Map.unmodifiable({
         for (final entry in (me['roles_in_game'] as List).cast<Map>())
           serverRole(entry['role']): entry['count'] as int,
-      },
+      }),
       report: NightReport.fromMe(me),
       nightResultCount: results.length,
       nightResultsSeen: me['night_results_seen'] as int,
@@ -228,6 +228,10 @@ class GameMe {
   /// When the timed stage open now began (`stage_started_at`), the same on
   /// every phone; null whenever [deadline] is.
   final DateTime? stageStartedAt;
+
+  /// A stage heard of this long after it opened was not seen opening: more
+  /// than a slow line takes, less than a look at another app.
+  static const missesOpening = Duration(seconds: 5);
 
   /// The table's extra time (`night_extra_seconds`), the same on every phone
   /// and in every stage: how long the night's second turn stays open past its

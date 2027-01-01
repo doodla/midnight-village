@@ -7,13 +7,14 @@ A stage opening (a night window, the talk, the vote, the results) tells the tabl
 with its group events as before (``night_window``, ``phase_change``, ``vote_reveal``
 and ``game_results``), and now, FIRST in the same batch, every person at the table
 their own view: ``{"type": "me", "me": <their GET /me/ body>}``. At the end the
-results (``GET .../results/``, the same for everyone and public then) go ONCE, on
+public results reach each phone once on
 the table's ``game_results`` (``data.results``), not in every view. A phone that
 holds a view of that stage when the group event comes reads nothing; one that does
 not (an older server, a lost message) reads ``/me/`` as before. Within a game the
 stage only moves forward (phase, then window: ``protocol``) and a view goes out only
 when a stage opens (``tests/onuw/test_own_view.py`` fails one sent within a stage) or
-to a phone whose socket opens at an earlier stage (``GameConsumer._view_at_opening``),
+to a phone whose socket opens at an earlier stage (``GameConsumer._view_at_opening``;
+at the end the results follow it there too),
 so "newest wins" is a compare of the stage's place, on the phone.
 
 Hidden information, by construction (principle 2):
@@ -146,6 +147,16 @@ def stage_batch(game_id: Any, table: Messages) -> tuple[Messages, Messages]:
         )
     if results is not None:
         table = [(group, _with_results(message, results)) for group, message in table]
+        # A channel layer may drop either group event during a reconnect
+        # burst. Pair them internally so either delivers both public frames.
+        # No extra groups, DB reads or messages to phones.
+        end = {group: m["data"] for group, m in table if m["type"] == "game.results"}
+        table = [
+            (group, {**m, "final_data": end[group]})
+            if m["type"] == "vote.reveal" and group in end
+            else (group, m)
+            for group, m in table
+        ]
     return views, table
 
 

@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
 
+import '../layout/set_words.dart';
 import '../layout/space.dart';
 
 /// Text kept to one line that is set smaller rather than broken or clipped:
@@ -39,14 +40,12 @@ class FitLine extends StatelessWidget {
         var fitted = base;
         final size = base.fontSize;
         if (constraints.hasBoundedWidth && size != null) {
-          final painter = TextPainter(
-            text: TextSpan(text: text, style: base),
-            textDirection: direction,
-            textScaler: scaler,
-            maxLines: 1,
-          )..layout();
-          final width = painter.width;
-          painter.dispose();
+          final width = SetWords.line(
+            text,
+            base,
+            scaler: scaler,
+            direction: direction,
+          ).width;
           if (width > constraints.maxWidth) {
             final drawn = size * scaler.scale(1);
             final least = drawn > floor ? floor / drawn : 1.0;
@@ -155,86 +154,18 @@ class FitWords extends StatelessWidget {
     String text, {
     required TextStyle style,
     required double width,
+    TextAlign? textAlign,
     int? maxLines,
   }) {
     final base = DefaultTextStyle.of(context).style.merge(style);
-    final scaler = MediaQuery.textScalerOf(context);
-    final direction = Directionality.of(context);
-    final fitted = _fitted(
-      text,
-      base,
-      room: width,
-      scaler: scaler,
-      direction: direction,
-      maxLines: maxLines,
-      floor: ReadingFloor.caption,
+    SetWords set(TextStyle style) => SetWords(
+      TextSpan(text: text, style: style),
+      scaler: MediaQuery.textScalerOf(context),
+      direction: Directionality.of(context),
+      align: textAlign ?? TextAlign.start,
     );
-    final painter = TextPainter(
-      text: TextSpan(text: text, style: fitted),
-      textDirection: direction,
-      textScaler: scaler,
-    )..layout(maxWidth: width);
-    final height = painter.height;
-    painter.dispose();
-    return height;
-  }
-
-  /// [base], or smaller, so that no word of [text] is wider than [room] and
-  /// it takes at most [maxLines].
-  static TextStyle _fitted(
-    String text,
-    TextStyle base, {
-    required double room,
-    required TextScaler scaler,
-    required TextDirection direction,
-    required int? maxLines,
-    required double floor,
-  }) {
-    final size = base.fontSize!;
-    TextPainter painter(String text, double factor, {int? lines}) =>
-        TextPainter(
-          text: TextSpan(text: text, style: _scaled(base, factor)),
-          textDirection: direction,
-          textScaler: scaler,
-          maxLines: lines,
-        )..layout(maxWidth: lines == 1 ? double.infinity : room);
-    double width(String word) {
-      final p = painter(word, 1, lines: 1);
-      final w = p.width;
-      p.dispose();
-      return w;
-    }
-
-    final widest = text
-        .split(RegExp(r'\s+'))
-        .where((word) => word.isNotEmpty)
-        .map(width)
-        .fold(0.0, math.max);
-    // Never drawn under the floor (a text already at or under it keeps its
-    // size).
-    final drawn = size * scaler.scale(1);
-    final least = drawn > floor ? floor / drawn : 1.0;
-    var factor = widest > room ? room / widest * _safety : 1.0;
-    factor = math.max(factor, least);
-    if (maxLines != null) {
-      bool fits(double f) {
-        final p = painter(text, f);
-        final lines = p.computeLineMetrics().length;
-        p.dispose();
-        return lines <= maxLines;
-      }
-
-      if (!fits(factor)) {
-        var low = 0.0;
-        var high = factor;
-        for (var i = 0; i < 20; i++) {
-          final mid = (low + high) / 2;
-          fits(mid) ? low = mid : high = mid;
-        }
-        factor = math.max(low * _safety, least);
-      }
-    }
-    return factor < 1 ? _scaled(base, factor) : base;
+    final (:share, narrow: _) = _fit(set(base), width, maxLines: maxLines);
+    return set(_scaled(base, share)).sizeIn(width).height;
   }
 
   @override
@@ -244,49 +175,24 @@ class FitWords extends StatelessWidget {
     final base = DefaultTextStyle.of(context).style.merge(style);
     return LayoutBuilder(
       builder: (context, constraints) {
-        var fitted = base;
-        double? narrow;
-        final size = base.fontSize;
-        if (constraints.hasBoundedWidth && size != null) {
-          final room = constraints.maxWidth;
-          fitted = _fitted(
-            text,
-            base,
-            room: room,
-            scaler: scaler,
-            direction: direction,
-            maxLines: maxLines,
-            floor: floor,
-          );
-          if (noWidow) {
-            TextPainter measure(TextStyle of) => TextPainter(
-              text: TextSpan(text: text, style: of),
-              textDirection: direction,
-              textScaler: scaler,
-              textAlign: textAlign ?? TextAlign.start,
-            );
-            // The size it is at, or smaller down to [_oneLineLeast] of the
-            // role's, at which no word is left alone on the last line: a
-            // balanced width in the same lines, or one line.
-            final from = fitted.fontSize! / size;
-            for (var f = from; f >= _oneLineLeast - 0.001; f -= 0.01) {
-              final candidate = f == from ? fitted : _scaled(base, f);
-              final p = measure(candidate);
-              // A hair over the width found: the paragraph lays out as
-              // measured, whatever the rounding, and no more than a hair, or
-              // the word that was brought down fits back on the line above.
-              final balanced = math.min(room, widowFreeWidth(p, room) + 0.1);
-              p.layout(maxWidth: balanced);
-              final alone = endsAlone(p);
-              final lines = p.computeLineMetrics().length;
-              p.dispose();
-              if (alone || lines > (maxLines ?? lines)) continue;
-              fitted = candidate;
-              if (balanced < room) narrow = balanced;
-              break;
-            }
-          }
-        }
+        final (
+          :share,
+          :narrow,
+        ) = constraints.hasBoundedWidth && base.fontSize != null
+            ? _fit(
+                SetWords(
+                  TextSpan(text: text, style: base),
+                  scaler: scaler,
+                  direction: direction,
+                  align: textAlign ?? TextAlign.start,
+                ),
+                constraints.maxWidth,
+                maxLines: maxLines,
+                noWidow: noWidow,
+                floor: floor,
+              )
+            : (share: 1.0, narrow: null);
+        final fitted = _scaled(base, share);
         final words = Text(text, style: fitted, textAlign: textAlign);
         if (narrow == null) return words;
         return Align(
@@ -302,6 +208,121 @@ class FitWords extends StatelessWidget {
       },
     );
   }
+
+  /// The share of their size [words] are set at in [room], and the width it is
+  /// narrowed to so that no word is left alone.
+  ///
+  /// The words are set out once, on one line at their own size, which
+  /// answers for all that fit it; only the rest are tried in the room.
+  static ({double share, double? narrow}) _fit(
+    SetWords words,
+    double room, {
+    int? maxLines,
+    bool noWidow = false,
+    double floor = ReadingFloor.caption,
+  }) => words.ask((#fit, room, maxLines, noWidow, floor), (whole) {
+    whole.layout();
+    if (whole.width <= room - _hair && whole.computeLineMetrics().length <= 1) {
+      return (share: 1.0, narrow: null);
+    }
+    final base = words.span.style!;
+    final size = base.fontSize!;
+    final widest = _widestWord(words, whole, room);
+    // Never drawn under the floor (a text already at or under it keeps
+    // its size).
+    final drawn = size * words.scaler.scale(1);
+    final least = drawn > floor ? floor / drawn : 1.0;
+    var share = widest > room ? room / widest * _safety : 1.0;
+    share = math.max(share, least);
+    final smaller = TextPainter(
+      textScaler: words.scaler,
+      textDirection: words.direction,
+      textAlign: words.align,
+    );
+    TextPainter at(double share) => share == 1
+        ? whole
+        : (smaller
+            ..text = TextSpan(
+              text: whole.plainText,
+              style: _scaled(base, share),
+            ));
+    try {
+      if (maxLines case final most?) {
+        bool fits(double share) {
+          final painter = at(share)..layout(maxWidth: room);
+          return painter.computeLineMetrics().length <= most;
+        }
+
+        if (!fits(share)) {
+          var low = 0.0;
+          var high = share;
+          for (var i = 0; i < 20; i++) {
+            final mid = (low + high) / 2;
+            fits(mid) ? low = mid : high = mid;
+          }
+          share = math.max(low * _safety, least);
+        }
+      }
+      if (!noWidow) return (share: share, narrow: null);
+      // The size it is at, or smaller down to [_oneLineLeast] of the
+      // role's, at which no word is left alone on the last line: a
+      // balanced width in the same lines, or one line.
+      for (var f = share; f >= _oneLineLeast - 0.001; f -= 0.01) {
+        final painter = at(f);
+        // A hair over the width found: the paragraph lays out as
+        // measured, whatever the rounding, and no more than a hair, or
+        // the word that was brought down fits back on the line above.
+        final balanced = math.min(room, widowFreeWidth(painter, room) + 0.1);
+        painter.layout(maxWidth: balanced);
+        final alone = endsAlone(painter);
+        final lines = painter.computeLineMetrics().length;
+        if (alone || lines > (maxLines ?? lines)) continue;
+        return (share: f, narrow: balanced < room ? balanced : null);
+      }
+      return (share: share, narrow: null);
+    } finally {
+      smaller.dispose();
+    }
+  });
+
+  /// The width of [words]' widest word (between spaces, a hyphen is no
+  /// break), or 0 where every word surely fits [room]: [whole], set on one
+  /// line, tells which could be the widest, and those are measured alone;
+  /// every word is, where some run right to left. A word whose last letter
+  /// stands off the space after it (ľ, ď) needs that room at a line's end
+  /// too, so it counts as wide as it is in [whole].
+  static double _widestWord(SetWords words, TextPainter whole, double room) {
+    final straight = SetWords.runsLeftToRight(whole);
+    final about = [
+      for (final word in RegExp(r'\S+').allMatches(whole.plainText))
+        (
+          word[0]!,
+          straight ? SetWords.across(whole, word.start, word.end) : 0.0,
+        ),
+    ];
+    final most = about.fold(0.0, (most, word) => math.max(most, word.$2));
+    if (straight && most < room - words.kerned) return 0;
+    return [
+      for (final (word, across) in about)
+        if (across >= most - 2 * words.kerned)
+          _wider(
+            SetWords.line(
+              word,
+              words.span.style!,
+              scaler: words.scaler,
+              direction: words.direction,
+            ).width,
+            across,
+          ),
+    ].fold(0.0, math.max);
+  }
+
+  /// [across] where it is truly more than [alone], not by a rounding.
+  static double _wider(double alone, double across) =>
+      across > alone + _hair ? across : alone;
+
+  /// Under this much to spare, one line is not sure to stay one.
+  static const _hair = 0.01;
 
   static TextStyle _scaled(TextStyle style, double factor) => factor == 1
       ? style
