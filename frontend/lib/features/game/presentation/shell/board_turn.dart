@@ -97,7 +97,11 @@ class BoardTurn {
   /// ([missed]) finds it in My night: nothing plays.
   void named(AppScreen? screen, GameMe? me, {required bool missed}) {
     final talk = screen == AppScreen.talk;
-    if (talk && !link.stays.value && !link.up) link.finger.comesLate();
+    // Opened in this very frame, the night has not drawn it: it is up, and
+    // lies nowhere yet.
+    if (talk && !link.stays.value && (!link.up || link.place == null)) {
+      link.finger.comesLate();
+    }
     link.stays.value = talk;
     if (!talk) {
       _card = null;
