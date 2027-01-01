@@ -1,3 +1,4 @@
+import 'signed_in.dart';
 import 'text_scale.dart';
 import 'dart:async';
 
@@ -28,7 +29,6 @@ import 'package:midnight_village/design_system/teach/learned_store.dart';
 import 'package:midnight_village/features/auth/domain/auth_state.dart';
 import 'package:midnight_village/features/auth/domain/user.dart';
 import 'package:midnight_village/features/auth/presentation/auth_notifier.dart';
-import 'package:midnight_village/features/game/data/game_service.dart';
 import 'package:midnight_village/features/game/presentation/card_back_provider.dart';
 import 'package:midnight_village/features/game/presentation/game_socket.dart';
 import 'package:midnight_village/features/game/presentation/shell/table_shell.dart';
@@ -36,7 +36,6 @@ import 'package:midnight_village/features/game/presentation/table_screen.dart';
 import 'package:go_router/go_router.dart';
 import 'package:midnight_village/features/lobby/presentation/deal_heard.dart';
 import 'package:midnight_village/features/lobby/data/home_service.dart';
-import 'package:midnight_village/features/lobby/data/lobby_service.dart';
 import 'package:midnight_village/features/game/domain/screen_table.dart'
     show AppScreen;
 import 'package:midnight_village/features/lobby/presentation/home_numbers.dart';
@@ -49,7 +48,7 @@ import 'fake_wakelock_service.dart';
 import 'mock_http_client.dart';
 import 'mock_websocket.dart';
 import 'live_game_setup.dart'
-    show httpDate, sampleClockStart, stopwatchOf, tableOf, testHealTiming;
+    show sampleClockStart, stampedWith, stopwatchOf, tableOf, testHealTiming;
 
 export 'live_game_setup.dart' show recordedMe, sampleClockStart, testHealTiming;
 
@@ -78,6 +77,10 @@ class ShellSetup {
   /// How long the phone has slept: its wall clock moved, no timer ran.
   Duration slept = Duration.zero;
 
+  /// How long the phone has been awake since the test began: its wall clock and
+  /// its stopwatch moved alike.
+  Duration waited = Duration.zero;
+
   /// The phone itself says it is on no network (the browser's word).
   bool noNetwork = false;
   var _resumeCount = 0;
@@ -89,7 +92,7 @@ class ShellSetup {
   /// Pumps the shell for the phone of [me] (signed in as its `player_id`).
   /// [learned] is what this device was taught before ([Cue.values] for a
   /// player past their first game); [clock] is the phone's clock (the
-  /// countdown reads it when no `Date` is readable); [textScale] the
+  /// countdown reads it when no answer says the server's time); [textScale] the
   /// system's text size. [hold] holds the first `/me/` until released
   /// ([meReplies]). [sameDevice] keeps what this device stored in an
   /// earlier pump of the test (a restart). [entry] opens the game's link
@@ -197,15 +200,18 @@ class ShellSetup {
   }) {
     final client = AuthenticatedClient.forTesting(dio: http.dio);
     return ProviderScope(
+      // Each simulated phone owns its providers, including held requests.
+      key: ObjectKey(this),
       overrides: [
         devicePreferencesProvider.overrideWithValue(DevicePreferences()),
         learnedCuesProvider.overrideWith(() => SheetLearned(learned)),
-        authProvider.overrideWithValue(
+        accountOf(
           AuthState.authenticated(User(id: userId, displayName: 'P$userId')),
         ),
-        authenticatedClientProvider.overrideWithValue(client),
-        gameServiceProvider.overrideWithValue(GameService(client: client)),
-        lobbyServiceProvider.overrideWithValue(LobbyService(client: client)),
+        authenticatedClientProvider.overrideWith((ref) {
+          ref.onDispose(client.close);
+          return client;
+        }),
         homeServiceProvider.overrideWithValue(
           HomeService(client: ApiClient(dio: http.dio)),
         ),
@@ -222,8 +228,10 @@ class ShellSetup {
         healTimingProvider.overrideWith((ref) => _timing),
         networkReturnsProvider.overrideWithValue(_network.stream),
         noNetworkProvider.overrideWithValue(() => noNetwork),
-        clockProvider.overrideWithValue(() => clock.add(slept)),
-        phoneStopwatchProvider.overrideWithValue(stopwatchOf(() => clock)),
+        clockProvider.overrideWithValue(() => clock.add(waited + slept)),
+        phoneStopwatchProvider.overrideWithValue(
+          stopwatchOf(() => clock.add(waited)),
+        ),
         wakelockServiceProvider.overrideWithValue(wakelock),
         // The screen gallery pins the back so its pictures are stable.
         if (pinnedCardBack case final back?)
@@ -289,10 +297,11 @@ class ShellSetup {
   }
 
   /// What the next `GET /me/` (and `/me/table/`) answer: the server is now
-  /// at [me].
+  /// at [me]. [serverDate] and [now] are the answer's stamps ([stampedWith]).
   void answerMe(
     Map<String, dynamic> me, {
     DateTime? serverDate,
+    String? now,
     bool table = true,
   }) {
     http
@@ -302,9 +311,7 @@ class ShellSetup {
             requestOptions: RequestOptions(path: '$_base/me/'),
             statusCode: 200,
             data: me,
-            headers: Headers.fromMap({
-              if (serverDate != null) 'date': [httpDate(serverDate)],
-            }),
+            headers: stampedWith(date: serverDate, now: now),
           ),
         );
     // A guest's end board holds the table's lobby (`EndScreen`).
@@ -337,9 +344,10 @@ class ShellSetup {
 
   /// The deal to come is one this phone is there for ([DealHeard]), as when
   /// `game_started` reaches it at 02; else it is one it missed.
-  void hearsTheDeal(WidgetTester tester) => ProviderScope.containerOf(
-    tester.element(find.byType(TableShell)),
-  ).read(dealHeardProvider).add(gameId);
+  void hearsTheDeal(WidgetTester tester, [String? of]) =>
+      ProviderScope.containerOf(
+        tester.element(find.byType(TableShell)),
+      ).read(dealHeardProvider).add(of ?? gameId);
 
   /// What `GET /lobbies/<code>/` answers (02 and 03 read the lobby): the
   /// recorded table [sample] (`http/lobby/<sample>`), under

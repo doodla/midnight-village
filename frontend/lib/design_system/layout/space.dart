@@ -173,6 +173,14 @@ abstract final class Motion {
   static const windowsLight = Interval(300 / _dawn, 750 / _dawn);
   static const windowTurns = Duration(milliseconds: 120);
 
+  /// The friends' houses, dark by now, going out as 04's waiting frame stands
+  /// up with its own village, so two villages never stand at once: a stretch
+  /// of the [nightfall] from [nightStand].
+  static const housesGo = Interval(
+    _nightFrom / _nightfall,
+    (_nightFrom + 120) / _nightfall,
+  );
+
   /// The nightfall's sky, each a stretch of [nightfall]: the table's last
   /// light drains down behind the roofs ([lightEbbs]) as the sky deepens to
   /// night, its top first ([nightComes]); the moon rises alone from behind
@@ -287,6 +295,25 @@ abstract final class Motion {
   static const endGround = Duration(milliseconds: _endGround);
   static const _endGround = 1600;
   static const endGroundFor = Duration(milliseconds: _voteEnds - _endGround);
+
+  /// Play again (the end board to the table): the friends' windows light on
+  /// the hill in the table's evening, one after another ([windowsHome],
+  /// each in [windowComesHome]), as the board goes flat; the table's button
+  /// stands up once the last one is all but flat ([homeFoot]); the table stands up in front of them ([homeStand], each
+  /// part over [homeStands]) as its ground comes in, and both rest at the end;
+  /// the hill's houses go behind them ([homesGo]). A touch ends it.
+  static const playAgain = Duration(milliseconds: _playAgain);
+  static const _playAgain = 600;
+  static const windowsHome = Interval(165 / _playAgain, 310 / _playAgain);
+  static const windowComesHome = Duration(milliseconds: 60);
+  static const homesGo = Interval(400 / _playAgain, 480 / _playAgain);
+  static const homeFoot = Duration(milliseconds: 180);
+  static const homeFootFor = Duration(milliseconds: 60);
+  static const _homeStand = 360;
+  static const homeStand = Duration(milliseconds: _homeStand);
+  static const homeWithin = Duration(milliseconds: 40);
+  static const homeStands = Duration(milliseconds: 200);
+  static const homeGroundFor = Duration(milliseconds: _playAgain - _homeStand);
 
   /// A part of a screen folding down flat where it stands ([fall]), each
   /// [foldStagger] after the one above it; or standing up where it will

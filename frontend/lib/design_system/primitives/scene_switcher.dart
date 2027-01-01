@@ -87,7 +87,7 @@ class SceneSwitcher<T> extends StatefulWidget {
     LayeredArt.precache(
       context,
       LayeredSceneId.nightVillage,
-      Size(width, TopArtLayout.backdrop.height + top),
+      Size(width, ScreenFrame.standingHeight(size, top)),
     );
   }
 
@@ -176,6 +176,7 @@ class _SceneSwitcherState<T> extends State<SceneSwitcher<T>>
 
   @override
   void dispose() {
+    _foot.dispose();
     if (_run != null) Perf.recorder.moving(_moves, null);
     _run?.dispose();
     super.dispose();

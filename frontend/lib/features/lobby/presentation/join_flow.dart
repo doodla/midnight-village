@@ -16,6 +16,7 @@ import '../../../design_system/feel/sounds.dart';
 import '../../auth/domain/auth_state.dart';
 import '../../auth/presentation/auth_notifier.dart';
 import '../domain/lobby_state.dart';
+import '../domain/meant_for.dart';
 import '../domain/table_link.dart';
 import '../domain/where_am_i.dart';
 import 'lobby_notifier.dart';
@@ -131,7 +132,8 @@ final joinDraftProvider = NotifierProvider<JoinDraftNotifier, JoinDraft>(
 /// mid-way (the sign-in that comes first puts the app in the table's shell)
 /// loses nothing:
 /// - the name: this device's own guest account when it has that name, else
-///   a new guest account with it (the server has no rename);
+///   a new guest account with it (a name is changed only at a table,
+///   `rename_sheet.dart`);
 /// - then a new table (`defaults: "v2"`, always) or a join by code, whose
 ///   answer is the table's lobby ([LobbySeed]: 02 draws it, no second read);
 /// - then the screen `/me/table/` names (02) follows, the answer being where
@@ -206,7 +208,7 @@ class JoinFlow extends _$JoinFlow {
         wanted: waiting,
       );
       if (!waiting()) {
-        await _giveBack(code);
+        await _giveBack(code, joinedAt: lobby?.joinedAt(auth.user.id));
         return true;
       }
       await _seated(auth.user.id, lobby);
@@ -232,13 +234,21 @@ class JoinFlow extends _$JoinFlow {
   }
 
   /// The seat a knock took after they tapped Leave. Not one they have by
-  /// now (`/me/table/` said so first, or they joined again).
-  Future<void> _giveBack(String code) async {
+  /// now (`/me/table/` said so first, or they joined again): [joinedAt] says
+  /// which. They tapped Leave before any deal, so it names no game: one dealt
+  /// since does not keep them.
+  Future<void> _giveBack(String code, {String? joinedAt}) async {
     if (!ref.mounted || _left != code) return;
     ref.read(lobbySeedProvider).clear();
     try {
       await playerRequest(
-        (door) => ref.read(lobbyServiceProvider).leaveLobby(door, code),
+        (door) => ref
+            .read(lobbyServiceProvider)
+            .leaveLobby(
+              door,
+              code,
+              meant: MeantFor.unknownGame(joinedAt: joinedAt),
+            ),
         wanted: () => ref.mounted && _left == code,
       );
     } catch (e) {

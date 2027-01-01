@@ -195,15 +195,23 @@ void main() {
       await s.settle(tester);
       for (var i = 0; i < 30; i++) {
         expect(plaqueOf(tester).phase, ButtonPhase.on);
-        expect(buttonSays('1 of 5 ready'), isTrue);
+        if (buttonSays(BannerCopy.confirming)) {
+          expect(buttonSays(TalkCopy.takeBack), isTrue);
+        } else {
+          expect(buttonSays('1 of 5 ready'), isTrue);
+        }
         expect(downOf(tester), 1);
         await tester.pump(fingerFrame);
       }
+      await tester.pump(const Duration(seconds: 1));
+      expect(buttonSays(BannerCopy.confirming), isTrue);
+      expect(buttonSays(TalkCopy.takeBack), isTrue);
       _meComes(s, me);
       await s.settle(tester);
       await tester.pump(const Duration(milliseconds: 500));
+      expect(buttonSays('1 of 5 ready'), isTrue);
       expect(plaqueOf(tester).phase, ButtonPhase.on);
-      expect(downOf(tester), closeTo(0, 0.001));
+      expect(downOf(tester), 1, reason: 'still ready');
       await s.close(tester);
     });
   }

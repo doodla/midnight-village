@@ -7,6 +7,8 @@ import 'package:flutter/widgets.dart';
 
 import '../skin/dress.dart';
 
+part 'clock_zero.dart';
+
 /// What a clock counts down: a stage's deadline by the server's clock, or a
 /// clock held still (a picture, a test page). A screen hands one to its clock
 /// and never reads the seconds itself: only [ClockTick], inside a clock
@@ -19,12 +21,14 @@ import '../skin/dress.dart';
 @immutable
 class Countdown {
   /// Counting down to [deadline]; [until] is how long until a moment by the
-  /// server's clock (`LiveGameNotifier.untilServer`). [startedAt] is when
-  /// the stage began, by the server: with it the clock knows its share of
-  /// the stage (the clock banner's bar); without it, none.
+  /// server's clock (`LiveGameNotifier.untilServer`), null while that is not
+  /// known: then the clock draws nothing, as for an untimed stage, and reads
+  /// again when [moved] tells. [startedAt] is when the stage began, by the
+  /// server: with it the clock knows its share of the stage (the clock
+  /// banner's bar); without it, none.
   const Countdown.to(
     DateTime this.deadline, {
-    required Duration Function(DateTime moment) this.until,
+    required Duration? Function(DateTime moment) this.until,
     this.startedAt,
     this.moved,
   }) : _heldSeconds = null,
@@ -44,17 +48,17 @@ class Countdown {
   static const over = Countdown.held(0, share: 0);
 
   final DateTime? deadline;
-  final Duration Function(DateTime moment)? until;
+  final Duration? Function(DateTime moment)? until;
   final DateTime? startedAt;
 
-  /// Tells when the server's clock was re-read and moved ([until] now answers
-  /// differently for the same moment): the clock reads again at once, not at
-  /// its own next tick.
+  /// Tells when the server's clock was first read, or moved ([until] now
+  /// answers differently for the same moment): the clock reads again at once,
+  /// not at its own next tick.
   final Listenable? moved;
 
   /// How far the server's clock must move between two answers to tell the
-  /// clocks (the `Date` header is whole seconds, so most answers move it
-  /// by less).
+  /// clocks (an answer's time is cut to the tenth or the second, so many
+  /// move it by less, or not at all).
   static const movedBy = Duration(milliseconds: 50);
   final int? _heldSeconds;
   final double? _heldShare;
@@ -63,16 +67,18 @@ class Countdown {
   static int secondsFor(Duration left) =>
       left <= Duration.zero ? 0 : (left.inMicroseconds / 1e6).ceil();
 
-  /// Read now: the seconds, the share, and how long until the number drops
-  /// (null when it never will: held, or at 0). Only [ClockTick] reads it.
+  /// Read now: the seconds (null: not known), the share, and how long until
+  /// the number drops (null when it never will: held, or at 0). Only
+  /// [ClockTick] reads it.
   ///
   /// [atMost]: the fewest seconds this clock has shown for this deadline. A
   /// clock never counts back up: only a new deadline (the stage changed, or
   /// the table changed its length) shows more.
-  ({int seconds, double? share, Duration? next}) _read({int? atMost}) {
+  ({int? seconds, double? share, Duration? next}) _read({int? atMost}) {
     final held = _heldSeconds;
     if (held != null) return (seconds: held, share: _heldShare, next: null);
     final left = until!(deadline!);
+    if (left == null) return (seconds: null, share: null, next: null);
     final seconds = math.min(secondsFor(left), atMost ?? secondsFor(left));
     return (
       seconds: seconds,
@@ -87,9 +93,9 @@ class Countdown {
   }
 
   /// The seconds a clock shows now, for a test to read (a screen never
-  /// does: it hands the countdown to its clock).
+  /// does: it hands the countdown to its clock); null: no number.
   @visibleForTesting
-  int get secondsNow => _read().seconds;
+  int? get secondsNow => _read().seconds;
 
   /// The share of the stage left now (null: unknown), for a test to read.
   @visibleForTesting
@@ -141,7 +147,7 @@ typedef ClockReading = ({int? seconds, double? share});
 /// "12:00" are four forms), so a tick lays out and paints the clock alone.
 /// It counts down to 0 and stays there: the server says when the stage
 /// ends, never this. A null [countdown] (an untimed stage) builds once,
-/// with no seconds.
+/// with no seconds; one whose time is not known yet has none until it is.
 ///
 /// A tick rebuilds in the clock's own build scope ([_ClockScope]), as a
 /// `LayoutBuilder` rebuilds in its own: a second going by never reaches the
@@ -352,14 +358,14 @@ class _Fewest {
   DateTime? _deadline;
   int? _seconds;
 
-  ({int seconds, double? share, Duration? next})? read(Countdown? countdown) {
+  ({int? seconds, double? share, Duration? next})? read(Countdown? countdown) {
     if (countdown == null) return null;
     if (countdown.deadline != _deadline) {
       _deadline = countdown.deadline;
       _seconds = null;
     }
     final reading = countdown._read(atMost: _seconds);
-    if (_deadline != null) _seconds = reading.seconds;
+    if (_deadline != null) _seconds = reading.seconds ?? _seconds;
     return reading;
   }
 }

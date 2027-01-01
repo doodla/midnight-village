@@ -15,7 +15,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$LobbyPlayer {
 
- int get id; String get displayName; DateTime get joinedAt;/// The seat token (public table identity); null for a token this app
+ int get id; String get displayName; String get joinedAt;/// The seat token (public table identity); null for a token this app
 /// does not know, or the blank one a member past the tenth may have.
  TokenId? get token;/// Whether the member's phone is at the table (`connected`; still true
 /// during the table's grace period after a drop). False is a dropped
@@ -59,7 +59,7 @@ abstract mixin class $LobbyPlayerCopyWith<$Res>  {
   factory $LobbyPlayerCopyWith(LobbyPlayer value, $Res Function(LobbyPlayer) _then) = _$LobbyPlayerCopyWithImpl;
 @useResult
 $Res call({
- int id, String displayName, DateTime joinedAt, TokenId? token, bool connected, bool practice
+ int id, String displayName, String joinedAt, TokenId? token, bool connected, bool practice
 });
 
 
@@ -81,7 +81,7 @@ class _$LobbyPlayerCopyWithImpl<$Res>
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as int,displayName: null == displayName ? _self.displayName : displayName // ignore: cast_nullable_to_non_nullable
 as String,joinedAt: null == joinedAt ? _self.joinedAt : joinedAt // ignore: cast_nullable_to_non_nullable
-as DateTime,token: freezed == token ? _self.token : token // ignore: cast_nullable_to_non_nullable
+as String,token: freezed == token ? _self.token : token // ignore: cast_nullable_to_non_nullable
 as TokenId?,connected: null == connected ? _self.connected : connected // ignore: cast_nullable_to_non_nullable
 as bool,practice: null == practice ? _self.practice : practice // ignore: cast_nullable_to_non_nullable
 as bool,
@@ -169,7 +169,7 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( int id,  String displayName,  DateTime joinedAt,  TokenId? token,  bool connected,  bool practice)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( int id,  String displayName,  String joinedAt,  TokenId? token,  bool connected,  bool practice)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _LobbyPlayer() when $default != null:
 return $default(_that.id,_that.displayName,_that.joinedAt,_that.token,_that.connected,_that.practice);case _:
@@ -190,7 +190,7 @@ return $default(_that.id,_that.displayName,_that.joinedAt,_that.token,_that.conn
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( int id,  String displayName,  DateTime joinedAt,  TokenId? token,  bool connected,  bool practice)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( int id,  String displayName,  String joinedAt,  TokenId? token,  bool connected,  bool practice)  $default,) {final _that = this;
 switch (_that) {
 case _LobbyPlayer():
 return $default(_that.id,_that.displayName,_that.joinedAt,_that.token,_that.connected,_that.practice);case _:
@@ -210,7 +210,7 @@ return $default(_that.id,_that.displayName,_that.joinedAt,_that.token,_that.conn
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( int id,  String displayName,  DateTime joinedAt,  TokenId? token,  bool connected,  bool practice)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( int id,  String displayName,  String joinedAt,  TokenId? token,  bool connected,  bool practice)?  $default,) {final _that = this;
 switch (_that) {
 case _LobbyPlayer() when $default != null:
 return $default(_that.id,_that.displayName,_that.joinedAt,_that.token,_that.connected,_that.practice);case _:
@@ -230,7 +230,7 @@ class _LobbyPlayer implements LobbyPlayer {
 
 @override final  int id;
 @override final  String displayName;
-@override final  DateTime joinedAt;
+@override final  String joinedAt;
 /// The seat token (public table identity); null for a token this app
 /// does not know, or the blank one a member past the tenth may have.
 @override final  TokenId? token;
@@ -275,7 +275,7 @@ abstract mixin class _$LobbyPlayerCopyWith<$Res> implements $LobbyPlayerCopyWith
   factory _$LobbyPlayerCopyWith(_LobbyPlayer value, $Res Function(_LobbyPlayer) _then) = __$LobbyPlayerCopyWithImpl;
 @override @useResult
 $Res call({
- int id, String displayName, DateTime joinedAt, TokenId? token, bool connected, bool practice
+ int id, String displayName, String joinedAt, TokenId? token, bool connected, bool practice
 });
 
 
@@ -297,7 +297,7 @@ class __$LobbyPlayerCopyWithImpl<$Res>
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as int,displayName: null == displayName ? _self.displayName : displayName // ignore: cast_nullable_to_non_nullable
 as String,joinedAt: null == joinedAt ? _self.joinedAt : joinedAt // ignore: cast_nullable_to_non_nullable
-as DateTime,token: freezed == token ? _self.token : token // ignore: cast_nullable_to_non_nullable
+as String,token: freezed == token ? _self.token : token // ignore: cast_nullable_to_non_nullable
 as TokenId?,connected: null == connected ? _self.connected : connected // ignore: cast_nullable_to_non_nullable
 as bool,practice: null == practice ? _self.practice : practice // ignore: cast_nullable_to_non_nullable
 as bool,

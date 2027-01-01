@@ -10,7 +10,9 @@ import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/feel/part_mark.dart';
 import 'package:midnight_village/design_system/feel/phase_change.dart';
 import 'package:midnight_village/design_system/primitives/art_picture.dart';
+import 'package:midnight_village/design_system/feel/sounds.dart';
 import 'package:midnight_village/design_system/primitives/sky_stage.dart';
+import 'package:midnight_village/design_system/primitives/sound_board.dart';
 import 'package:midnight_village/design_system/layout/space.dart';
 import 'package:midnight_village/design_system/night/night_board.dart';
 import 'package:midnight_village/design_system/primitives/layered_art.dart';
@@ -23,6 +25,8 @@ import 'package:midnight_village/features/game/presentation/shell/talk_screen.da
 import 'package:midnight_village/features/game/presentation/shell/waits.dart';
 import 'package:midnight_village/features/game/presentation/shell/your_card_screen.dart';
 
+import 'package:shared_preferences/shared_preferences.dart';
+import '../../../core/audio/fake_audio_backend.dart';
 import '../../../helpers/act_time.dart';
 import '../../../helpers/frame_pixels.dart';
 import '../../../helpers/mock_http_client.dart' show HeldReplies;
@@ -445,8 +449,11 @@ void main() {
       expect(find.byType(NightBoard), findsNothing);
       expect(find.byType(SkyStage), findsNothing);
       expect(find.byType(TalkScreen), findsOneWidget);
-      // The seal stirs as it opens (a night not yet seen), then all is still.
+      // The seal stirs as it opens (a night not yet seen) and the horn swings
+      // once (a strip not yet opened), then all is still.
       await tester.pump(SealedNote.stirTime);
+      await tester.pump(Motion.beat);
+      await tester.pump();
       expect(tester.hasRunningAnimations, isFalse);
       await s.close(tester);
     });
@@ -561,6 +568,40 @@ void main() {
         await s.close(tester);
       },
     );
+
+    testWidgets('a tap on the horn before the dawn is over opens the sounds '
+        'on the button', (tester) async {
+      // ignore: invalid_use_of_visible_for_testing_member
+      SharedPreferences.setMockInitialValues({});
+      Sounds.reset();
+      addTearDown(Sounds.reset);
+      await Sounds.startWith(
+        Sounds.catalogue,
+        FakeAudioBackend.new,
+        watchLifecycle: false,
+      );
+      final s = await _atNight(tester);
+      s.answerMe(recordedMe('me_discussion_choose_villager'));
+      s.resume();
+      await _begun(tester, find.byType(TalkScreen));
+      await tester.pump(Motion.footWakes);
+      expect(find.byType(SkyStage), findsOneWidget, reason: 'mid-dawn');
+      await pressAtLikeAFinger(
+        tester,
+        tester.getCenter(find.byType(SoundHorn)),
+      );
+      await tester.pump();
+      final button = find.descendant(
+        of: find.byType(TalkScreen),
+        matching: find.byType(PrimaryButton),
+      );
+      expect(
+        tester.getTopLeft(button).dy -
+            tester.getBottomLeft(find.byType(SoundKey).last).dy,
+        inInclusiveRange(Space.sm, Space.xl),
+      );
+      await s.close(tester);
+    });
 
     testWidgets('the table answering before /me/: the dawn plays through '
         'onto the talk\'s own waiting frame, whole, and the talk comes in '

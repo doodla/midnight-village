@@ -182,6 +182,11 @@ def test_the_results_go_once_on_the_tables_game_results(game: StreamTable) -> No
         m for to, m in game.layer.sent if to == group and m["type"] == "game.results"
     ]
     assert len(ends) == 1
+    reveals = [
+        m for to, m in game.layer.sent if to == group and m["type"] == "vote.reveal"
+    ]
+    assert len(reveals) == 1
+    assert reveals[0]["final_data"] == ends[0]["data"]
     results = ends[0]["data"]["results"]
     assert {"players", "winning_teams", "night_timeline"} <= set(results)
     assert len(results["players"]) == len(SIX)

@@ -3,9 +3,12 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
+import '../../../../design_system/faces/held_face.dart';
 import '../../../../design_system/layout/space.dart';
 import '../../../../design_system/night/night_pick.dart';
 import '../../../../design_system/primitives/name_tag.dart';
+import '../../../../design_system/primitives/paper_piece.dart';
+import '../../../../design_system/skin/dress.dart';
 import '../../../../design_system/skin/skin.dart';
 import '../../domain/game_me.dart';
 
@@ -129,7 +132,7 @@ class TagPlan {
 /// A [TagPlan] kept while what it was made for is the same: a `progress` event
 /// measures no name again.
 class TagPlanner {
-  (List<String>, List<int>, List<TextStyle>, double, double, double)? _for;
+  (List<NightSeat>, List<TextStyle>, double, double, double)? _for;
   late TagPlan _plan;
 
   /// [seats]' tags with names at most [most] tall (the phone's text size not
@@ -142,20 +145,18 @@ class TagPlanner {
     required double room,
   }) {
     final drawn = MediaQuery.textScalerOf(context).scale(most);
-    final names = [for (final seat in seats) seat.name];
-    final ids = [for (final seat in seats) seat.id];
     final styles = NameTag.stylesOf(context.skin);
     final last = _for;
     if (last != null &&
-        listEquals(last.$1, names) &&
-        listEquals(last.$2, ids) &&
-        listEquals(last.$3, styles) &&
-        last.$4 == drawn &&
-        last.$5 == width &&
-        last.$6 == room) {
+        listEquals(last.$1, seats) &&
+        listEquals(last.$2, styles) &&
+        last.$3 == drawn &&
+        last.$4 == width &&
+        last.$5 == room) {
       return _plan;
     }
-    _for = (names, ids, styles, drawn, width, room);
+    // The plan holds the seats themselves, including their emblems.
+    _for = (List.of(seats), styles, drawn, width, room);
     return _plan = TagPlan.of(
       context.skin,
       seats,
@@ -233,28 +234,75 @@ class WaitingTags extends StatelessWidget {
     room: MediaQuery.sizeOf(context).height * _share,
   );
 
+  // A short, wide browser window may have less height than even the
+  // revealed card needs. Keep one whole line under Ready in that case.
+  // The card's reach and the tags must agree, including after a resize.
+  static double _height(BuildContext context, TagPlan plan) {
+    final size = MediaQuery.sizeOf(context);
+    if (size.width > size.height &&
+        plan.rows.length > 1 &&
+        size.height < HeldFace.readable(context)) {
+      return plan.step;
+    }
+    return plan.height;
+  }
+
   /// The height they take in [width], whoever is done.
   static double heightOf(
     BuildContext context,
     GameMe me,
     TagPlanner planner,
     double width,
-  ) => planOf(context, me.seats, planner, width).height;
+  ) => _height(context, planOf(context, me.seats, planner, width));
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, box) => TagsToGo(
-      me: me,
-      plan: planOf(context, me.seats, planner, box.maxWidth),
-      width: box.maxWidth,
-    ),
+    builder: (context, box) {
+      final plan = planOf(context, me.seats, planner, box.maxWidth);
+      final tags = TagsToGo(me: me, plan: plan, width: box.maxWidth);
+      final height = _height(context, plan);
+      if (height == plan.height) return tags;
+
+      // Only the names scroll. Count nonempty rows as TagsToGo does so
+      // the last waiter comes into view even from the end of a long list.
+      final rows = plan.rows
+          .where(
+            (row) => row.any(
+              (seat) => Waiting.stateOf(me, seat.id) == TagState.pending,
+            ),
+          )
+          .length;
+      return SizedBox(
+        height: height,
+        child: ClipRect(
+          child: SingleChildScrollView(
+            primary: false,
+            // Let a reader ask for any name with showOnScreen. Page
+            // physics alone would refuse that request. Keep its snapping
+            // for a swipe so a row settles with every name in full.
+            physics: const ScrollPhysics(parent: PageScrollPhysics()),
+            child: SizedBox(
+              height: math.max(1, rows) * plan.step,
+              // A waiting scrap is raised by paint alone. Put its paper
+              // inside its own row, clear of the row above.
+              child: Padding(
+                padding: EdgeInsets.only(
+                  top: context.dress.isPaper ? -PaperPiece.lift.dy : 0,
+                ),
+                child: tags,
+              ),
+            ),
+          ),
+        ),
+      );
+    },
   );
 }
 
 /// The tags of [plan]'s players who are still to go, [plan]'s height whoever
-/// is done. A tag keeps its row, and one who is done fades where they are. Then
-/// the rest of that row close up, once and slowly, and so do the rows (04); or
-/// nothing moves at all ([inPlace]: 09).
+/// is done. A tag keeps its row, and one who is done fades where they are. As
+/// it fades the rest of that row close up, once and slowly, and so do the rows
+/// (04); or nothing moves at all ([inPlace]: 09).
 class TagsToGo extends StatefulWidget {
   const TagsToGo({
     super.key,
@@ -291,13 +339,17 @@ class _TagsToGoState extends State<TagsToGo> {
     if (still) _places = {};
     final waiting = _place();
     final fade = Motion.within(context, Motion.settle);
+    final seats = plan.rows.expand((row) => row);
     return SizedBox(
       width: widget.width,
       height: plan.height,
       child: Stack(
         clipBehavior: Clip.none,
         children: [
-          for (final seat in plan.rows.expand((row) => row))
+          for (final seat in [
+            ...seats.where((seat) => !waiting.contains(seat.id)),
+            ...seats.where((seat) => waiting.contains(seat.id)),
+          ])
             if (_places[seat.id] case final at?)
               AnimatedPositioned(
                 key: ValueKey(seat.id),
@@ -305,19 +357,15 @@ class _TagsToGoState extends State<TagsToGo> {
                 curve: Motion.curve,
                 left: at.dx,
                 top: at.dy,
-                child: AnimatedSwitcher(
-                  duration: fade,
-                  switchInCurve: Motion.curve,
-                  switchOutCurve: Motion.curve,
-                  child: waiting.contains(seat.id)
-                      ? NameTag(
-                          name: seat.name,
-                          token: seat.token,
-                          size: plan.size,
-                          you: seat.id == me.playerId,
-                          state: TagState.pending,
-                        )
-                      : const SizedBox.shrink(),
+                child: _FadingTag(
+                  shown: waiting.contains(seat.id),
+                  child: NameTag(
+                    name: seat.name,
+                    token: seat.token,
+                    size: plan.size,
+                    you: seat.id == me.playerId,
+                    state: TagState.pending,
+                  ),
                 ),
               ),
         ],
@@ -351,4 +399,25 @@ class _TagsToGoState extends State<TagsToGo> {
 
   bool _toGo(NightSeat seat) =>
       Waiting.stateOf(widget.me, seat.id) == TagState.pending;
+}
+
+/// A tag that fades as its player finishes, and is then not there; one who is
+/// to go again before it went comes back from where the fade was. While it
+/// fades, a screen reader no longer finds it.
+class _FadingTag extends StatelessWidget {
+  const _FadingTag({required this.shown, required this.child});
+
+  final bool shown;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+    tween: Tween(end: shown ? 1 : 0),
+    duration: Motion.within(context, Motion.settle),
+    curve: Motion.curve,
+    builder: (context, share, child) => share == 0
+        ? const SizedBox.shrink()
+        : Opacity(opacity: share, child: child),
+    child: ExcludeSemantics(excluding: !shown, child: child),
+  );
 }

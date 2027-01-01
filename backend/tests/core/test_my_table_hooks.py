@@ -1,4 +1,5 @@
-"""``GET /api/me/table/`` asks the game app through hooks; core imports no game app."""
+"""``GET /api/me/table/``, and a Leave or a Play again that names its game, ask the
+game app through one hook; core imports no game app."""
 
 from django.urls import reverse
 
@@ -53,6 +54,28 @@ class TestCoreUsesHooks:
                 "phase": "whatever",
             }
             assert hooks.asked == [(created.data["code"], user_id)]
+        finally:
+            games._registry.pop("fakegame", None)
+
+    @pytest.mark.parametrize("name", ["core:lobby-leave", "core:lobby-play-again"])
+    def test_a_held_up_tap_is_judged_by_the_answer_my_table_gives(
+        self, db, name: str
+    ) -> None:
+        hooks = FakeGameHooks()
+        games.register("fakegame", hooks)
+        try:
+            guest, user_id = guest_client()
+            code = guest.post(
+                reverse("core:lobby-list"), {"game_type": "fakegame"}, format="json"
+            ).data["code"]
+            tap = {"path": reverse(name, kwargs={"code": code}), "format": "json"}
+
+            other = guest.post(data={"after_game": "another"}, **tap)
+            same = guest.post(data={"after_game": "the-hooks-answer"}, **tap)
+
+            assert (other.status_code, other.data["code"]) == (409, "game_dealt")
+            assert same.data.get("code") != "game_dealt"
+            assert hooks.asked == [(code, user_id)] * 2
         finally:
             games._registry.pop("fakegame", None)
 

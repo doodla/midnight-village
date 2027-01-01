@@ -1,20 +1,20 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
-import 'package:midnight_village/design_system/layout/space.dart';
+import 'package:midnight_village/design_system/faces/held_face.dart';
 import 'package:midnight_village/design_system/faces/night_report.dart';
 import 'package:midnight_village/design_system/night/choose_prompt.dart';
 import 'package:midnight_village/design_system/night/night_board.dart';
+import 'package:midnight_village/design_system/night/night_frame.dart';
 import 'package:midnight_village/design_system/night/night_pick.dart';
 import 'package:midnight_village/design_system/primitives/clock_banner.dart';
 import 'package:midnight_village/design_system/primitives/face_down_card.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/design_system/skin/dress.dart';
-import 'package:midnight_village/design_system/primitives/screen_frame.dart';
-import 'package:midnight_village/design_system/skin/art_set.dart';
-import 'package:midnight_village/design_system/skin/ground.dart';
-import 'package:midnight_village/design_system/skin/skin.dart';
 import 'package:midnight_village/design_system/teach/teach_once.dart';
 import 'package:midnight_village/design_system/teach/teaching_hold.dart';
+import 'package:midnight_village/features/game/presentation/shell/card_frame.dart';
 
 import '../choose_held.dart';
 import 'sheet_data.dart';
@@ -59,50 +59,41 @@ class _CardPageState extends State<CardPage> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    final skin = context.skin;
-    return ScreenFrame(
-      ground: GroundKind.night,
-      topScene: LayeredSceneId.nightVillage,
-      topArtLayout: TopArtLayout.backdrop,
-      body: Column(
-        spacing: Space.lg,
-        children: [
-          // Left, clear of the moon in the picture.
-          SizedBox(
-            width: double.infinity,
-            child: Text(CardCopy.headline, style: skin.typography.screenTitle),
-          ),
-          TeachingHold(
-            target: CardCopy.headline,
-            face: _face,
-            replay: _replay,
-            inPlace: true,
-            onRevealed: () => setState(() => _revealed = true),
-            cover: (teaching) =>
-                FaceDownCard(size: FaceDownSize.hero, hold: teaching),
-          ),
-        ],
+  Widget build(BuildContext context) => CardFrame(
+    dress: Dress.paper,
+    countdown: const Countdown.held(19),
+    board: (context, room) => TeachingHold(
+      target: CardCopy.headline,
+      face: _face,
+      replay: _replay,
+      inPlace: true,
+      onRevealed: () => setState(() => _revealed = true),
+      cover: (teaching) => FaceDownCard(
+        size: FaceDownSize.hero,
+        cardWidth: math.min(room.maxWidth, HeldFace.maxWidth),
+        cardHeight: room.maxHeight,
+        hold: teaching,
       ),
-      actionGap: Space.lg,
-      actions: [
-        if (_revealed)
-          PrimaryButton(
-            label: CardCopy.ready,
-            detail: _count,
-            onPressed: () {},
-            size: ButtonSize.large,
-          )
-        else
-          PrimaryButton.locked(
-            label: CardCopy.readyLocked,
-            detail: _count,
-            onLockedTap: _replay.replay,
-            size: ButtonSize.large,
-          ),
-      ],
-    );
-  }
+    ),
+    actions: [
+      if (_revealed)
+        PrimaryButton(
+          label: CardCopy.ready,
+          detail: _count,
+          roomForDetail: true,
+          onPressed: () {},
+          size: ButtonSize.large,
+        )
+      else
+        PrimaryButton.locked(
+          label: CardCopy.readyLocked,
+          detail: _count,
+          roomForDetail: true,
+          onLockedTap: _replay.replay,
+          size: ButtonSize.large,
+        ),
+    ],
+  );
 }
 
 /// 05: while the night's next screen loads; nothing to do.
@@ -110,18 +101,12 @@ class WaitPage extends StatelessWidget {
   const WaitPage({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    final skin = context.skin;
-    return ScreenFrame(
-      ground: GroundKind.night,
-      topArt: skin.art.sleepingVillage,
-      topSlot: const ClockBanner(
-        title: CommonCopy.nightTitle,
-        countdown: Countdown.held(19),
-      ),
-      body: const SizedBox.shrink(),
-    );
-  }
+  Widget build(BuildContext context) => const NightFrame(
+    dress: Dress.paper,
+    title: CommonCopy.nightTitle,
+    countdown: Countdown.held(19),
+    body: SizedBox.shrink(),
+  );
 }
 
 /// 06: the night board, as [viewer]'s phone had it in the recorded game,

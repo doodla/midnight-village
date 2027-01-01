@@ -91,12 +91,12 @@ with no top picture or band starts `Space.screenTop` (40) down, plus the status 
 |---|---|
 | Scrim rgba(7,9,26,0.72) | `skin.scrim` (`showSkinSheet` sets it) |
 | Sheet: paper, radius 14 top, padding 18/24/28, amber edge 6 px | `SheetScaffold` via `showSkinSheet` (`ground.paper`, `shape.sheetRadius`, the covered ground's `selection`; `Space.lgPlus`, `Space.gutter`, `Space.screenBottom`) |
-| Portrait 132 x 176, radius 4, ring 2 indigo, 5,5 blood shadow | `RolePortrait(width: RolePortrait.sheet, framed: true)` (paper `elevation.heroSlab`, ring `ground.text`) |
+| Portrait 132 x 176, radius 4, ring 2 indigo, 5,5 blood shadow | The own card in `RoleStepsCard`: its art whole, "You" on its strip |
 | "Village team" tag: padding 5/10, radius 3, 12/700 | `TagChip('Village team', small: true)` (`type.badge`, `shape.radiusTiny`) |
 | "Troublemaker" 32 | `FitLine` in `type.headline` (set smaller rather than broken; the mock hyphenates) |
 | "Acts at night" | **Cut** by the first-time play spec ("Acts at night") |
 | Paragraph 17/500 lh 1.4 | `type.bodyLarge` (lh 1.35) |
-| Info box: #dcd4bf, padding 12/14, radius 6, 14/600, bold words in indigo | **Cut** by the first-time play spec: the role text's "Night:", "Wins:" and shared lines, in `type.bodyLarge` (`RoleSheetBody`) |
+| Info box: #dcd4bf, padding 12/14, radius 6, 14/600, bold words in indigo | **Cut** by the first-time play spec: the steps of `RoleStepsCard` (`RoleSheetBody`) |
 | Gaps 16, 8 | `Space.lg`, `Space.sm` |
 | "Take out of deck": 52 tall, 2 px indigo outline, 15/700 | `SecondaryButton(size: ButtonSize.compact)` in `Expanded` |
 | "Close": 104 x 52, indigo, Gloock 19, 4,4 blood | `PrimaryButton(size: ButtonSize.compact)` (paper's `accent`, `elevation.primary` x0.8) |
@@ -106,7 +106,7 @@ with no top picture or band starts `Space.screenTop` (40) down, plus the status 
 
 | Element | Primitive / role |
 |---|---|
-| Night-village picture 520 tall, focus 50% 0%, fading from 300; content from 52 | `ScreenFrame(topScene: LayeredSceneId.nightVillage, topArtLayout: TopArtLayout.backdrop)` (the layered village: at rest the same picture) |
+| Night-village picture 520 tall, focus 50% 0%, fading from 300; content from 52 | `CardFrame`: the layered village behind the whole screen, up to 520 tall (`ScreenFrame.standingHeight`) |
 | Pill: 36 tall, padding 0 16, radius 4, 14/700, 0 3 shadow, moon icon | **Cut** by the first-time play spec ("Night one · your card"); the headline "Your card" in `type.screenTitle`, set left, clear of the moon in the picture |
 | Column gap 18, centred | `Space.lgPlus` |
 | Card: 310 wide, padding 12/12/20, gap 12, heroSlab (0 5 paperEdge, 0 11 amber, 0 17 deep) | Your card is face down: `FaceDownCard(size: FaceDownSize.hero, hold: teaching)` under a `TeachingHold`; the role text is its held face (`HeldFace`). The amber layer of `heroSlab` is cut (amber is the primary button's alone) |
@@ -124,7 +124,7 @@ with no top picture or band starts `Space.screenTop` (40) down, plus the status 
 
 | Element | Primitive / role |
 |---|---|
-| Sleeping-village picture 330, focus 50% 0%, fading from 200; title at 286 | `ScreenFrame(topArt: skin.art.sleepingVillage)` (`TopArtLayout.scene`; snap: fade from 160, body from 282) |
+| Sleeping-village picture 330, focus 50% 0%, fading from 200; title at 286 | **Replaced** by 06's own frame with no cards (`NightFrame`) |
 | "The village sleeps" 34, lh 1.05, centred | `type.screenTitle` |
 | Candle panel, candle 66 x 88, "19" 64 | **Replaced** by the `ClockBanner` |
 | "seconds / of night" 12/700 +0.14em lh 1.4 | **Cut** by the first-time play spec ("seconds of night"): the digits stand alone |

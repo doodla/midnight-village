@@ -34,9 +34,11 @@ from .models import Game, Phase, PlayerRole
 logger = logging.getLogger(__name__)
 
 
-def get_wave_actors(game: Game, wave: int) -> list[int]:
-    """Return user_ids of players who should act in the given night window."""
-    state = basics.build_game_state(game)
+def get_wave_actors(game: Game, wave: int, state: GameState | None = None) -> list[int]:
+    """Return user_ids of players who should act in the given night window.
+    ``state``: the game's engine state when the caller has built it already."""
+    if state is None:
+        state = basics.build_game_state(game)
     doppelganger_info = state.doppelganger_copied_role if wave > 1 else None
     prompts = get_required_actions_for_window(state, wave, doppelganger_info)
     return [p["player_id"] for p in prompts]
@@ -112,7 +114,8 @@ def doppelganger_timeout_seat(random_seed: int, her_seat: int, players: int) -> 
 
 
 def _timeout_action(game: Game, player_id: int, role_acting_as: str) -> NightAction:
-    """What happens for a player who submitted nothing before the window closed.
+    """What happens for a player who had neither confirmed nor tapped a complete
+    choice when the window closed.
 
     The Drunk (and a Doppelganger who copied the Drunk) MUST swap, so the
     server swaps with a seeded random center card and marks it
@@ -180,16 +183,13 @@ def _timeout_action_type(role_acting_as: str) -> str:
 
 
 def _restore_deadline_timer(game: Game) -> None:
-    """Re-arm the open night window's own deadline timer (after a deferred
-    close turned out to be premature). No deadline means no timer: the host or
-    the players moving it are all that is left, as before."""
-    if game.phase_deadline is None:
-        return
+    """Re-arm the open night window's own timer (after a deferred
+    close turned out to be premature), for ``basics.stage_ends_at``. No end means no
+    timer: the host or the players moving it are all that is left."""
     window = game.current_wave
-    delay = max(0.0, (game.phase_deadline - timezone.now()).total_seconds())
-    basics._schedule_after_commit(
+    basics._schedule_end_after_commit(
+        game,
         basics._window_timer_key(game, window),
-        delay,
         "night_window",
         basics._window_job_params(game, window),
     )
@@ -222,9 +222,10 @@ def send_wave_prompts(game: Game, wave: int) -> None:
     Open the timing of a night window and tell the table.
 
     ``wave`` is the window number. Records when the window opened (the minimum
-    length is measured from here) and its deadline, then, once the transaction
-    commits: schedules the window's one timer (night_wave_seconds, or exactly
-    night_doppelganger_window_seconds for window 1) and sends the ONE group event
+    length is measured from here) and the deadline phones are shown
+    (night_wave_seconds, or exactly night_doppelganger_window_seconds for window 1),
+    then, once the transaction commits: schedules the window's one timer
+    (``basics.stage_ends_at``) and sends the ONE group event
     ``night.window`` (``announce_window``), each phone's own view with its prompt
     just before it. A timer of 0 seconds means no timer and no deadline.
     """
@@ -238,13 +239,13 @@ def send_wave_prompts(game: Game, wave: int) -> None:
     )
     game.save(update_fields=["phase_deadline", "night_window_opened_at", "updated_at"])
 
-    if seconds > 0:
-        basics._schedule_after_commit(
-            basics._window_timer_key(game, wave),
-            seconds,
-            "night_window",
-            basics._window_job_params(game, wave),
-        )
+    basics._schedule_end_after_commit(
+        game,
+        basics._window_timer_key(game, wave),
+        "night_window",
+        basics._window_job_params(game, wave),
+        now=opened_at,
+    )
     announce_window(game, wave)
 
 
@@ -320,16 +321,20 @@ def _resolve_doppelganger_look(game: Game) -> bool:
     return copied is not None and get_doppelganger_followup_wave(copied) == 1
 
 
-def _collect_window_actions(game: Game, window: int) -> list[NightAction]:
+def _collect_window_actions(
+    game: Game, window: int, state: GameState, rows: list[PlayerRole]
+) -> list[NightAction]:
     """Gather the window's actions: what each actor submitted, else their default.
+    ``rows`` are the game's, read with ``state`` after the tapped cards were counted.
 
-    A player who submitted nothing gets the automatic action for their role:
+    Tapped cards are chooses by now (``night_picks.count_at_close``). A player who
+    submitted nothing gets the automatic action for their role:
     team views and the Insomniac's look still happen (they need no choice),
     anything with a choice is skipped.
     """
-    player_roles = {pr.user_id: pr for pr in game.player_roles.all()}
+    player_roles = {pr.user_id: pr for pr in rows}
     actions: list[NightAction] = []
-    for pid in get_wave_actors(game, window):
+    for pid in get_wave_actors(game, window, state):
         pr = player_roles[pid]
         role_acting_as = _determine_acting_role(pr, window)
         if role_acting_as in (None, "Doppelganger"):
@@ -538,13 +543,13 @@ def transition_to_discussion(game: Game) -> None:
         # Reset has_acted for voting phase later, and "ready to vote" for the talk.
         game.player_roles.update(has_acted=False, phase_ready=False)
 
-    if discussion_seconds > 0:
-        basics._schedule_after_commit(
-            f"{game.id}:discussion",
-            discussion_seconds,
-            "discussion_deadline",
-            {"game_id": str(game.id)},
-        )
+    basics._schedule_end_after_commit(
+        game,
+        f"{game.id}:discussion",
+        "discussion_deadline",
+        {"game_id": str(game.id)},
+        now=opened_at,
+    )
 
     # Broadcast phase change to all players, each player's own view first
     basics._send_stage_after_commit(

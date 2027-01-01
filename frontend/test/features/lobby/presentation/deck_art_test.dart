@@ -48,8 +48,9 @@ void main() {
     await setup.settle(tester);
     await loadPictures(tester);
     final sheet = paintedPictures(tester, part: 'werewolf');
-    // The tile behind the sheet and the sheet's own portrait.
-    expect(sheet, hasLength(2));
+    // The tile behind the sheet, the sheet's own portrait and its two small
+    // cards: the Werewolves she sees, and the one who must not die.
+    expect(sheet, hasLength(4));
     expect(sheet.map((p) => p.path).toSet(), {_lunge});
     expect(sheet.where((p) => !p.decoded), isEmpty, reason: '$sheet');
     await setup.close(tester);

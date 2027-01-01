@@ -26,6 +26,10 @@ enum Length {
   talk('discussion_seconds'),
   vote('voting_seconds'),
   night('night_wave_seconds'),
+
+  /// What the night's second turn gives, past its clock's 0, to those who
+  /// still owe a choice. An older server does not send it.
+  nightExtra('night_extra_seconds'),
   doppelganger('night_doppelganger_window_seconds'),
   look('card_look_seconds'),
   nightMinimum('night_min_window_seconds'),
@@ -68,7 +72,7 @@ enum Length {
 extension TableLengths on LobbyState {
   /// The seconds [length] runs for: this phone's change not answered yet,
   /// else the server's `lengths` (the table's own or the default). Null
-  /// from a server that sends no `lengths`.
+  /// from a server that does not send this one.
   int? secondsOf(Length length) {
     if (ownKeys.contains(length.key)) {
       if (table.raw[length.key] case final int mine) return mine;
