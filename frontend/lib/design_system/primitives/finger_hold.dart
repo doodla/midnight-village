@@ -27,7 +27,7 @@ Duration fingerTime(Duration down, Duration now) =>
 /// take what the browser kept back: the last [quiet] before the deadline, so
 /// a page that keeps up never waits. Blocked in it (the press itself drawn by
 /// a slow phone, a socket event rebuilding), it listens again, [liftFrames]
-/// times at most. Time, not frames: on a slow phone a few frames are seconds,
+/// times in all. Time, not frames: on a slow phone a few frames are seconds,
 /// and the finger is gone before the card opens. The hold is then taken at the
 /// start of the next frame, the last moment to let a lift in, and draws in
 /// that frame. A move or lift stamped past the hold ends the wait at once.
@@ -38,6 +38,7 @@ class FingerTimedLongPress extends LongPressGestureRecognizer {
   /// lift of 80 ms still came after it (Chrome, a role card's press drawn in
   /// 280 ms).
   static const quiet = Duration(milliseconds: 40);
+  static const _look = Duration(milliseconds: 10);
 
   /// How many times it listens at most, each blocked one about a frame long:
   /// so a real hold there shows at most this many frames late.
@@ -72,17 +73,24 @@ class FingerTimedLongPress extends LongPressGestureRecognizer {
     if (_inTheTimer && !_accepted) _hold();
   }
 
+  /// Waits until the page has been free for [quiet], looked at every [_look]: a
+  /// block inside it starts the wait again, [times] waits in all.
   void _listen(int times) {
     final since = GestureBinding.instance.samplingClock.stopwatch()..start();
-    _listening = Timer(quiet, () {
-      _listening = null;
-      final free = since.elapsed - quiet <= _displayFrame();
-      if (!free && times > 1) return _listen(times - 1);
-      _nextFrame = SchedulerBinding.instance.scheduleFrameCallback((_) {
-        _nextFrame = null;
-        _holdIfStillDown();
+    void look(Duration due) {
+      _listening = Timer(due - since.elapsed, () {
+        _listening = null;
+        final blocked = since.elapsed - due > _displayFrame();
+        if (blocked && times > 1) return _listen(times - 1);
+        if (!blocked && due < quiet) return look(due + _look);
+        _nextFrame = SchedulerBinding.instance.scheduleFrameCallback((_) {
+          _nextFrame = null;
+          _holdIfStillDown();
+        });
       });
-    });
+    }
+
+    look(_look);
   }
 
   /// A lift handled meanwhile made it a tap and stopped the tracking.
@@ -121,6 +129,13 @@ class FingerTimedLongPress extends LongPressGestureRecognizer {
       }
     }
     super.handleEvent(event);
+  }
+
+  /// Another recognizer has the finger: nothing is left to listen for.
+  @override
+  void rejectGesture(int pointer) {
+    if (pointer == primaryPointer) _stopWaiting();
+    super.rejectGesture(pointer);
   }
 
   @override

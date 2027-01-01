@@ -201,6 +201,59 @@ void main() {
       });
     }
 
+    // The press drawn until 255 ms, then a shorter frame inside the last 40 ms:
+    // over before the hold, or a little after it.
+    for (final block in const [38, 45, 54]) {
+      testWidgets('a second frame of $block ms just before the hold keeps a '
+          'lift back too: a quick touch is a tap', (tester) async {
+        final part = _Part();
+        await tester.pumpWidget(part.build());
+        final binding = tester.binding as AutomatedTestWidgetsFlutterBinding;
+        final finger = TestPointer(5);
+        final at = tester.getCenter(find.byType(RawGestureDetector));
+        await tester.sendEventToBinding(
+          finger.down(at, timeStamp: const Duration(seconds: 10)),
+        );
+        binding.elapseBlocking(const Duration(milliseconds: 255));
+        await tester.pump(Duration.zero);
+        await tester.pump(const Duration(milliseconds: 7));
+        binding.elapseBlocking(Duration(milliseconds: block));
+        await tester.pump(Duration.zero);
+        await tester.pump(const Duration(milliseconds: 2));
+        expect(part.taps, isEmpty, reason: 'a lift may still come');
+        await tester.sendEventToBinding(
+          finger.up(timeStamp: const Duration(seconds: 10, milliseconds: 80)),
+        );
+        await tester.pump(const Duration(seconds: 1));
+
+        expect(part.taps, ['tap']);
+      });
+    }
+
+    testWidgets('two quick touches in a row are two taps: the first leaves no '
+        'timer to the second', (tester) async {
+      final part = _Part();
+      await tester.pumpWidget(part.build());
+      final at = tester.getCenter(find.byType(RawGestureDetector));
+      for (final down in const [10000, 10150]) {
+        final finger = TestPointer(down);
+        await tester.sendEventToBinding(
+          finger.down(at, timeStamp: Duration(milliseconds: down)),
+        );
+        await tester.pump(Duration(milliseconds: down == 10000 ? 80 : 200));
+        await tester.sendEventToBinding(
+          finger.up(
+            timeStamp: Duration(
+              milliseconds: down + (down == 10000 ? 80 : 200),
+            ),
+          ),
+        );
+        await tester.pump(const Duration(milliseconds: 70));
+      }
+
+      expect(part.taps, ['tap', 'tap']);
+    });
+
     testWidgets('on a page blocked until just before the hold a finger still '
         'down holds once the page has been free a moment', (tester) async {
       final part = _Part();
