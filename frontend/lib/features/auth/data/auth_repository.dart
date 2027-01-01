@@ -245,6 +245,10 @@ class AuthRepository {
     return response.user;
   }
 
+  /// The server has given [user] a new name: kept for the next start.
+  Future<void> renamed(User user) =>
+      _userStorage.correctName(user.displayName, id: user.id);
+
   /// Clears stored tokens and user data (logout).
   ///
   /// Throws if cleanup fails - caller should handle appropriately.

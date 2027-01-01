@@ -4,6 +4,9 @@
 
 import 'perf.dart';
 
+/// A point in the frame's callbacks. Only the times leave the recorder.
+typedef RecordedFrame = ({int number, double at});
+
 /// One touch on something that takes a tap, from the finger to the screen
 /// that answered it.
 class TapRecord {
@@ -36,11 +39,14 @@ class TapRecord {
   double? downFrameAt;
   double? upFrameAt;
 
-  /// The time inside each of those frames (its callbacks), by which its
-  /// own `FrameTiming` is found; not reported.
-  double? downFrameMark;
-  double? upFrameMark;
-  double? shownMark;
+  /// Which frame to wait for at each step.
+  RecordedFrame? downFrameMark;
+  RecordedFrame? upFrameMark;
+  RecordedFrame? shownMark;
+
+  /// A new touch or the start of recording can precede the engine's
+  /// timing batch. A later timing can still refine these estimates.
+  var provisional = false;
 
   /// The request the tap caused (the first it made), if any.
   HttpRecord? request;
@@ -226,8 +232,33 @@ class ScreenRecord {
   final double causeAt;
   double? firstFrameAt;
   double? contentAt;
-  double? firstMark;
-  double? contentMark;
+  RecordedFrame? _first;
+  RecordedFrame? _content;
+
+  /// Wait only for the first scene and the first scene without a spinner.
+  void observe(RecordedFrame mark, {required bool ready}) {
+    if (firstFrameAt == null) {
+      _first = mark;
+      firstFrameAt = mark.at;
+    }
+    if (ready && contentAt == null) {
+      _content = mark;
+      contentAt = mark.at;
+    }
+  }
+
+  /// Once matched, never look up the mark again. An old mark would drift
+  /// forward as its actual frame drops out of the recorder's timing window.
+  void refine(double? Function(RecordedFrame?) finish) {
+    if (finish(_first) case final at?) {
+      firstFrameAt = at;
+      _first = null;
+    }
+    if (finish(_content) case final at?) {
+      contentAt = at;
+      _content = null;
+    }
+  }
 
   double? get toFirstFrame => _gap(causeAt, firstFrameAt);
   double? get toContent => _gap(causeAt, contentAt);
@@ -309,12 +340,14 @@ const apiWords = {
   'current-game',
   'debug-fire-timer',
   'debug-state',
+  'diary',
   'end-discussion',
   'games',
   'guest',
   'health',
   'internal',
   'join',
+  'knock',
   'leave',
   'lobbies',
   'logout',

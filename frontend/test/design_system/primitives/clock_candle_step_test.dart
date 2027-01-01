@@ -6,6 +6,7 @@ import 'package:midnight_village/design_system/primitives/clock_banner.dart';
 import 'package:midnight_village/design_system/skin/skin_id.dart';
 
 import '../../helpers/pump_skinned.dart';
+import '../../helpers/still_screen.dart' show recordWork;
 
 // On the web any frame draws the whole screen, and the clock's number
 // drops every second: a candle that glides over `Motion.settle` for a move
@@ -19,10 +20,15 @@ final _skin = SkinId.fallback.skin;
 double _stepOf(double pixels, double ratio) =>
     pixels / (ClockCandle.movedBy(_skin, 0, 1) * ratio);
 
-double _flameScale(WidgetTester tester) => tester
-    .widget<Transform>(find.byKey(const ValueKey(ClockCandlePart.flame)))
-    .transform
-    .storage[0];
+/// Read the picture's actual scale about the wick, including paint motion.
+double _flameScale(WidgetTester tester) {
+  final image = find.descendant(
+    of: find.byKey(const ValueKey(ClockCandlePart.flame)),
+    matching: find.byType(Image),
+  );
+  final candle = tester.renderObject(find.byType(ClockCandle));
+  return tester.renderObject(image).getTransformTo(candle).storage[0];
+}
 
 Future<ValueNotifier<double>> _pump(
   WidgetTester tester,
@@ -91,6 +97,50 @@ void main() {
       share.value = 1 - second / 180;
       await tester.pump();
       expect(tester.binding.hasScheduledFrame, isFalse, reason: '$second s');
+    }
+  });
+
+  testWidgets('ticks and glides rebuild nothing inside the candle, and a '
+      'sharper screen still gets sharper pictures', (tester) async {
+    final share = await _pump(tester, 1);
+    final pictures = find.descendant(
+      of: find.byType(ClockCandle),
+      matching: find.byType(Image),
+    );
+    List<Image> cuts() => tester.widgetList<Image>(pictures).toList();
+    // Wait for real asset I/O so a decode cannot be counted as animation.
+    await tester.runAsync(
+      () => Future.wait([
+        for (final e in pictures.evaluate())
+          precacheImage((e.widget as Image).image, e),
+      ]),
+    );
+    await tester.pump();
+    final first = cuts();
+    expect(first, hasLength(2));
+    final motion = await recordWork(() async {
+      share.value -= 1 / 180;
+      await tester.pump();
+      share.value = 0.4;
+      await tester.pump();
+      await tester.pump(Motion.settle ~/ 2);
+      await tester.pump(Motion.settle);
+    });
+    expect(
+      motion.rebuilt.where(
+        (e) => e.findAncestorWidgetOfExactType<ClockCandle>() != null,
+      ),
+      isEmpty,
+    );
+    expect(cuts(), orderedEquals(first));
+    expect(_flameScale(tester), closeTo(ClockCandle.flameScale(.4), 1e-9));
+    tester.view.devicePixelRatio = 4;
+    await tester.pump();
+    final sharp = cuts();
+    for (final (i, image) in first.indexed) {
+      expect(sharp[i].image, isNot(equals(image.image)));
+      expect(sharp[i].width, image.width);
+      expect(sharp[i].height, image.height);
     }
   });
 

@@ -3,10 +3,13 @@
 Each part names the file under frontend/lib where its hold is used and the hold
 primitive it uses there; `test_tap_hold_parts.py` fails when a file uses one that
 no part covers. Its hold time is read from the code (`hold_ms`), never typed here.
+A part behind a build's switch names it (`switch`) and is touched in a build of its
+own with the switch on (run.sh); run as a script, this prints the switches to build.
 """
 
 import re
 import subprocess
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -31,6 +34,7 @@ class Part:
         at=(0.5, 0.5),
         while_held=False,
         most=0,
+        switch="",
     ):
         self.name = name  # as a failure names it
         self.file = file  # under frontend/lib: where the hold is used
@@ -42,6 +46,7 @@ class Part:
         self.at = at  # where on the part's box the finger goes
         self.while_held = while_held  # what the hold shows goes when the finger lifts
         self.most = most  # touches of a kind per row at most (0: as asked)
+        self.switch = switch  # the --dart-define its build needs ("": the app as it is)
 
 
 # kind "shows": a semantics node says exactly the words while or after the finger
@@ -95,6 +100,17 @@ PARTS = [
         while_held=True,
     ),
     Part(
+        "06 own card on the painted board",
+        "design_system/board/bold_night.dart",
+        "HoldToReveal",
+        ("design_system/primitives/hold_to_reveal.dart", "holdDelay"),
+        "^You, hidden",
+        None,  # a tap opens the card too, which the semantics do not say
+        ("shows", "You"),
+        while_held=True,
+        switch="BOLD_BOARD=true",
+    ),
+    Part(
         "08 My night",
         "features/game/presentation/shell/talk_screen.dart",
         "HoldToReveal",
@@ -105,6 +121,21 @@ PARTS = [
         while_held=True,
     ),
 ]
+
+
+def wanted(words, switch):
+    """The parts of one build: those named by `words` (comma-separated; "": all)."""
+    return [
+        p
+        for p in PARTS
+        if p.switch == switch
+        and (not words or any(w in p.name for w in words.split(",")))
+    ]
+
+
+def switches(words):
+    """The switch of each build the parts named by `words` need, the app as it is first."""
+    return [s for s in sorted({p.switch for p in PARTS}) if wanted(words, s)]
 
 
 def flutter_root():
@@ -215,3 +246,11 @@ def reached_by(changed):
         if PRIMITIVE.search(path.read_text(errors="ignore")):
             files.add(path.relative_to(ROOT).as_posix())
     return any(c in files or c.startswith("tool/tap_hold/") for c in changed)
+
+
+if __name__ == "__main__":
+    asked = sys.argv[1] if len(sys.argv) > 1 else ""
+    found = switches(asked)
+    if not found:
+        sys.exit(f"[tap-hold] no part is named {asked!r}: {[p.name for p in PARTS]}")
+    print("\n".join(found))

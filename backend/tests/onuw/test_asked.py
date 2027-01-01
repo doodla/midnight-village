@@ -117,6 +117,20 @@ def talking(make_table) -> Night:
 
 
 class TestVote:
+    def test_a_racing_copy_of_a_pick_skips_the_write(self, voting) -> None:
+        first = vote(voting, "seer", "wolf", 1000)
+        with CaptureQueriesContext(connection) as queries:
+            replay = vote(voting, "seer", "wolf", 1000)
+
+        assert replay.status_code == first.status_code == status.HTTP_200_OK
+        assert replay.content == first.content
+        assert not [q for q in queries if q["sql"].startswith("UPDATE")]
+
+        # A new tap on the same card must still advance the ordering check.
+        assert vote(voting, "seer", "wolf", 3000).status_code == status.HTTP_200_OK
+        assert vote(voting, "seer", "robber", 2000).data == stale(3000)
+        assert voted_for(voting, "seer") == pid(voting, "wolf")
+
     def test_a_late_older_pick_does_not_replace_the_newer_pick(self, voting) -> None:
         """The hole: the Seer picks the Robber, then the Werewolf; the Werewolf
         pick arrives first and the Robber pick late. The Werewolf pick stays."""

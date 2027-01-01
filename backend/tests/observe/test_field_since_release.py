@@ -46,7 +46,9 @@ def phones(build: str, n: int = 10, slow: float = 1, **over: Any) -> list[Any]:
             "env": {"renderer": "skwasm", "isolated": True},
             "requests": {READY: {"n": 12, "round": times}},
             "taps": {TAP: {"n": 12, "total": times}},
-            "frames": {"talk": {"frames": 900, "over_100": 2, "worst": 150.0}},
+            "frames": {
+                "talk": {"frames": 900, "over_50": 2, "over_100": 2, "worst": 150.0}
+            },
             "stalls": {"tasks": 0, "frames": 0},
         }
         row = {"commit": build, "device": "android chrome", "received_at": HOUR}
@@ -69,7 +71,7 @@ def test_a_release_that_changed_nothing_has_nothing_that_stands_out() -> None:
 WORSE = [
     ({"slow": 3}, [f"{READY}: median ", f"{TAP}: median "]),
     (
-        {"frames": {"talk": {"frames": 900, "over_100": 30}}},
+        {"frames": {"talk": {"frames": 900, "over_50": 30, "over_100": 30}}},
         ["talk: frames over 100 ms 0.2%, now 3.3%"],
     ),
     (
@@ -94,7 +96,7 @@ def test_a_release_that_made_it_worse_says_what(
     "over",
     [
         {"slow": 1.8},
-        {"frames": {"talk": {"frames": 900, "over_100": 5}}},
+        {"frames": {"talk": {"frames": 900, "over_50": 5, "over_100": 5}}},
     ],
 )
 def test_a_small_difference_is_not_named(over: dict[str, Any]) -> None:
@@ -115,7 +117,9 @@ def test_twice_as_slow_and_still_quick_is_not_named() -> None:
 
 
 def test_a_screen_seen_for_a_moment_is_not_compared() -> None:
-    brief: dict[str, Any] = {"frames": {"talk": {"frames": 50, "over_100": 20}}}
+    brief: dict[str, Any] = {
+        "frames": {"talk": {"frames": 50, "over_50": 20, "over_100": 20}}
+    }
     printed = said(phones("bbb", **brief), phones("aaa"))
     assert "0 screens; 1 had too few" in printed
 

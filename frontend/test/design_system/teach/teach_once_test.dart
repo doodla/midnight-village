@@ -1,5 +1,6 @@
 import '../../helpers/finger.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
@@ -243,6 +244,66 @@ void main() {
 
     double lift(WidgetTester tester, int i) =>
         tester.getTopLeft(find.byKey(ValueKey(i))).dy;
+
+    testWidgets('a ten-player wave only paints the slips in motion', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        child: Row(
+          children: [
+            for (var i = 0; i < 10; i++)
+              CueWave(
+                play: true,
+                index: i,
+                distance: CueWave.rowNudge,
+                child: SizedBox.square(dimension: 20, key: ValueKey(i)),
+              ),
+          ],
+        ),
+      );
+      await tester.pump();
+      final rest = lift(tester, 9);
+      final transforms = tester.allElements
+          .where(
+            (e) =>
+                e is RenderObjectElement &&
+                e.renderObject is RenderTransform &&
+                e.findAncestorWidgetOfExactType<CueWave>() != null,
+          )
+          .map((e) => e.renderObject)
+          .toSet();
+      expect(transforms, hasLength(10));
+      final previous = debugOnRebuildDirtyWidget;
+      final paint = debugOnProfilePaint;
+      var builds = 0, paints = 0;
+      var peak = 0;
+      debugOnRebuildDirtyWidget = (element, builtOnce) {
+        previous?.call(element, builtOnce);
+        if (element.findAncestorWidgetOfExactType<CueWave>() != null) builds++;
+      };
+      debugOnProfilePaint = (object) {
+        paint?.call(object);
+        if (transforms.contains(object)) paints++;
+      };
+      try {
+        for (var i = 0; i < 60; i++) {
+          final before = paints;
+          await tester.pump(const Duration(milliseconds: 16));
+          if (paints - before > peak) peak = paints - before;
+          if (i == 53) expect(lift(tester, 9), lessThan(rest));
+        }
+      } finally {
+        debugOnRebuildDirtyWidget = previous;
+        debugOnProfilePaint = paint;
+      }
+      debugPrint(
+        '10 slips in 60 frames: $builds builds, $paints paints, $peak peak',
+      );
+      expect(lift(tester, 9), rest);
+      expect(builds, 0);
+      expect(peak, inInclusiveRange(1, 2));
+    });
 
     testWidgets('lifts each in turn, once, left to right', (tester) async {
       await _pump(tester, child: row(true));

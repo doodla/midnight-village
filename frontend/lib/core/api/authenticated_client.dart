@@ -72,7 +72,13 @@ class AuthenticatedClient {
 
   /// Lets requests under way finish, then closes every connection instead of
   /// keeping it for the next request (a kept one arms an idle timer).
-  void close() => _dio.close();
+  void close() {
+    for (final read in _readsOut) {
+      read.stopRetry();
+    }
+    _readsOut.clear();
+    _dio.close();
+  }
 
   /// How long a request waits to connect, and for its answer.
   static const timeout = Duration(seconds: 10);
@@ -83,7 +89,7 @@ class AuthenticatedClient {
 
   final _readsOut = <RepeatableRead<Object?>>{};
 
-  Future<Response<T>> get<T>(String path) {
+  Future<Response<T>> get<T>(String path, {bool retryOnSilence = true}) {
     final read = RepeatableRead<T>(
       (asking) => inThisTask(
         () => _dio.get<T>(
@@ -94,8 +100,17 @@ class AuthenticatedClient {
       _now,
     );
     _readsOut.add(read);
-    read.ask();
-    return read.answer.whenComplete(() => _readsOut.remove(read));
+    // A silent connection need not produce a resume or network event.
+    // Race the original once, without holding the screen until Dio times out.
+    if (retryOnSilence) {
+      read.start(healthyRead);
+    } else {
+      read.ask();
+    }
+    return read.answer.whenComplete(() {
+      read.stopRetry();
+      _readsOut.remove(read);
+    });
   }
 
   /// Every read out for longer than [healthyRead] is asked again, beside the
