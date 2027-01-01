@@ -106,6 +106,8 @@ void main() {
       'over_100',
       'page',
       'drawing',
+      'due',
+      'missed',
     });
     expect(quotedWords(summary, 'ENDS'), {
       FieldBeacon.endOfGame,

@@ -26,13 +26,23 @@ No game logic; imports `apps.core.throttles` and `apps.core.wire` only.
   90th percentile and worst, and `idle`; per phone the screens with most long frames and
   the screen changes timed from their cause (`uncaused` counts the rest); requests, with
   `setup`, `before` and `wait` where `Timing-Allow-Origin` allows; cold starts; `failed`, `lost_taps`, `errors`,
-  `stalls` and `restarts`; `pace` (pictures a second, the share on time, the late ones and which side
-  was slow); and `server`: the server's own counts over 30 days. `by` splits them per (commit,
+  `stalls` and `restarts`; `pace` (below); and `server`: the server's own counts over 30 days. `by` splits them per (commit,
   renderer, device, `isolated`, `fallback`; none is "unknown"), newest first, `groups=N` of them
   (6; at most 12), `groups_left_out` the rest. `commit` and `renderer` pick the summaries before
   `last`; a bad value is 400. Allowance: `field_report`, 60 an hour.
   `FIELD_REPORT_KEY=... just field-report [--commit P] [--renderer R] [--groups N]`
   prints it (`tool/field_report.py`).
+- `pace` is measured only while something moves (`frontend/lib/core/perf/field_pacing.dart`). THE figure is
+  `smooth`, 1 - `missed` / `due`: of the 1/60 s slots that passed, the share a picture came in. A steady
+  45 a second is about 75 % smooth and never `late`; `late`, `over_50`, `over_100` and `worst` are for hitches.
+  Of the late ones, `page` is the page's own frame, `drawing` from sent to back, so also a page too busy
+  to take the picture back.
+  A 90 or 120 Hz phone is held to 60 too: 100 % says it kept 60, not its own rate. Two pictures in one
+  slot fill one, so its `due` is below `pictures`, and `per_second` may be over 60.
+  A picture is filed under the screen shown when its frame began, so the one a change opens with can
+  count under the screen being left; `changes` files it under its change. The first picture a page
+  shows has none before it and is not counted. An entry without `due` and `missed` (the first builds)
+  is kept, and adds nothing to `smooth`.
 - The evening's diary (`diary.py`): the events a whole table hears, as plain lines in Redis, 30 days
   from an evening's first line, then gone. People are letters, new ones each evening; an ALLOWED
   list (`_says`) names every event and field that may be in it: never a name, a code, an id, a card

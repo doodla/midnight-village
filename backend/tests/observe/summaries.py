@@ -70,6 +70,8 @@ def summary(seed: int = 7, **over: Any) -> dict[str, Any]:
                     "worst": 180.0,
                     "page": 6,
                     "drawing": 12,
+                    "due": 840,
+                    "missed": 42,
                 },
                 "vote": {
                     "pictures": 120,
@@ -80,6 +82,8 @@ def summary(seed: int = 7, **over: Any) -> dict[str, Any]:
                     "worst": 17.5,
                     "page": 0,
                     "drawing": 0,
+                    "due": 120,
+                    "missed": 0,
                 },
             },
             "changes": {
@@ -92,6 +96,8 @@ def summary(seed: int = 7, **over: Any) -> dict[str, Any]:
                     "worst": 84.0,
                     "page": 3,
                     "drawing": 7,
+                    "due": 60,
+                    "missed": 12,
                 }
             },
         },

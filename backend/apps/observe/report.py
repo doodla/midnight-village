@@ -25,10 +25,13 @@ none measured). ``restarts``: how many summaries came after a page that died, wa
 reloaded or was discarded mid-game. Neither splits a group.
 
 ``pace``: how steadily pictures came while something moved, per screen and per declared
-change of screen and phone, the most late first: how many a second (``per_second``), the
-share ``on_time`` (not ``late``: within 25 ms of the one before), ``over_50``,
-``over_100``, the ``worst`` gap, and of the late ones how many had a slow ``page`` or a
-slow ``drawing``. Empty lists for builds that sent none.
+change of screen and phone, the most missed first. ``smooth`` is the figure: the share
+of a 60-a-second screen's slots (``due``) that a picture came in, 1 - ``missed`` /
+``due`` (None when none was due, or only builds from before the slots were counted). The
+hitches: ``late`` (over 25 ms after the one before), ``over_50``, ``over_100``, the
+``worst`` gap, and of the late ones how many had a slow ``page`` (its own frame) or a
+slow ``drawing`` (from sent to back, so also a page too busy to take the picture back).
+``per_second``: pictures a second. Empty lists for builds that sent none.
 
 ``errors``: how often the app itself broke, per screen and kind, the most first, and
 how many summaries had any (``summaries_with_any``).
@@ -175,20 +178,20 @@ def _pace(rows: list[Any], part: str, label: str, most: int) -> list[dict[str, A
                 {**dict.fromkeys(PACE_COUNTS, 0), "ms": 0, "worst": 0},
             )
             for count in (*PACE_COUNTS, "ms"):
-                into[count] += entry[count]
+                into[count] += entry.get(count, 0)
             into["worst"] = max(into["worst"], entry["worst"])
     out: list[dict[str, Any]] = [
         {
             label: name,
             "device": device,
+            "smooth": round(1 - t["missed"] / t["due"], 4) if t["due"] else None,
             "per_second": round(t["pictures"] * 1000 / t["ms"], 1),
-            "on_time": round(1 - t["late"] / t["pictures"], 4),
             **{count: t[count] for count in PACE_COUNTS},
             "worst": t["worst"],
         }
         for (name, device), t in totals.items()
     ]
-    out.sort(key=lambda r: (-r["late"], r["on_time"], r[label], r["device"]))
+    out.sort(key=lambda r: (-r["missed"], -r["late"], r[label], r["device"]))
     return out[:most]
 
 

@@ -66,6 +66,8 @@ GAPS = {
     "worst": 120.0,
     "page": 4,
     "drawing": 4,
+    "due": 120,
+    "missed": 24,
 }
 
 
@@ -87,6 +89,12 @@ GAPS = {
         {"ms": 100.0},
         {"ms": float("nan")},
         {"worst": None},
+        {"worst": 99.9},
+        {"over_100": 0, "worst": 49.9},
+        {"over_100": 0, "over_50": 0, "worst": 24.9},
+        {"ms": 12006.0},
+        {"missed": 121},
+        {"due": 0},
     ],
 )
 def test_gaps_between_pictures_that_cannot_be_true_are_dropped(bad: dict) -> None:
@@ -96,6 +104,36 @@ def test_gaps_between_pictures_that_cannot_be_true_are_dropped(bad: dict) -> Non
         assert list(kept) == [part]
         assert name not in kept[part]
         assert len(kept[part]) == 1
+
+
+@pytest.mark.parametrize(
+    "true",
+    [
+        {"pictures": 7, "ms": 840.3},
+        {"due": 0, "missed": 0},
+        {"worst": 100.0},
+        {"over_100": 0, "worst": 50.0},
+        {"late": 0, "over_50": 0, "over_100": 0, "page": 0, "drawing": 0, "worst": 25},
+    ],
+)
+def test_gaps_at_the_edge_of_what_can_be_true_are_kept(true: dict) -> None:
+    sent = {**GAPS, **true}
+
+    assert _kept(summary(pace={"screens": {"talk": sent}}))["pace"]["screens"] == {
+        "talk": sent
+    }
+
+
+def test_a_phone_from_before_the_slots_or_before_the_gaps_is_still_kept() -> None:
+    first = {name: n for name, n in GAPS.items() if name not in ("due", "missed")}
+    part = {"screens": {"talk": first}, "changes": {"dawn": first, "vote_opens": GAPS}}
+    before = summary()
+    del before["pace"]
+    rest, _ = _cleaned(before)
+
+    assert "pace" not in rest
+    assert rest["taps"]
+    assert _kept(summary(pace=part)) == {**rest, "pace": part}
 
 
 @pytest.mark.parametrize("missing", sorted(GAPS))

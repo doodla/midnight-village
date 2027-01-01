@@ -30,7 +30,8 @@ and one on disconnect or tab hide. This keeps only:
   gaps between pictures while something moved: how many (``pictures``), their sum
   (``ms``), the ``worst``, how many were ``late`` (over 25 ms), ``over_50`` and
   ``over_100``, and of the late ones how many had a slow ``page`` or a slow
-  ``drawing``. An entry that cannot be true is dropped whole;
+  ``drawing``; and the 60-a-second slots that passed (``due``) and that no picture came
+  in (``missed``), which the first builds did not send. An entry that cannot be true is dropped whole;
 * ``errors``: per screen, how often the app broke there, by ``<where> <what>``
   (``vocabulary.ERROR_WHERE``, ``ERROR_WHAT``). Never the error's text. A summary of
   errors alone is kept: an app that breaks as it opens is tapped by nobody.
@@ -71,7 +72,19 @@ FALLBACKS = ("wasm_start_failed",)
 RESTARTS = ("died", "reloaded", "discarded")
 STALL_COUNTS = ("tasks", "frames")
 FAILED_COUNTS = ("no_answer", "server_error")
-PACE_COUNTS = ("pictures", "late", "over_50", "over_100", "page", "drawing")
+# The app sends the gaps to a tenth of a ms.
+PACE_ROUNDING = 0.05
+PACE_SLOTS = ("due", "missed")
+PACE_COUNTS = (
+    "pictures",
+    "late",
+    "over_50",
+    "over_100",
+    "page",
+    "drawing",
+    "due",
+    "missed",
+)
 VOTE_COUNTS = ("socket", "accepted", "fallback", "http")
 LOST_COUNTS = ("lost", "landed")
 ENV_NUMBERS = (
@@ -180,18 +193,27 @@ def _pace_entry(value: Any) -> dict[str, Any] | None:
     """One screen's or change's gaps, or None when a count is missing or impossible."""
     if not isinstance(value, dict):
         return None
-    counts = {name: value.get(name) for name in PACE_COUNTS}
+    # The first builds to send gaps counted no slots: neither name, never one alone.
+    slots = any(name in value for name in PACE_SLOTS)
+    names = [name for name in PACE_COUNTS if slots or name not in PACE_SLOTS]
+    counts = {name: value.get(name) for name in names}
     if any(type(n) is not int or not 0 <= n <= MOST_MS for n in counts.values()):
         return None
     ms, worst = _number(value.get("ms")), _number(value.get("worst"))
     if not ms or not worst or worst > ms:
         return None
     late = counts["late"]
+    longest = worst + PACE_ROUNDING
     if not (
         0 < counts["pictures"]
         and counts["over_100"] <= counts["over_50"] <= late <= counts["pictures"]
         and counts["page"] <= late
         and counts["drawing"] <= late
+        and (not slots or counts["missed"] <= counts["due"])
+        and (longest > 25 or not late)
+        and (longest > 50 or not counts["over_50"])
+        and (longest > 100 or not counts["over_100"])
+        and ms <= counts["pictures"] * longest + PACE_ROUNDING
     ):
         return None
     return {**counts, "ms": ms, "worst": worst}

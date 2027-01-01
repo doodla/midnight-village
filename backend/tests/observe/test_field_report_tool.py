@@ -53,14 +53,13 @@ def test_the_recorded_report_prints_every_part() -> None:
     assert "build faf62a1 · canvaskit · android chrome: 1 summary" in printed
 
 
-def test_movement_says_pictures_a_second_late_and_which_side_was_slow() -> None:
+def test_movement_says_how_smooth_then_the_hitches_and_their_side() -> None:
     printed = field_report.text(report.build([made_row("aaaaaaa", "skwasm", 1, 0)]))
 
-    talk = "57.1 a second, late 20 of 800 (97.5% on time), 5, 1, 180 ms; page 6, drawing 12"
+    talk = "95.0% smooth (42 of 840 missed), 57.1 a second; late 20, 5, 1, 180 ms; page 6, drawing 12"
     assert f"  talk [android chrome]: {talk}" in printed
-    assert (
-        "  change vote_opens [android chrome]: 50.0 a second, late 8 of 50" in printed
-    )
+    opens = "80.0% smooth (12 of 60 missed), 50.0 a second; late 8"
+    assert f"  change vote_opens [android chrome]: {opens}" in printed
     assert f"\n    talk: {talk}" in printed, "and under its build"
 
 

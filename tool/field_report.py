@@ -20,9 +20,10 @@ one; without one there, the report answers 404 to everyone). It prints:
   frame. Taps that started nothing are counted separately.
 * per device class, the screens with the most long frames;
 * per device class, how steadily pictures came while something moved (an animation, a
-  finger), per screen and per declared change of screen, the most late first: pictures a
-  second, how many came late (over 25 ms after the one before, where 60 a second is
-  16.7), the worst gap, and of the late ones how many had a slow page or slow drawing;
+  finger), per screen and per declared change of screen, the most missed first: how
+  smooth (the share of a 60-a-second screen's slots that a picture came in), pictures a
+  second, and the hitches: how many came late (over 25 ms after the one before), the
+  worst gap, and of the late ones how many had a slow page or slow drawing;
 * per device class, the slowest screen changes, timed from their cause (a tap or socket
   message within a second before); apart, the count of those with no recent cause,
   and of those from older builds, which took any last input as the cause;
@@ -241,13 +242,16 @@ def movement(part: dict[str, Any], *, group: bool = False) -> list[str]:
         return []
     indent = "  " if group else ""
     out = [
-        f"{indent}Movement: pictures a second, late (over 25 ms after the one "
-        "before), over 50 ms, over 100 ms, worst; of the late, slow page, slow drawing"
+        f"{indent}Movement: smooth (the 60-a-second slots a picture came in), pictures a "
+        "second; hitches: late (over 25 ms after the one before), over 50 ms, over 100 ms, "
+        "worst; of the late, slow page, slow drawing (or a page too busy to take it back)"
     ]
     for title, r in rows:
+        smooth = "-" if r["smooth"] is None else f"{r['smooth']:.1%}"
         out.append(
-            f"{indent}  {title}{'' if group else _on(r)}: {r['per_second']} a second, late {r['late']} of "
-            f"{r['pictures']} ({r['on_time']:.1%} on time), {r['over_50']}, "
+            f"{indent}  {title}{'' if group else _on(r)}: {smooth} smooth "
+            f"({r['missed']} of {r['due']} missed), {r['per_second']} a second; "
+            f"late {r['late']}, {r['over_50']}, "
             f"{r['over_100']}, {_ms(r['worst'])} ms; page {r['page']}, "
             f"drawing {r['drawing']}"
         )
