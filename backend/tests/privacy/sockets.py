@@ -13,7 +13,7 @@ from unittest.mock import patch
 
 from django.db import transaction
 
-from asgiref.sync import async_to_sync
+from asgiref.sync import async_to_sync, sync_to_async
 
 # The sockets a phone holds at a table, each a real consumer: every frame of each is
 # kept, and each must be heard beating in every game (test_two_deals.py).
@@ -38,6 +38,13 @@ class _Joins:
 
     def __getattr__(self, name: str) -> Any:
         return getattr(self.layer, name)
+
+
+async def _in_transaction[T](_game_id: object, work: Callable[[], T]) -> T:
+    """The presence pool would read another connection's view of the game.
+    Run the same registration and catch-up on the transaction that dealt it.
+    """
+    return await sync_to_async(work, thread_sensitive=True)()
 
 
 class ViewerSocket:
@@ -86,6 +93,7 @@ class ViewerSocket:
     def _run(self, work: Callable[..., Any], *args: Any) -> None:
         with (
             patch("channels.db.close_old_connections", lambda: None),
+            patch("apps.onuw.consumers._presence_job", _in_transaction),
             self.table._capture_on_commit(execute=True),
         ):
             async_to_sync(work)(*args)

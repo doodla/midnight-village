@@ -67,12 +67,22 @@ class ValueStepper extends StatelessWidget {
     );
   }
 
-  double _valueWidth(BuildContext context) =>
-      SetWords.of(context, widest, _style(context)).width + Space.xs;
+  static double _valueWidth(
+    BuildContext context,
+    String widest,
+    TextStyle style,
+  ) => SetWords.of(context, widest, style).width + Space.xs;
+
+  /// A column can reserve one width before building its individual values.
+  static double widthFor(
+    BuildContext context,
+    String widest,
+    TextStyle style,
+  ) => 2 * glyph + 2 * Space.xs + _valueWidth(context, widest, style);
 
   /// The width the stepper takes when it has room ([widest] at full size).
   double naturalWidth(BuildContext context) =>
-      2 * glyph + 2 * Space.xs + _valueWidth(context);
+      widthFor(context, widest, _style(context));
 
   Widget _backed(BuildContext context, Widget value) => !context.dress.isPaper
       ? value
@@ -90,12 +100,10 @@ class ValueStepper extends StatelessWidget {
     builder: (context, room) {
       // Narrower than its natural width: the value is set smaller, the
       // glyphs keep their touch size.
+      final full = _valueWidth(context, widest, _style(context));
       final width = room.hasBoundedWidth
-          ? (room.maxWidth - 2 * glyph - 2 * Space.xs).clamp(
-              0.0,
-              _valueWidth(context),
-            )
-          : _valueWidth(context);
+          ? (room.maxWidth - 2 * glyph - 2 * Space.xs).clamp(0.0, full)
+          : full;
       return Row(
         mainAxisSize: MainAxisSize.min,
         spacing: Space.xs,
@@ -155,9 +163,24 @@ class LabelledStepper extends StatelessWidget {
   final VoidCallback? onLabelLongPress;
 
   /// Whether the name's longest word fits beside the stepper in [width].
-  bool fitsBeside(BuildContext context, double width) {
+  bool fitsBeside(BuildContext context, double width) => roomFor(
+    context,
+    width,
+    label: label,
+    style: style,
+    stepperWidth: stepper.naturalWidth(context),
+  );
+
+  /// The same fit test for a list with a shared stepper width.
+  static bool roomFor(
+    BuildContext context,
+    double width, {
+    required String label,
+    required TextStyle style,
+    required double stepperWidth,
+  }) {
     final longest = SetWords.widestOf(context, label.split(' '), style);
-    return width - stepper.naturalWidth(context) - Space.sm >= longest;
+    return width - stepperWidth - Space.sm >= longest;
   }
 
   @override
@@ -332,6 +355,7 @@ class _GlyphState extends State<_Glyph> {
         child: SizedBox.square(
           dimension: ValueStepper.glyph,
           child: Pressable(
+            contactEnabled: on,
             builder: (context, press, child) => PaperPiece(
               part: PaperPart.disc,
               id: label,
@@ -378,6 +402,7 @@ class _GlyphState extends State<_Glyph> {
       label: label,
       excludeSemantics: true,
       child: Pressable(
+        contactEnabled: on,
         builder: (context, press, child) => Material(
           type: MaterialType.transparency,
           shape: const CircleBorder(),
