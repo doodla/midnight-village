@@ -27,6 +27,14 @@ ROOT = Path(__file__).resolve().parents[1]
 RULESET = "docs/dev/main-ruleset.json"
 # Recipes that prepare a job and prove nothing.
 SETUP = re.compile(r"^(install|.*-setup)$")
+# A draft pull request runs only the fast jobs, and GitHub counts a skipped required check as
+# passed. So the name of a job a draft skips ends with this, word for word: on a draft it is
+# another name, anywhere else nothing.
+NOT_ON_A_DRAFT = "${{ github.event.pull_request.draft && ' (not on a draft)' || '' }}"
+# GitHub leaves this in the name of a job it skipped.
+IF_DRAFT = "github.event.pull_request.draft"
+# The step by which the checks that sum up are red on a draft.
+DRAFT_STEP = "draft: full round not run"
 # A shell word that ends a recipe's arguments.
 SHELL_END = re.compile(r"^(\||\|\||&&|;|>|>>|\d?>.*|2>&1|#.*)$")
 
@@ -92,9 +100,14 @@ def recipes_of(job: str, values: dict[str, str]) -> list[tuple[str, tuple[str, .
     return found
 
 
+def off_a_draft(name: str) -> str:
+    """A job's name in a workflow file, as the ruleset has it."""
+    return name.strip("\"'").removesuffix(NOT_ON_A_DRAFT)
+
+
 def job_name(text: str) -> str:
     found = re.search(r"^    name:\s*(.+?)\s*$", text, re.M)
-    return found.group(1) if found else ""
+    return off_a_draft(found.group(1)) if found else ""
 
 
 def required_names(root: Path = ROOT) -> list[str]:

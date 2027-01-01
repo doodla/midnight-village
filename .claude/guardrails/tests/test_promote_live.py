@@ -28,7 +28,8 @@ import by_path  # noqa: E402
 from live_proof import Proof  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from release_repo import read_once  # noqa: E402
+from release_note import fix_a_skipped_round  # noqa: E402
+from release_repo import may_skip, names_when_skipped, read_once  # noqa: E402
 
 SCRIPT = REPO / "tool" / "promote_live.py"
 RULESET = REPO / "docs" / "dev" / "main-ruleset.json"
@@ -294,6 +295,27 @@ class PromoteLive(unittest.TestCase):
         self.assertIn("main is red", said)
         self.assertIn(f"{name} (failure)", said)
         self.assertIn("new merge to main", said)  # what fixes it
+
+    def test_a_round_main_skipped_with_no_proof_says_how_to_run_it(self):
+        """Named as GitHub names what it skipped: most required names are not there."""
+        first = self.run_it()
+        head = self.merge({"backend/apps/a.py": "2", "frontend/lib/a.dart": "2"})
+        raw = {p: names_when_skipped(p) if may_skip(p) else HOMES[p] for p in HOMES}
+        self.fake.runs = {
+            name: [(2, "completed", ended, "github-actions")]
+            for path, names in raw.items()
+            for ended in ["skipped" if may_skip(path) else "success"]
+            for name in names
+        }
+        there = set(REQUIRED) & set(self.fake.runs)
+        self.assertTrue(there and there < set(REQUIRED), there)
+        with mock.patch.dict(HOMES, raw):
+            code, said = self.attempt()
+        self.assertEqual(code, 1)
+        self.assertEqual(self.live(), first)
+        self.assertIn("not the short way", said)  # the proof was asked, and said no
+        self.assertIn(fix_a_skipped_round(head), said)
+        self.assertNotIn("main is red", said)
 
     def test_every_required_check_is_waited_for_none_by_name_here(self):
         """Each check the ruleset requires, missing on its own, holds the release."""

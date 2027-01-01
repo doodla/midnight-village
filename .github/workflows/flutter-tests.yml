@@ -35,7 +35,7 @@ on:
     branches: ["main", "spec/**"]
     # No `edited`: editing the description reruns none of this (it is judged by "PR
     # description", pr-description.yml; test_workflows.py).
-    types: [opened, synchronize, reopened]
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
   workflow_dispatch:
     inputs:
       update_goldens:
@@ -142,9 +142,9 @@ jobs:
   # Builds the web app with no --dart-define (what a forgotten flag gives) and
   # fails if the /debug toolbar is in it: the behaviour, not a test of the source.
   release-check:
-    name: Release has no debug toolbar
+    name: Release has no debug toolbar${{ github.event.pull_request.draft && ' (not on a draft)' || '' }}
     needs: [proof]
-    if: ${{ !cancelled() && (needs.proof.result != 'success' || needs.proof.outputs.proved != 'true') }}
+    if: ${{ !cancelled() && !github.event.pull_request.draft && (needs.proof.result != 'success' || needs.proof.outputs.proved != 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     defaults:
@@ -180,9 +180,9 @@ jobs:
   # and are signed by the committed release key (fingerprint against assetlinks.json).
   # The publish after a merge (android-download.yml) builds the same way.
   android-build:
-    name: Android build
+    name: Android build${{ github.event.pull_request.draft && ' (not on a draft)' || '' }}
     needs: [proof]
-    if: ${{ !cancelled() && (needs.proof.result != 'success' || needs.proof.outputs.proved != 'true') }}
+    if: ${{ !cancelled() && !github.event.pull_request.draft && (needs.proof.result != 'success' || needs.proof.outputs.proved != 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
     defaults:
@@ -224,9 +224,9 @@ jobs:
   # The longest wait of a pull request, so in five parts side by side, each using every
   # core. "Widget Tests" below is the check the ruleset requires.
   widget-tests-part:
-    name: Widget Tests part ${{ matrix.part }} of 5
+    name: Widget Tests part ${{ matrix.part }} of 5${{ github.event.pull_request.draft && ' (not on a draft)' || '' }}
     needs: [proof]
-    if: ${{ !cancelled() && (needs.proof.result != 'success' || needs.proof.outputs.proved != 'true') }}
+    if: ${{ !cancelled() && !github.event.pull_request.draft && (needs.proof.result != 'success' || needs.proof.outputs.proved != 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
@@ -287,6 +287,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
+      # Red on purpose, and nothing to mend: the full round runs once the draft is ready.
+      - name: "draft: full round not run"
+        if: ${{ github.event.pull_request.draft }}
+        run: |
+          echo "::error::draft: full round not run. Nothing to mend: once it is read and played, mark it ready."
+          exit 1
+
       - name: Every part ran and passed
         env:
           PARTS: ${{ needs.widget-tests-part.result }}
@@ -300,9 +307,9 @@ jobs:
   # breach. No backend, no browser. The pictures are uploaded when it fails, for
   # looking at.
   screens:
-    name: Screens strict at ${{ matrix.width }}
+    name: Screens strict at ${{ matrix.width }}${{ github.event.pull_request.draft && ' (not on a draft)' || '' }}
     needs: [proof]
-    if: ${{ !cancelled() && (needs.proof.result != 'success' || needs.proof.outputs.proved != 'true') }}
+    if: ${{ !cancelled() && !github.event.pull_request.draft && (needs.proof.result != 'success' || needs.proof.outputs.proved != 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     strategy:
@@ -364,9 +371,9 @@ jobs:
 
   # ─── Golden Tests ──────────────────────────────────────────────────────────
   golden-tests:
-    name: Golden Tests
+    name: Golden Tests${{ github.event.pull_request.draft && ' (not on a draft)' || '' }}
     needs: [proof]
-    if: ${{ !cancelled() && (needs.proof.result != 'success' || needs.proof.outputs.proved != 'true') }}
+    if: ${{ !cancelled() && !github.event.pull_request.draft && (needs.proof.result != 'success' || needs.proof.outputs.proved != 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
@@ -430,9 +437,9 @@ jobs:
 
   # ─── Integration Tests ─────────────────────────────────────────────────────
   integration-tests:
-    name: Integration Tests
+    name: Integration Tests${{ github.event.pull_request.draft && ' (not on a draft)' || '' }}
     needs: [proof]
-    if: ${{ !cancelled() && (needs.proof.result != 'success' || needs.proof.outputs.proved != 'true') }}
+    if: ${{ !cancelled() && !github.event.pull_request.draft && (needs.proof.result != 'success' || needs.proof.outputs.proved != 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
@@ -516,9 +523,9 @@ jobs:
   # headless on the Dart VM, no browser). Neither the commit gate nor the other
   # jobs run it, so a change to words or screens is only checked here.
   harness:
-    name: End-to-end Harness
+    name: End-to-end Harness${{ github.event.pull_request.draft && ' (not on a draft)' || '' }}
     needs: [proof]
-    if: ${{ !cancelled() && (needs.proof.result != 'success' || needs.proof.outputs.proved != 'true') }}
+    if: ${{ !cancelled() && !github.event.pull_request.draft && (needs.proof.result != 'success' || needs.proof.outputs.proved != 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     services:
@@ -605,9 +612,9 @@ jobs:
   # JavaScript-only deploy opens the new one.
   # `just web-smoke` (frontend/tool/web_smoke/), the same recipe as local.
   web-smoke:
-    name: Web page smoke
+    name: Web page smoke${{ github.event.pull_request.draft && ' (not on a draft)' || '' }}
     needs: [proof]
-    if: ${{ !cancelled() && (needs.proof.result != 'success' || needs.proof.outputs.proved != 'true') }}
+    if: ${{ !cancelled() && !github.event.pull_request.draft && (needs.proof.result != 'success' || needs.proof.outputs.proved != 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     defaults:

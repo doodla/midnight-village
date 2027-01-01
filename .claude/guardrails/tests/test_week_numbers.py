@@ -14,6 +14,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(REPO / "tool"))
 import by_path  # noqa: E402
+from github_checks import DRAFT_STEP, NOT_ON_A_DRAFT  # noqa: E402
 
 week = by_path.load(REPO / "tool" / "week_numbers.py")
 
@@ -316,6 +317,46 @@ class WeekNumbers(unittest.TestCase):
         )
         found = week.gather(gh, END)
         self.assertEqual({p["number"]: p["rounds"] for p in found["pulls"]}[10], 0)
+
+    def three_pushes(self, fast="success", total="failure", hand=False, attempts=1):
+        """A pull request pushed three times, all as a draft: its numbers."""
+        gh, runs, day = table(), [], "2026-12-10T"
+        code = [commit(f"d{n}", f"{day}1{n}:00:00Z") for n in (1, 2, 3)]
+        gh.serve("pulls/10/commits", code)
+        for n in (1, 2, 3):
+            start, end = f"{day}1{n}:05:00Z", f"{day}1{n}:15:00Z"
+            red = job("Backend Checks", start, end, "failure")
+            jobs = [
+                job("lint", start, end, fast),
+                job(f"tests{NOT_ON_A_DRAFT}", start, end, "skipped"),
+                red | {"steps": [{"name": DRAFT_STEP, "conclusion": total}]},
+            ]
+            if attempts == 2:
+                jobs.insert(0, job("lint", start, start, "failure"))
+                jobs = [jobs[0], *(j | {"run_attempt": 2} for j in jobs[1:])]
+            how = {"conclusion": "failure", "attempt": attempts}
+            runs.append(run(30 + n, "Backend Tests", f"d{n}", start, end, **how))
+            gh.serve(f"actions/runs/{30 + n}/jobs", jobs, key="jobs", filter="all")
+        if hand:
+            at = f"{day}13:20:00Z", f"{day}13:30:00Z"
+            by_hand = {"event": "workflow_dispatch"}
+            runs.append(run(39, "Backend Tests", "d3", *at, **by_hand))
+            jobs = [job(name, *at) for name in ("lint", "tests", "Backend Checks")]
+            gh.serve("actions/runs/39/jobs", jobs, key="jobs", filter="all")
+        gh.serve("actions/runs", runs, key="workflow_runs", branch="a")
+        return next(p for p in week.gather(gh, END)["pulls"] if p["number"] == 10)
+
+    def test_a_drafts_push_is_judged_by_its_fast_checks(self):
+        self.assertEqual(self.three_pushes()["rounds"], 2)
+        self.assertEqual(self.three_pushes(attempts=2)["rounds"], 2)
+        for broken in ("failure", "cancelled"):
+            self.assertEqual(self.three_pushes(fast=broken)["rounds"], 0)
+        self.assertEqual(self.three_pushes(total="skipped")["rounds"], 0)
+
+    def test_a_drafts_red_on_purpose_is_no_false_alarm(self):
+        self.assertEqual(self.three_pushes(hand=True)["false_alarms"], [])
+        found = self.three_pushes(fast="failure", hand=True)["false_alarms"]
+        self.assertEqual([alarm["job"] for alarm in found], ["lint"])
 
     def test_a_rerun_that_passed_is_a_false_alarm_on_the_branch(self):
         found = week.gather(table(), END)

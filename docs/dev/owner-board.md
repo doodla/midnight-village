@@ -38,7 +38,7 @@ Each number has its plain line in the output; in short:
 
 - hours from a pull request being opened to its merge, each and the median;
 - rounds of fixes: GitHub records no review, so this counts pushes of new code that came
-  after a push whose checks had all passed;
+  after a push whose checks had all passed (on a draft: the fast checks it runs);
 - false alarms: a check that failed, then passed on the same commit with no new code;
 - check minutes: job time of every workflow run on a merged pull request's commits.
 

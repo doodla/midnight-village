@@ -434,6 +434,7 @@ class TheReleaseWaitsForRealChecks(ARound):
                 for run in self.github.runs
                 if run["head_sha"] == commit
                 for job in self.github.jobs[run["id"]]
+                if job["name"] in self.required  # as check_runs picks them
             ]
 
         def sleep(seconds: int) -> None:
