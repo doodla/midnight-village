@@ -123,9 +123,7 @@ class SpeedScript {
   }
 
   Future<void> theRest() async {
-    await hand.tap(
-      await _see<OutlinePanel>((p) => p.semanticLabel == TableCopy.editDeck),
-    );
+    await _tap<OutlinePanel>((p) => p.semanticLabel == TableCopy.editDeck);
     await _see<DeckScreen>();
     await _rest();
     final deck = await _see<DeckScreen>();
@@ -175,7 +173,7 @@ class SpeedScript {
       await _see<EndBoardView>();
     }, within: const Duration(seconds: 20));
     await _moment(Moment.board, () async {
-      await hand.tap(await _see<NightScrap>());
+      await _tap<NightScrap>();
       for (var i = 0; i < 3; i++) {
         await _still();
         final board = await _see<EndBoardView>();
@@ -196,7 +194,7 @@ class SpeedScript {
     String? Function(T) nameOf,
   ) async {
     for (final name in table.recording.taps[moment.name] as List) {
-      await hand.tap(await _see<T>((one) => nameOf(one) == name));
+      await _tap<T>((one) => nameOf(one) == name);
       await _wait(const Duration(milliseconds: 400));
     }
   }
@@ -221,6 +219,21 @@ class SpeedScript {
           button.onPressed != null && (label == null || button.label == label),
     ),
   );
+
+  /// A tap on the middle of a [T], scrolled to where it is out of view.
+  Future<void> _tap<T extends Widget>([bool Function(T)? where]) async {
+    await _see<T>(where);
+    final box = boxOf<T>(where)!;
+    final middle = box.size.center(Offset.zero);
+    box.showOnScreen(
+      rect: Rect.fromCenter(center: middle, width: _thumb, height: _thumb),
+    );
+    final binding = SchedulerBinding.instance;
+    if (binding.hasScheduledFrame) await binding.endOfFrame;
+    await hand.tap(await _see<T>(where));
+  }
+
+  static const _thumb = 24.0;
 
   static const _look = Duration(milliseconds: 50);
 

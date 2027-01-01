@@ -54,7 +54,17 @@ class SpeedRun extends ValueNotifier<SpeedState> with WidgetsBindingObserver {
     this.now = perfNow,
     this.pacing = FieldPacing.new,
   }) : wakelock = wakelock ?? PluginWakelockService(),
-       super(const SpeedWaiting());
+       super(const SpeedWaiting()) {
+    _touches.addGlobalRoute(_felt);
+  }
+
+  final _touches = GestureBinding.instance.pointerRouter;
+
+  @override
+  void dispose() {
+    _touches.removeGlobalRoute(_felt);
+    super.dispose();
+  }
 
   /// Reads the recorded game; asked again at Start if it did not come.
   final Future<Recording> Function() load;
@@ -77,6 +87,9 @@ class SpeedRun extends ValueNotifier<SpeedState> with WidgetsBindingObserver {
   var _runs = 0;
   var _on = false;
   SpeedHalt? _halt;
+
+  /// The real fingers on the glass now.
+  final _down = <int>{};
   var _touched = false;
   Orientation? _held;
 
@@ -101,8 +114,12 @@ class SpeedRun extends ValueNotifier<SpeedState> with WidgetsBindingObserver {
   }
 
   void _felt(PointerEvent event) {
-    if (event is PointerDownEvent && Hand.isReal(event.pointer)) {
+    if (!Hand.isReal(event.pointer)) return;
+    if (event is PointerDownEvent) {
+      _down.add(event.pointer);
       _touched = true;
+    } else if (event is PointerUpEvent || event is PointerCancelEvent) {
+      _down.remove(event.pointer);
     }
   }
 
@@ -135,8 +152,6 @@ class SpeedRun extends ValueNotifier<SpeedState> with WidgetsBindingObserver {
     _halt = null;
     _held = _orientation;
     final binding = WidgetsBinding.instance..addObserver(this);
-    final touches = GestureBinding.instance.pointerRouter
-      ..addGlobalRoute(_felt);
     unawaited(wakelock.enable(this));
     try {
       final result = await _play();
@@ -147,7 +162,6 @@ class SpeedRun extends ValueNotifier<SpeedState> with WidgetsBindingObserver {
     } finally {
       _on = false;
       binding.removeObserver(this);
-      touches.removeGlobalRoute(_felt);
       unawaited(wakelock.disable(this));
     }
   }
@@ -161,12 +175,21 @@ class SpeedRun extends ValueNotifier<SpeedState> with WidgetsBindingObserver {
     final asked = MediaQueryData.fromView(
       WidgetsBinding.instance.platformDispatcher.views.first,
     );
-    final plays = [
-      for (final rest in const [false, false, true, true])
-        await _game(recording, period, rest: rest),
-    ];
+    final rounds = <SpeedRound>[];
+    for (var i = 0; i < 2; i++) {
+      rounds.add(await _game(recording, period, rest: false));
+    }
+    SpeedHalt? stopped;
+    try {
+      for (var i = 0; i < 2; i++) {
+        rounds[i] = rounds[i].and(await _game(recording, period, rest: true));
+      }
+    } on SpeedHalt catch (halt) {
+      stopped = halt;
+    }
     return SpeedResult(
-      rounds: [plays[0].and(plays[2]), plays[1].and(plays[3])],
+      rounds: rounds,
+      stopped: stopped,
       period: period,
       run: _runs,
       visit: visit,
@@ -182,7 +205,7 @@ class SpeedRun extends ValueNotifier<SpeedState> with WidgetsBindingObserver {
     double period, {
     required bool rest,
   }) async {
-    _touched = false;
+    _touched = _down.isNotEmpty;
     await storeInMemory(recording);
     final table = RecordedTable(recording);
     late final SpeedScript script;
@@ -215,15 +238,16 @@ class SpeedRun extends ValueNotifier<SpeedState> with WidgetsBindingObserver {
         restless: script.restless,
         picturesReady: ready,
         missed: table.missed,
-        touched: _touched,
+        touched: [_touched],
       );
-    } on SpeedHalt {
-      rethrow;
     } catch (e) {
       throw SpeedHalt(
-        _touched ? SpeedCopy.touched : SpeedCopy.stuck,
-        where: '$e',
-        moment: script.reached,
+        switch (e) {
+          SpeedHalt(:final words) => words,
+          _ => _touched ? SpeedCopy.touched : SpeedCopy.stuck,
+        },
+        where: e is SpeedHalt ? e.where : '$e',
+        moment: script.reached ?? (rest ? Moment.scroll : null),
       );
     } finally {
       pacing.uninstall();

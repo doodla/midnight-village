@@ -81,9 +81,9 @@ Future<void> _pumpUntil(WidgetTester tester, bool Function() over) async {
   }
 }
 
-void _asAPhone(WidgetTester tester) {
+void _asAPhone(WidgetTester tester, [Size size = const Size(411, 914)]) {
   tester.view
-    ..physicalSize = const Size(1080, 2400)
+    ..physicalSize = size * 2.625
     ..devicePixelRatio = 2.625;
   addTearDown(tester.view.reset);
 }
@@ -110,76 +110,85 @@ void main() {
     forgetRestoredLearned();
   });
 
-  testWidgets(
-    'both rounds play the whole game, asking no server for anything',
-    (tester) async {
-      _asAPhone(tester);
-      tester.platformDispatcher.textScaleFactorTestValue = 1.15;
-      addTearDown(tester.platformDispatcher.clearAllTestValues);
-      final network = _NoNetwork();
-      HttpOverrides.global = network;
-      addTearDown(() => HttpOverrides.global = null);
-      final recording = Recording.parse(_text());
-      await storeInMemory();
-      final wakelock = FakeWakelockService();
-      final run = _run(tester, wakelock: wakelock);
-      final keptAsARoundBegins = <Set<String>>[];
-      run.addListener(() async {
-        if (run.value is! SpeedPlaying) return;
-        final kept = await SharedPreferences.getInstance();
-        keptAsARoundBegins.add(kept.getKeys().toSet());
-      });
+  for (final (size, text) in const [
+    (Size(411, 914), 1.15),
+    (Size(360, 640), 1.3),
+  ]) {
+    testWidgets(
+      'both rounds play the whole game at ${size.width} x ${size.height} with '
+      'text $text, asking no server for anything',
+      (tester) async {
+        _asAPhone(tester, size);
+        tester.platformDispatcher.textScaleFactorTestValue = text;
+        addTearDown(tester.platformDispatcher.clearAllTestValues);
+        final network = _NoNetwork();
+        HttpOverrides.global = network;
+        addTearDown(() => HttpOverrides.global = null);
+        final recording = Recording.parse(_text());
+        await storeInMemory();
+        final wakelock = FakeWakelockService();
+        final run = _run(tester, wakelock: wakelock);
+        final keptAsARoundBegins = <Set<String>>[];
+        run.addListener(() async {
+          if (run.value is! SpeedPlaying) return;
+          final kept = await SharedPreferences.getInstance();
+          keptAsARoundBegins.add(kept.getKeys().toSet());
+        });
 
-      await tester.pumpWidget(SpeedApp(run: run));
-      final over = run.start();
-      await _pumpUntil(
-        tester,
-        () => run.value is SpeedDone || run.value is SpeedBroken,
-      );
-      await over;
-      if (run.value case SpeedBroken(:final halt)) fail('$halt');
+        await tester.pumpWidget(SpeedApp(run: run));
+        final over = run.start();
+        await _pumpUntil(
+          tester,
+          () => run.value is SpeedDone || run.value is SpeedBroken,
+        );
+        await over;
+        if (run.value case SpeedBroken(:final halt)) fail('$halt');
 
-      final result = (run.value as SpeedDone).result;
-      expect(result.rounds, hasLength(2));
-      for (final (index, round) in result.rounds.indexed) {
-        expect(round.missed, isEmpty);
-        expect(round.restless, isEmpty);
-        expect(round.moments.keys, Moment.values);
-        for (final moment in Moment.values) {
-          expect(
-            round.moments[moment]!.pictures,
-            greaterThan(0),
-            reason: '${moment.name}, round ${index + 1}',
-          );
+        final result = (run.value as SpeedDone).result;
+        expect(result.rounds, hasLength(2));
+        for (final (index, round) in result.rounds.indexed) {
+          expect(round.missed, isEmpty);
+          expect(round.restless, isEmpty);
+          expect(round.moments.keys, Moment.values);
+          for (final moment in Moment.values) {
+            expect(
+              round.moments[moment]!.pictures,
+              greaterThan(0),
+              reason: '${moment.name}, round ${index + 1}',
+            );
+          }
         }
-      }
-      expect(result.smooth, isNotNull);
-      expect(result.reducedMotion, isFalse);
-      expect(result.textScale, closeTo(1.15, 0.001));
-      expect(keptAsARoundBegins, List.filled(4, isEmpty));
-      expect(result.firstFour, isNotNull);
-      expect(
-        [for (final round in result.rounds) round.touched],
-        [false, false],
-      );
-      expect((await SharedPreferences.getInstance()).getKeys(), isNotEmpty);
-      expect(network.asked, isEmpty);
-      expect(wakelock.isEnabled, isFalse);
+        expect(result.smooth, isNotNull);
+        expect(result.reducedMotion, isFalse);
+        expect(result.textScale, closeTo(text, 0.001));
+        expect(keptAsARoundBegins, List.filled(4, isEmpty));
+        expect(result.firstFour, isNotNull);
+        expect(
+          [for (final round in result.rounds) round.touched],
+          [
+            [false, false],
+            [false, false],
+          ],
+        );
+        expect((await SharedPreferences.getInstance()).getKeys(), isNotEmpty);
+        expect(network.asked, isEmpty);
+        expect(wakelock.isEnabled, isFalse);
 
-      final told = jsonEncode(result.toJson());
-      expect(told.length, lessThan(2500));
-      expect(told, isNot(contains(recording.playerName)));
-      for (final value
-          in (await const FlutterSecureStorage().readAll()).values) {
-        if (value.length > 2) expect(told, isNot(contains(value)));
-      }
+        final told = jsonEncode(result.toJson());
+        expect(told.length, lessThan(2500));
+        expect(told, isNot(contains(recording.playerName)));
+        for (final value
+            in (await const FlutterSecureStorage().readAll()).values) {
+          if (value.length > 2) expect(told, isNot(contains(value)));
+        }
 
-      await tester.pump();
-      expect(find.text(SpeedCopy.copyResult), findsOneWidget);
-      await tester.pumpWidget(const SizedBox());
-      await tester.pump(const Duration(seconds: 1));
-    },
-  );
+        await tester.pump();
+        expect(find.text(SpeedCopy.copyResult), findsOneWidget);
+        await tester.pumpWidget(const SizedBox());
+        await tester.pump(const Duration(seconds: 1));
+      },
+    );
+  }
 
   testWidgets('a phone with its animations off gets no score', (tester) async {
     _asAPhone(tester);
@@ -294,7 +303,9 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
   });
 
-  testWidgets('a finger of round 2 is told of round 2 alone', (tester) async {
+  testWidgets('each game is told of the fingers down in it, and no other', (
+    tester,
+  ) async {
     _asAPhone(tester);
     await storeInMemory();
     final run = _run(tester);
@@ -303,8 +314,12 @@ void main() {
       if (run.value case SpeedPlaying(:final table)) tables.add(table);
     });
     await tester.pumpWidget(SpeedApp(run: run));
+    final resting = await tester.startGesture(const Offset(5, 5));
     final over = run.start();
     await _pumpUntil(tester, () => tables.length == 2);
+    await tester.pump(const Duration(milliseconds: 100));
+    await resting.up();
+    await _pumpUntil(tester, () => tables.length == 4);
     final touch = await tester.startGesture(const Offset(5, 5));
     await touch.up();
     await _pumpUntil(tester, () => run.value is SpeedDone);
@@ -313,10 +328,48 @@ void main() {
     final told = (run.value as SpeedDone).result.toJson()['rounds']! as List;
     expect(
       [for (final round in told) (round as Map)['touched']],
-      [false, true],
+      [
+        [true, false],
+        [true, true],
+      ],
     );
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('a run that gets stuck in the rest keeps its first four', (
+    tester,
+  ) async {
+    _asAPhone(tester);
+    await storeInMemory();
+    final run = _run(tester);
+    var games = 0;
+    run.addListener(() {
+      if (run.value is SpeedPlaying) games++;
+    });
+    await tester.pumpWidget(SpeedApp(run: run));
+    final over = run.start();
+    await _pumpUntil(tester, () => games == 3);
+    await tester.pumpWidget(const SizedBox());
+    await _pumpUntil(tester, () => run.value is! SpeedPlaying);
+    await over;
+    await tester.pumpWidget(SpeedApp(run: run));
+
+    final result = (run.value as SpeedDone).result;
+    expect(result.smooth, isNull);
+    expect(
+      result.toJson()['stopped'],
+      allOf(contains(SpeedCopy.stuck), contains(Moment.scroll.name)),
+    );
+    expect(find.text(SpeedCopy.stuck), findsOneWidget);
+    expect(
+      find.text(SpeedCopy.stoppedAt.fill({'moment': SpeedCopy.scroll})),
+      findsOneWidget,
+    );
+    expect(
+      find.text(SpeedCopy.firstFour.fill({'n': result.firstFour!})),
+      findsOneWidget,
+    );
   });
 
   test('what was not recorded fails on the phone and is named', () async {

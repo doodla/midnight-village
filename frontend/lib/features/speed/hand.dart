@@ -109,14 +109,21 @@ class Hand {
 }
 
 /// Where the topmost [T] on screen is that [where] holds for, or null.
-Offset? middleOf<T extends Widget>([bool Function(T widget)? where]) {
-  Offset? found;
+Offset? middleOf<T extends Widget>([bool Function(T widget)? where]) =>
+    switch (boxOf<T>(where)) {
+      final box? => box.localToGlobal(box.size.center(Offset.zero)),
+      _ => null,
+    };
+
+/// The box of that [T].
+RenderBox? boxOf<T extends Widget>([bool Function(T widget)? where]) {
+  RenderBox? found;
   void look(Element element) {
     final widget = element.widget;
     if (widget is T && (where == null || where(widget))) {
       final box = element.findRenderObject();
       if (box is RenderBox && box.hasSize) {
-        found = box.localToGlobal(box.size.center(Offset.zero));
+        found = box;
       }
     }
     element.debugVisitOnstageChildren(look);

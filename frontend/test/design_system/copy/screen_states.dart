@@ -839,6 +839,16 @@ final screens = <String, Screen>{
         text(SpeedCopy.lede),
         button(SpeedCopy.start),
       ],
+      'result stopped in the rest': [
+        headline(SpeedCopy.stuck),
+        text(SpeedCopy.stoppedAt),
+        text(SpeedCopy.firstFour),
+        text(SpeedCopy.touched),
+        text(SpeedCopy.worst),
+        text(SpeedCopy.notMeasured),
+        button(SpeedCopy.copyResult),
+        button(SpeedCopy.again),
+      ],
       'result without animations': [
         headline(SpeedCopy.animationsOff),
         text(SpeedCopy.firstRun),

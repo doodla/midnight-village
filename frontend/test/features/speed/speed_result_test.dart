@@ -56,7 +56,11 @@ PaceStats _steady(double gap) {
   return pacing.screens['nightfall']!;
 }
 
-SpeedRound _round(Map<Moment, PaceStats> moments) => SpeedRound(
+SpeedRound _round(
+  Map<Moment, PaceStats> moments, {
+  List<bool> touched = const [false, false],
+}) => SpeedRound(
+  touched: touched,
   moments: moments,
   restless: const {},
   picturesReady: 12,
@@ -235,6 +239,20 @@ void main() {
 
       expect(find.text('Smooth 100 of 100.'), findsOneWidget);
       expect(find.text(SpeedCopy.notMeasured), findsNothing);
+      expect(find.text(SpeedCopy.touched), findsNothing);
+    });
+
+    testWidgets('says that the screen was touched', (tester) async {
+      await show(
+        tester,
+        _result([
+          round(),
+          _round(round().moments, touched: const [false, true]),
+        ]),
+      );
+
+      expect(find.text('Smooth 100 of 100.'), findsOneWidget);
+      expect(find.text(SpeedCopy.touched), findsOneWidget);
     });
 
     testWidgets('shows no score when animations are off', (tester) async {
@@ -266,7 +284,7 @@ void main() {
       expect(find.text(SpeedCopy.notEvery), findsOneWidget);
       expect(find.text(SpeedCopy.notMeasured), findsOneWidget);
       expect(find.textContaining('Smooth'), findsNothing);
-      expect(find.textContaining('First four'), findsNothing);
+      expect(find.textContaining('First four:'), findsNothing);
     });
 
     testWidgets('no word is broken on a small phone with large text', (

@@ -88,7 +88,7 @@ class _SpeedPageState extends State<SpeedPage> {
     final type = context.skin.typography;
     final state = widget.state;
     final result = state is SpeedDone ? state.result : null;
-    final halt = state is SpeedBroken ? state.halt : null;
+    final halt = state is SpeedBroken ? state.halt : result?.stopped;
     return ScreenFrame(
       dress: Dress.paper,
       ground: GroundKind.night,
@@ -103,14 +103,13 @@ class _SpeedPageState extends State<SpeedPage> {
               Semantics(
                 header: true,
                 child: FitWords(
-                  result == null
-                      ? halt?.words ?? SpeedCopy.title
-                      : switch (result.smooth) {
-                          final n? => SpeedCopy.smooth.fill({'n': n}),
-                          _ when result.reducedMotion =>
-                            SpeedCopy.animationsOff,
-                          _ => SpeedCopy.notEvery,
-                        },
+                  halt?.words ??
+                      switch (result?.smooth) {
+                        final n? => SpeedCopy.smooth.fill({'n': n}),
+                        _ when result == null => SpeedCopy.title,
+                        _ when result.reducedMotion => SpeedCopy.animationsOff,
+                        _ => SpeedCopy.notEvery,
+                      },
                   textAlign: TextAlign.center,
                   style: type.headline,
                 ),
@@ -149,6 +148,9 @@ class _SpeedPageState extends State<SpeedPage> {
     return [
       if (result.firstFour case final n?)
         Text(SpeedCopy.firstFour.fill({'n': n}), style: title),
+      if (result.stopped?.words != SpeedCopy.touched &&
+          rounds.any((round) => round.touched.contains(true)))
+        const Text(SpeedCopy.touched),
       if (result.worst case final worst?)
         Text(
           SpeedCopy.worst.fill({

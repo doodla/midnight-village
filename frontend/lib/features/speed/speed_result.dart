@@ -10,7 +10,7 @@ class SpeedRound {
     required this.restless,
     required this.picturesReady,
     required this.missed,
-    this.touched = false,
+    this.touched = const [false],
   });
 
   final Map<Moment, PaceStats> moments;
@@ -22,8 +22,9 @@ class SpeedRound {
   /// Requests the recording has no answer for.
   final List<String> missed;
 
-  /// A finger that is not the run's own came down.
-  final bool touched;
+  /// By game, the first four's and then the rest's: a finger that is not the
+  /// run's own was on the glass.
+  final List<bool> touched;
 
   /// This round with the moments of [rest], played in a game of their own.
   SpeedRound and(SpeedRound rest) => SpeedRound(
@@ -31,7 +32,7 @@ class SpeedRound {
     restless: {...restless, ...rest.restless},
     picturesReady: picturesReady,
     missed: [...missed, ...rest.missed],
-    touched: touched || rest.touched,
+    touched: [...touched, ...rest.touched],
   );
 }
 
@@ -44,16 +45,22 @@ class SpeedResult {
     required this.visit,
     required this.reducedMotion,
     required this.textScale,
+    this.stopped,
     Map<String, Object?>? phone,
   }) : phone = phone ?? perfEnvironment();
 
-  /// Points within which two scores are not told apart, and two shares of one
-  /// moment. Between three like runs in the lab the first four's score moved by
-  /// up to 8, a single moment by up to 15. To be set again from the phone's
-  /// runs.
+  /// Points within which two scores of the first four are not told apart, and
+  /// two shares of one of those moments. Between three like runs in the lab
+  /// that score moved by up to 8, a single moment by up to 15. How far the
+  /// whole score moves, or a later moment, is not measured. To be set again
+  /// from the phone's runs.
   static const tooClose = 10, momentTooClose = 15;
 
   final List<SpeedRound> rounds;
+
+  /// Why the rest of the game was not played to its end, or null: the rounds
+  /// have what was measured before.
+  final SpeedHalt? stopped;
   final double period;
 
   /// Which run since the page opened.
@@ -82,8 +89,9 @@ class SpeedResult {
   }
 
   /// Of 100 sixtieths of a second with something moving, how many had their
-  /// picture; null where a moment has none or the animations are off.
-  int? get smooth => _score(_all);
+  /// picture; null where a moment has none, the run stopped or the animations
+  /// are off.
+  int? get smooth => stopped == null ? _score(_all) : null;
 
   /// The same of [Moment.firstFour] alone: what a run was before the rest of
   /// the game was measured too.
@@ -128,7 +136,10 @@ class SpeedResult {
   ///
   /// - `smooth`, and `first_four`, which is what `smooth` was in `"v": 2`: null
   ///   where the animations are off or a moment had no pictures. `worst`: null
-  ///   where they are off.
+  ///   where they are off. `stopped`: why the rest was not played to its end;
+  ///   `smooth` is null then, and `first_four` stands.
+  /// - `touched`: one for each game of the round, the first four's and then the
+  ///   rest's.
   /// - A moment's numbers stand in the order of `columns`. `smooth_own_rate`:
   ///   the share at `screen_hz`. `late`: a gap over 25 ms. `late_page` and
   ///   `late_drawing`: our code, or the drawing, took over 16.7 ms; both can be
@@ -139,7 +150,9 @@ class SpeedResult {
   /// - Round 2 keeps the pictures and effects of round 1. The start makes the
   ///   secret cards' pictures ready before the deal, as the live start does, and
   ///   warms no effect. Chrome's own store of compiled effects cannot be seen
-  ///   from a page: round 1 may not be cold.
+  ///   from a page: round 1 may not be cold. Round 1 of the seven moments after
+  ///   the first four comes after two games, which have already loaded the table
+  ///   and the night board.
   Map<String, Object?> toJson() {
     final agent = '${phone['agent'] ?? ''}';
     final worst = this.worst;
@@ -166,6 +179,7 @@ class SpeedResult {
       'text_scale': textScale,
       'run_since_open': run,
       'visit': visit,
+      if (stopped case final stopped?) 'stopped': '$stopped',
       'smooth': smooth,
       'first_four': firstFour,
       'worst': worst == null

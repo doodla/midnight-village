@@ -44,14 +44,15 @@ abstract final class SpeedCopy {
   static const reveal = Words._('the reveal');
   static const board = Words._('the end board');
 
-  /// Of two results: their scores, and the same moment in both.
-  static const tooClose = Template('Scores within {n} are too close to call.');
-  static const momentTooClose = Template('For one moment, within {n}.');
+  /// Of two results: the scores of the first four, and one of those moments in
+  /// both.
+  static const tooClose = Template('First four within {n}: too close to call.');
+  static const momentTooClose = Template('One of those four: within {n}.');
 
   static const copyResult = Words._('Copy result');
   static const again = Words._('Run again');
 
-  /// It broke off.
+  /// It broke off, or was [touched] and played on.
   static const hidden = Words._('The page was put away.');
   static const turned = Words._('The phone was turned.');
   static const touched = Words._('The screen was touched.');
