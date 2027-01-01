@@ -237,6 +237,7 @@ NO_CARD = {
     "GET api/onuw/internal/sweep-timers/": "the scheduler's call, behind a secret",
     "POST api/onuw/internal/sweep-timers/": "the scheduler's call, behind a secret",
     "GET api/observe/report/": "the owner's report, behind a key: counts, no ids",
+    "GET api/observe/diary/": "the owner's, behind a key; tests/observe/test_diary.py",
     "POST api/observe/summary/": "takes the app's own field summary, answers nothing",
     "GET api/onuw/games/<str:game_id>/debug-state/": "DEBUG only: 403 on the live server",
     "POST api/onuw/games/<str:game_id>/debug-fire-timer/": "DEBUG only: 403 live",
@@ -263,7 +264,17 @@ AFTER_THE_END = {
     "game.player_left": "a leave from the end board",
 }
 CONSUMERS = {"lobby": LobbyConsumer, "game": GameConsumer}
-NOT_FRAMES = {"connect", "disconnect", "receive_json", "dispatch", "websocket_connect"}
+# receive and receive_json handle input from one phone. The private replies
+# are compared with authenticated POSTs in test_contract_privacy and
+# test_socket_actions. Only channel-layer messages belong in this inventory.
+NOT_FRAMES = {
+    "connect",
+    "disconnect",
+    "receive",
+    "receive_json",
+    "dispatch",
+    "websocket_connect",
+}
 
 
 def _frames() -> set[str]:

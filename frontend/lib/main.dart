@@ -8,10 +8,14 @@ import 'package:flutter_web_plugins/url_strategy.dart';
 
 import 'app.dart';
 import 'core/host/app_binding.dart';
+import 'core/perf/on_glass.dart';
 import 'core/perf/vercel_insights.dart';
 import 'core/storage/refused_storage.dart';
+import 'core/web/name_page_stub.dart'
+    if (dart.library.js_interop) 'core/web/name_page_web.dart';
 import 'core/web/start_done_stub.dart'
     if (dart.library.js_interop) 'core/web/start_done_web.dart';
+import 'design_system/art_memory.dart';
 import 'design_system/feel/sounds.dart';
 import 'design_system/perf/field_start.dart';
 import 'design_system/skin/card_back.dart';
@@ -27,6 +31,7 @@ import 'features/settings/phone_settings.dart';
 
 Future<void> main() async {
   AppBinding.ensureInitialized();
+  WidgetsBinding.instance.addObserver(ArtMemory());
   // A table's link is `<origin>/join/<code>`, with no `#` (nothing changes on
   // other platforms). The web host serves the app for it (`vercel.json`).
   usePathUrlStrategy();
@@ -49,6 +54,13 @@ Future<void> main() async {
   // Whether this phone had gone on from the count, so a restart lands there.
   await restoreLocalSteps();
   runApp(const ProviderScope(child: App()));
+  if (kIsWeb) {
+    unawaited(
+      waitForWebRaster(
+        WidgetsBinding.instance.waitUntilFirstFrameRasterized,
+      ).then((_) => webFirstPicture()),
+    );
+  }
   // 01's picture first, then the art secrets show, decoded long before the
   // first card is dealt. The card back of the game this device was last in
   // is decoded with them, so a restart in a game has it before the table is
@@ -58,6 +70,11 @@ Future<void> main() async {
     SkinLoader()
         .prepare(
           SkinId.fallback.skin,
+          // Leave the first Flutter picture alone on Skwasm. A browser
+          // name field can stay open with no Flutter picture beneath it.
+          opening: kIsWasm && openNamePage() == null
+              ? WidgetsBinding.instance.waitUntilFirstFrameRasterized
+              : null,
           back: CardBack.forGame(LastSeat.openingGame),
           wolf: WerewolfPortrait.forGame(LastSeat.openingGame),
         )

@@ -47,11 +47,9 @@ neighbour who acted or what role someone holds.
   after a reveal was disliked and went.
 - Never: at night (04's Ready included); on 01 to 03; on a banner, error, disabled tap, timer, reconnect or a
   player coming or going; for anything only one phone gets.
-- One sample by the player's own hand: this phone's "Vibration" turned on gives one `light`, on 01 to 03 too, never on
-  a night screen; turned off, nothing.
+- This phone's "Vibration" turned on gives one `light`, never on a night screen.
 - A vibration goes with a visible change on its frame, never alone, and only through `Haptics`
-  (`haptics_only_here_test.dart`). With no motor the screen is complete without it. This phone's
-  "Vibration" setting rules (the cog's sheet), and the system's own over it.
+  (`haptics_only_here_test.dart`). With no motor the screen is complete without it. The settings rule, the system's over ours.
 
 ## 4. The micro-interactions
 
@@ -65,7 +63,9 @@ Each moment lives in the code and its tests; these are the rulings a picture doe
 - **Your card (04):** the card dips under the finger the frame it lands and turns over after the hold delay; release
   turns it back at once, from wherever it is.
 - **Night (06):** every card, any role, dips under a finger alike, and so does Choose.
-- **Vote (09):** a pick lifts its row; a vote is stamped at the tap, and the red runs from the seal once the server has it; others giving theirs move the count, and the hourglass leaves their row.
+- **Vote (09):** a pick lifts its row. The seal starts landing at the tap.
+  The whole row turns red as soon as the server confirms the vote.
+  When others vote, the count changes and the hourglass leaves their row.
 - **Waiting:** nothing shows for the first `signAfter`, so nothing flashes; it delays the sign, never the loading.
   A failure is calm: no shake, no red, no vibration.
 - **A disabled tap** presses and returns as any does; its words say what is missing.
@@ -106,6 +106,4 @@ board kept up past the dawn must not be heard.
 
 **The soundboard** (08 only) is the other: any phone whose sound is not turned off plays what its player strikes, from
 that phone, at the finger's landing, one sound at a time. Its files are fetched when it is first opened, never before
-(sources: `docs/design/sounds/SOURCES.md`). While it stands there, "Sound" in the settings says whether this phone's
-horn sounds (`Sounds.heard`). Turned on there, a phone that did not play the tune still does not; the one that opened
-the table, turned off before, plays it again.
+(sources: `docs/design/sounds/SOURCES.md`).

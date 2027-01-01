@@ -13,6 +13,11 @@ class GamePlace {
   static const none = 'none';
 
   String Function() says = () => none;
+
+  // Held by both the socket and the game. A game rebuilt while the socket
+  // stays up cannot take a late reply for a new tap.
+  int _lastId = 0;
+  int nextTapId() => ++_lastId;
 }
 
 final gamePlaceProvider = Provider.autoDispose.family<GamePlace, String>(

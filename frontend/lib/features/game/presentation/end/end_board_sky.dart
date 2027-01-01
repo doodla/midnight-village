@@ -21,6 +21,17 @@ class EndSky extends StatelessWidget {
     final ink = scope?.ground;
     final dusk = scope?.change?.name == TableChanges.voteEnds.name;
     final home = scope?.change?.name == TableChanges.playAgain.name;
+    // At dusk the two skies exchange places once. Keep the moving
+    // landscape on the stage until that handoff.
+    final opacity = switch (ink) {
+      null => null,
+      _ when dusk => Watched(
+        scope!.clock,
+        (t) => t >= Motion.duskHome.end ? 1.0 : 0.0,
+      ),
+      _ when home => Watched(ink, (t) => t.clamp(0.0, 1.0)),
+      _ => Watched(ink, (t) => t > 0 ? 1.0 : 0.0),
+    };
     final sky = Stack(
       children: [
         Positioned.fill(
@@ -49,22 +60,9 @@ class EndSky extends StatelessWidget {
           right: 0,
           top: 0,
           height: band,
-          child: ink == null
+          child: opacity == null
               ? sky
-              : AnimatedBuilder(
-                  animation: dusk ? scope!.clock : ink,
-                  builder: (context, sky) => Opacity(
-                    opacity: home
-                        ? ink.value.clamp(0.0, 1.0)
-                        : (dusk
-                              ? scope!.clock.value >= Motion.duskHome.end
-                              : ink.value > 0)
-                        ? 1
-                        : 0,
-                    child: sky,
-                  ),
-                  child: sky,
-                ),
+              : FadeTransition(opacity: opacity, child: sky),
         ),
       ],
     );

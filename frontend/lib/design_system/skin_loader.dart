@@ -1,7 +1,10 @@
 import 'package:flutter/widgets.dart';
 
+import '../core/healing/healing.dart';
 import 'load_once_bundle.dart';
 import 'primitives/art_precache.dart';
+import 'skin/art_resize_stub.dart'
+    if (dart.library.js_interop) 'skin/art_resize_web.dart';
 import 'skin/werewolf_portrait.dart';
 import 'skin/card_back.dart';
 import 'skin/skin.dart';
@@ -33,18 +36,27 @@ class SkinLoader {
   /// Reads the opening picture, then decodes the art [skin]'s secrets show
   /// with the card back [back] (the game this device was last in, if any;
   /// otherwise the fallback, the one outside a game), at this screen's pixel
-  /// ratio. The secrets' art is asked for once the opening picture is in (or
-  /// failed: it costs that picture, and 01 asks again): one picture, long
-  /// before any card is dealt.
+  /// ratio. If [opening] is supplied, leave the first frame to the village
+  /// before decoding the secrets. A returning table can start its own warm
+  /// immediately, even if the village has not arrived.
   Future<void> prepare(
     Skin skin, {
+    Future<void>? opening,
     CardBack back = CardBack.fallback,
     WerewolfPortrait wolf = WerewolfPortrait.fallback,
   }) async {
+    warmArtDecoder();
     await Future.wait([
       for (final image in openingArt(skin))
         _bundle.load(image.path).then((_) {}, onError: (Object _) {}),
     ]);
+    // Give the visible picture the decoder first. This is only the
+    // background warm-up. A table already in play requests the whole
+    // secret set immediately from the same bundle.
+    if (opening != null) {
+      // A missing frame report must not prevent worker installation.
+      await opening.timeout(const HealTiming().lostAfter, onTimeout: () {});
+    }
     await precacheArt(
       secretArt(skin, back: back, wolf: wolf),
       devicePixelRatio: _ratio(),

@@ -17,6 +17,7 @@ import 'paper_banner.dart';
 import 'screen_head.dart';
 import 'screen_lantern.dart';
 import 'title_words.dart';
+import 'retained_art.dart';
 
 // A clock is handed what it counts; the seconds stay inside it.
 export 'clock_candle.dart' show ClockCandle, ClockCandlePart;
@@ -43,7 +44,7 @@ export 'countdown.dart' show Countdown, StageShare;
 /// an untimed stage, a wait), or while the server's time is not known
 /// ([Countdown.until]), there is no number and no candle; with no share of
 /// the stage there is no candle.
-class ClockBanner extends StatelessWidget {
+class ClockBanner extends RetainedArt {
   const ClockBanner({
     super.key,
     required this.title,
@@ -123,7 +124,14 @@ class ClockBanner extends StatelessWidget {
       );
 
   @override
-  Widget build(BuildContext context) => ScreenHead(
+  bool sameDrawing(ClockBanner previous) =>
+      previous.title == title &&
+      previous.countdown == countdown &&
+      previous.titleHeard == titleHeard &&
+      previous.semanticLabel == semanticLabel;
+
+  @override
+  Widget draw(BuildContext context) => ScreenHead(
     child: MediaQuery.withClampedTextScaling(
       maxScaleFactor: maxScale,
       child: Builder(builder: _banner),

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -55,7 +57,16 @@ part 'join_ways.dart';
 /// `/me/table/` says so and the app shows that table (opened from a link,
 /// this screen goes home to it).
 class JoinScreen extends ConsumerWidget {
-  const JoinScreen({super.key, this.code, this.elsewhere = false});
+  const JoinScreen({
+    super.key,
+    this.code,
+    this.elsewhere = false,
+    this.historyReady = true,
+  });
+
+  /// False on the signed-out and busy form. It can still be on screen
+  /// fading away after the tap finishes and the account has changed.
+  final bool historyReady;
 
   /// The table of the link this was opened from.
   final String? code;
@@ -69,8 +80,18 @@ class JoinScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final flow = ref.watch(joinFlowProvider);
     final auth = ref.watch(authProvider);
-    final online = ref.watch(onlineStatsProvider).value;
-    final last = ref.watch(lastGameProvider).value;
+    // Links show neither number. Keep a signed-in player's history during
+    // their tap, but start a read only on reaching the signed-in home.
+    final online = code == null
+        ? ref.watch(onlineStatsProvider.select((r) => r.value?.players))
+        : null;
+    final showLast =
+        code == null &&
+        auth is AuthAuthenticated &&
+        (historyReady || ref.read(lastGameProvider.exists));
+    final last = showLast
+        ? ref.watch(lastGameProvider.select((r) => r.asData?.value?.youWon))
+        : null;
     final notifier = ref.read(joinFlowProvider.notifier);
     final link = code;
     final scanner = ref.watch(codeScannerFactoryProvider);
@@ -129,8 +150,8 @@ class JoinScreen extends ConsumerWidget {
         takesFocus: ref.watch(namePageProvider) == null,
         code: link,
         seated: elsewhere,
-        online: online?.players,
-        lastWon: last?.youWon,
+        online: online,
+        lastWon: last,
         busy: flow.busy,
         draft: ref.read(joinDraftProvider),
         onDraft: ref.read(joinDraftProvider.notifier).keep,

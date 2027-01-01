@@ -8,6 +8,7 @@ from types import SimpleNamespace
 import pytest
 
 from apps.observe import report
+from apps.observe.summary import clean
 
 from .summaries import summary
 
@@ -21,6 +22,27 @@ def row(body: dict, device: str = "android chrome", minute: int = 0):
     return SimpleNamespace(
         body=body, device=device, commit=body["commit"], received_at=at
     )
+
+
+def test_vote_transport_counts_keep_no_targets_or_ids() -> None:
+    data = summary()
+    data["vote_transport"] = {
+        "pick": {"socket": 3, "target": 42},
+        "lock": {"http": 1, "socket": 2, "accepted": 1, "fallback": 1},
+        "player": {"socket": 23},
+    }
+    cleaned = clean(data)
+    assert cleaned is not None
+    kept, _ = cleaned
+    assert kept["vote_transport"]["pick"] == {"socket": 3}
+    assert set(kept["vote_transport"]) == {"pick", "lock"}
+    result = report.build([row(kept), row(kept), row(summary())])
+    assert result["vote_transport"]["by"]["lock"] == {
+        "socket": 4,
+        "accepted": 2,
+        "fallback": 2,
+        "http": 2,
+    }
 
 
 def test_the_nearest_rank_percentile() -> None:
@@ -134,3 +156,46 @@ def test_taps_that_started_nothing_are_summed() -> None:
 
     other = next(t for t in got["taps"] if t["kind"] == "table tap other")
     assert (other["taps"], other["idle"]) == (10, 6)
+
+
+def test_vote_windows_keep_both_transitions_in_each_end_summary() -> None:
+    def game(end: str = "end_board") -> dict:
+        data = summary()
+        data["end"] = end
+        data["screens"]["vote > end (none)"] = {"n": 1}
+        return data
+
+    entered_only = game()
+    del entered_only["screens"]["vote > end (none)"]
+    exited_only = game()
+    del exited_only["screens"]["talk > vote (socket phase_change)"]
+    repeated = game()
+    repeated["screens"]["vote > end (none)"]["n"] = 2
+    stopped = game()
+    stopped["screens"]["vote > join (none)"] = {"n": 1}
+    absent = game()
+    del absent["frames"]["vote"]
+    impossible = game()
+    impossible["frames"]["vote"]["over_100"] = 90
+    bodies = [
+        game(),
+        game("hidden"),
+        entered_only,
+        exited_only,
+        repeated,
+        stopped,
+        absent,
+        impossible,
+        game(),
+    ]
+    got = report.build([row(body) for body in bodies])
+    for part in (got, got["by"][0]):
+        vote = next(s for s in part["screens"] if s["screen"] == "vote")
+        assert (vote["frames"], vote["over_50"], vote["over_100"]) == (2800, 14, 0)
+    assert got["by"][0]["vote_windows"] == {
+        "with_frames": 8,
+        "windows": 2,
+        "frames": 800,
+        "over_50": 4,
+        "over_100": 0,
+    }

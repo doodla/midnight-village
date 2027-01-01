@@ -118,10 +118,9 @@ class _DeckScreenState extends ConsumerState<DeckScreen> {
   @override
   Widget build(BuildContext context) {
     final table = ref.watch(myTableProvider.select((t) => t.value));
-    final read = table == null
-        ? null
-        : ref.watch(lobbyProvider(table.lobbyCode));
-    final lobby = read?.value;
+    final (lobby, failing) = table == null
+        ? (null, false)
+        : ref.watch(lobbyProvider(table.lobbyCode).select(lobbyReading));
     void close() => ref.read(localStepsProvider.notifier).closeDeck();
     // Back returns to 02, as "Done" does (also while the lobby is read).
     void back() {
@@ -141,7 +140,7 @@ class _DeckScreenState extends ConsumerState<DeckScreen> {
             body: Align(
               alignment: Alignment.topCenter,
               child: Waiting(
-                failing: read?.hasError ?? false,
+                failing: failing,
                 onRetry: table == null
                     ? () => ref.invalidate(myTableProvider)
                     : () => ref.invalidate(lobbyProvider(table.lobbyCode)),

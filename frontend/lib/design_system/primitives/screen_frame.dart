@@ -81,6 +81,7 @@ class ScreenFrame extends StatelessWidget {
     this.footAir = 0,
     this.actionsUnderKeyboard = false,
     this.bodyOver = false,
+    this.tightMargins = false,
   }) : assert(
          topScene == null || topArt == null,
          'A screen has a top picture or a layered one, not both.',
@@ -223,6 +224,10 @@ class ScreenFrame extends StatelessWidget {
   /// Between the foot of a body that [fitsHeight] and the [actions].
   static const overActions = Space.md + Space.xs;
 
+  /// A short, fixed layout (04). Keep the horizontal gutters and safe
+  /// areas, but spend less height on the gaps around the body and foot.
+  final bool tightMargins;
+
   /// The body is painted over the [actions], where a part of it comes down
   /// that far (04's card while it is held).
   final bool bodyOver;
@@ -265,10 +270,14 @@ class ScreenFrame extends StatelessWidget {
     final padded = bleed
         ? EdgeInsets.zero
         : const EdgeInsets.symmetric(horizontal: Space.gutter);
-    final under = bleed ? 0.0 : underSlot;
+    final under = bleed
+        ? 0.0
+        : tightMargins
+        ? Space.xxs
+        : underSlot;
     // With no actions (which keep clear of the navigation bar themselves),
     // the body's end stays above it: the screen runs under the bars.
-    final bottom = bleed
+    final bottom = bleed || tightMargins
         ? 0.0
         : !_hasFoot
         ? Space.screenBottom + MediaQuery.paddingOf(context).bottom
@@ -519,11 +528,11 @@ class ScreenFrame extends StatelessWidget {
         SafeArea(
           top: false,
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(
+            padding: EdgeInsets.fromLTRB(
               FootRow.edge,
               Space.xs,
               FootRow.edge,
-              Space.screenBottom,
+              tightMargins ? Space.sm : Space.screenBottom,
             ),
             child: ChangePart(name: ScreenPart.foot, child: _actions),
           ),

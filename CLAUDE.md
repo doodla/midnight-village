@@ -20,7 +20,9 @@ Hand over with `just handover <file>`; a reviewer starts from that file.
 4. **Atomicity**: state changes are all-or-nothing (`transaction.atomic`). Game logic is unit-testable without HTTP or Django.
 5. **Determinism**: all randomness seeded and logged.
 6. **Separate game apps**: `apps.core` is shared infrastructure; each game is its own app (`apps.onuw`); no premature abstraction.
-7. **HTTP for actions, WebSockets for events**: never submit a player action over a socket.
+7. **Game actions**: use the game socket after it offers actions, with HTTP fallback through the same
+   authenticated views. Only choose, ready, vote and night-result acknowledgement use this path.
+   See `docs/specs/onuw/api-contract-v2.md` sections 8 and 9.
 
 ## How we work
 

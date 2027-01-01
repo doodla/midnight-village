@@ -89,8 +89,8 @@ class FacePlace {
     final bottom = screen.height - padding.bottom - Space.sm;
     final aboveEnds = math.min(touch.dy - HoldToReveal.gap, bottom);
     final belowStarts = math.max(touch.dy + HoldToReveal.thumb, top);
-    // A role's card over the night board is one height. No finger is on a card
-    // that opened by itself: short of room it reaches down over the held one.
+    // A role's card over the night board: one height, in the middle. No finger
+    // is on one that opened by itself: short of room it reaches over the card.
     final board = clearOf == null
         ? null
         : HeldFace.footOver(context, face, top: top, bottom: bottom);
@@ -108,8 +108,9 @@ class FacePlace {
     final roomAbove = reaches - top;
     final roomBelow = bottom - belowStarts;
     final above = board != null || roomAbove >= roomBelow;
+    final middle = clearOf == null ? touch.dx : screen.width / 2;
     return FacePlace._(
-      left: (touch.dx - width / 2).clamp(
+      left: (middle - width / 2).clamp(
         Space.gutter,
         math.max(Space.gutter, screen.width - Space.gutter - width),
       ),

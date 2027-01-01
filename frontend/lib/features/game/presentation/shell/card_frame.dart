@@ -47,6 +47,16 @@ class CardFrame extends StatelessWidget {
   final double actionGap;
   final List<Widget> actions;
 
+  // The game's column is wider than it is tall, even after limiting
+  // its width. Give the card the spare margins without moving it into
+  // a scrollable or replacing its gesture detector on a resize.
+  static bool tight(BuildContext context) {
+    final window = MediaQuery.sizeOf(context);
+    return window.width > window.height &&
+        window.height - MediaQuery.paddingOf(context).vertical <
+            ScreenFrame.maxWidth;
+  }
+
   @override
   Widget build(BuildContext context) => ScreenFrame(
     ground: GroundKind.night,
@@ -56,6 +66,7 @@ class CardFrame extends StatelessWidget {
     topStands: true,
     fitsHeight: true,
     bodyOver: true,
+    tightMargins: actions.isNotEmpty && tight(context),
     topSlot: ClockBanner(title: title, countdown: countdown),
     body: LayoutBuilder(
       builder: (context, room) => Align(

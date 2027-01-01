@@ -1,3 +1,4 @@
+import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
@@ -298,10 +299,18 @@ void main() {
         var swung = false;
         for (var i = 0; i < 200; i++) {
           await tester.pump(const Duration(milliseconds: 20));
-          for (final turn in tester.widgetList<Transform>(
-            find.descendant(of: _horn, matching: find.byType(Transform)),
+          // How it is drawn, whichever widget turns it.
+          for (final part in tester.renderObjectList<RenderTransform>(
+            find.descendant(
+              of: _horn,
+              matching: find.byElementPredicate(
+                (e) => e.renderObject is RenderTransform,
+              ),
+            ),
           )) {
-            swung = swung || turn.transform.entry(1, 0).abs() > 0.001;
+            final turn = Matrix4.identity();
+            part.applyPaintTransform(part.child!, turn);
+            swung = swung || turn.entry(1, 0).abs() > 0.001;
           }
         }
         expect(swung, !less);

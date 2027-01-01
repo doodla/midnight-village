@@ -479,7 +479,9 @@ class TableSendings extends Notifier<TableSending?> {
   /// [_leftBy] as the server has it now; the one read a sending gets.
   Future<bool?> _hasLeft(TapRecord leave) async {
     leave.askedOf = leave.sent;
-    return _leftBy(leave, await ref.read(lobbyServiceProvider).fetchMyTable());
+    // Leave already owns its retry and moves on after doubtAfter.
+    final service = ref.read(lobbyServiceProvider);
+    return _leftBy(leave, await service.fetchMyTable(retryOnSilence: false));
   }
 
   /// What `/me/table/` saying [now] makes of a [leave] with no answer: true,

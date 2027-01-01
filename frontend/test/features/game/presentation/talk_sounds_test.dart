@@ -214,10 +214,10 @@ void main() {
   testWidgets('the horn swings once until this phone has opened it, and then '
       'never again', (tester) async {
     double lean() {
-      final turn = tester.widget<Transform>(
-        find.descendant(of: _horn, matching: find.byType(Transform)).first,
+      final picture = tester.renderObject(
+        find.descendant(of: _horn, matching: find.byType(Image)),
       );
-      return turn.transform.entry(1, 0);
+      return picture.getTransformTo(tester.renderObject(_horn)).entry(1, 0);
     }
 
     Future<bool> swings() async {

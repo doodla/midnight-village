@@ -237,7 +237,7 @@ void main() {
                 const Spacer(),
                 SheetClose(label: RoleSheetCopy.close, onPressed: () {}),
               ],
-              builder: (room) => RoleSheetBody(role, room: room),
+              builder: (room) => RoleSheetBody(role, inGame: null, room: room),
             ),
           ),
         );

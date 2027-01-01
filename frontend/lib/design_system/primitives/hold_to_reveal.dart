@@ -526,7 +526,9 @@ class _HoldToRevealState extends State<HoldToReveal>
     press: press,
     reach: widget.reach,
     back: widget.cover,
-    face: (context) => _drawn(fill: true),
+    // The face side still faces the table until the turn crosses its
+    // edge. The secret goes away in the very first closed frame.
+    face: (context) => _visible ? _drawn(fill: true) : HeldFace.barePaper,
   );
 
   Widget _drawn({Key? key, bool fill = false}) => IgnorePointer(
@@ -542,11 +544,12 @@ class _HoldToRevealState extends State<HoldToReveal>
 
   /// The face, in the overlay, placed at layout ([FacePlace]).
   Widget _face(BuildContext context, OverlayChildLayoutInfo info) {
-    if (!_visible) return const SizedBox.shrink();
+    final face = widget.face;
+    if (!_visible || face == null) return const SizedBox.shrink();
     final place = FacePlace.of(
       context,
       info,
-      widget.face!,
+      face,
       anchor: _anchor,
       clearOf: widget.clearOf,
       held: _shown == _Shown.held,
@@ -558,7 +561,10 @@ class _HoldToRevealState extends State<HoldToReveal>
       bottom: place.foot,
       child: ConstrainedBox(
         constraints: BoxConstraints(maxHeight: place.room),
-        child: OverHeads(child: _drawn(key: widget.faceKey)),
+        // Only the anchor needs to follow the board on every clock tick.
+        child: OverHeads(
+          child: RepaintBoundary(child: _drawn(key: widget.faceKey)),
+        ),
       ),
     );
     return Stack(children: [lies]);

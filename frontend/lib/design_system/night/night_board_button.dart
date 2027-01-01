@@ -91,7 +91,7 @@ mixin _NightBoardButton
             // brings it.
             const Offstage(child: _nothing),
             PrimaryButton(
-              label: NightCopy.whoIsWithYou,
+              label: TalkCopy.myNight,
               againNames: true,
               onPressed: _peek,
             ),

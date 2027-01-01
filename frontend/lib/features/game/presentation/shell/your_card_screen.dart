@@ -265,7 +265,8 @@ class _YourCardScreenState extends ConsumerState<YourCardScreen>
   /// is too low to read a role in; as clear of the screen's edge as a face over
   /// the night board.
   double _reach(BuildContext context, GameMe me, BoxConstraints room) {
-    const toFoot = ScreenFrame.overActions;
+    final tight = CardFrame.tight(context);
+    final toFoot = tight ? Space.xs : ScreenFrame.overActions;
     final lacks = HeldFace.readable(context) - room.maxHeight;
     if (lacks <= toFoot || !WaitingTags.shows(me)) return toFoot;
     final tags = WaitingTags.heightOf(context, me, _tags, _tagsWidth(context));
@@ -274,7 +275,7 @@ class _YourCardScreenState extends ConsumerState<YourCardScreen>
       for (final style in [type.buttonLabelLarge, type.caption])
         SetWords.of(context, CardCopy.ready, style).lineHeight,
     ].fold(0.0, (sum, line) => sum + line);
-    const margin = Space.screenBottom - Space.sm;
+    final margin = tight ? 0.0 : Space.screenBottom - Space.sm;
     return math.min(
       lacks,
       toFoot +

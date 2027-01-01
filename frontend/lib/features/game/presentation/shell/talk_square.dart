@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show listEquals, mapEquals;
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../design_system/copy/copy.dart';
@@ -13,6 +14,7 @@ import '../../../../design_system/night/night_story_view.dart';
 import '../../../../design_system/primitives/board_pieces.dart';
 import '../../../../design_system/primitives/deck_pile.dart';
 import '../../../../design_system/primitives/primary_button.dart';
+import '../../../../design_system/primitives/retained_art.dart';
 import '../../../../design_system/primitives/role_sheet_body.dart';
 import '../../../../design_system/primitives/screen_frame.dart';
 import '../../../../design_system/primitives/sheet_scaffold.dart';
@@ -68,13 +70,21 @@ List<Pile> pilesOf(Map<RoleId, int> deck) => [
 /// they must be, and only if those do not fit either does the deck scroll (fading at its foot). The players'
 /// tags are not in it: they stand pinned under it (`BoardTags`), never under
 /// the fade.
-class SquareBoard extends StatelessWidget {
+class SquareBoard extends RetainedArt {
   const SquareBoard({super.key, required this.deck});
 
   final Map<RoleId, int> deck;
 
+  // The table can send a fresh deck with every readiness update. Its
+  // insertion order also determines the order of the piles and tap targets.
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
+  bool sameDrawing(SquareBoard previous) =>
+      identical(previous.deck, deck) ||
+      (mapEquals(previous.deck, deck) &&
+          listEquals(previous.deck.keys.toList(), deck.keys.toList()));
+
+  @override
+  Widget draw(BuildContext context) => LayoutBuilder(
     builder: (context, box) {
       final plan = _Plan.of(context, pilesOf(deck), box.biggest);
       final content = _content(context, plan, box.maxWidth);
