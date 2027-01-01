@@ -25,6 +25,7 @@ import night_ends  # noqa: F401 (its evenings)
 import own_taps
 import play_again  # noqa: F401 (its evenings)
 import reckon
+import socket_line
 import stones  # noqa: F401 (its evening)
 import stories  # noqa: F401 (its evenings)
 import through_dawn  # noqa: F401 (its evenings)
@@ -394,6 +395,8 @@ async def game(t, g):
 
 
 async def stages(t, g):
+    if "sock" in g:
+        return await socket_line.stages(t, g)
     for p in t.phones:
         if p.absent:
             t.missed.add(p.name)
@@ -446,6 +449,9 @@ async def evening(chromium, name, n, args):
         os.remove(old)  # an earlier run's, or its screens would mix with these
     phones = [await phone(chromium, who, args, folder) for who in e["players"]]
     shown: dict = e.get("shown", {})
+    if e.get("sock"):
+        for p in phones:
+            await socket_line.install(p)
     for p in phones:
         p.shown = shown.get(p.name, p.name)
         p.absent = p.name in e.get("later", [])
