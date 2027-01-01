@@ -27,7 +27,8 @@ DATABASES = {
         "PASSWORD": os.environ["DB_PASSWORD"],
         "HOST": os.environ["DB_HOST"],
         "PORT": os.environ.get("DB_PORT", "5432"),
-        "CONN_MAX_AGE": 60,
+        # A pooled connection returns to the pool at the end of a request.
+        "CONN_MAX_AGE": 0,
         "OPTIONS": {
             "pool": True,
         },
@@ -58,6 +59,10 @@ CHANNEL_LAYERS = {
     "default": {
         "BACKEND": "apps.core.channel_layer.BatchingRedisChannelLayer",
         "CONFIG": {
+            # All tables on a worker share one Redis queue. Allow a burst of
+            # 10 simultaneous reveals and reconnects with room for presence
+            # updates. Each phone's local buffer stays at 100.
+            "channel_capacity": {"specific.*!*": 512},
             "hosts": [os.environ.get("REDIS_URL", "redis://localhost:6379/0")],
         },
     },

@@ -111,6 +111,7 @@ void main() {
     FrameTiming drawn(double endMs) {
       final end = (endMs * 1000).round();
       return FrameTiming(
+        frameNumber: tester.platformDispatcher.frameData.frameNumber,
         vsyncStart: end - 3000,
         buildStart: end - 3000,
         buildFinish: end - 2000,

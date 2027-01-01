@@ -134,7 +134,7 @@ const ORIGIN = 'https://x.test';
 function phone({ held = {}, untagged = [], server = {}, stores = new Map(), full = [], noCaches = false, writing = null } = {}) {
   const asked = [];
   const at = (key) => new URL(typeof key === 'string' ? key : key.url, `${ORIGIN}/`).href;
-  const answer = (text, tag = `W/"${md5(text)}"`) => ({ ok: true, text, headers: { get: (h) => (h === 'ETag' ? tag : null) }, clone: () => answer(text, tag), json: async () => JSON.parse(text) });
+  const answer = (text, tag = `W/"${md5(text)}"`) => ({ ok: true, status: 200, text, headers: { get: (h) => (h === 'ETag' ? tag : null) }, clone: () => answer(text, tag), json: async () => JSON.parse(text) });
   const cacheOf = (kept) => ({
     match: async (key) => kept.get(at(key)),
     put: async (key, response) => {
@@ -177,13 +177,13 @@ function phone({ held = {}, untagged = [], server = {}, stores = new Map(), full
     return {
       activate: () => fire('activate', {}),
       say: (data) => fire('message', { data }),
-      open: (name) => fire('fetch', { request: { method: 'GET', url: at(name) } }),
+      open: (name) => fire('fetch', { request: new Request(at(name)) }),
       // The same, with what the browser is asked to stay up for once the answer is out.
       openAndHold: async (name) => {
         const held = [];
         let answered;
         handlers.fetch({
-          request: { method: 'GET', url: at(name) },
+          request: new Request(at(name)),
           respondWith: (w) => { answered = w; },
           waitUntil: (w) => { held.push(w); },
         });
@@ -299,4 +299,123 @@ test('a phone with no room left still gets the file, the page too', async () => 
     await assert.doesNotReject(Promise.all(answer.held));
     assert.deepEqual(p.kept(), {});
   }
+});
+
+// Real Request and Response streams. Cache Storage only commits a completed body.
+function pictures({ stored, replies = [], denied = false, signals = AbortSignal } = {}) {
+  const handlers = {};
+  const self = { location: { origin: ORIGIN }, addEventListener(name, fn) { handlers[name] = fn; } };
+  const network = [];
+  let reads = 0;
+  const cache = {
+    match: async () => { reads++; return stored?.clone(); },
+    put: async (_, value) => { stored = new Response(await value.arrayBuffer(), value); },
+  };
+  const caches = { async open() { if (denied) throw new Error('denied'); return cache; } };
+  const fetch = async (request, options) => {
+    network.push(new Request(request, options));
+    if (!replies.length) throw new Error('offline');
+    return replies.shift();
+  };
+  vm.runInNewContext(built(), { self, caches, fetch, AbortSignal: signals });
+  async function open(init = {}, url = ORIGIN + '/assets/a.webp') {
+    const request = new Request(url, init);
+    const held = [];
+    let reply;
+    handlers.fetch({
+      request,
+      respondWith: (work) => { reply = work; },
+      waitUntil: (work) => held.push(work),
+    });
+    const response = await reply;
+    return { request, response, saved: Promise.all(held) };
+  }
+  return { open, network, reads: () => reads, kept: () => stored?.clone().text() };
+}
+
+const asPicture = (bytes) => new Response(bytes, { headers: { 'Content-Type': 'image/webp' } });
+
+test('a decoder retry bypasses both caches once, even for a plausible but damaged file', async () => {
+  for (const bad of ['<html>sign in</html>', 'RIFF0123WEBPVP8L']) {
+    const w = pictures({ stored: asPicture(bad), replies: [asPicture('fresh')] });
+    assert.equal(await (await w.open()).response.text(), bad);
+    assert.deepEqual(w.network, []);
+    const retry = await w.open({ cache: 'reload' });
+    assert.equal(w.reads(), 1);
+    assert.equal(w.network[0].url, retry.request.url);
+    assert.equal(w.network[0].cache, 'reload');
+    assert.equal(await retry.response.text(), 'fresh');
+    await retry.saved;
+    assert.equal(await (await w.open()).response.text(), 'fresh');
+    assert.equal(w.network.length, 1);
+  }
+});
+
+test('partial, failed and HTML responses never replace a stored picture', async () => {
+  const w = pictures({ stored: asPicture('before'), replies: [
+    new Response('no', { status: 404 }),
+    new Response('part', { status: 206 }),
+    new Response('part', { headers: { 'Content-Range': 'bytes 0-3/100' } }),
+    new Response('<html>', { headers: { 'Content-Type': 'text/html; charset=UTF-8' } }),
+  ] });
+  for (let i = 0; i < 4; i++) await (await w.open({ cache: 'reload' })).saved;
+  await assert.rejects(w.open({ cache: 'reload' }), /offline/);
+  assert.equal(await w.kept(), 'before');
+  assert.equal(w.reads(), 0);
+});
+
+test('a stalled picture can be aborted after headers without poisoning the stored one', async () => {
+  let body;
+  const stream = new ReadableStream({ start(controller) { body = controller; } });
+  const w = pictures({ stored: asPicture('before'), replies: [asPicture(stream)] });
+  const stop = new AbortController();
+  const retry = await w.open({ cache: 'reload', signal: stop.signal });
+  assert.equal(retry.response.bodyUsed, false);
+  w.network[0].signal.addEventListener('abort', () => body.error(new Error('aborted')));
+  stop.abort();
+  await assert.rejects(retry.response.text(), /aborted/);
+  await retry.saved;
+  assert.equal(await w.kept(), 'before');
+});
+
+test('art draws and retries even when Cache Storage is unavailable', async () => {
+  const w = pictures({ denied: true, replies: [asPicture('first'), asPicture('next')] });
+  assert.equal(await (await w.open()).response.text(), 'first');
+  assert.equal(await (await w.open({ cache: 'reload' })).response.text(), 'next');
+  assert.deepEqual(w.network.map((r) => r.cache), ['default', 'reload']);
+});
+
+test('leave ranges and other origins to the browser, and the app shell in the cache', async () => {
+  const w = pictures({ stored: asPicture('stored') });
+  assert.equal((await w.open({ headers: { Range: 'bytes=0-3' } })).response, undefined);
+  assert.equal((await w.open({}, 'https://y.test/assets/a.webp')).response, undefined);
+  const shell = await w.open({ cache: 'reload' }, ORIGIN + '/main.dart.js');
+  assert.equal(await shell.response.text(), 'stored');
+  assert.equal(w.reads(), 1);
+  assert.deepEqual(w.network, []);
+});
+
+test('the worker bounds a stalled copy even if the client abort never reaches it', async () => {
+  let body;
+  const stream = new ReadableStream({ start(controller) { body = controller; } });
+  const limit = new AbortController();
+  const signals = {
+    timeout(ms) { assert.equal(ms, 10000); return limit.signal; },
+    any: (list) => AbortSignal.any(list),
+  };
+  const w = pictures({ signals, replies: [asPicture(stream)] });
+  const pending = await w.open();
+  w.network[0].signal.addEventListener('abort', () => body.error(new Error('deadline')));
+  limit.abort();
+  await assert.rejects(pending.response.text(), /deadline/);
+  await pending.saved;
+  assert.equal(pending.request.signal.aborted, false);
+});
+
+test('older workers can reload a failed webp without AbortSignal.any', async () => {
+  const w = pictures({ signals: {}, replies: [asPicture('new bytes')] });
+  const result = await w.open({ cache: 'reload' });
+  assert.equal(await result.response.text(), 'new bytes');
+  await result.saved;
+  assert.equal(await w.kept(), 'new bytes');
 });

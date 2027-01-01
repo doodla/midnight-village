@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
 
 import 'deckle.dart';
+import 'paper_surface.dart';
 
 /// A piece of torn paper as a decoration: its fill, its shadows and its
 /// [DeckleBorder], drawn once where it lies and shown again from that
@@ -11,8 +12,8 @@ import 'deckle.dart';
 /// every path is built again and every call sent again on each frame, about
 /// a hundred of them a piece; a kept piece is one call.
 ///
-/// The drawing holds the very same calls at the very same place, so the
-/// pixels are the same (`torn_paper_test.dart`). A box holds at most one per
+/// The drawing holds the same calls in the same place. Skwasm can reuse
+/// its pixels too ([PaperSurface]). A box holds at most one drawing per
 /// decoration it paints, for as long as it is on screen with it. A piece on
 /// its way (its rect is not the one it was last painted at: a scroll) is
 /// drawn straight and keeps nothing until it holds still; a press's
@@ -43,19 +44,54 @@ class TornPaper extends ShapeDecoration {
   @visibleForTesting
   static final kept = <ui.Picture>{};
 
+  /// A box with several states can keep a hidden state's recorded paths
+  /// without reserving a second image while the box is at rest.
+  static void releaseSurface(BoxPainter? painter) {
+    if (painter is _TornPaperPainter) painter._surface?.release();
+  }
+
   @override
-  BoxPainter createBoxPainter([VoidCallback? onChanged]) =>
-      _TornPaperPainter(super.createBoxPainter(onChanged ?? () {}));
+  BoxPainter createBoxPainter([VoidCallback? onChanged]) {
+    final copies = shadows;
+    if (copies == null || copies.isEmpty) {
+      return _TornPaperPainter(
+        super.createBoxPainter(onChanged ?? () {}),
+        edge: shape as DeckleBorder,
+      );
+    }
+    if (copies.any(
+      (s) =>
+          s.blurRadius != 0 ||
+          s.spreadRadius != 0 ||
+          s.blurStyle != BlurStyle.normal,
+    )) {
+      return _TornPaperPainter(super.createBoxPainter(onChanged ?? () {}));
+    }
+    final face = ShapeDecoration(
+      color: color,
+      gradient: gradient,
+      shape: shape,
+    );
+    return _TornPaperPainter(
+      face.createBoxPainter(onChanged ?? () {}),
+      edge: shape as DeckleBorder,
+      shadows: [for (final s in copies) (s.offset, s.toPaint())],
+    );
+  }
 }
 
 class _TornPaperPainter extends BoxPainter {
-  _TornPaperPainter(this._paper);
+  _TornPaperPainter(this._paper, {this.edge, this.shadows = const []});
 
   final BoxPainter _paper;
+  final DeckleBorder? edge;
+  final List<(Offset, Paint)> shadows;
 
   /// Where it was last painted, and its drawing there if one was kept.
   Rect? _at;
   ui.Picture? _picture;
+  PaperSurface? _surface;
+  double? _ratio;
 
   @override
   void paint(Canvas canvas, Offset offset, ImageConfiguration configuration) {
@@ -71,11 +107,39 @@ class _TornPaperPainter extends BoxPainter {
       _draw(canvas, offset, configuration);
       return;
     }
-    canvas.drawPicture(_picture ??= _record(offset, configuration));
+    final picture = _picture ??= _record(offset, configuration);
+    final ratio = configuration.devicePixelRatio;
+    if (ratio != _ratio) {
+      _surface?.dispose();
+      _surface = null;
+      _ratio = ratio;
+      // Only flat offset copies have known bounds. A blurred or
+      // spread shadow always uses the vector drawing.
+      if (ratio != null && edge != null) {
+        var bounds = rect;
+        for (final (by, _) in shadows) {
+          bounds = bounds.expandToInclude(rect.shift(by));
+        }
+        _surface = PaperSurface.plan(bounds.inflate(edge!.reach), ratio);
+      }
+    }
+    if (_surface?.draw(canvas, picture) != true) canvas.drawPicture(picture);
   }
 
   void _draw(Canvas canvas, Offset offset, ImageConfiguration configuration) {
     TornPaper.drawnCount++;
+    // A paper shadow is a stack of flat copies of the same sheet. Use the
+    // sheet's paths at each offset, in the original order and ink.
+    if (edge case final shape?) {
+      final rect = offset & configuration.size!;
+      for (final (by, paint) in shadows) {
+        canvas
+          ..save()
+          ..translate(by.dx, by.dy);
+        shape.paintInterior(canvas, rect, paint);
+        canvas.restore();
+      }
+    }
     _paper.paint(canvas, offset, configuration);
   }
 
@@ -88,6 +152,9 @@ class _TornPaperPainter extends BoxPainter {
   }
 
   void _letGo() {
+    _surface?.dispose();
+    _surface = null;
+    _ratio = null;
     final picture = _picture;
     if (picture == null) return;
     assert(TornPaper.kept.remove(picture));

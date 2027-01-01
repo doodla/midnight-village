@@ -392,6 +392,18 @@ abstract final class TableChanges {
     ),
   ];
 
+  /// Any screen to one on the painted board (`BoardStage`), whose ground is
+  /// already there under both: the leaving one goes from over it as the
+  /// arriving one's layer comes. From the board to a screen with a ground of
+  /// its own: the crossfade.
+  static const ontoBoard = PhaseChange(
+    'onto_board',
+    beats: [
+      Beat.leave(length: Motion.settle),
+      Beat.land(length: Motion.settle),
+    ],
+  );
+
   static Widget _dawnSky(BuildContext context, Animation<double> clock) =>
       SkyStage(
         clock: clock,
