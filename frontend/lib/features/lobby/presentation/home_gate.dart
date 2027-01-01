@@ -108,7 +108,11 @@ class HomeGate extends ConsumerWidget {
     final seatUnread = ref.watch(joinFlowProvider.select((f) => f.seatUnread));
     final link = code;
     if (busy) {
-      return (BackRule.leavesApp, 'join', JoinScreen(code: link));
+      return (
+        BackRule.leavesApp,
+        'join',
+        JoinScreen(code: link, historyReady: false),
+      );
     }
     // The table asked for plays now: waiting for its next game, until this
     // phone sits at a table.
@@ -181,8 +185,11 @@ class HomeGate extends ConsumerWidget {
         ),
       },
       AuthAuthenticated() => _shell(ref),
-      AuthUnauthenticated() ||
-      AuthError() => (BackRule.leavesApp, 'join', JoinScreen(code: link)),
+      AuthUnauthenticated() || AuthError() => (
+        BackRule.leavesApp,
+        'join',
+        JoinScreen(code: link, historyReady: false),
+      ),
     };
   }
 

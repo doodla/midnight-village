@@ -1,4 +1,3 @@
-import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/faces/held_face.dart';
@@ -41,15 +40,15 @@ Future<bool> _lifts(
   Duration time = const Duration(milliseconds: 400),
 ]) async {
   await tester.pump(time);
-  final lifted = tester.widget<Transform>(
-    find
-        .descendant(
-          of: find.descendant(of: _own, matching: find.byType(LiftedEdge)),
-          matching: find.byType(Transform),
-        )
-        .first,
+  final edge = find
+      .descendant(of: _own, matching: find.byType(LiftedEdge))
+      .first;
+  final content = tester.widget<LiftedEdge>(edge).child;
+  final drawn = tester.renderObject(
+    find.descendant(of: edge, matching: find.byWidget(content)),
   );
-  return lifted.transform.entry(2, 1).abs() > 0.1;
+  return drawn.getTransformTo(tester.renderObject(edge)).entry(2, 1).abs() >
+      0.1;
 }
 
 void main() {
