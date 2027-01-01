@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../feel/motion_transform.dart';
 import '../layout/space.dart';
 import '../skin/dress.dart';
 import '../skin/skin.dart';
@@ -58,7 +59,9 @@ class PaperSeal extends StatefulWidget {
 
 class _PaperSealState extends State<PaperSeal>
     with SingleTickerProviderStateMixin {
-  late final _controller = AnimationController(
+  // A ballot supplies its own animation, including a reversal on loss.
+  AnimationController? _own;
+  AnimationController get _controller => _own ??= AnimationController(
     vsync: this,
     duration: Motion.quick,
     value: widget.lands ? 0 : 1,
@@ -80,47 +83,57 @@ class _PaperSealState extends State<PaperSeal>
 
   @override
   void dispose() {
-    _controller.dispose();
+    _own?.dispose();
     super.dispose();
+  }
+
+  static final _fade = CurveTween(
+    curve: Interval(
+      0,
+      Motion.press.inMilliseconds / Motion.quick.inMilliseconds,
+    ),
+  );
+
+  static Matrix4 _turn(double t) =>
+      Matrix4.rotationZ(PaperSeal.tilt * 2 * math.pi * (1.5 - 0.5 * t));
+
+  static Matrix4 _shrink(double t) {
+    final scale = 1 + (PaperSeal.landFrom - 1) * (1 - Motion.land.transform(t));
+    return Matrix4.diagonal3Values(scale, scale, 1);
   }
 
   @override
   Widget build(BuildContext context) {
     final ground = context.ground;
     final paper = context.dress.isPaper;
+    final landing = widget.landing ?? _controller;
     return ExcludeSemantics(
-      child: AnimatedBuilder(
-        animation: widget.landing ?? _controller,
-        builder: (context, child) {
-          final t = (widget.landing ?? _controller).value;
-          final scale =
-              1 + (PaperSeal.landFrom - 1) * (1 - Motion.land.transform(t));
-          return Opacity(
-            opacity:
-                (t /
-                        (Motion.press.inMilliseconds /
-                            Motion.quick.inMilliseconds))
-                    .clamp(0.0, 1.0),
-            child: Transform.rotate(
-              angle: PaperSeal.tilt * 2 * math.pi * (1.5 - 0.5 * t),
-              child: Transform.scale(
-                scale: scale,
-                alignment: Alignment.bottomRight,
-                child: child,
+      child: FadeTransition(
+        opacity: landing.drive(_fade),
+        child: MotionTransform(
+          animation: landing,
+          matrix: _turn,
+          alignment: Alignment.center,
+          child: MotionTransform(
+            animation: landing,
+            matrix: _shrink,
+            alignment: Alignment.bottomRight,
+            // The scalloped edge and impression stay one picture as the
+            // seal lands, even if the vote is confirmed on the way down.
+            child: RepaintBoundary(
+              child: CustomPaint(
+                size: Size.square(widget.size),
+                painter: _SealPainter(
+                  // Dressed up the seal is a disc of red wax pressed in bone;
+                  // plain, a bone disc pressed in red.
+                  paper: paper ? ground.danger : ground.paper,
+                  shadow:
+                      ground.elevation.card.layers.firstOrNull?.color ??
+                      ground.shadow,
+                  mark: paper ? ground.onDanger : ground.danger,
+                ),
               ),
             ),
-          );
-        },
-        child: CustomPaint(
-          size: Size.square(widget.size),
-          painter: _SealPainter(
-            // Dressed up the seal is a disc of red wax pressed in bone; plain,
-            // a bone disc pressed in red.
-            paper: paper ? ground.danger : ground.paper,
-            shadow:
-                ground.elevation.card.layers.firstOrNull?.color ??
-                ground.shadow,
-            mark: paper ? ground.onDanger : ground.danger,
           ),
         ),
       ),

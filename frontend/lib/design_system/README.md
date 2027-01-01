@@ -83,6 +83,26 @@ its line out.
 - `Ambient.continuous` is only for something whose job is to show a wait (`HangingLantern`, `BusyGlow`).
 - An `Ambient` loop drives paint only: hand it to a painter's `repaint:` or a `FadeTransition`, never an `AnimatedBuilder` round the child.
 
+## Keeping a new screen fast
+
+- Build the static child once. If an animation only changes its position, size on screen or angle,
+  pass it to `MotionTransform`. Flutter uses the same transform for paint, hit testing and semantics.
+  Resolve inherited values during build. The matrix function runs on ticks outside build.
+- A component that receives a fresh copy of unchanged input can extend `RetainedArt`. If it owns local
+  state, mix `RetainedDrawing` into that state. Compare immutable values, including anything a reader hears.
+  A retained callback should read the current `widget` when called. Local state, inherited dependencies and
+  hot reload invalidate the drawing. Keep mutable or secret data scoped to its owner.
+- Draw a skin picture with `ArtPicture`. Plan what the next screen needs with `ArtAhead` and the same
+  `ArtImage.decodedFor` used by the picture. One cache key covers a bundle, file and decode size.
+  `SkinLoader` prepares every potential private face before a reveal. Keep those files static.
+- Wrap a changing layer in a `RepaintBoundary` when a repaint would spread to a large still area.
+  A boundary saves Flutter paint work. Skwasm can still replay its paths on every frame.
+  `TornPaper` owns the optional image of a static decoration and drops it on movement or memory pressure.
+  Text, game information and controls stay outside that image.
+- Add a catalogue example. Use `recordWork` from `frontend/test/helpers/still_screen.dart` around the update
+  or animation in a widget test. Check the changed state, a tap during movement and an unchanged update.
+  Compare a real release in Chrome using the [phone bench](../../../docs/dev/chrome-performance.md).
+
 ## Changes of screen (`PhaseChange`)
 
 - A change of screen is declared once, a `PhaseChange` (`frontend/lib/design_system/feel/phase_change.dart`); the shell plays it

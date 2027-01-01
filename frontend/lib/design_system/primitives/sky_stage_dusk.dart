@@ -60,7 +60,7 @@ class _Pictures {
 /// all of it goes, as one, to the canvas's box in the end board's band
 /// ([home]): the dusk there as tall as that band draws it.
 class _DuskScene {
-  const _DuskScene({
+  _DuskScene({
     required this.clock,
     required this.dawn,
     required this.pictures,
@@ -78,6 +78,9 @@ class _DuskScene {
   final SkyHome? home;
   final PaperParts parts;
 
+  // The roofs, hills, sky and birds travel together only during duskHome.
+  late final _travel = SkyStage._during(clock, Motion.duskHome);
+
   List<Widget> get back => [
     _layer('sky_plate'),
     Positioned.fill(
@@ -87,7 +90,7 @@ class _DuskScene {
 
   List<Widget> get front => [
     _layer('hills_far'),
-    _layer('birds', opacity: clock.drive(CurveTween(curve: Motion.birdsCome))),
+    _layer('birds', opacity: Watched(clock, Motion.birdsCome.transform)),
     _layer('roofs_mid'),
     _layer('roofs_near'),
   ];
@@ -105,11 +108,12 @@ class _DuskScene {
 
   /// How far the scene has gone to the band at [t].
   double _homeAt(double t) =>
-      _band == null ? 0 : Motion.duskHome.transform(t.clamp(0.0, 1.0));
+      home?.band == null ? 0 : Motion.duskHome.transform(t.clamp(0.0, 1.0));
 
   /// The canvas's box on the screen once it has gone [home] of the way to
   /// the band.
   Rect canvasAt(double home) {
+    if (home == 0) return stage;
     final band = _band;
     if (band == null) return stage;
     final (box, geometry) = band;
@@ -122,7 +126,7 @@ class _DuskScene {
     final (image, decodeAt) = pictures[name]!;
     final box = layer.size * (stage.width / dawn.canvas.width);
     return _Drift(
-      clock: clock,
+      clock: _travel,
       size: box,
       at: (t) {
         final canvas = canvasAt(_homeAt(t));

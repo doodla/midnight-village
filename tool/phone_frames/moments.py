@@ -1,21 +1,11 @@
-"""The moments of a game: a screen at rest, a transition, a tap. Two passes.
+"""Measure the pauses, transitions and taps in a game over two passes.
 
-The map pass turns the app's semantics on (a touch at the very centre of its
-placeholder, as a screen reader's) to find each control by its words, and keeps
-where it was, and what each step did (checks.py: its actions, its answer's picture).
-Semantics is not left on for the numbers: it builds a DOM tree each frame and it tells
-the app a screen reader is in use (`accessibleNavigation`: the end board then skips its
-reveal), which a friend's phone never does. So the measured pass is the app as a phone
-runs it: a finger at the places the map pass found, and the compositor's screencast to
-see what changed and when. Each measured step is checked against the map pass; a step
-that did not do the same is lost (`Lost`): the run stops there, loudly.
+Semantics maps controls, actions and expected pictures. It adds a DOM tree
+each frame and skips the final reveal. Measurement turns it off and checks
+touches against the screencast. A mismatch stops the run with Lost.
 
-A plan (`Plan`) names the moments to measure: the others are played, and checked, but
-not timed, and the run ends after the last one asked for (`Enough`).
-
-With a film (`--film`, film.py) the measured pass keeps every moment: a rest's still,
-and every screencast frame of the others. `--slow-at` names moments whose motion is
-filmed under the slowed clock (page_probe.SLOW); they are marked so in the film.
+Plan selects moments to time. Earlier ones still play and must pass.
+--film keeps each still and transition, including --slow-at moments.
 """
 
 import asyncio
@@ -25,9 +15,13 @@ import time
 
 import build_ran
 import checks
+import event_timing
+import field_samples
+import held_content
 import stillness
 from app_words import starts
 from clock_box import clock_box
+from moment_plan import Enough, Lost, Plan, named
 from page_probe import (
     FIELDS,
     FIND_ANY,
@@ -35,51 +29,26 @@ from page_probe import (
     NODES,
     OWED,
     SLOWER,
+    SNAPSHOT,
     STILL,
     TYPED,
     TYPING,
     changes,
 )
-from tap_numbers import STEP, tapped
+from report import DEFAULT_TAP_MS
+from tap_numbers import STEP, contact_ms, tapped
 
-# A slowed moment's motion takes SLOWER times as long: it may take this long (s) to
-# go still, so the film holds the motion through.
+# How long (s) a slowed moment may take to go still on film.
 SLOWED_MOST = 20.0
 
-
-def named(words, name):
-    """Does `words` (comma-separated, each a case-insensitive part of a name, as
-    `--moments` takes them) name this moment?"""
-    parts = [w.strip().lower() for w in (words or "").split(",") if w.strip()]
-    return any(w in name.lower() for w in parts)
-
-
-class Lost(Exception):
-    """The measured pass did not do what the map pass did at this step."""
-
-    def __init__(self, name, why):
-        super().__init__(f"{name}: {why}")
-        self.name, self.why = name, why
-
-
-class Enough(Exception):
-    """Every moment the plan asked for is measured."""
-
-
-class Plan:
-    """The moments to measure (None: all) and the last of them, where the run ends."""
-
-    def __init__(self, names=None, last=None):
-        self.names = None if names is None else set(names)
-        self.last = last
-
-    def wants(self, name):
-        return self.names is None or name in self.names
-
-
-# What an option Run reads is worth to a caller whose own parser does not have it
-# (tool/tap_hold/check.py): nothing asked for. `app` has no such value: every caller says it.
-UNSAID = {"dump": "", "slow_at": "", "build": "", "thread": "any"}
+# Defaults for callers like tool/tap_hold/check.py. Every caller supplies `app`.
+UNSAID = {
+    "dump": "",
+    "slow_at": "",
+    "build": "",
+    "thread": "any",
+    "tap_ms": DEFAULT_TAP_MS,
+}
 
 
 class Run:
@@ -95,8 +64,7 @@ class Run:
         self.measuring = measuring
         self.plan = plan or Plan()
         self.moments = []
-        # The share of each step's answer that differed from the map pass's picture.
-        self.checked = {}
+        self.checked = {}  # share of each answer differing from its mapped picture
         # Each wait for a still screen that ended by its clock (stillness.gave_up).
         self.gave_up = []
         self.ran = None  # the build that ran (build_ran.py), once an opening is over
@@ -212,7 +180,7 @@ class Run:
         kept only once drawn (checks.Settling); None if its words are already there."""
         if self.measuring:
             return None
-        for word in (m for m in markers if m[:1] not in ("!", "~", "=")):
+        for word in checks.answer_words(markers):
             if await self.P.page.evaluate(FIND_ANY, [re.escape(word), 0]):
                 return None
         return checks.png(await self.P.page.screenshot(scale="css", type="png"))
@@ -225,8 +193,7 @@ class Run:
         while True:
             for word in words:
                 box = await self.P.page.evaluate(FIND_ANY, [re.escape(word), 0])
-                # Words only: a picture (the table's QR code) differs from table to table.
-                if not box or box["role"] == "img":
+                if not box:
                     continue
                 owed = await self.P.page.evaluate(OWED)
                 crop = await self._crop(box)
@@ -242,18 +209,17 @@ class Run:
         soon = checks.actions(self.P.sent, wall, wall + checks.ACT_SOON)
         seen = await self.P.page.evaluate("window.__pf.seen") or {}
         order = sorted(seen, key=lambda m: seen[m])
-        words = [m for m in order if m[:1] not in ("!", "~", "=")]
+        words = checks.answer_words(order)
         answer, why = await self._answer(words, before) if words else (None, None)
         if answer:
             answer["png"] = base64.b64encode(answer["png"]).decode()
         elif why:
             print(f"[phone-frames] map: {name}: {why}: answer unchecked", flush=True)
-        elif any(m[:1] not in ("!", "~", "=") for m in markers):
+        elif checks.answer_words(markers):
             # Words it waits for that never showed: the script's words are stale.
             print(
                 f"[phone-frames] map: {name}: none of {markers} showed as words, so its"
-                " answer cannot be checked (only that the screen changed). Fix: give"
-                " it words its screen shows (`--dump` prints them).",
+                " answer cannot be checked. See `--dump` for its actual words.",
                 flush=True,
             )
         self.expect[name] = {"actions": soon, "answer": answer}
@@ -275,9 +241,8 @@ class Run:
         answer = exp.get("answer")
         if answer:
             got = checks.png(await self._crop(answer["box"]))
-            share = checks.differs(checks.png(base64.b64decode(answer["png"])), got)
+            share, why = checks.settled_answer(name, answer, got)
             self.checked[name] = round(share, 3)
-            why = checks.lost_answer(answer["word"], share)
             if why:
                 raise Lost(name, why)
 
@@ -356,7 +321,8 @@ class Run:
         await self.films(name)
         await P.screencast(True)
         await asyncio.sleep(0.4)
-        await P.base()
+        based = await P.base()
+        baseline = P.shots[-1] if based == "screenshot" and P.shots else None
         t0 = await P.now()
         since = (await P.origin() + t0) / 1000
         if self._shows(name, before=since):
@@ -375,6 +341,7 @@ class Run:
                     name, "the held card never turned face up: no hold registered"
                 )
         await trigger()
+        trigger_done = round((time.time() - since) * 1000)
         came = await self._arrives(name, since, 30, share)
         if box:
             await P.lift()
@@ -387,15 +354,17 @@ class Run:
             raise Lost(name, f"none of {markers} showed within 30 s of it")
         await self.check(name, since)
         if self.plan.wants(name):
+            answer = self.expect[name].get("answer")
             self.moments.append(
                 {
                     "name": name,
-                    "kind": "transition",
                     "t0": t0,
                     "t1": t1,
-                    "content_ms": steps[-1][0],
-                    "first_change_ms": steps[0][0],
-                    "steps": steps[:12],
+                    **checks.transition(steps, markers),
+                    "trigger_done_ms": trigger_done,
+                    "answer_ms": checks.answer_ms(
+                        answer, P.shots, baseline, since, P.width
+                    ),
                 }
             )
         self._done(name)
@@ -405,34 +374,48 @@ class Run:
         name,
         pattern,
         final,
-        hold=0.07,
+        hold=None,
         tolerate=False,
         at=(0.5, 0.5),
         most=6.0,
         screen=False,
+        table=None,
     ):
-        """A finger on the control named by `pattern` (map pass: until one of
-        `final` shows; measured pass: until the screen and the network are still)."""
+        """Map to a label in `final`. Measure until the screen and network settle."""
         P = self.P
+        if hold is None:
+            hold = (self.args.tap_ms if self.measuring else DEFAULT_TAP_MS) / 1000
         if not self.measuring:
             box = await P.find(pattern)
             self.boxes[name] = box
             await P.want(final)
             before = await self.before(final) if screen else None
             wall = time.time()
-            # A screen reader's hold is a tap ("Activate to show").
-            await P.touch(box["x"] + box["w"] * at[0], box["y"] + box["h"] * at[1])
+            # Distinguish a physical hold from a reader activation.
+            held = await held_content.map_touch(P, name, box, at, hold)
             if await P.seen(20) is None and not tolerate:
                 raise LookupError(
                     f"{name}: none of {final} showed after the tap: {await P.text()}"
                 )
             if hold >= checks.HOLD_CHECKED:
+                # Ready can be in semantics while the turning face ignores taps.
+                await self.quiet(most=most, name=name)
                 await P.put_down(pattern, box, at)
             await self.quiet(most=most, name=name)
+            if hold >= checks.HOLD_CHECKED:
+                # A face still up hides the button. Never save that empty crop.
+                returned = await P.find(pattern, timeout=3)
+                await held_content.map_cover(P, held, box, returned)
             await self.record(name, wall, final, before)
+            if held is not None:
+                self.expect[name]["held"] = held
             await self.note(name)
             self._done(name)
             return
+        key = None
+        if checks.count_action(name) or checks.vote_pick(name):
+            app = self.args.app
+            key = await checks.before_tap(name, table, app, self.expect, final)
         box = self.boxes.get(name)
         if box is None:
             raise LookupError(f"{name}: the map pass never reached it")
@@ -440,26 +423,24 @@ class Run:
         await P.screencast(True)
         await asyncio.sleep(0.4)
         based = await P.base()
+        baseline = P.shots[-1] if based == "screenshot" and P.shots else None
         t0 = await P.now()
         wall = time.time()
         await P.touch(box["x"] + box["w"] * at[0], box["y"] + box["h"] * at[1], hold)
         await asyncio.sleep(0.3)
-        came = True
-        if screen:
-            # A tap that opens another screen: until it has arrived (its answer shows).
-            came = await self._arrives(name, wall, 20)
+        came = not screen or await self._arrives(name, wall, 20)
         await self.quiet(gap=0.6, most=most, name=name)
         t1 = await P.now()
         await P.screencast(False)
         await self.filmed(name)
         origin = await P.origin()
-        downs = await P.page.evaluate(
-            "t => window.__pf.touches.filter(e => e[0] == 'pointerdown' && e[1] >= t)",
-            t0,
+        touches = await P.page.evaluate(
+            "t => window.__pf.touches.filter(e => e[1] >= t)", t0
         )
+        downs = [stamp for kind, stamp in touches if kind == "pointerdown"]
         if not downs:
             raise Lost(name, "the page never got the finger (no pointerdown)")
-        down = downs[0][1]
+        down = downs[0]
         down_s = (origin + down) / 1000
         near = self._steps(down_s, box)
         anywhere = self._steps(down_s)
@@ -471,7 +452,23 @@ class Run:
                 f"nothing showed while it was held ({hold} s): the hold did not register",
             )
         await self.check(name, down_s)
-        if self.plan.wants(name):
+        wanted = self.plan.wants(name)
+        tap = tapped(P, box, hold, down_s, near, anywhere) if wanted or key else {}
+        if key:
+            stored = await checks.check_stored(
+                name, table, self.args.app, after=True, key=key, tap=tap
+            )
+            tap["stored_checked"] = stored is not None
+        if wanted:
+            answer = self.expect[name].get("answer")
+            settled = len(downs) == 1 and not any(
+                wait["name"] == name for wait in self.gave_up
+            )
+            before = baseline if settled else None
+            proof = checks.tap_answer(name, answer, P.shots, before, down_s, P.width)
+            proof.update(
+                held_content.measure(self.expect[name], P, before, down_s, touches)
+            )
             self.moments.append(
                 {
                     "name": name,
@@ -479,7 +476,9 @@ class Run:
                     "t0": down,
                     "t1": t1,
                     "tap": {
-                        **tapped(P, box, hold, down_s, near, anywhere),
+                        **tap,
+                        "contact_ms": contact_ms(touches),
+                        **proof,
                         "base": based,
                     },
                 }
@@ -524,8 +523,9 @@ class Run:
 
     async def cold(self, name, path, markers):
         P = self.P
-        url = self.args.app + path
-        await P.page.goto(url, wait_until="commit")
+        if self.measuring:
+            await P.page.add_init_script(event_timing.OBSERVER)
+        await P.page.goto(self.args.app + path, wait_until="commit")
         await P.page.wait_for_function("window.__pf !== undefined")
         if not self.measuring:
             await P.want(markers)
@@ -565,15 +565,14 @@ class Run:
             return
         loaf = await P.page.evaluate("window.__pf.noLoaf || 'on'")
         note = {"first_frame": round(first), "files": ran["files"], "loaf": loaf}
+        answer = self.expect.get(name, {}).get("answer")
         self.moments.append(
             {
                 "name": name,
-                "kind": "transition",
                 "t0": 0,
                 "t1": t1,
-                "content_ms": steps[-1][0],
-                "first_change_ms": steps[0][0],
-                "steps": steps[:12],
+                **checks.transition(steps, markers),
+                "answer_ms": checks.opening_ms(answer, P.shots, origin / 1000, P.width),
                 "note": note,
             }
         )
@@ -589,10 +588,11 @@ class Run:
 
     async def collect(self):
         for m in self.moments:
-            ends = [g for g in self.gave_up if g["name"] == m["name"]]
-            if ends:
+            if ends := [g for g in self.gave_up if g["name"] == m["name"]]:
                 m["gave_up"] = ends
-        self.rec = await self.P.page.evaluate(
-            "() => { const R = window.__pf; return {frames: R.frames, loaf: R.loaf, lt: R.lt,"
-            " mark: R.mark, markAt: R.markAt, mem: R.mem, owed: window.__pfOwed}; }"
-        )
+        self.rec = await self.P.page.evaluate(SNAPSHOT)
+        self.rec["compositor_ms"] = sorted(self.P.compositor_ms)
+        if self.measuring and getattr(self.args, "field_samples", False):
+            await field_samples.collect(self.P.page, self.rec)
+        if self.measuring and getattr(self.args, "memory", False):
+            self.rec["after_gc"] = await self.P.retained()

@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 
 import '../layout/space.dart';
 import '../primitives/deckle.dart';
+import '../primitives/torn_paper.dart';
 import 'press.dart';
 
 /// A part's paper under a finger, drawn by paint alone: [rest] at rest,
@@ -170,6 +171,9 @@ class RenderPressDecoration extends RenderProxyBox {
 
   BoxPainter _painterAt(double t) {
     if (t == 0 || _rest == _down) {
+      // Wait until we actually paint at rest. A second tap during the
+      // spring can still use the pressed image without recreating it.
+      TornPaper.releaseSurface(_downPainter);
       return _restPainter ??= _rest.createBoxPainter(markNeedsPaint);
     }
     if (t == 1) return _downPainter ??= _down.createBoxPainter(markNeedsPaint);

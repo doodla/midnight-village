@@ -123,7 +123,7 @@ class Comparing(unittest.TestCase):
         rows = verdict.compare(MOMENTS, base, head, 2)
         self.assertEqual(
             verdict.sentence(rows),
-            "Holding your card answers about 0.6 s sooner; everything else is level.",
+            "Holding your card shows first control feedback about 0.6 s sooner; everything else is level.",
         )
 
     def test_the_sentence_when_nothing_moved(self):
@@ -209,7 +209,7 @@ class AcrossMoments(unittest.TestCase):
         )
         self.assertEqual(
             verdict.sentence(rows),
-            "Every measured moment is slower, typically 10%; adding a role answers"
+            "Every measured moment is slower, typically 10%; adding a role shows first control feedback"
             " about 0.1 s later, beyond the noise (1 moment could not be measured).",
         )
         self.assertEqual(speed_verdict.exit_code(rows), 1)
@@ -236,7 +236,7 @@ class AcrossMoments(unittest.TestCase):
         )
         self.assertEqual(
             verdict.sentence(rows),
-            "Adding a role answers about 0.1 s later; everything else is level.",
+            "Adding a role shows first control feedback about 0.1 s later; everything else is level.",
         )
 
     def test_under_six_moments_gives_the_counts_without_odds(self):

@@ -162,10 +162,10 @@ class _BoardHostState extends State<BoardHost> {
 
   final _held = <ArtImage, ui.Image>{};
 
-  /// On their way for the first time; and those that did not come then.
-  final _reading = <ArtImage>{};
+  /// Each read, including its retries, belongs to the stages asking for
+  /// that picture. The board itself outlives them all.
+  final _reading = <ArtImage, PictureReader>{};
   final _lost = <ArtImage>{};
-  final _reader = PictureReader();
   var _view = const BoardView._(false, {}, {});
 
   void _came(_BoardStageState stage) {
@@ -202,9 +202,10 @@ class _BoardHostState extends State<BoardHost> {
         if (laid) _hour = hour;
       });
     }
+    final wanted = _wanted;
+    _sweep(wanted);
     if (!laid) return;
-    _wanted.forEach(_read);
-    _sweep();
+    wanted.forEach(_read);
     _tell();
   }
 
@@ -222,22 +223,22 @@ class _BoardHostState extends State<BoardHost> {
   };
 
   Future<void> _read(ArtImage art) async {
-    if (_held.containsKey(art) || _lost.contains(art) || !_reading.add(art)) {
-      return;
-    }
-    final (:image, :later) = await _reader.read(
+    if (_held.containsKey(art) || _reading.containsKey(art)) return;
+    final reader = _reading[art] = PictureReader();
+    final (:image, :later) = await reader.read(
       art,
       DefaultAssetBundle.of(context),
     );
+    if (_reading[art] != reader) return image?.dispose();
+    if (image == null) {
+      _lost.add(art);
+      _show();
+    }
+    final ready = image ?? await later;
+    if (_reading[art] != reader) return ready?.dispose();
     _reading.remove(art);
-    if (!mounted) return image?.dispose();
-    if (image != null) return _take(art, image);
-    _lost.add(art);
-    _show();
-    final late = await later;
     _lost.remove(art);
-    if (late == null) return;
-    mounted ? _take(art, late) : late.dispose();
+    if (ready != null) _take(art, ready);
   }
 
   void _take(ArtImage art, ui.Image image) {
@@ -257,13 +258,22 @@ class _BoardHostState extends State<BoardHost> {
   });
 
   /// Lets go of what no stage names any more.
-  void _sweep() {
-    final wanted = _wanted;
+  void _sweep(Set<ArtImage> wanted) {
+    // Keep decoded stock for the next stage, but never keep asking for
+    // missing stock when the last stage has gone.
+    final lost = _lost.length;
+    _reading.removeWhere((art, reader) {
+      if (_laid && wanted.contains(art)) return false;
+      reader.close();
+      _lost.remove(art);
+      return true;
+    });
     final gone = [
       for (final art in _held.keys)
         if (!wanted.contains(art)) art,
     ].map(_held.remove).nonNulls.toList();
-    if (gone.isEmpty) return;
+    // The stages have a copy: they hear of a picture no longer lost, too.
+    if (gone.isEmpty && _lost.length == lost) return;
     _show();
     _letGo(gone);
   }
@@ -278,7 +288,10 @@ class _BoardHostState extends State<BoardHost> {
 
   @override
   void dispose() {
-    _reader.close();
+    for (final reader in _reading.values) {
+      reader.close();
+    }
+    _reading.clear();
     _letGo(_held.values.toList());
     super.dispose();
   }
