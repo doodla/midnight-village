@@ -1,7 +1,7 @@
 // node press.cjs <app> <api> <out> <offsets ms,comma> : three phones per table; wolf and Seer press (205,788) at offset after the night's phase_change; every frame kept
 const { chromium } = require(process.env.NPM_ROOT + '/playwright'); const fs = require('fs'), path = require('path');
 const [, , APP, API, OUT, OFF] = process.argv; const sleep = ms => new Promise(r => setTimeout(r, ms));
-const D = (process.env.DOOR || '618,753,704,773').split(',').map(Number);
+const D = (process.env.DOOR || '645,782,267,336').split(',').map(Number);
 const N = ['Ada', 'Ben', 'Cas', 'Dov', 'Eva', 'Fay'], ROLE = { Ada: 'Werewolf', Ben: 'Seer', Cas: 'Villager', Dov: 'Villager', Eva: 'Troublemaker', Fay: 'Insomniac' };
 const SET = { deck: 'custom', roles: { Werewolf: 2, Seer: 1, Insomniac: 1, Robber: 1, Villager: 3, Troublemaker: 1 }, card_look_seconds: 60, night_wave_seconds: 30, night_doppelganger_window_seconds: 10, discussion_seconds: 300, voting_seconds: 120, disconnect_grace_seconds: 25 };
 async function tap(p, x, y, hold = 60) { const at = Date.now(); await p.cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] }); await sleep(hold); await p.cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); return at; }
