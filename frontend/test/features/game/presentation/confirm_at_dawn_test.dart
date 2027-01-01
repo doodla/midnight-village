@@ -5,6 +5,7 @@ import 'package:midnight_village/design_system/teach/learned_store.dart';
 import 'package:midnight_village/features/game/presentation/shell/talk_screen.dart';
 
 import '../../../helpers/finger.dart';
+import '../../../helpers/game_events.dart';
 import '../../../helpers/shell_setup.dart';
 
 // The night ends by its clock as a player goes to confirm their pick: the
@@ -27,6 +28,7 @@ Future<(ShellSetup, Offset)> _picked(
   await s.settle(tester);
   s
     ..answerPost('/action/', 'game/choose_submitted_troublemaker')
+    ..answerPost('/night-results/seen/', 'game/night_results_seen')
     ..answerPost('/ready/', 'game/ready_talk');
   for (final name in ['Cleo', 'Esme']) {
     await pressLikeAFinger(tester, find.text(name).last);
@@ -56,38 +58,35 @@ void main() {
         'night\'s$how', (tester) async {
       final (s, confirm) = await _picked(tester, still: still);
       await pressAtLikeAFinger(tester, confirm);
-      s
-        ..answerMe(recordedMe('me_discussion_choose_troublemaker'))
-        ..resume();
-      await tester.pump(_ms * 700);
+      await tester.pump(_ms * 100);
+      await _nightEnds(tester, s);
       expect(s.posts('/action/'), 1);
-      // What it did is up: a double tap there puts it away, and no more.
-      expect(find.byType(TalkScreen), findsNothing);
       await pressAtLikeAFinger(tester, confirm);
       await tester.pump(_ms * 20);
-      expect(find.byType(TalkScreen), findsOneWidget);
       await pressAtLikeAFinger(tester, confirm);
       await tester.pump(_ms * 100);
       expect(s.posts('/ready/'), 0);
       await s.close(tester);
     });
 
-    testWidgets('the touch that puts the night\'s result away brings the talk: '
-        'its button answers the next press$how', (tester) async {
-      final (s, confirm) = await _picked(tester, still: still);
-      await pressAtLikeAFinger(tester, confirm);
-      s
-        ..answerMe(recordedMe('me_discussion_choose_troublemaker'))
-        ..resume();
-      await tester.pump(_ms * 700);
-      await pressAtLikeAFinger(tester, confirm);
-      await tester.pump(_ms * 320);
-      expect(find.byType(TalkScreen), findsOneWidget);
-      await pressAtLikeAFinger(tester, confirm);
-      await tester.pump(_ms * 100);
-      expect(s.posts('/ready/'), 1);
-      await s.close(tester);
-    });
+    for (final late in [0, 1, 16]) {
+      testWidgets('once the talk stands, a new view $late ms before a press '
+          'takes nothing from it$how', (tester) async {
+        final (s, confirm) = await _picked(tester, still: still);
+        await pressAtLikeAFinger(tester, confirm);
+        await tester.pump(_ms * 100);
+        await _nightEnds(tester, s);
+        await tester.pump(_ms * 600);
+        s.ws.addServerEvent(
+          GameEvents.ownView(recordedMe('me_discussion_choose_troublemaker')),
+        );
+        await tester.pump(_ms * late);
+        await pressAtLikeAFinger(tester, confirm);
+        await tester.pump(_ms * 100);
+        expect(s.posts('/ready/'), 1);
+        await s.close(tester);
+      });
+    }
 
     testWidgets('a finger on confirm as the night ends does not press the '
         'talk\'s button$how', (tester) async {

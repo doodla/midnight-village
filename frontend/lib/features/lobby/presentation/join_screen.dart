@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -8,13 +10,12 @@ import 'package:go_router/go_router.dart';
 import '../../../core/host/app_download.dart';
 import '../../../core/router/back_policy.dart';
 import '../../../design_system/copy/copy.dart';
+import '../../../design_system/layout/set_words.dart';
 import '../../../design_system/layout/space.dart';
 import '../../../design_system/primitives/cut_title.dart';
 import '../../../design_system/primitives/fit_line.dart';
-import '../../../design_system/primitives/hanging_lantern.dart';
 import '../../../design_system/primitives/notice.dart';
 import '../../../design_system/primitives/mood.dart';
-import '../../../design_system/primitives/nudge.dart';
 import '../../../design_system/primitives/primary_button.dart';
 import '../../../design_system/primitives/screen_frame.dart';
 import '../../../design_system/primitives/secondary_button.dart';
@@ -29,6 +30,9 @@ import '../../auth/domain/auth_state.dart';
 import '../../auth/presentation/auth_notifier.dart';
 import 'home_numbers.dart';
 import 'join_flow.dart';
+import 'name_field.dart';
+import 'name_page_join.dart';
+import 'notes_line.dart';
 import 'scan/code_scanner.dart';
 import 'scan/scan_session.dart';
 import 'scan/scan_view.dart';
@@ -52,7 +56,16 @@ part 'join_ways.dart';
 /// `/me/table/` says so and the app shows that table (opened from a link,
 /// this screen goes home to it).
 class JoinScreen extends ConsumerWidget {
-  const JoinScreen({super.key, this.code, this.elsewhere = false});
+  const JoinScreen({
+    super.key,
+    this.code,
+    this.elsewhere = false,
+    this.historyReady = true,
+  });
+
+  /// False on the signed-out and busy form. It can still be on screen
+  /// fading away after the tap finishes and the account has changed.
+  final bool historyReady;
 
   /// The table of the link this was opened from.
   final String? code;
@@ -66,8 +79,18 @@ class JoinScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final flow = ref.watch(joinFlowProvider);
     final auth = ref.watch(authProvider);
-    final online = ref.watch(onlineStatsProvider).value;
-    final last = ref.watch(lastGameProvider).value;
+    // Links show neither number. Keep a signed-in player's history during
+    // their tap, but start a read only on reaching the signed-in home.
+    final online = code == null
+        ? ref.watch(onlineStatsProvider.select((r) => r.value?.players))
+        : null;
+    final showLast =
+        code == null &&
+        auth is AuthAuthenticated &&
+        (historyReady || ref.read(lastGameProvider.exists));
+    final last = showLast
+        ? ref.watch(lastGameProvider.select((r) => r.asData?.value?.youWon))
+        : null;
     final notifier = ref.read(joinFlowProvider.notifier);
     final link = code;
     final scanner = ref.watch(codeScannerFactoryProvider);
@@ -102,17 +125,32 @@ class JoinScreen extends ConsumerWidget {
       ),
       _ => (flow.banner, null, null),
     };
+    // The web page's own name field may lie over a link's 01.
+    final covered = ref.watch(namePageJoinProvider);
+    if (covered && link != null && !elsewhere) {
+      final router = GoRouter.of(context);
+      unawaited(
+        ref
+            .read(namePageJoinProvider.notifier)
+            .under(link, () => router.go('/')),
+      );
+    }
     // Seated at another table: Back does what "Go there" does (never out of
     // the app with a seat).
     return BackHandler(
       open: onAction == goThere,
       onBack: goThere,
       child: JoinView(
+        // Another way in is a new form: no camera left open behind a link.
+        key: ValueKey(link),
         name: auth is AuthAuthenticated ? auth.user.displayName : '',
+        // After that page the keyboard may still be going: the app would keep
+        // the low height for as long as its own field had the cursor.
+        takesFocus: ref.watch(namePageProvider) == null,
         code: link,
         seated: elsewhere,
-        online: online?.players,
-        lastWon: last?.youWon,
+        online: online,
+        lastWon: last,
         busy: flow.busy,
         draft: ref.read(joinDraftProvider),
         onDraft: ref.read(joinDraftProvider.notifier).keep,
@@ -176,6 +214,8 @@ class OpeningWait extends ConsumerWidget {
       topArt: skin.art.streetDoor,
       topArtLayout: TopArtLayout.fill,
       actionsFollow: true,
+      footAir: NotesLine.footAir,
+      actionsUnderKeyboard: link,
       body: CutTitle(
         JoinCopy.title,
         // The lanterns hang from the title, as from a sign.
@@ -188,42 +228,19 @@ class OpeningWait extends ConsumerWidget {
         ),
       ),
       actions: [
-        if (_JoinFoot.shows(link: code, onGetApp: onGetApp))
-          Visibility(
-            visible: false,
-            maintainSize: true,
-            maintainAnimation: true,
-            maintainState: true,
-            child: _JoinFoot(
-              online: null,
-              lastWon: null,
-              link: code,
-              onGetApp: onGetApp,
-            ),
+        Visibility(
+          visible: false,
+          maintainSize: true,
+          maintainAnimation: true,
+          maintainState: true,
+          child: _JoinFoot(
+            online: null,
+            lastWon: null,
+            link: code,
+            onGetApp: onGetApp,
           ),
+        ),
       ],
-    );
-  }
-}
-
-/// A name as the server takes it: letters, digits and single spaces, no
-/// space first.
-class _NameFormatter extends TextInputFormatter {
-  static final _unwanted = RegExp(r'[^\p{L}\p{N} ]', unicode: true);
-
-  @override
-  TextEditingValue formatEditUpdate(
-    TextEditingValue oldValue,
-    TextEditingValue newValue,
-  ) {
-    final text = newValue.text
-        .replaceAll(_unwanted, '')
-        .replaceAll(RegExp(' {2,}'), ' ')
-        .replaceFirst(RegExp('^ '), '');
-    if (text == newValue.text) return newValue;
-    return TextEditingValue(
-      text: text,
-      selection: TextSelection.collapsed(offset: text.length),
     );
   }
 }

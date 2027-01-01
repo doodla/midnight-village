@@ -63,7 +63,7 @@ mixin _LiveGameTaps on _$LiveGameNotifier, _LiveGameSending {
   Future<TapOutcome> pickVote(int? targetId) => _vote(targetId, lock: false);
 
   /// 09: "Vote for {name}", or "Change to {name}" once given: it counts,
-  /// after any pick still on its way. The same again once it is lost is its
+  /// without waiting for any pick still on its way. The same again once it is lost is its
   /// "Try again".
   Future<TapOutcome> lockVote(int? targetId) => _vote(targetId, lock: true);
 
@@ -218,7 +218,7 @@ mixin _LiveGameTaps on _$LiveGameNotifier, _LiveGameSending {
     try {
       await ref
           .read(tableSendingsProvider.notifier)
-          .leave(_game.server.lobbyCode);
+          .leave(_game.server.lobbyCode, gameId: gameId);
     } catch (e) {
       if (e is ValidationException && e.code == 'not_in_lobby') return false;
       throw _refused(e, BannerCopy.cannotLeave) ?? e;

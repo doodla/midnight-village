@@ -92,11 +92,14 @@ class TheShortWay(ReleaseRepo):
 
     # ---- 2. every required check, by our own runs, at the first attempt ----
 
+    def required_of(self, run: int) -> list[dict]:
+        return [j for j in self.github.jobs[run] if j["name"] in self.required]
+
     def test_no_check_may_be_anything_but_a_success(self):
         pull, merge = self.one()
         runs = {r["path"]: r["id"] for r in self.runs(pull["head"]["sha"])}
         for path in FILES:
-            for job in self.github.jobs[runs[path]]:
+            for job in self.required_of(runs[path]):
                 for ended in ("failure", "skipped", "neutral", "cancelled", None):
                     with self.subTest(job["name"], ended=ended):
                         job["conclusion"] = ended
@@ -107,7 +110,7 @@ class TheShortWay(ReleaseRepo):
     def test_a_check_that_never_ran_is_not_proof(self):
         pull, merge = self.one()
         for run in self.runs(pull["head"]["sha"]):
-            for job in list(self.github.jobs[run["id"]]):
+            for job in self.required_of(run["id"]):
                 self.github.jobs[run["id"]].remove(job)
                 self.doubt(merge, job["name"])
                 self.github.jobs[run["id"]].append(job)
@@ -275,13 +278,14 @@ class TheShortWay(ReleaseRepo):
                 "backend/justfile",
                 "frontend/tool/run_harness.sh",
                 ".claude/guardrails/tests/test_workflows.py",
+                ".claude/guardrails/tests/test_heavy.py",
+                ".claude/guardrails/tests/waits.py",
+                ".claude/settings.json",
+                "tool/names.txt",
                 "backend/vercel.json",
                 "backend/uv.lock",
                 "backend/tests/tiers.py",
-                "backend/tests/conftest.py",
                 "frontend/dart_test.yaml",
-                "frontend/pubspec.yaml",
-                "frontend/pubspec.lock",
             ),
             start=10,
         ):
@@ -292,10 +296,59 @@ class TheShortWay(ReleaseRepo):
                 self.doubt(merge, f"what checks or releases it ({name})")
                 self.github.check(merge, "push", "main")
 
+    FREE = (
+        "tool/film/look.py",
+        ".claude/guardrails/tests/test_play_verdict.py",
+        "backend/tests/onuw/conftest.py",
+        "frontend/pubspec.yaml",
+        "frontend/pubspec.lock",
+    )
+
+    def test_what_neither_checks_nor_releases_the_game_is_like_any_file(self):
+        self.ask(self.squash(self.pull(2, dict.fromkeys(self.FREE, "1\n"))))
+
+    def test_a_free_file_loosens_nothing_else(self):
+        """Every required check at the first attempt, and one held file beside it holds."""
+        free = dict.fromkeys(self.FREE, "1\n")
+        for number, (field, value, why) in enumerate(
+            (
+                ("conclusion", "failure", "failure"),
+                ("conclusion", "skipped", "skipped"),
+                ("run_attempt", 2, "attempt"),
+            ),
+            start=10,
+        ):
+            with self.subTest(field, value=value):
+                pull = self.pull(number, {**free, "docs/a.md": f"{number}\n"})
+                run = next(
+                    r
+                    for r in self.github.runs
+                    if r["head_sha"] == pull["head"]["sha"] and "backend" in r["path"]
+                )
+                kept = dict(run)
+                if field == "conclusion":
+                    for job in self.github.jobs[run["id"]]:
+                        job["conclusion"] = value
+                run[field] = value
+                merge = self.squash(pull)
+                self.doubt(merge, why)
+                run.update(kept)
+                for job in self.github.jobs[run["id"]]:
+                    job["conclusion"] = "success"
+                self.ask(merge)
+                self.github.check(merge, "push", "main")
+        held = self.squash(self.pull(20, {**free, "x": "1\n", "tool/heavy.py": "1\n"}))
+        self.doubt(held, "(tool/heavy.py)")
+
+    def test_a_migration_beside_a_free_file_waits(self):
+        more = {"backend/apps/core/migrations/0099_x.py": "1\n"}
+        merge = self.squash(self.pull(2, {**dict.fromkeys(self.FREE, "1\n"), **more}))
+        self.doubt(merge, "migration")
+
     def test_it_also_waits_when_an_earlier_unchecked_merge_changed_them(self):
-        tool = self.squash(self.pull(2, {"tool/x.py": "1\n"}))
+        tool = self.squash(self.pull(2, {"tool/x.toml": "1\n"}))
         _, merge = self.one()
-        self.doubt(merge, "tool/x.py")
+        self.doubt(merge, "tool/x.toml")
         self.github.check(tool, "push", "main")  # main has checked it in full since
         self.ask(merge)
 

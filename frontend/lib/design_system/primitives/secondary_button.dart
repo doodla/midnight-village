@@ -161,6 +161,7 @@ class _SecondaryButtonState extends State<SecondaryButton> {
           minWidth: widget.size.minWidth,
         ),
         child: Pressable(
+          contactEnabled: !busy && _onTap != null,
           builder: (context, press, child) => PressDecoration(
             press: press,
             rest: decoration(busy),
@@ -221,6 +222,7 @@ class _SecondaryButtonState extends State<SecondaryButton> {
           minWidth: widget.size.minWidth,
         ),
         child: Pressable(
+          contactEnabled: !busy && _onTap != null,
           builder: (context, press, child) => PaperPiece(
             part: PaperPart.scrap,
             id: widget.label,

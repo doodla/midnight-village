@@ -1,0 +1,128 @@
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:midnight_village/design_system/faces/held_face.dart';
+import 'package:midnight_village/design_system/layout/space.dart';
+import 'package:midnight_village/design_system/primitives/sky_stage.dart';
+import 'package:midnight_village/design_system/teach/learned_store.dart';
+import 'package:midnight_village/features/game/presentation/end/end_board_view.dart';
+import 'package:midnight_village/features/game/presentation/shell/talk_screen.dart';
+import 'package:midnight_village/features/game/presentation/shell/vote_screen.dart';
+
+import '../../../helpers/outcome_samples.dart';
+import '../../../helpers/sheet/sheet_data.dart' as sheet;
+import '../../../helpers/shell_setup.dart';
+import '../../../helpers/still_screen.dart';
+
+// Eight seats through the real shell. Count the work of the intermediate
+// frames after both screens have mounted. The machine's speed is immaterial.
+Map<String, dynamic> _eight(String sample) {
+  final me = recordedMe(sample);
+  return sheet.tableOf(me, add: 8 - (me['players'] as List).length);
+}
+
+bool _within(RenderObject object, RenderObject parent) {
+  for (RenderObject? at = object; at != null; at = at.parent) {
+    if (at == parent) return true;
+  }
+  return false;
+}
+
+void main() {
+  for (final (turn, from, to, screen, length) in [
+    (
+      SkyTurn.dawn,
+      'me_choose_prompt_seer',
+      'me_discussion_choose_seer',
+      TalkScreen,
+      Motion.dawn,
+    ),
+    (
+      SkyTurn.afternoon,
+      'me_talk_ready',
+      'me_voting_unpicked',
+      VoteScreen,
+      Motion.voteOpens,
+    ),
+    (SkyTurn.dusk, 'me_voting_locked', null, EndBoardView, Motion.voteEnds),
+  ]) {
+    testWidgets(
+      '${turn.name} at eight seats moves the sky without redrawing the game',
+      (tester) async {
+        tester.view.physicalSize = const Size(390, 844);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        final results = recordedResults('results_doppelganger');
+        final s = await ShellSetup.pump(
+          tester,
+          _eight(from),
+          learned: Cue.values.toSet(),
+          before: (s) {
+            if (turn == SkyTurn.dawn) s.answerNightResultsSeen();
+            if (turn == SkyTurn.dusk) s.answerResults(results);
+          },
+        );
+        await s.settle(tester);
+        s.answerMe(
+          to == null
+              ? resultsMeFor(results, viewer: 'Ben', host: 'Ana')
+              : _eight(to),
+        );
+        s.resume();
+        for (var i = 0; i < 40 && find.byType(screen).evaluate().isEmpty; i++) {
+          await tester.pump(const Duration(milliseconds: 5));
+        }
+        expect(find.byType(screen), findsOneWidget);
+        await tester.pump();
+        final stage = find.byType(SkyStage);
+        expect(tester.widget<SkyStage>(stage).turn, turn);
+        final sky = tester.renderObject(stage);
+        final letter = turn == SkyTurn.dawn
+            ? tester.renderObject(
+                find.descendant(
+                  of: find.byType(CustomSingleChildLayout),
+                  matching: find.byType(HeldFace),
+                ),
+              )
+            : null;
+        const step = Duration(milliseconds: 16);
+        // A common interval for the three scenes. The last staggered vote
+        // row has folded by the time the dusk's birds start to appear.
+        final fromSky = Motion.voteEnds * Motion.birdsCome.begin;
+        final untilSky = Motion.dawn * Motion.dayBreaks.begin;
+        expect(untilSky - fromSky, greaterThan(step));
+        var frames = 0, builds = 0, paints = 0, letterPaints = 0;
+        for (var at = step; at < length; at += step) {
+          final work = await recordWork(() => tester.pump(step));
+          frames++;
+          builds += work.rebuilt.length;
+          paints += work.painted.length;
+          if (letter != null && work.painted.contains(letter)) letterPaints++;
+          // After the outgoing screen has folded and before the incoming
+          // screen rises, the disc moves on its layer. Only the sky's lights
+          // (dawn) or tint and birds (dusk) have anything new to paint.
+          if (at >= fromSky && at < untilSky) {
+            expect(work.rebuilt, isEmpty, reason: 'at $at');
+            expect(
+              work.painted.where((r) => !_within(r, sky)),
+              isEmpty,
+              reason: 'at $at',
+            );
+            if (turn == SkyTurn.afternoon) {
+              expect(work.painted, isEmpty, reason: 'at $at');
+            }
+          }
+        }
+        expect(
+          letterPaints,
+          lessThanOrEqualTo(1),
+          reason: 'the card moves as one picture',
+        );
+        // ignore: avoid_print
+        print(
+          '${turn.name}: $frames ticks, $builds builds, $paints paint visits',
+        );
+        await s.close(tester);
+      },
+    );
+  }
+}

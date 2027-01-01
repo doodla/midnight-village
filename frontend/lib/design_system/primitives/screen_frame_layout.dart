@@ -59,20 +59,28 @@ enum TopArtLayout {
 /// same hint as a scrolling body: while there is more below, the ground
 /// fades in over its lower edge.
 class FadingScroll extends StatelessWidget {
-  const FadingScroll({super.key, required this.child});
+  const FadingScroll({super.key, this.controller, required this.child});
 
+  final ScrollController? controller;
   final Widget child;
 
   /// How tall the fade over the foot of a [view] this tall is while [below]
   /// of the child lies past the edge: what it covers is out of view.
   static double fadeOver(double below, double view) => math.max(
     0.0,
-    math.min(below, math.min(_ScrollBody.fade, view * _ScrollBody.fadeShare)),
+    math.min(
+      below,
+      math.min(_ScrollBody.fadeMost, view * _ScrollBody.fadeShare),
+    ),
   );
 
   @override
-  Widget build(BuildContext context) =>
-      _ScrollBody(fadeTo: context.ground.ground, bottom: 0, child: child);
+  Widget build(BuildContext context) => _ScrollBody(
+    controller: controller,
+    fadeTo: context.ground.ground,
+    bottom: 0,
+    child: child,
+  );
 }
 
 /// The body, scrolling when it does not fit. While there is more below, the
@@ -80,13 +88,20 @@ class FadingScroll extends StatelessWidget {
 /// on past the button.
 class _ScrollBody extends StatefulWidget {
   const _ScrollBody({
+    this.controller,
     required this.fadeTo,
     required this.bottom,
+    this.fade = fadeMost,
     required this.child,
   });
 
+  /// Null: its own.
+  final ScrollController? controller;
   final Color fadeTo;
   final double bottom;
+
+  /// The most of the fade here.
+  final double fade;
   final Widget child;
 
   /// How tall the fade is: tall enough that what runs on under the pinned
@@ -95,7 +110,7 @@ class _ScrollBody extends StatefulWidget {
   /// what is still below: a body a few pixels too tall (a held box's lift)
   /// does not grey out its last row (playtest: the Troublemaker chip on 08
   /// read as not in play).
-  static const fade = Space.xxl * 2;
+  static const fadeMost = Space.xxl * 2;
 
   /// The most of the view the fade covers: in a low one the first row stays
   /// clear.
@@ -137,7 +152,7 @@ class _ScrollBodyState extends State<_ScrollBody> {
             ScrollMetricsNotification(metrics: note.metrics, context: context),
           ),
           child: SingleChildScrollView(
-            controller: _scroll,
+            controller: widget.controller ?? _scroll,
             padding: EdgeInsets.only(bottom: widget.bottom),
             child: widget.child,
           ),
@@ -148,7 +163,7 @@ class _ScrollBodyState extends State<_ScrollBody> {
           left: 0,
           right: 0,
           bottom: 0,
-          height: _below,
+          height: math.min(_below, widget.fade),
           child: IgnorePointer(
             child: DecoratedBox(
               decoration: BoxDecoration(
@@ -331,21 +346,31 @@ class _AtFoot extends MultiChildRenderObjectWidget {
   const _AtFoot({
     required this.minHeight,
     required this.top,
+    this.rest,
+    this.bodyMost = double.infinity,
     required super.children,
   });
 
   final double minHeight;
   final double top;
 
+  /// The page's height with the keyboard down, when the keyboard comes up over
+  /// what follows the body: all stands as at rest, but the body's end never
+  /// lies lower than [bodyMost].
+  final double? rest;
+  final double bodyMost;
+
   @override
   RenderObject createRenderObject(BuildContext context) =>
-      _RenderAtFoot(minHeight, top);
+      _RenderAtFoot(minHeight, top, rest, bodyMost);
 
   @override
   void updateRenderObject(BuildContext context, _RenderAtFoot renderObject) =>
       renderObject
         ..minHeight = minHeight
-        ..top = top;
+        ..top = top
+        ..rest = rest
+        ..bodyMost = bodyMost;
 }
 
 class _AtFootData extends ContainerBoxParentData<RenderBox> {}
@@ -354,7 +379,21 @@ class _RenderAtFoot extends RenderBox
     with
         ContainerRenderObjectMixin<RenderBox, _AtFootData>,
         RenderBoxContainerDefaultsMixin<RenderBox, _AtFootData> {
-  _RenderAtFoot(this._minHeight, this._top);
+  _RenderAtFoot(this._minHeight, this._top, this._rest, this._bodyMost);
+
+  double? _rest;
+  set rest(double? value) {
+    if (value == _rest) return;
+    _rest = value;
+    markNeedsLayout();
+  }
+
+  double _bodyMost;
+  set bodyMost(double value) {
+    if (value == _bodyMost) return;
+    _bodyMost = value;
+    markNeedsLayout();
+  }
 
   double _minHeight;
   set minHeight(double value) {
@@ -392,8 +431,12 @@ class _RenderAtFoot extends RenderBox
       total += child.size.height;
     }
     final growth = _growthOf(firstChild);
-    final inner = math.max(0.0, _minHeight - _top);
+    final inner = math.max(0.0, (_rest ?? _minHeight) - _top);
     var y = _top + math.max(0.0, inner - (total - growth));
+    if (_rest != null) {
+      final body = (firstChild?.size.height ?? 0) - growth;
+      y = math.max(_top, math.min(y, _bodyMost - body));
+    }
     for (var child = firstChild; child != null; child = childAfter(child)) {
       (child.parentData! as _AtFootData).offset = Offset(0, y);
       y += child.size.height;

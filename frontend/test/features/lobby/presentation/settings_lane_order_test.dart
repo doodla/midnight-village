@@ -19,6 +19,7 @@ import '../../../helpers/contract/from_sample.dart';
 import '../../../helpers/contract/server_json.dart';
 import '../../../helpers/mock_http_client.dart';
 import '../../../helpers/mock_websocket.dart';
+import '../../../helpers/signed_in.dart';
 
 // The lobby's settings lane (`lobby_notifier.dart`: `_change`, `_send`,
 // `_resendUnsent`, `retry`, `deal`; the lane's rules in `SettingsLane`) against
@@ -127,9 +128,7 @@ class _Lane {
           (ref) => serviceBroken ? throw StateError('no service') : service,
         ),
         // The host, player 1, signed in on this phone.
-        authProvider.overrideWithValue(
-          AuthState.authenticated(User(id: 1, displayName: 'Ana')),
-        ),
+        accountOf(AuthState.authenticated(User(id: 1, displayName: 'Ana'))),
         // A failed read is made again at once (the backoff is the test's).
         healTimingProvider.overrideWithValue(
           const HealTiming(firstRetry: Duration.zero, maxRetry: Duration.zero),

@@ -228,10 +228,10 @@ def _handover_due(lobby_id: int) -> None:
 
 
 def _lock(lobby_id: int | None = None, *, code: str | None = None) -> Lobby | None:
-    """Lock a lobby row (only the lobby row: the acting host is nullable)."""
-    queryset = Lobby.objects.select_for_update(of=("self",)).select_related(
-        "host", "acting_host"
-    )
+    """Lock a lobby row, read alone: a join to its host would find no row when the
+    owner changed while this waited for the lock (Postgres compares the new row with
+    the old join)."""
+    queryset = Lobby.objects.select_for_update()
     return (
         queryset.filter(code=code).first()
         if code is not None
@@ -244,12 +244,10 @@ def _on_connected(lobby: Lobby, user_id: int) -> None:
     presence = _Presence(lobby)
     if user_id == lobby.host_id:
         # The owner is back: the role goes back at once.
-        after_commit(lambda: timers.cancel(timer_key(lobby)))
         if lobby.acting_host_id is not None:
             _set_acting_host(lobby, None, "returned")
         return
     if user_id == lobby.effective_host_id:
-        after_commit(lambda: timers.cancel(timer_key(lobby)))
         return
     # A member other than the host: if the host's time is already up and
     # nobody could take over before, they can now.
@@ -540,7 +538,6 @@ def transfer_ownership(lobby: Lobby, leaver_id: int) -> int | None:
     lobby.save(update_fields=["host", "acting_host", "updated_at"])
     _announce(lobby, "transferred")
     # The handover clock now belongs to the new owner (connected = no timer).
-    after_commit(lambda: timers.cancel(timer_key(lobby)))
     _arm_timer(lobby, _Presence(lobby))
     return new_owner
 

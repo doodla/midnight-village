@@ -21,9 +21,17 @@ void main() {
               'a touch settles a change of screen; the control still takes it',
           'lib/features/game/presentation/end/end_board_view.dart':
               'a touch anywhere settles the end board\'s reveal; the page',
+          'lib/design_system/night/night_card.dart':
+              'the finger that lifts from the night\'s card puts it away; a '
+              'screen reader presses its Close',
+          'lib/features/game/presentation/shell/talk_screen.dart':
+              'a touch anywhere covers My night opened by a tap; the page',
           'lib/design_system/night/night_board.dart':
               'the finger that put a result away lifts before the dawn; the '
               'page, no part',
+          'lib/design_system/board/bold_night.dart':
+              'a touch anywhere puts an open result away, as on the night '
+              'board; the page, no part',
         },
       ))
         if (listener.hasMatch(file.code)) file.path,

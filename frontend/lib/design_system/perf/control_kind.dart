@@ -1,6 +1,7 @@
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
+import '../feel/sounds.dart';
 import '../primitives/chips.dart';
 import '../primitives/deck_pile.dart';
 import '../primitives/face_down_card.dart';
@@ -11,6 +12,7 @@ import '../primitives/player_row.dart';
 import '../primitives/primary_button.dart';
 import '../primitives/role_card.dart';
 import '../primitives/secondary_button.dart';
+import '../primitives/sound_board.dart';
 import '../primitives/sound_switch.dart';
 import '../primitives/text_action.dart';
 import '../primitives/value_stepper.dart';
@@ -25,6 +27,7 @@ String? _kind(Widget widget) => switch (widget) {
   IconAction() => 'icon_action',
   PaperScrap() => 'scrap',
   SoundSwitch() => 'sound',
+  SoundHorn() => 'horn',
   PresetChip() => 'preset',
   PlayerRow() => 'player_row',
   VoteSlip() => 'vote_slip',
@@ -34,6 +37,19 @@ String? _kind(Widget widget) => switch (widget) {
   ValueStepper() => 'stepper',
   HoldToReveal() => 'hold',
   EditableText() => 'text_field',
+  _ => null,
+};
+
+/// Which picture of the soundboard: what nobody taps goes (a count, no player).
+String? _sound(Sfx sound) => switch (sound.name) {
+  'gasp' => 'sound_gasp',
+  'boo' => 'sound_boo',
+  'crickets' => 'sound_crickets',
+  'drum' => 'sound_drum',
+  'cat' => 'sound_cat',
+  'clock' => 'sound_clock',
+  'door' => 'sound_door',
+  'howl' => 'sound_howl',
   _ => null,
 };
 
@@ -53,6 +69,11 @@ String? controlAt(Offset position, int viewId) {
     final target = entry.target;
     if (target is! RenderObject) continue;
     hit ??= target;
+    // The strip lies in the overlay, where the way down through the elements
+    // below does not lead: a picture says itself which it is.
+    if (target case RenderMetaData(metaData: final Sfx sound)) {
+      return _sound(sound);
+    }
     if (target is RenderPointerListener ||
         target is RenderSemanticsGestureHandler) {
       touchable = true;

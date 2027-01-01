@@ -5,9 +5,10 @@ from django.urls import path
 from channels.routing import URLRouter
 
 from . import consumers, converters  # noqa: F401  (converters: ``<code:code>``)
+from .middleware import JWTAuthMiddleware
 
 websocket_urlpatterns = [
-    path("ws/lobby/<code:code>/", consumers.LobbyConsumer.as_asgi()),
+    path("ws/lobby/<code:code>/", JWTAuthMiddleware(consumers.LobbyConsumer.as_asgi())),
 ]
 
 

@@ -129,6 +129,23 @@ def client_event(
 
     consumer.base_send = base_send
     async_to_sync(getattr(consumer, get_handler_name(message)))(message)
+    # The two terminal group messages are redundant. A fresh consumer
+    # receiving either alone must still deliver the same ordered pair.
+    # Record the corresponding frame once for each source message.
+    if message["type"] == "vote.reveal" and "final_data" in message:
+        reveal, results = out
+        assert results == {"type": "game_results", "data": message["final_data"]}
+        assert reveal == {"type": "vote_reveal", "votes": message["votes"]}
+        return reveal
+    if message["type"] == "game.results" and message["data"].get("results", {}).get(
+        "players"
+    ):
+        reveal, results = out
+        players = message["data"]["results"]["players"]
+        votes = {str(p["player_id"]): p["vote_target_id"] for p in players}
+        assert reveal == {"type": "vote_reveal", "votes": votes}
+        assert results == {"type": "game_results", "data": message["data"]}
+        return results
     (event,) = out
     return event
 
@@ -247,6 +264,7 @@ class Table:
     STAGE_ENDPOINTS = (
         "/action/",
         "/ready/",
+        "/knock/",
         "/vote/",
         "/advance-wave/",
         "/end-discussion/",
@@ -259,7 +277,7 @@ class Table:
         """The way the app sends it: a request to a stage-scoped endpoint of a game
         names the stage the game is in NOW (read from
         ``/me/``'s own function), unless the scenario names one (a stale token), and
-        a ``choose`` answers the caller's prompt as it is now (``chosen``), unless
+        a ``choose`` or ``pick`` answers the caller's prompt as it is now (``chosen``), unless
         the scenario names a count (a resend)."""
         if not game_id or not path.endswith(self.STAGE_ENDPOINTS):
             return body
@@ -271,7 +289,7 @@ class Table:
         staged = dict(body or {})
         if "stage" not in staged:
             staged["stage"] = stage_token(game)
-        if staged.get("action_type") == "choose" and "chosen" not in staged:
+        if staged.get("action_type") in ("choose", "pick") and "chosen" not in staged:
             # The prompt the phone answers: its own count in the open window.
             pr = (
                 PlayerRole.objects.filter(

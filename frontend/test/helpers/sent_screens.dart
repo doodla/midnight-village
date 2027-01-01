@@ -54,6 +54,7 @@ class SentScreen {
     required this.nextScreen,
     required this.event,
     this.after,
+    this.stays = false,
   });
 
   final String name;
@@ -74,6 +75,9 @@ class SentScreen {
 
   /// `/me/` once the server holds the tap.
   final String? after;
+
+  /// Its button stays down once the server has the tap (Ready).
+  final bool stays;
 
   @override
   String toString() => name;
@@ -107,6 +111,7 @@ const sentScreens = [
     nextScreen: AppScreen.nightBoard,
     event: 'night_window_2',
     after: 'me_look_ready',
+    stays: true,
   ),
   SentScreen(
     name: '06',
@@ -134,6 +139,7 @@ const sentScreens = [
     nextScreen: AppScreen.vote,
     event: 'phase_change_voting',
     after: 'me_talk_ready',
+    stays: true,
   ),
   SentScreen(
     name: '09',
@@ -158,7 +164,7 @@ List<String> doneSigns(WidgetTester tester) => [
   if (plaqueOf(tester).phase case ButtonPhase.done || ButtonPhase.on)
     'the tick: ${plaqueOf(tester).label}',
   for (final row in tester.widgetList<VoteSlip>(find.byType(VoteSlip)))
-    if (row.sealed) 'the seal on ${row.name}',
+    if (row.sealed) 'the red on ${row.name}',
   for (final tag in tester.widgetList<NameTag>(find.byType(NameTag)))
     if (tag.name == 'Ana' && tag.state != TagState.pending) "Ana's own tag",
   for (final text in tester.widgetList<Text>(find.byType(Text)))

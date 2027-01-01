@@ -3,6 +3,8 @@ import 'package:midnight_village/core/healing/healing.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/teach/learned_store.dart';
 import 'package:midnight_village/features/game/domain/screen_table.dart';
+import 'package:midnight_village/features/game/presentation/end/end_board_view.dart';
+import 'package:midnight_village/features/game/presentation/shell/table_changes.dart';
 
 import '../../../helpers/contract/contract_samples.dart';
 import '../../../helpers/contract/server_json.dart';
@@ -103,6 +105,9 @@ Future<void> _hostPlaysAgain(WidgetTester tester, ShellSetup s) async {
     );
   s.ws.addServerEvent(ContractSamples.map('ws/game/play_again'));
   await s.settle(tester);
+  // The change starts with the event's answer, inside that settle.
+  await tester.pump(TableChanges.playAgain.length);
+  expect(find.byType(EndBoardView), findsNothing);
   expect(s.screenOn(tester), AppScreen.table);
 }
 
