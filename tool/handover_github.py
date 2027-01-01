@@ -10,7 +10,7 @@ the steps only this machine can do run).
 - **The wait ends**: no run or no answer for `SILENT` seconds, or no result after `LONG`:
   the step runs here, and the file says why.
 - **No change vouches for itself**: one that touches what decides which checks run, how, or
-  what is released (live_proof's `PROTECTED`, all of tool/ and .claude/ in it) runs whole here.
+  what is released (`PROTECTED`, tool/protected.py: all of tool/ and .claude/ in it) runs whole here.
 """
 
 import json
@@ -20,7 +20,8 @@ from collections.abc import Callable
 
 import promote_live
 from handover_file import FAILED, GITHUB, PASSED, WAITING
-from live_proof import PROTECTED, Doubt, Proof
+from live_proof import Doubt, Proof
+from protected import PROTECTED
 from release import REPO
 
 # The step's first two words: the required checks that run at least what it runs.

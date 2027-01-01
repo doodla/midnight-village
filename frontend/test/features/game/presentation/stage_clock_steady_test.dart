@@ -104,7 +104,7 @@ void main() {
         setup.answerMe(talk, serverDate: held());
         await kinds[kind]!();
         await setup.settle();
-        final left = setup.notifier.untilServer(deadline);
+        final left = setup.notifier.untilServer(deadline)!;
         final truth = deadline.difference(server);
         final shown = Countdown.secondsFor(left);
         final at = 'after ${seen.length} steps (last: $kind)';

@@ -24,6 +24,8 @@ main.dart.js: the JavaScript build, also fallen back to); `first_frame` Flutter'
 1% before it held still for 1.5 s with no file coming (the screen is all there); and every file
 fetched before `settled`: how many, their bytes over the wire, their bytes
 unpacked, and where each came from (network, HTTP cache, service worker).
+For dedicated worker scripts, wire bytes include headers only when Chrome
+reports the actual header block.
 
 An open that gave up (nothing drawn, or never still, in `--most` s) or lost a file of the
 app's (404, dropped) has no number: the run ends and says which. The others' numbers are
@@ -43,12 +45,13 @@ import sys
 import time
 from urllib.parse import urlsplit
 
+from playwright.async_api import Error as PlaywrightError
 from playwright.async_api import async_playwright
 
 sys.path.insert(
     0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "phone_frames")
 )
-from opening_times import ICON, Coming, empty, there
+from opening_times import ICON, Coming, WorkerScripts, empty, there
 
 from app_server import NETS
 from capture import Capture
@@ -121,6 +124,7 @@ class Open:
         self.acks = set()
         self.compared, self.last = 0, None
         self.coming = Coming()
+        self.workers = WorkerScripts()
 
     def _frame(self, cdp, f):
         self.shots.append((f["metadata"]["timestamp"], base64.b64decode(f["data"])))
@@ -141,19 +145,23 @@ class Open:
 
     def _response(self, e):
         r = e["response"]
-        path = urlsplit(r["url"]).path
-        own = r["url"].startswith(self.args.app) and not path.startswith("/api/")
-        if own and path != ICON and r["status"] >= 400:
-            self.failed.append(f"{path} ({r['status']})")
-        self.files[e["requestId"]] = {
-            "url": r["url"].split("?")[0],
-            "type": e.get("type", ""),
-            "from": "service worker"
-            if r.get("fromServiceWorker")
-            else "http cache"
-            if r.get("fromDiskCache") or r.get("fromPrefetchCache")
-            else "network",
-            "status": r["status"],
+        source = "network"
+        if r.get("fromServiceWorker"):
+            source = "service worker"
+        elif r.get("fromDiskCache") or r.get("fromPrefetchCache"):
+            source = "http cache"
+        self._file(e["requestId"], r["url"], e.get("type", ""), r["status"], source)
+
+    def _file(self, name, url, kind, status, source):
+        path = urlsplit(url).path
+        own = url.startswith(self.args.app) and not path.startswith("/api/")
+        if own and path != ICON and status >= 400:
+            self.failed.append(f"{path} ({status})")
+        self.files[name] = {
+            "url": url.split("?")[0],
+            "type": kind,
+            "from": source,
+            "status": status,
             "wire": 0,
             "unpacked": 0,
             "end": None,
@@ -170,6 +178,43 @@ class Open:
         if f:
             f["wire"] = e.get("encodedDataLength", 0)
             f["end"] = e["timestamp"]
+
+    def _asked(self, event):
+        self.coming.asked(event["requestId"], event["request"]["url"])
+        self.workers.asked(event)
+
+    def _workers(self):
+        for name, req, reply in self.workers.ready(self.coming):
+            if reply and name not in self.files:
+                source = "service worker" if reply.from_service_worker else "network"
+                self._file(name, req.url, "Script", reply.status, source)
+            if not reply or (req.failure and reply.status < 400):
+                self._lost(
+                    {"requestId": name, "canceled": req.failure == "net::ERR_ABORTED"}
+                )
+            else:
+                self.coming.came(name, time.time())
+                self.files[name]["end"] = time.monotonic()
+                if reply.status < 400:
+                    self.workers.files[name] = self.files[name], reply
+
+    async def _worker_bytes(self, page):
+        if not self.workers.files:
+            return
+        timings = await page.evaluate(
+            """performance.getEntriesByType('resource')
+                .filter(r => ['other', 'worker'].includes(r.initiatorType))
+                .map(r => ({name: r.name, transferSize: r.transferSize,
+                            encodedBodySize: r.encodedBodySize, decodedBodySize: r.decodedBodySize}))"""
+        )
+        for file, reply in self.workers.account(timings):
+            # Resource Timing omits sizes on some service worker responses.
+            try:
+                file["unpacked"] = len(await reply.body())
+            except PlaywrightError:
+                # A worker can exit and take its CDP session with it.
+                if "content-encoding" not in reply.headers:
+                    file["unpacked"] = int(reply.headers.get("content-length", 0))
 
     async def prepare(self, cdp):
         """Before the page opens: the phone's network."""
@@ -197,10 +242,12 @@ class Open:
         await self.prepare(cdp)
         await cdp.send("Emulation.setCPUThrottlingRate", {"rate": self.args.cpu})
         cdp.on("Page.screencastFrame", lambda f: self._frame(cdp, f))
-        cdp.on(
-            "Network.requestWillBeSent",
-            lambda e: self.coming.asked(e["requestId"], e["request"]["url"]),
-        )
+        page.on("request", self.workers.request)
+        page.on("response", self.workers.response)
+        page.on("requestfinished", self.workers.end)
+        page.on("requestfailed", self.workers.end)
+        cdp.on("Network.requestWillBeSent", self._asked)
+        cdp.on("Network.responseReceivedExtraInfo", self.workers.extra)
         cdp.on("Network.loadingFailed", self._lost)
         cdp.on("Network.responseReceived", self._response)
         cdp.on("Network.dataReceived", self._data)
@@ -215,24 +262,28 @@ class Open:
         # no file still coming.
         end = time.monotonic() + self.args.most
         last_change = gave_up = None
-        blank = False
+        first = None
+        blank = covered = False
         while time.monotonic() < end:
             await asyncio.sleep(0.1)
             await self.look(cdp)
-            first = await page.evaluate(
-                "window.__start && window.__start.first !== null"
-                " ? performance.timeOrigin + window.__start.first : null"
+            self._workers()
+            first, covered = await page.evaluate(
+                "[window.__start && window.__start.first !== null"
+                " ? performance.timeOrigin + window.__start.first : null,"
+                " !!document.getElementById('launch')]"
             )
-            if first is None or not self.shots:
+            if first is None or covered or not self.shots:
                 continue
-            # Never before Flutter's own first frame: the launch mark holds still too.
+            # The launch mark holds still too, and the first engine callback
+            # can precede the first rasterized Flutter scene.
             last_change = max(self._last_change(), first / 1000)
             blank = empty(colours(self.shots[-1][1]))
             if there(time.time(), last_change, self.coming, STILL_S, blank):
                 break
         else:
             last_change = None
-            waited = self._waited_for(first, blank)
+            waited = self._waited_for(first, blank, covered)
             gave_up = f"gave up after {self.args.most:.0f} s: {waited}"
             print(f"[start] {gave_up}")
         origin = await page.evaluate("performance.timeOrigin") / 1000
@@ -246,6 +297,7 @@ class Open:
         await cdp.send("Page.stopScreencast")
         mono = await cdp.send("Runtime.evaluate", {"expression": "0"})  # flush events
         del mono
+        await self._worker_bytes(page)
         files = list(self.files.values())
         got_files = {f["url"].split("?")[0].split("/")[-1] for f in files if f["end"]}
         out = {
@@ -283,9 +335,11 @@ class Open:
             await page.screenshot(path=self.args.shot)
         return page, out
 
-    def _waited_for(self, first, blank):
+    def _waited_for(self, first, blank, covered):
         if first is None:
             return "Flutter's first frame never came"
+        if covered:
+            return "the launch mark never left"
         if not self.shots:
             return "a picture never came"
         if self.coming.now:

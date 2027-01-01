@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/models/role.dart';
 import 'package:midnight_village/design_system/primitives/deck_pile.dart';
 import 'package:midnight_village/design_system/primitives/name_tag.dart';
@@ -39,7 +40,9 @@ final List<PartSample> talkPartsCatalogue = [
     'PrimaryButton',
     PartState.rest,
     (c) => PrimaryButton.on(
-      label: Words.forTest('3 of 6 ready'),
+      label: Words.forTest('Ready to vote'),
+      detail: '3 of 6 ready',
+      tries: TalkCopy.takeBack,
       onPressed: () {},
     ),
   ),

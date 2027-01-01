@@ -5,6 +5,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../../core/api/api_exception.dart';
 import '../../../core/healing/healing.dart';
+import '../../../core/healing/read_on_return.dart';
 import '../../../core/host/host_change.dart';
 import '../../../core/logging/app_logger.dart';
 import '../../../core/requests/player_request.dart';
@@ -17,6 +18,7 @@ import '../../../design_system/primitives/pending.dart' show RequestRefused;
 import '../../../features/auth/domain/auth_state.dart';
 import '../../../features/auth/presentation/auth_notifier.dart';
 import '../../game/domain/game_me.dart' show GamePhase;
+import '../../game/presentation/table_screen.dart' show localStepsProvider;
 import '../data/lobby_service.dart';
 import '../domain/lobby_state.dart';
 import '../domain/same_deal.dart';
@@ -24,6 +26,7 @@ import '../domain/settings_lane.dart';
 import '../domain/where_am_i.dart';
 import 'deal_heard.dart';
 import 'deal_refusal.dart';
+import 'own_name.dart';
 import 'table_sendings.dart';
 import 'where_am_i_provider.dart';
 
@@ -69,6 +72,11 @@ LobbyWebSocketFactory lobbyWebSocketFactory(Ref ref) {
   return (lobbyCode) =>
       open(tokenStorage, SocketPath.lobby(lobbyCode), at: () => 'waiting');
 }
+
+/// The table and deck show the last lobby or a waiting lantern. An automatic
+/// retry can change the error or loading state while both stay the same.
+(LobbyState?, bool) lobbyReading(AsyncValue<LobbyState> read) =>
+    (read.value, read.value == null && read.hasError);
 
 /// Manages lobby state for a given lobby code.
 ///
@@ -161,18 +169,17 @@ class LobbyNotifier extends _$LobbyNotifier
     if (_me case final me?) _lane = _lane.hosting(isHost: base.hostId == me);
     state = AsyncData(_lane.over(base));
     _askWhereIfMoved(base);
+    _followHost(base);
   }
 
   /// Whether a lobby the server sent is shown: not older than the newest
   /// shown ([SettingsLane.admit], the server's `rev`).
   bool _admit(LobbyState fresh) {
-    final (lane, shown) = _lane.admit(fresh.rev, table: _tableOf(fresh));
+    final (lane, shown) = _lane.admit(fresh.rev, table: fresh.tableId);
     _lane = lane;
+    if (shown) ref.read(ownNameProvider).shown(fresh);
     return shown;
   }
-
-  /// Which table a lobby is: its code with when it was opened.
-  static Object _tableOf(LobbyState lobby) => (lobby.code, lobby.createdAt);
 
   /// A lobby the server sent (an answer, a `lobby_update`) under the screen,
   /// unless it is older than the newest shown.
@@ -215,10 +222,11 @@ class LobbyNotifier extends _$LobbyNotifier
     if (seed != null) return _first(seed.lobby);
 
     // Fetch initial lobby state
-    final read = await service.fetchLobby(code);
+    final read = await readOnReturn(ref, () => service.fetchLobby(code));
     if (!ref.mounted) return read;
     final lobbyState = _first(read);
     _askWhereIfMoved(_base ?? lobbyState);
+    _followHost(_base ?? lobbyState);
     return lobbyState;
   }
 
@@ -442,7 +450,7 @@ class LobbyNotifier extends _$LobbyNotifier
     // host back.
     final (lane, shown) = _lane.admit(
       message['rev'] as int?,
-      table: _tableOf(current),
+      table: current.tableId,
       lobby: false,
     );
     _lane = lane;

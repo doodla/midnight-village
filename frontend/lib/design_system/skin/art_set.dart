@@ -1,9 +1,12 @@
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
 
 import '../models/role.dart';
+import 'art_resize_stub.dart'
+    if (dart.library.js_interop) 'art_resize_web.dart';
 import 'card_back.dart';
 import 'end_art.dart';
 import 'werewolf_portrait.dart';
@@ -58,6 +61,9 @@ enum Scene {
   const Scene(this.fileName);
 
   final String fileName;
+
+  /// Under the feet of the one before the door, as shares of [streetDoor].
+  static const doorstep = Offset(506 / 768, 846 / 1024);
 }
 
 /// The dawn's own pieces (`SkyStage`), each at its size in pixels; the rest of
@@ -340,12 +346,13 @@ class ArtImage {
 
   /// The image to draw for a [box] of logical pixels at [devicePixelRatio].
   /// The asset bundle comes from the image configuration (the widget tree's
-  /// `DefaultAssetBundle`).
-  ImageProvider decodedFor(Size box, double devicePixelRatio) => ResizeImage(
-    AssetImage(path),
-    width: decodeWidth(box, devicePixelRatio),
-    allowUpscaling: false,
-  );
+  /// `DefaultAssetBundle`). A skin names exact files and chooses its own
+  /// decode widths. Resolving a variant here would put a manifest request
+  /// ahead of the opening pictures and repeat that lookup on every screen.
+  ImageProvider decodedFor(Size box, double devicePixelRatio) {
+    final width = decodeWidth(box, devicePixelRatio);
+    return _DecodedOnce(artAsset(path, width), width);
+  }
 
   @override
   bool operator ==(Object other) =>
@@ -356,6 +363,28 @@ class ArtImage {
 
   @override
   int get hashCode => Object.hash(path, pixels, focus);
+}
+
+/// [ResizeImage] asks for a picture's own size before it says the [width]; the
+/// web's engine decodes the whole picture to answer, throws that away and
+/// decodes it again (`instantiateImageCodecWithSize`). Our widths are known,
+/// so the file is opened with the width at once.
+class _DecodedOnce extends ResizeImage {
+  const _DecodedOnce(super.imageProvider, int width)
+    : super(width: width, allowUpscaling: false);
+
+  @override
+  ImageStreamCompleter loadImage(
+    ResizeImageKey key,
+    ImageDecoderCallback decode,
+  ) => super.loadImage(
+    key,
+    (buffer, {getTargetSize}) => ui.instantiateImageCodecFromBuffer(
+      buffer,
+      targetWidth: width,
+      allowUpscaling: false,
+    ),
+  );
 }
 
 /// All the pictures of a skin, in one folder laid out as
@@ -450,6 +479,12 @@ class ArtSet {
 
   ArtImage token(TokenId token) =>
       ArtImage('$folder/tokens/${token.name}.webp', pixels: tokenPixels);
+
+  /// Every emblem somebody at a table can have: the people's, and with
+  /// [practice] the practice players' too.
+  List<ArtImage> emblems({required bool practice}) => [
+    for (final id in practice ? TokenId.values : TokenId.people) token(id),
+  ];
 
   ArtImage scene(Scene scene) => ArtImage(
     '$folder/scenes/${scene.fileName}.webp',

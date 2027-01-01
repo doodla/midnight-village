@@ -64,15 +64,20 @@ void main() {
     });
   });
 
-  test('muted, the output sleeps once the mute ramp is over', () {
+  test('muted, the output sleeps once its voices have stopped, and what was '
+      'decoded is let go of', () {
     fakeAsync((async) {
       final backend = FakeAudioBackend();
       final (engine, _) = started(backend);
       backend.tap();
-      engine
-        ..theme(ThemeVariant.table)
-        ..setMuted(true);
+      engine.theme(ThemeVariant.table);
+      async.flushMicrotasks();
+      expect(backend.held, contains(tableFile));
+      engine.setMuted(true);
       async.elapse(SoundTiming.mute);
+      backend.advance(SoundTiming.seconds(SoundTiming.mute));
+      expect(backend.held, isNot(contains(tableFile)));
+      async.elapse(SoundTiming.muteSettled);
       expect(backend.state, AudioState.suspended);
       backend.touch();
       async.flushMicrotasks();
@@ -101,12 +106,14 @@ void closedTests() {
       final (engine, log) = started(backend);
       backend.tap();
       engine.theme(ThemeVariant.table);
+      async.flushMicrotasks();
       backend
         ..finishDecode(knockFile)
         ..finishDecode(tableFile);
       async.flushMicrotasks();
       expect(engine.playing, ThemeVariant.table);
       engine.theme(ThemeVariant.night);
+      async.flushMicrotasks();
       backend.close();
       for (var i = 0; i < 5; i++) {
         backend.send(activates: false);

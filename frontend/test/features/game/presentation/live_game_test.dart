@@ -359,7 +359,8 @@ void main() {
       expect(setup.game.me.prompt!.used, isFalse);
     });
 
-    test('stale (409): stays Chosen until the fetch lands', () async {
+    test('not stored (409 wrong_stage): neither done nor lost until the '
+        'fetch lands, and sent once', () async {
       final setup = await phone('me_choose_prompt_seer');
       setup.answerPost('/action/', 'game/choose_wrong_stage', status: 409);
       setup.answerMe(recordedMe('me_discussion_choose_seer'));
@@ -369,11 +370,15 @@ void main() {
       );
       final answer = await setup.notifier.choose(setup.game.me.stage!, picks);
       expect(answer.forBoard, ChooseAnswer.stale);
-      expect(setup.game.me.prompt!.used, isTrue, reason: 'no flicker');
+      expect(setup.game.tapOf(OutboxLane.choose), TapState.notStored);
+      expect(setup.game.outbox.hasTapsOnTheWay, isFalse);
       await setup.settle();
+      expect(setup.game.tapOf(OutboxLane.choose), TapState.notStored);
       fetches.releaseAll();
       await setup.settle();
       expect(setup.game.me.phase, GamePhase.discussion);
+      expect(setup.game.tapOf(OutboxLane.choose), TapState.none);
+      expect(setup.posts('/action/'), 1);
     });
 
     test('an older /me/ landing after the answer does not re-arm', () async {
@@ -527,7 +532,7 @@ void main() {
       expect(setup.meFetches, 2);
     });
 
-    test('a pick then a lock: the lock goes after the pick', () async {
+    test('a lock leaves before the pick returns', () async {
       final setup = await phone('me_voting_picked');
       setup.answerPost('/vote/', 'game/vote_repicked'); // echoes 29
       final posts = setup.http.hold(
@@ -536,10 +541,13 @@ void main() {
       );
       final pick = setup.notifier.pickVote(29);
       expect(setup.game.me.myVote, const MyVote.local(29, locked: false));
-      expect(await setup.notifier.lockVote(29), isA<Queued>());
+      final lock = setup.notifier.lockVote(29);
       expect(setup.game.me.myVote, const MyVote.local(29, locked: true));
       setup.answerPost('/vote/', 'game/vote_locked');
       await setup.settle();
+      expect(setup.posts('/vote/'), 2);
+      posts.release(1);
+      await lock;
       posts.release();
       await pick;
       await setup.settle();

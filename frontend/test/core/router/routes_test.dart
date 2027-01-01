@@ -22,6 +22,7 @@ import '../../helpers/contract/contract_samples.dart';
 import '../../helpers/fake_wakelock_service.dart';
 import '../../helpers/mock_http_client.dart';
 import '../../helpers/mock_websocket.dart';
+import '../../helpers/signed_in.dart';
 
 /// Lets the router run and the screen it opens build. The game screen
 /// animates for as long as it is open, so this does not wait for it to settle.
@@ -78,7 +79,7 @@ void main() {
     }) async {
       final container = ProviderContainer(
         overrides: [
-          authProvider.overrideWithValue(authState),
+          accountOf(authState),
           authenticatedClientProvider.overrideWithValue(
             AuthenticatedClient.forTesting(dio: http.dio),
           ),
@@ -167,6 +168,27 @@ void main() {
       // `/me/table/` names no table: 01, the gate's own (never the shell's).
       expect(find.byType(JoinScreen), findsOneWidget);
       expect(find.byType(TableShell), findsNothing);
+
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 1));
+    });
+
+    testWidgets('joining by a link goes on in the same page: home never '
+        'starts again under the friend who joins', (tester) async {
+      final router = await pumpRouterApp(
+        tester,
+        authState: AuthState.authenticated(User(id: 1, displayName: 'Alice')),
+      );
+      router.go('/join/V9YC2J');
+      await _settle(tester);
+      final gate = tester.element(find.byType(HomeGate));
+
+      router.go('/');
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+
+      expect(find.byType(HomeGate, skipOffstage: false), findsOneWidget);
+      expect(tester.element(find.byType(HomeGate)), same(gate));
 
       await tester.pumpWidget(const SizedBox());
       await tester.pump(const Duration(seconds: 1));

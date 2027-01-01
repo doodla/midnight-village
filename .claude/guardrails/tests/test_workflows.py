@@ -40,10 +40,12 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "tool"))
 import by_path  # noqa: E402
+import live_proof  # noqa: E402
 
 PUBLISHING = ["android-download.yml"]
 ALL_WORKFLOWS = sorted((ROOT / ".github" / "workflows").glob("*.yml"))
@@ -114,7 +116,9 @@ def needed_parts(text):
         m = re.search(r"^    needs:\s*\[([^\]]*)\]", body, re.M)
         if m:
             for part in (p.strip() for p in m.group(1).split(",")):
-                if part:
+                # `proof` is no part: it says whether the round is skipped
+                # (test_main_round_wiring.py)
+                if part and part != "proof":
                     parts[part] = gate
     return parts
 
@@ -128,7 +132,7 @@ def job_names():
     for wf in WORKFLOWS:
         parts = needed_parts(wf.read_text())
         for job_id, text in jobs_of(wf.read_text()).items():
-            if job_id in parts:
+            if job_id in parts or job_id == "proof":
                 continue
             m = re.search(r"^    name:\s*(.+?)\s*$", text, re.M)
             if not m:
@@ -208,7 +212,8 @@ class Gates(unittest.TestCase):
             body = "\n".join(line.split("#", 1)[0] for line in jobs[gate].splitlines())
             self.assertRegex(
                 body,
-                r"(?m)^    if:\s*\$\{\{\s*always\(\)\s*\}\}\s*$",
+                r"(?m)^    if: \$\{\{ always\(\) && \(needs\.proof\.result != 'success'"
+                r" \|\| needs\.proof\.outputs\.proved != 'true'\) \}\}\s*$",
                 f"{name}: {gate}",
             )
             # the parts' combined result is read, and only "success" passes:
@@ -246,8 +251,10 @@ class Gates(unittest.TestCase):
             [int(n) for n in listed.split(",")], list(range(1, int(total) + 1))
         )
         recipe = (ROOT / "frontend" / "justfile").read_text()
-        self.assertIn("--total-shards", recipe)
-        self.assertIn("--shard-index", recipe)
+        self.assertIn("test_parts.py files", recipe)
+        self.assertIn("test_parts.py ran", recipe)
+        lines = recipe.split("\ntest-widgets ")[1].split("\n\n")[0]
+        self.assertNotRegex(lines, r"(?m)\|\| *(true|:|exit 0)|; *(true|exit 0)|^ *@?-")
 
 
 class FlutterPin(unittest.TestCase):
@@ -879,6 +886,14 @@ class TheDescriptionIsJudgedByOneLightCheck(unittest.TestCase):
         for name in sorted(description_readers() - {"description-check"}):
             self.assertRegex(recipe, rf"\bjust {name}\b", f"does not run `just {name}`")
 
+    def test_it_judges_the_title_the_squash_commit_will_have(self):
+        self.assertIn("PR_TITLE: ${{ github.event.pull_request.title }}", self.code())
+        recipe = (ROOT / "justfile").read_text().split("\nguard-edits ", 1)[1]
+        recipe = recipe.split("\n\n", 1)[0]
+        # its failure is kept, and is what the recipe ends with
+        self.assertRegex(recipe, r"commit_msg\.py --title \|\| status=\$\?\n")
+        self.assertTrue(recipe.endswith('exit "$status"'))
+
     def test_it_is_given_the_description_and_never_cancels_a_heavy_run(self):
         self.assertIn(DESCRIPTION_ENV, self.code())
         group = grab(r"(?m)^  group:\s*(.+?)\s*$", self.code())
@@ -1025,7 +1040,7 @@ class WorkflowAfterMerge(unittest.TestCase):
         self.assertNotRegex(self.code, r"(?m)^  pull_request(_target)?:")
         self.assertRegex(self.code, r'(?m)^  push:\s*\n    branches: \["main"\]')
         self.assertRegex(self.code, r"(?m)^  workflow_dispatch:")
-        # every merge deploys, so every merge is checked: no paths filter
+        # every merge may deploy: no paths filter
         self.assertNotRegex(self.code, r"(?m)^\s*paths(-ignore)?:")
 
     def test_is_not_a_required_check(self):
@@ -1062,21 +1077,59 @@ class WorkflowAfterMerge(unittest.TestCase):
                 config["git"]["deploymentEnabled"], {branch: True, "**": False}, folder
             )
 
-    def test_its_one_job_has_a_name_a_time_limit_and_runs_only_on_main(self):
+    def test_its_two_jobs_have_a_name_a_time_limit_and_run_only_on_main(self):
         jobs = jobs_of(self.text)
-        self.assertEqual(len(jobs), 1)
-        (job,) = jobs.values()
-        self.assertRegex(job, r"(?m)^    name:\s*\S")
-        self.assertRegex(job, r"(?m)^    timeout-minutes:\s*\d+")
-        self.assertRegex(job, r"(?m)^    if:\s*github\.ref == 'refs/heads/main'\s*$")
+        self.assertEqual(list(jobs), ["promote", "live-game"])
+        for job in jobs.values():
+            self.assertRegex(job, r"(?m)^    name:\s*\S")
+            self.assertRegex(job, r"(?m)^    timeout-minutes:\s*\d+")
+            self.assertRegex(job, r"(?m)^    if:\s*github\.ref == 'refs/heads/main'")
+
+    def test_the_live_game_is_tried_by_a_job_of_its_own_only_when_it_is_due(self):
+        """A try that was not due must show as skipped, never as a passed step: the release
+        tools read this job by its name (tool/live_proof.py)."""
+        promote, live = jobs_of(self.text).values()
+        self.assertIn(f"    name: {live_proof.LIVE_JOB}\n", live)
+        self.assertRegex(live, r"(?m)^    needs: promote$")
+        self.assertRegex(
+            live, r"(?m)^    if: .+ && needs\.promote\.outputs\.due == 'true'$"
+        )
+        self.assertIn("run: uv run tool/live_due.py", promote)
+        # a failed build is seen after every release, tried or not
+        self.assertRegex(
+            promote,
+            r"uv run tool/live_builds\.py\n"
+            r' +"\$\{\{ steps\.live\.outputs\.server \}\}"'
+            r' "\$\{\{ steps\.live\.outputs\.app \}\}"\n',
+        )
+        self.assertNotRegex(self.code, r"\|\| *(true|:)|continue-on-error")
+        self.assertIn("BUILD_UNSURE: ${{ steps.builds.outputs.unsure }}", promote)
+        self.assertLess(promote.index("id: builds"), promote.index("id: due"))
+        # a release that failed names its suspects too
+        self.assertRegex(promote, r"id: due\n +if: \$\{\{ !cancelled\(\) \}\}")
+        # a step out of time fails; a job out of time is only cancelled, and forgotten
+        limits = [int(n) for n in re.findall(r"timeout-minutes: (\d+)", live)]
+        self.assertGreater(limits[0], limits[1])
+        self.assertIn("suspects: ${{ steps.due.outputs.suspects }}", promote)
+        # `just release` waits for this step by its name
+        self.assertIn(f"- name: {live_proof.MOVE_STEP}\n        id: live\n", promote)
+        self.assertRegex(promote, r"(?m)^      statuses: read\b")
+        self.assertIn("due: ${{ steps.due.outputs.due }}", promote)
+        self.assertNotIn("deployed_check.py", promote)
+        # it needs no right and no key: the only job with either moves the branches
+        for word in ("permissions:", "secrets.", "environment:", "continue-on-error"):
+            self.assertNotIn(word, live)
+        self.assertIn("persist-credentials: false", live)
+        self.assertLess(live.index("$SUSPECTS"), live.index("tool/deployed_check.py"))
 
     def test_moves_the_branches_then_checks_each_side_against_its_own_commit(self):
         self.assertTrue((ROOT / "tool" / "deployed_check.py").is_file())
         moved = self.code.index("tool/promote_live.py")
         checked = self.code.index("tool/deployed_check.py")
         self.assertLess(moved, checked)
-        self.assertIn("steps.live.outputs.server", self.code)
-        self.assertIn("steps.live.outputs.app", self.code)
+        for side in ("server", "app"):
+            self.assertIn(f"{side}: ${{{{ steps.live.outputs.{side} }}}}", self.code)
+            self.assertIn(f'"${{{{ needs.promote.outputs.{side} }}}}"', self.code)
         # the deal and a restart reach the other phones only by socket: the one
         # check that opens one against the live server stays switched on
         self.assertIn("--sockets", self.code)
@@ -1093,7 +1146,7 @@ class WorkflowAfterMerge(unittest.TestCase):
         """tool/promote_live.py waits for main's checks (it needs `checks: read` and the
         token), for the server (it needs its address), and proves the floor (it needs the
         whole history); skipping the waits is a person's choice on a manual run only."""
-        (job,) = jobs_of(self.text).values()
+        job = jobs_of(self.text)["promote"]
         self.assertRegex(job, r"(?m)^      checks: read\b")
         self.assertRegex(job, r"(?m)^          fetch-depth: 0\b")
         step = self.code[self.code.index("id: live") :].split("\n      - name:")[0]
@@ -1123,7 +1176,7 @@ def write_token_problems(name, text):
     for job, body in jobs_of(code).items():
         if not (everyone_writes or re.search(r"(?m)^\s+[a-z-]+: write\b", body)):
             continue
-        for ref in re.findall(r"uses:\s*(\S+)", body):
+        for ref in re.findall(r"\buses:\s*(\S+)", body):
             if not ref.startswith("./") and not re.search(r"@[0-9a-f]{40}$", ref):
                 problems.append(
                     f"{name} job {job} holds a write token and runs `{ref}`: pin it by commit,"
@@ -1277,6 +1330,37 @@ class WorkflowMainIsRed(unittest.TestCase):
         ]
         self.tool.gh = lambda *_a: json.dumps(runs)
         self.assertFalse(self.tool.newest_passed("Flutter Tests"))
+
+    def test_a_live_check_that_failed_by_hand_is_not_green_by_an_older_one(self):
+        runs: list[dict] = [
+            {
+                "status": "completed",
+                "conclusion": "failure",
+                "event": "workflow_dispatch",
+            },
+            {"status": "completed", "conclusion": "success", "event": "push"},
+        ]
+        runs[1].update(databaseId=1)
+        self.tool.gh = lambda *a: json.dumps({"jobs": []} if a[1] == "view" else runs)
+        self.assertFalse(self.tool.newest_passed("Deployed Check"))
+        self.assertTrue(self.tool.newest_passed("Flutter Tests"))
+        runs[0].update(conclusion="cancelled", attempt=2)  # the red one, run again
+        self.assertFalse(self.tool.newest_passed("Deployed Check"))
+        runs[0].update(attempt=1)  # cut off before it could say anything
+        self.assertTrue(self.tool.newest_passed("Deployed Check"))
+
+    def test_a_red_live_check_says_where_its_suspects_are(self):
+        said: list[tuple] = []
+        self.tool.gh = lambda *a: said.append(a) or "[]"
+        told = {
+            "RUN_CONCLUSION": "failure",
+            "RUN_WORKFLOW": "Deployed Check",
+            "RUN_URL": "u",
+            "RUN_SHA": "a" * 40,
+        }
+        with mock.patch.dict(os.environ, told):
+            self.tool.main()
+        self.assertIn("every change since the last try that passed", said[-1][-1])
 
     def test_a_red_weekly_run_blames_no_one_merge(self):
         weekly, merge = self.tool.opening(weekly=True), self.tool.opening(weekly=False)

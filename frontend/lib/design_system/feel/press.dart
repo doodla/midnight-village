@@ -6,8 +6,12 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
 import '../layout/space.dart';
+import 'contact_stub.dart' if (dart.library.js_interop) 'contact_web.dart';
 import 'control_taps.dart';
+import 'press_layer.dart';
 import 'press_paint.dart';
+
+export 'press_layer.dart';
 
 /// Draws a part's own answer to a finger: [press] runs from 0 (at rest) to 1
 /// (all the way down). Hand it to a paint-only layer ([PressSink],
@@ -20,36 +24,24 @@ typedef PressBuilder =
       Widget? child,
     );
 
-/// The one press of the kit (`docs/design/feel.md`, principle 1): the frame
-/// a finger lands, the part shows it is down; it comes back up on the lift,
-/// on a cancel, and when the finger slides off.
+/// A part presses as the finger lands and rises on lift, cancel or slide
+/// away (docs/design/feel.md, principle 1). Its [Listener] watches the
+/// pointer without entering the gesture arena or delaying the detector.
 ///
-/// It watches the pointer only (a [Listener]): it never takes the tap, never
-/// joins the gesture arena and never delays an event. What a tap, a long
-/// press or a hold commits stays with the detector inside it (an `InkWell`,
-/// a `GestureDetector`, `HoldToReveal`), which fires exactly when it would
-/// without it.
+/// Touch gets full depth on the first frame. Other pointers start one frame
+/// into [Motion.press] and follow [Motion.curve]. Release uses [Motion.quick]
+/// and [Motion.land] for a slight spring past rest. Reduced motion cuts
+/// between states with no travel. Even a tap released before the first
+/// frame gets one frame down.
 ///
-/// Down: the press is set in the pointer-down handler itself, one frame of
-/// [Motion.press] already in, so the very next frame draws it, and goes the
-/// rest of the way on [Motion.curve]. Up: back to rest over [Motion.quick] on
-/// [Motion.land], so the paper springs a little past rest (under a tenth: the
-/// value dips just under 0) and settles. With reduce motion it is a cut: 1
-/// on the frame the finger lands, 0 on the lift, nothing in between, and the
-/// part shows the state with no travel ([PressSink] moves nothing then). A
-/// tap down and up before a frame is drawn still gets its one pressed frame:
-/// the lift is kept until that frame is done (a frame, never a time).
+/// [PressHandedOver] gives the finger to a hold once its face shows.
+/// Locked buttons still press to explain what is missing. Set [enabled]
+/// false for parts that must stay still, such as dimmed vote rows.
+/// [held] keeps a pending tap down. Only [onAgain] can take another tap
+/// on that part, as when taking back Ready.
 ///
-/// Under a hold that has taken the finger ([PressHandedOver]) its press is
-/// given back: the hold's face is the answer (another finger still presses).
-///
-/// A part that cannot act yet (a locked button) keeps [enabled]: its press
-/// still answers and its words say what is missing. Only a part that must
-/// not move at all (a dimmed vote row) turns [enabled] off.
-///
-/// While it is pressed or settling it is its own repaint boundary
-/// ([PressLayer]): a press repaints the pressed part only. At rest it is
-/// none, so the part is drawn exactly as it would be without it.
+/// [PressLayer] isolates repaints while pressed or settling and removes
+/// the boundary at rest.
 class Pressable extends StatefulWidget {
   const Pressable({
     super.key,
@@ -57,6 +49,10 @@ class Pressable extends StatefulWidget {
     this.child,
     this.enabled = true,
     this.holds = false,
+    this.held = false,
+    this.onAgain,
+    this.contactEnabled = true,
+    this.onContact,
   });
 
   /// The part drawn with its press; [child] is passed through untouched.
@@ -75,6 +71,20 @@ class Pressable extends StatefulWidget {
   /// stays down.
   final bool holds;
 
+  /// Down without a finger, until this ends.
+  final bool held;
+
+  /// Told true the moment a finger lands on it while it is [held], false once
+  /// that finger lifts, slides off or is cancelled; null, nothing hears it.
+  final ValueChanged<bool>? onAgain;
+
+  /// Waiting controls still depress but don't start a new impression.
+  /// The tap which made the control wait can finish showing its contact.
+  final bool contactEnabled;
+
+  /// Optional contact feedback for a new press. Returns its cancellation.
+  final VoidCallback? Function(BuildContext)? onContact;
+
   @override
   State<Pressable> createState() => _PressableState();
 }
@@ -84,11 +94,13 @@ class _PressableState extends State<Pressable>
   // Unbounded: the settle dips just under rest.
   late final AnimationController _press = AnimationController.unbounded(
     vsync: this,
+    value: widget.held ? 1 : 0,
   );
 
   /// The finger that pressed (the first one down; others are ignored), and
   /// where on the screen it landed.
   int? _pointer;
+  VoidCallback? _clearContact;
   Offset _from = Offset.zero;
 
   /// Reduce motion: which down the next frame draws, and whether the lift
@@ -136,15 +148,27 @@ class _PressableState extends State<Pressable>
     if (identical(down, _taken)) return;
     // Taken before a second finger is ignored: the part round stays up.
     _taken = down;
-    if (_pointer != null) return;
+    if (_pointer != null || (widget.held && widget.onAgain == null)) return;
     _pointer = event.pointer;
     _from = event.position;
+    if (widget.held) {
+      widget.onAgain!(true);
+      return;
+    }
+    _cancelContact();
+    if (widget.contactEnabled) _showContact(event);
     if (_reduced) {
       _press.value = 1;
       _drawn = false;
       _liftKept = false;
       final down = ++_downs;
       SchedulerBinding.instance.addPostFrameCallback((_) => _frameDone(down));
+      return;
+    }
+    // A tap can finish before a slow renderer draws a second frame.
+    // Keep the spring on release, but spend no ticks easing into contact.
+    if (event.kind == PointerDeviceKind.touch) {
+      _press.value = 1;
       return;
     }
     final from = _press.value;
@@ -159,6 +183,15 @@ class _PressableState extends State<Pressable>
     );
   }
 
+  void _showContact(PointerDownEvent event) {
+    final contact = widget.onContact;
+    _clearContact = contact != null
+        ? contact(context)
+        : event.kind == PointerDeviceKind.touch
+        ? contactInk(context, event.position)
+        : null;
+  }
+
   void _move(PointerMoveEvent event) {
     if (event.pointer != _pointer || widget.holds) return;
     // The tap's own slop for this kind of pointer, on the screen: past it the
@@ -171,15 +204,27 @@ class _PressableState extends State<Pressable>
 
   void _end(PointerEvent event) {
     if (event.pointer != _pointer) return;
-    if (event is PointerUpEvent && mounted) {
-      ControlTaps.instance.lifted(context);
-    }
-    _release();
+    final lifted = event is PointerUpEvent && mounted;
+    if (lifted) ControlTaps.instance.lifted(context);
+    // A quick tap can lift before paint. Keep its cancellation until the
+    // next contact or interruption, even after giving the press back.
+    _release(keepContact: lifted);
   }
 
-  void _release() {
+  void _cancelContact() {
+    final clear = _clearContact;
+    _clearContact = null;
+    clear?.call();
+  }
+
+  void _release({bool keepContact = false}) {
+    if (!keepContact) _cancelContact();
     _pointer = null;
     if (!mounted) return;
+    if (widget.held) {
+      widget.onAgain?.call(false);
+      return;
+    }
     if (_reduced) {
       // Down and up before a frame: the frame still draws it down.
       if (_drawn) {
@@ -205,11 +250,35 @@ class _PressableState extends State<Pressable>
   @override
   void didUpdateWidget(Pressable oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (!widget.enabled && _pointer != null) _release();
+    // On a quick tap the button can start waiting before the browser paints
+    // even once. Let a lifted impression expire. Still cancel an interrupted
+    // press and clear everything when the control itself becomes disabled.
+    if (!widget.enabled || (!widget.contactEnabled && _pointer != null)) {
+      _cancelContact();
+    }
+    if (widget.held && !oldWidget.held) {
+      _stayDown();
+    } else if ((oldWidget.held && !widget.held) ||
+        (!widget.enabled && _pointer != null)) {
+      _release();
+    }
+  }
+
+  void _stayDown() {
+    _pointer = null;
+    _liftKept = false;
+    if (_reduced || _press.value == 1) {
+      _press.value = 1; // Down already: nothing left to run.
+    } else {
+      _press.animateTo(1, duration: Motion.press, curve: Motion.curve);
+    }
   }
 
   @override
   void dispose() {
+    // The original hit test can still deliver a lift or cancel.
+    _pointer = null;
+    _cancelContact();
     _press.dispose();
     super.dispose();
   }
@@ -225,66 +294,6 @@ class _PressableState extends State<Pressable>
       child: widget.builder(context, _press.view, widget.child),
     ),
   );
-}
-
-/// A repaint boundary only while [press] is away from rest: the frames of a
-/// press repaint this part alone, and at rest it draws as if it were not
-/// there (a layer of its own would move the antialiasing of its edges).
-class PressLayer extends SingleChildRenderObjectWidget {
-  const PressLayer({super.key, required this.press, super.child});
-
-  final Animation<double> press;
-
-  @override
-  RenderPressLayer createRenderObject(BuildContext context) =>
-      RenderPressLayer(press);
-
-  @override
-  void updateRenderObject(
-    BuildContext context,
-    RenderPressLayer renderObject,
-  ) => renderObject.press = press;
-}
-
-/// [PressLayer]'s render object.
-class RenderPressLayer extends RenderProxyBox {
-  RenderPressLayer(this._press);
-
-  Animation<double> _press;
-  set press(Animation<double> value) {
-    if (value == _press) return;
-    if (attached) _press.removeListener(_moved);
-    _press = value;
-    if (attached) _press.addListener(_moved);
-    _moved();
-  }
-
-  var _layered = false;
-
-  void _moved() {
-    final layered = _press.value != 0;
-    if (layered == _layered) return;
-    _layered = layered;
-    // Its layer comes or goes: the parent draws it again, once.
-    markNeedsCompositingBitsUpdate();
-    markNeedsPaint();
-  }
-
-  @override
-  bool get isRepaintBoundary => _layered;
-
-  @override
-  void attach(PipelineOwner owner) {
-    super.attach(owner);
-    _press.addListener(_moved);
-    _moved();
-  }
-
-  @override
-  void detach() {
-    _press.removeListener(_moved);
-    super.detach();
-  }
 }
 
 /// The press of the part a piece is drawn in, for a piece deep inside it

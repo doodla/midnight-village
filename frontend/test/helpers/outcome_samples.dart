@@ -66,6 +66,28 @@ Map<String, dynamic> offContractResults(
   return results;
 }
 
+/// `results_no_one_ties` with three votes on Dev and three for no one, Dev
+/// called [hanged].
+Map<String, dynamic> threeAllWithNoOne({
+  String hanged = 'Dev',
+}) => offContractResults(
+  'results_no_one_ties',
+  offContract: true,
+  edit: (results) {
+    final players = (results['players'] as List).cast<Map<String, dynamic>>();
+    final dev = players.firstWhere((p) => p['display_name'] == 'Dev');
+    for (final p in players) {
+      final onDev = const {'Ben', 'Cleo', 'Esme'}.contains(p['display_name']);
+      p['vote_target_id'] = onDev ? dev['player_id'] : null;
+      p['voted_no_one'] = !onDev;
+    }
+    dev['display_name'] = hanged;
+    for (final p in results['eliminated_players'] as List) {
+      (p as Map)['display_name'] = hanged;
+    }
+  },
+);
+
 /// [results] parsed as the app parses it.
 GameOutcome outcomeOf(Map<String, dynamic> results) =>
     GameOutcome.fromJson(_checked(results));

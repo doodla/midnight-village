@@ -1,5 +1,4 @@
 import 'paper_light.dart';
-import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
@@ -136,8 +135,13 @@ class RoleCard extends StatelessWidget {
       ),
     );
     final remove = onRemove;
-    if (remove == null || !lit || size.thumbnail != null) return card;
+    if (remove == null || size.thumbnail != null) return card;
+    // Keep both presses when a tap lights or dims this card before the
+    // browser paints. Replacing the stack also clears the tap's ink.
     return Stack(
+      // Keep the full hit area in both states. A loose child can be
+      // shorter than its cell, losing the next tap below the name.
+      fit: StackFit.passthrough,
       children: [
         card,
         // Inside the card's corner, so the whole 48 is hit-testable.
@@ -146,7 +150,7 @@ class RoleCard extends StatelessWidget {
           top: 0,
           width: removeTarget,
           height: removeTarget,
-          child: _Minus(onTap: remove, label: removeLabel),
+          child: _Minus(onTap: lit ? remove : null, label: removeLabel),
         ),
       ],
     );
@@ -322,173 +326,62 @@ class RoleCard extends StatelessWidget {
 class _Minus extends StatelessWidget {
   const _Minus({required this.onTap, this.label});
 
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
   final String? label;
 
   @override
   Widget build(BuildContext context) {
-    final ground = context.ground;
-    final side = RoleCard._removeDisc.size;
+    final tap = onTap;
     return Semantics(
-      button: true,
-      label: label,
+      button: tap == null ? null : true,
+      label: tap == null ? null : label,
       excludeSemantics: true,
-      onTap: onTap,
-      child: Pressable(
-        builder: (context, press, child) =>
-            PressFade(press: press, to: IconAction.pressedInk, child: child),
-        child: GestureDetector(
-          onTap: onTap,
-          behavior: HitTestBehavior.opaque,
-          child: Align(
-            alignment: Alignment.topLeft,
-            child: Padding(
-              padding: const EdgeInsets.all(Space.xs),
-              child: Container(
-                width: side,
-                height: side,
-                decoration: BoxDecoration(
-                  color: ground.mark,
-                  shape: BoxShape.circle,
-                  boxShadow: ground.elevation.badge.litBy(context),
+      onTap: tap,
+      // A change from elsewhere while a finger is still down cancels
+      // that press too. Its late lift must not notify ControlTaps.
+      child: PressHandedOver(
+        took: tap == null || PressHandedOver.of(context),
+        child: Pressable(
+          contactEnabled: tap != null,
+          builder: (context, press, child) => child == null
+              ? const SizedBox.shrink()
+              : PressFade(
+                  press: press,
+                  to: IconAction.pressedInk,
+                  child: child,
                 ),
-                child: Icon(
-                  Icons.remove,
-                  size: side * Sizes.glyphInDisc,
-                  color: ground.onMark,
-                ),
-              ),
-            ),
-          ),
+          // No detector, icon or label when the whole card adds the role.
+          child: tap == null ? null : _disc(context, tap),
         ),
       ),
     );
   }
-}
 
-/// A role's portrait alone, 3 by 4, as wide as [width] at most:
-/// - plain, set into a card (the dead player's role, S10);
-/// - [framed]: ringed in ink and lifted (the role sheet, S03b);
-/// - [arched]: in a paper frame with an arched top, tilted (the winner, S11);
-///   the arch is as round as the skin's `archRoundness`.
-class RolePortrait extends StatelessWidget {
-  const RolePortrait({
-    super.key,
-    required this.role,
-    required this.width,
-    this.framed = false,
-    this.semanticLabel,
-  }) : arched = false,
-       tilt = Tilt.none;
-
-  const RolePortrait.arched({
-    super.key,
-    required this.role,
-    required this.width,
-    this.tilt = Tilt.hero,
-    this.semanticLabel,
-  }) : arched = true,
-       framed = false;
-
-  /// The mocks' widths: the dead player's (S10), the sheet's (S03b) and the
-  /// winner's (S11).
-  static const count = 120.0;
-  static const sheet = 132.0;
-  static const winner = 160.0;
-
-  /// The count's cards (S10): the dead player's when alone, the card they
-  /// were dealt beside it, and both when several die.
-  static const deadNow = 112.0;
-  static const deadDealt = 72.0;
-  static const deadNowSmall = 64.0;
-  static const deadDealtSmall = 40.0;
-
-  /// A line of the night on 11 (its role), and the folded night's strip.
-  static const line = 36.0;
-  static const strip = 30.0;
-
-  /// The most of its band the winner's portrait takes (S11: about a third).
-  static const winnerShare = 0.36;
-
-  /// Width to height of every portrait.
-  static const aspect = 3 / 4;
-
-  final RoleId role;
-  final double width;
-  final bool framed;
-  final bool arched;
-  final Tilt tilt;
-  final String? semanticLabel;
-
-  @override
-  Widget build(BuildContext context) {
-    final skin = context.skin;
+  Widget _disc(BuildContext context, VoidCallback tap) {
     final ground = context.ground;
-    final picture = ArtPicture(context.roleArt(role));
-    final Widget body;
-    if (arched) {
-      final arch = Radius.circular(
-        skin.shape.corner(width, skin.shape.archRoundness, square: 0),
-      );
-      final top = BorderRadius.vertical(
-        top: arch,
-        bottom: Radius.circular(skin.shape.radius),
-      );
-      body = Container(
-        padding: const EdgeInsets.all(Space.smPlus),
-        decoration: cutPaper(
-          context,
-          fill: ground.paper,
-          radius: top,
-          elevation: ground.elevation.slab,
-        ),
-        child: ClipRRect(
-          borderRadius: BorderRadius.vertical(
-            top: Radius.circular(math.max(0, arch.x - Space.smPlus)),
-            bottom: Radius.circular(skin.shape.radiusTiny),
+    final side = RoleCard._removeDisc.size;
+    return GestureDetector(
+      onTap: tap,
+      behavior: HitTestBehavior.opaque,
+      child: Align(
+        alignment: Alignment.topLeft,
+        child: Padding(
+          padding: const EdgeInsets.all(Space.xs),
+          child: Container(
+            width: side,
+            height: side,
+            decoration: BoxDecoration(
+              color: ground.mark,
+              shape: BoxShape.circle,
+              boxShadow: ground.elevation.badge.litBy(context),
+            ),
+            child: Icon(
+              Icons.remove,
+              size: side * Sizes.glyphInDisc,
+              color: ground.onMark,
+            ),
           ),
-          child: AspectRatio(aspectRatio: aspect, child: picture),
         ),
-      );
-    } else {
-      final corners = BorderRadius.circular(
-        framed ? skin.shape.radiusSmall : skin.shape.radiusTiny,
-      );
-      body = context.dress.isPaper && framed
-          ? DeckledPicture(
-              id: (#portrait, role),
-              elevation: ground.elevation.heroSlab,
-              child: AspectRatio(aspectRatio: aspect, child: picture),
-            )
-          : Container(
-              decoration: framed
-                  ? BoxDecoration(
-                      borderRadius: corners,
-                      boxShadow: ground.elevation.heroSlab.litBy(context),
-                    )
-                  : null,
-              foregroundDecoration: framed
-                  ? frameRing(
-                      context,
-                      color: ground.text,
-                      width: skin.shape.ring,
-                      radius: corners,
-                    )
-                  : null,
-              child: ClipRRect(
-                borderRadius: corners,
-                child: AspectRatio(aspectRatio: aspect, child: picture),
-              ),
-            );
-    }
-    final angle = skin.tilt.angle(tilt);
-    return Semantics(
-      image: true,
-      label: semanticLabel,
-      excludeSemantics: true,
-      child: ConstrainedBox(
-        constraints: BoxConstraints(maxWidth: width),
-        child: angle == 0 ? body : Transform.rotate(angle: angle, child: body),
       ),
     );
   }

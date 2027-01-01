@@ -86,6 +86,7 @@ class _VotePageState extends ConsumerState<VotePage> {
     final vote = _vote;
     return VoteView(
       me: vote == null ? _me : _me.withVote(vote),
+      pick: vote?.choice,
       clock: Countdown.held(widget.secondsLeft),
       onPick: (choice) =>
           setState(() => _vote = MyVote.local(choice.playerId, locked: false)),

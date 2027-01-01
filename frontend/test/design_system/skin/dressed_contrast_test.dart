@@ -102,7 +102,7 @@ void main() {
       'the deck set-up page at ${width.round()} wide: every word keeps 7:1 on '
       'the worst pixel round it, village on',
       (tester) async {
-        final before = await _pump(tester, const DeckPage(), Size(width, 1500));
+        final before = await _pump(tester, const DeckPage(), Size(width, 1600));
         await _untilComposed(tester, before);
         await _expectReadable(tester);
       },

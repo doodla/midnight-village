@@ -28,6 +28,12 @@ from test_handover_run import PY, Tip  # noqa: E402
 from waits import until  # noqa: E402
 
 
+def cut(pid: int) -> None:
+    """Ends `pid`. One that went with its parent in the same moment is gone already."""
+    with contextlib.suppress(ProcessLookupError):
+        os.kill(pid, signal.SIGKILL)
+
+
 class Died(Tip):
     def begun(self):
         """A background run whose first step passed and whose second is under way."""
@@ -58,10 +64,10 @@ class Died(Tip):
                 except OSError:
                     continue
                 if b"--warden" in words and str(path).encode() in words:
-                    os.kill(int(entry.name), signal.SIGKILL)
-        os.kill(run["pid"], signal.SIGKILL)
+                    cut(int(entry.name))
+        cut(run["pid"])
         for pid in job_run.marked(run["mark"]):
-            os.kill(pid, signal.SIGKILL)
+            cut(pid)
         until(lambda: not handover_run.holder(), "nothing holds the lock")
 
     def sweep(self):

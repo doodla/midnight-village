@@ -1,25 +1,32 @@
 part of 'sky_stage.dart';
 
 /// The friends' street on the hill behind the roofs, on the stage of the
-/// nightfall and the dawn: one house a friend, in seat order. At the
-/// nightfall their windows go dark one after another; at the dawn they light
-/// again. A friend whose phone has dropped has an ember, one who left a dark
-/// window: what the table's own lists say, the same on every phone.
+/// nightfall, the dawn and the evening: one house a friend, in seat order. At
+/// the nightfall their windows go dark one after another; at the dawn and in
+/// the evening they light again. A friend whose phone has dropped has an
+/// ember, one who left a dark window: what the table's own lists say, the
+/// same on every phone.
 ///
 /// Three layers: the houses, dark, and in front of their windows the hill
-/// and the roofs, are drawn once; between them only the lights repaint, and
-/// only while one of them changes.
-class _FarStreet extends StatelessWidget {
+/// and the roofs, are drawn once (the houses again only while they go out);
+/// between them only the lights repaint, and only while one of them changes.
+///
+/// Who is home is read once a change: news of a friend that lands while the
+/// street is on screen waits for the next one, so no window jumps. Houses that
+/// go out ([homesGo]) and have begun to go on out, whatever the change becomes.
+class _FarStreet extends StatefulWidget {
   const _FarStreet({
     required this.clock,
     required this.turn,
     required this.homes,
+    required this.homesGo,
     required this.place,
   });
 
   final Animation<double> clock;
   final SkyTurn turn;
   final List<HouseLight> homes;
+  final bool homesGo;
 
   /// From the stage's points to the screen's.
   final Rect Function(Rect) place;
@@ -51,40 +58,76 @@ class _FarStreet extends StatelessWidget {
     (skin.art.far(FarPiece.roofs), _roofsAt.size),
   ];
 
-  HousePiece _light(int seat) => homes[seat] == HouseLight.dimmed
+  @override
+  State<_FarStreet> createState() => _FarStreetState();
+}
+
+class _FarStreetState extends State<_FarStreet> {
+  late var _homes = widget.homes;
+  late var _homesGo = widget.homesGo;
+
+  @override
+  void didUpdateWidget(_FarStreet old) {
+    super.didUpdateWidget(old);
+    if (widget.clock != old.clock) {
+      _homes = widget.homes;
+      _homesGo = widget.homesGo;
+    } else if (!widget.homesGo) {
+      _homesGo = _homesGo && widget.clock.value > Motion.housesGo.begin;
+    }
+  }
+
+  HousePiece _light(int seat) => _homes[seat] == HouseLight.dimmed
       ? HousePiece.ember
       : HousePiece.lights[seat % HousePiece.lights.length];
 
-  /// How much of [seat]'s light shows at [t].
+  /// How much of the street, its houses and their lights, is there at [t]: in
+  /// the evening it goes as the table's own houses stand up, so there are
+  /// never two villages.
+  double _there(double t) => switch (widget.turn) {
+    SkyTurn.evening => 1 - Motion.homesGo.transform(t.clamp(0.0, 1.0)),
+    _ => _homesGo ? 1 - Motion.housesGo.transform(t) : 1,
+  };
+
+  /// How much of [seat]'s light shows at [t], in a house that is there.
   double _shown(int seat, double t) {
-    final lights = turn == SkyTurn.dawn;
-    final all = lights ? Motion.windowsLight : Motion.windowsDark;
+    final (all, length) = switch (widget.turn) {
+      SkyTurn.dawn => (Motion.windowsLight, Motion.dawn),
+      SkyTurn.evening => (Motion.windowsHome, Motion.playAgain),
+      _ => (Motion.windowsDark, Motion.nightfall),
+    };
     final from =
         all.begin +
-        (all.end - all.begin) * seat / math.min(homes.length, _most);
-    final length = lights ? Motion.dawn : Motion.nightfall;
-    final turning = Motion.windowTurns.inMilliseconds / length.inMilliseconds;
+        (all.end - all.begin) *
+            seat /
+            math.min(_homes.length, _FarStreet._most);
+    final turns = widget.turn == SkyTurn.evening
+        ? Motion.windowComesHome
+        : Motion.windowTurns;
+    final turning = turns.inMilliseconds / length.inMilliseconds;
     final passed = ((t - from) / turning).clamp(0.0, 1.0);
-    return lights ? passed : 1 - passed;
+    return widget.turn == SkyTurn.nightfall ? 1 - passed : passed;
   }
 
   @override
   Widget build(BuildContext context) {
     final art = context.skin.art;
-    final count = math.min(homes.length, _most);
+    final count = math.min(_homes.length, _FarStreet._most);
     Widget piece(ArtImage image, Rect at, {Animation<double>? opacity}) =>
         Positioned.fromRect(
-          rect: place(at),
+          rect: widget.place(at),
           child: ArtPicture(image, decodeAt: at.size, opacity: opacity),
         );
     Rect box(int seat, HousePiece piece) {
       final middle =
-          _hillAt.width / 2 +
-          (seat - (count - 1) / 2) * _step(count) +
-          _aside[seat];
-      final size = FriendHouse.boxOf(piece, _wall);
+          _FarStreet._hillAt.width / 2 +
+          (seat - (count - 1) / 2) * _FarStreet._step(count) +
+          _FarStreet._aside[seat];
+      final size = FriendHouse.boxOf(piece, _FarStreet._wall);
       final foot =
-          _hill(middle) + _sunk[seat] - FriendHouse.footOf(piece, _wall);
+          _FarStreet._hill(middle) +
+          _FarStreet._sunk[seat] -
+          FriendHouse.footOf(piece, _FarStreet._wall);
       return Rect.fromLTWH(
         middle - size.width / 2,
         foot - size.height,
@@ -93,37 +136,50 @@ class _FarStreet extends StatelessWidget {
       );
     }
 
+    // Gone, they are not drawn at all, rather than seen through.
+    final goes = _homesGo || widget.turn == SkyTurn.evening;
+    final here = Watched(widget.clock, (t) => _there(t) > 0 ? 1.0 : 0.0);
     Widget layer(Widget pieces) =>
         Positioned.fill(child: RepaintBoundary(child: pieces));
+    Widget street(Widget pieces) =>
+        layer(goes ? FadeTransition(opacity: here, child: pieces) : pieces);
     // Cut to the stage inside a picture drawn once: no clip in any frame.
     Widget still(List<Widget> pieces) =>
-        layer(ClipRect(child: Stack(children: pieces)));
+        ClipRect(child: Stack(children: pieces));
     return Stack(
       children: [
-        still([
-          for (var seat = 0; seat < count; seat++)
-            piece(
-              art.house(HousePiece.houses[FriendHouse.shapeOf(seat)]),
-              box(seat, HousePiece.houses[FriendHouse.shapeOf(seat)]),
-            ),
-        ]),
-        layer(
+        street(
+          still([
+            for (var seat = 0; seat < count; seat++)
+              piece(
+                art.house(HousePiece.houses[FriendHouse.shapeOf(seat)]),
+                box(seat, HousePiece.houses[FriendHouse.shapeOf(seat)]),
+                opacity: goes ? Watched(widget.clock, _there) : null,
+              ),
+          ]),
+        ),
+        street(
           Stack(
             children: [
               for (var seat = 0; seat < count; seat++)
-                if (homes[seat] != HouseLight.out)
+                if (_homes[seat] != HouseLight.out)
                   piece(
                     art.house(_light(seat)),
                     box(seat, _light(seat)),
-                    opacity: _Watch(clock, (t) => _shown(seat, t)),
+                    opacity: Watched(
+                      widget.clock,
+                      (t) => _shown(seat, t) * _there(t),
+                    ),
                   ),
             ],
           ),
         ),
-        still([
-          piece(art.far(FarPiece.hill), _hillAt),
-          piece(art.far(FarPiece.roofs), _roofsAt),
-        ]),
+        layer(
+          still([
+            piece(art.far(FarPiece.hill), _FarStreet._hillAt),
+            piece(art.far(FarPiece.roofs), _FarStreet._roofsAt),
+          ]),
+        ),
       ],
     );
   }

@@ -10,7 +10,8 @@ import 'reopen_on_network_return.dart';
 
 /// The server's sockets, by path.
 abstract final class SocketPath {
-  static String game(String gameId) => '/ws/game/$gameId/';
+  static String game(String gameId) =>
+      '/ws/game/$gameId/${Env.gameSocketActions ? '?actions=1' : ''}';
 
   static String lobby(String code) => '/ws/lobby/$code/';
 }
@@ -36,6 +37,7 @@ final socketOpenerProvider = Provider<SocketOpener>((ref) {
       tokenStorage: tokenStorage,
       channelFactory: channels,
       at: at,
+      expectsBeat: true,
     );
     pauseWhileHidden(ws);
     reopenOnNetworkReturn(ws, returns);

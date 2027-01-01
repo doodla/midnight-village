@@ -94,10 +94,16 @@ class _SettlesState extends State<_SettlesUnderTheFinger>
 class _UpUntilTouched extends StatefulWidget {
   // A key each: one test pumps three, and a state kept from the one before
   // would already be put away.
-  const _UpUntilTouched({super.key, required this.goes, this.marked = true});
+  const _UpUntilTouched({
+    super.key,
+    required this.goes,
+    this.marked = true,
+    this.here = false,
+  });
 
   final bool goes;
   final bool marked;
+  final bool here;
 
   @override
   State<_UpUntilTouched> createState() => _UpUntilTouchedState();
@@ -128,7 +134,9 @@ class _UpUntilTouchedState extends State<_UpUntilTouched> {
         _page(const SizedBox(height: 10)),
         if (_up)
           Positioned.fill(
-            child: widget.marked ? UntilTouched(child: layer) : layer,
+            child: widget.marked
+                ? UntilTouched(here: widget.here, child: layer)
+                : layer,
           ),
       ],
     );
@@ -199,6 +207,28 @@ void main() {
       const SweepPlan(),
     );
     expect(problems.join('\n'), contains('no main button acts'));
+  });
+
+  testWidgets('a main button faded right out that still takes a press is '
+      'reported; one no finger reaches is not', (tester) async {
+    Future<String> faded({required bool ignoring}) async {
+      final problems = await sweepScreen(
+        tester,
+        (t) => pumpSkinned(
+          t,
+          IgnorePointer(
+            ignoring: ignoring,
+            child: Opacity(opacity: 0, child: _page(const SizedBox.shrink())),
+          ),
+        ),
+        SweepPlan.noMainAction('faded out'),
+      );
+      return problems.join('\n');
+    }
+
+    const takes = 'faded right out still takes a press';
+    expect(await faded(ignoring: false), contains(takes));
+    expect(await faded(ignoring: true), isNot(contains(takes)));
   });
 
   testWidgets('a press a finger loses is reported', (tester) async {
@@ -321,6 +351,16 @@ void main() {
       const SweepPlan(main: MainAction.button()),
     );
     expect(unmarked.join('\n'), contains('main button under a piece'));
+    // One that goes only at a touch on it may not lie there at all.
+    final here = await sweepScreen(
+      tester,
+      (t) => pumpSkinned(
+        t,
+        const _UpUntilTouched(key: ValueKey(4), goes: true, here: true),
+      ),
+      const SweepPlan(main: MainAction.button()),
+    );
+    expect(here.join('\n'), contains('goes only at a touch on it'));
   });
 
   testWidgets('a tree that keeps its own text size is reported', (

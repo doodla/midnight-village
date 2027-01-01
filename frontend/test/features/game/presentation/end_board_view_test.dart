@@ -117,6 +117,59 @@ void main() {
       }
     }
 
+    for (final size in const [Size(411, 915), Size(360, 780)]) {
+      for (final scale in [1.0, 1.3, 1.6]) {
+        testWidgets('a tie with No one hangs a 20-letter name, whole, at '
+            '${size.width.toInt()} wide, text x$scale', (tester) async {
+          const name = 'Wolfgangamadeusmozar';
+          final results = threeAllWithNoOne(hanged: name);
+          for (final viewer in [0, 1, 3]) {
+            await _pump(
+              tester,
+              results,
+              size: size,
+              scale: scale,
+              viewer: viewer,
+              host: viewer == 0,
+            );
+            expect(tester.takeException(), isNull);
+            final words = find.descendant(
+              of: find.byType(BannerSlice),
+              matching: find.byType(Text),
+            );
+            final said = [
+              for (final e in words.evaluate()) (e.widget as Text).data!,
+            ].join(' ');
+            expect(said, startsWith('A tie hangs $name. '));
+            expect(find.bySemanticsLabel(said), findsOneWidget);
+          }
+        });
+      }
+    }
+
+    testWidgets('where the tie has no room for a long name of two words, the '
+        'name stays and the tie goes', (tester) async {
+      const name = 'Rosalind Fairweather';
+      for (final viewer in [0, 1]) {
+        await _pump(
+          tester,
+          threeAllWithNoOne(hanged: name),
+          scale: 1.6,
+          viewer: viewer,
+          host: viewer == 0,
+        );
+        expect(tester.takeException(), isNull);
+        final words = find.descendant(
+          of: find.byType(BannerSlice),
+          matching: find.byType(Text),
+        );
+        final said = [
+          for (final e in words.evaluate()) (e.widget as Text).data!,
+        ].join(' ');
+        expect(said, startsWith('$name hanged. '));
+      }
+    });
+
     testWidgets('a sentence of two parts is two lines, never one', (
       tester,
     ) async {

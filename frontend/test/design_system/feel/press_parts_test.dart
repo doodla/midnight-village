@@ -8,6 +8,8 @@ import 'package:midnight_village/design_system/primitives/icon_action.dart';
 import 'package:midnight_village/design_system/primitives/paper_scrap.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/design_system/primitives/secondary_button.dart';
+import 'package:midnight_village/design_system/primitives/sound_board.dart';
+import 'package:midnight_village/design_system/primitives/sound_switch.dart';
 import 'package:midnight_village/design_system/primitives/text_action.dart';
 
 import 'press_parts_harness.dart';
@@ -55,6 +57,22 @@ final _parts = [
       root: IconAction,
       (tap) =>
           IconAction(icon: Icons.ios_share, label: 'Share', onPressed: tap),
+      paper: paper,
+    ),
+    PressPart(
+      'sound board horn',
+      root: SoundHorn,
+      (tap) => SizedBox(
+        width: 72,
+        height: 54,
+        child: SoundHorn(open: false, onTap: tap),
+      ),
+      paper: paper,
+    ),
+    PressPart(
+      'sound switch',
+      root: SoundSwitch,
+      (tap) => SoundSwitch(on: true, onTap: tap),
       paper: paper,
     ),
     PressPart(
