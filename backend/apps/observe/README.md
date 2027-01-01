@@ -35,6 +35,8 @@ No game logic; imports `apps.core.throttles` and `apps.core.wire` only.
 - `pace` is measured only while something moves (`frontend/lib/core/perf/field_pacing.dart`). THE figure is
   `smooth`, 1 - `missed` / `due`: of the 1/60 s slots that passed, the share a picture came in. A steady
   45 a second is about 75 % smooth and never `late`; `late`, `over_50`, `over_100` and `worst` are for hitches.
+  Read `pictures` / `due` beside it: low smooth with pictures near due means uneven drawing times, not
+  missing pictures (drawings of 4 and 13 ms in turn can read 50 %).
   Of the late ones, `page` is the page's own frame, `drawing` from sent to back, so also a page too busy
   to take the picture back.
   A 90 or 120 Hz phone is held to 60 too: 100 % says it kept 60, not its own rate. Two pictures in one

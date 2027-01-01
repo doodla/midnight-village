@@ -244,13 +244,15 @@ def movement(part: dict[str, Any], *, group: bool = False) -> list[str]:
     out = [
         f"{indent}Movement: smooth (the 60-a-second slots a picture came in), pictures a "
         "second; hitches: late (over 25 ms after the one before), over 50 ms, over 100 ms, "
-        "worst; of the late, slow page, slow drawing (or a page too busy to take it back)"
+        "worst; of the late, slow page, slow drawing (or a page too busy to take it back). "
+        "Low smooth with pictures near due means uneven drawing times, not missing pictures"
     ]
     for title, r in rows:
         smooth = "-" if r["smooth"] is None else f"{r['smooth']:.1%}"
         out.append(
             f"{indent}  {title}{'' if group else _on(r)}: {smooth} smooth "
-            f"({r['missed']} of {r['due']} missed), {r['per_second']} a second; "
+            f"({r['missed']} missed; {r['pictures']} pictures / {r['due']} due), "
+            f"{r['per_second']} a second; "
             f"late {r['late']}, {r['over_50']}, "
             f"{r['over_100']}, {_ms(r['worst'])} ms; page {r['page']}, "
             f"drawing {r['drawing']}"

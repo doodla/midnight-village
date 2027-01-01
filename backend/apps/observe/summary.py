@@ -209,7 +209,7 @@ def _pace_entry(value: Any) -> dict[str, Any] | None:
         and counts["over_100"] <= counts["over_50"] <= late <= counts["pictures"]
         and counts["page"] <= late
         and counts["drawing"] <= late
-        and (not slots or counts["missed"] <= counts["due"])
+        and (not slots or 0 <= counts["due"] - counts["missed"] <= counts["pictures"])
         and (longest > 25 or not late)
         and (longest > 50 or not counts["over_50"])
         and (longest > 100 or not counts["over_100"])

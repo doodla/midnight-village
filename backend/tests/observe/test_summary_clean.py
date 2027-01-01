@@ -94,6 +94,7 @@ GAPS = {
         {"over_100": 0, "over_50": 0, "worst": 24.9},
         {"ms": 12006.0},
         {"missed": 121},
+        {"missed": 19},
         {"due": 0},
     ],
 )
@@ -109,7 +110,8 @@ def test_gaps_between_pictures_that_cannot_be_true_are_dropped(bad: dict) -> Non
 @pytest.mark.parametrize(
     "true",
     [
-        {"pictures": 7, "ms": 840.3},
+        {"pictures": 7, "ms": 840.3, "due": 50, "missed": 43},
+        {"missed": 20},
         {"due": 0, "missed": 0},
         {"worst": 100.0},
         {"over_100": 0, "worst": 50.0},
