@@ -95,6 +95,103 @@ def test_cold_starts_are_counted_with_the_latest_ones_listed() -> None:
     assert got["cold"]["latest"][0]["gap_s"] == 412.0
 
 
+def _gaps(**over) -> dict:
+    return {
+        "pictures": 100,
+        "ms": 2000.0,
+        "late": 4,
+        "over_50": 2,
+        "over_100": 1,
+        "worst": 120.0,
+        "page": 1,
+        "drawing": 3,
+        "due": 120,
+        "missed": 6,
+        **over,
+    }
+
+
+def _moved(screens: dict, changes: dict | None = None) -> dict:
+    return summary(pace={"screens": screens, "changes": changes or {}})
+
+
+def test_gaps_between_pictures_add_up_per_screen_change_and_phone() -> None:
+    still = summary()
+    del still["pace"]
+    got = report.build(
+        [
+            row(_moved({"talk": _gaps()}, {"dawn": _gaps(late=0, over_50=0)})),
+            row(_moved({"talk": _gaps(pictures=300, ms=4000.0, worst=90.0, late=6)})),
+            row(_moved({"talk": _gaps(missed=30)}), device="iphone safari"),
+            row(still),
+        ]
+    )
+
+    assert got["pace"]["screens"] == [
+        {
+            "screen": "talk",
+            "device": "iphone safari",
+            "smooth": 0.75,
+            "per_second": 50.0,
+            "pictures": 100,
+            "late": 4,
+            "over_50": 2,
+            "over_100": 1,
+            "page": 1,
+            "drawing": 3,
+            "due": 120,
+            "missed": 30,
+            "worst": 120.0,
+        },
+        {
+            "screen": "talk",
+            "device": "android chrome",
+            "smooth": 0.95,
+            "per_second": 66.7,
+            "pictures": 400,
+            "late": 10,
+            "over_50": 4,
+            "over_100": 2,
+            "page": 2,
+            "drawing": 6,
+            "due": 240,
+            "missed": 12,
+            "worst": 120.0,
+        },
+    ]
+    assert [c["change"] for c in got["pace"]["changes"]] == ["dawn"]
+    assert got["by"][0]["pace"]["screens"][0]["pictures"] == 400
+    assert got["by"][1]["pace"]["screens"][0]["pictures"] == 100
+
+
+def test_a_movement_with_no_slot_due_has_no_smoothness() -> None:
+    got = report.build([row(_moved({"talk": _gaps(due=0, missed=0)}))])
+
+    assert got["pace"]["screens"][0]["smooth"] is None
+
+
+def test_gaps_from_before_the_slots_were_counted_add_no_smoothness() -> None:
+    first = _gaps()
+    del first["due"], first["missed"]
+
+    alone = report.build([row(_moved({"talk": first}))])["pace"]["screens"][0]
+    both = report.build([row(_moved({"talk": g})) for g in (first, _gaps())])
+
+    assert (alone["smooth"], alone["due"], alone["pictures"]) == (None, 0, 100)
+    mixed = both["pace"]["screens"][0]
+    assert (mixed["smooth"], mixed["due"], mixed["pictures"]) == (0.95, 120, 200)
+
+
+def test_summaries_from_before_the_gaps_were_measured_have_none() -> None:
+    old = summary()
+    del old["pace"]
+
+    got = report.build([row(old)])
+
+    assert got["pace"] == {"screens": [], "changes": []}
+    assert got["screens"]
+
+
 def test_no_summaries_is_an_empty_report() -> None:
     got = report.build([])
 

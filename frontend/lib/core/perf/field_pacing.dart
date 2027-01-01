@@ -113,8 +113,10 @@ typedef _Drag = ({double from, double heardFrom, double heardTo, double to});
 ///
 /// A still screen and a resting finger count nothing. A frame the engine
 /// replaced in its queue has no timing: the gap runs across it, as the eye
-/// saw it. A gap the page was hidden in is not counted. It only reads what the
-/// frames leave behind: it never asks for one.
+/// saw it. A gap the page was hidden in is not counted, nor the first picture
+/// a page shows. A picture counts under the screen shown when its frame began,
+/// so the one a change opens with can count under the screen being left. It
+/// only reads what the frames leave behind: it never asks for one.
 class FieldPacing {
   FieldPacing({
     required this.now,
