@@ -105,7 +105,7 @@ async def choose(t, p, act):
     if act is not None and (p.name, "half picked") in t.plan:
         await p.pick(left[0])
         await t.at(p, "half picked")
-        if not await p.says("^Choose a card"):  # the pick was kept
+        if not await p.says("^Choose (a card|2 cards)"):  # the pick was kept
             left = left[1:]
     for word in left:
         for _ in range(3):
