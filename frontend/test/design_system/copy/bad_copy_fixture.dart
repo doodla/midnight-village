@@ -4,7 +4,7 @@
 
 abstract final class BadCopy {
   /// Rule 9: a sentence of 10 words.
-  static const longSentence = 'You must now look at the card you were dealt.';
+  static const longSentence = 'You must now look at the card you were given.';
 
   /// Rule 9: a "!".
   static const shout = 'Ready!';
@@ -14,6 +14,9 @@ abstract final class BadCopy {
 
   /// Rule 9: banned text from the mocks.
   static const banned = 'Waiting for Dev';
+
+  /// Rule 9: a word of card dealers.
+  static const dealt = 'You were dealt {dealt}.';
 
   /// Rule 6: a gesture explained.
   static const gesture = 'Tap a card';

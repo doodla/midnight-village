@@ -19,7 +19,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from brief_docs import DOCS, app_rules, capped
+from brief_docs import DOCS, app_rules, capped, today
 
 ROOT = Path(__file__).resolve().parents[1]
 LIMIT = 600
@@ -318,8 +318,10 @@ def brief(name: str, others_in, code: bool = True) -> str:
 def doc_part(name: str) -> list[str]:
     """The part of an area's brief quoted from documents: its rules."""
     area = AREAS[name]
+    look = today(DOCS.text("docs/dev/status.md")) if name == "design-system" else ""
     out = [
         f"# Brief: {name}\n",
+        *([look] if look else []),
         area["what"] + "\n",
         "Everything below is copied from the sources named. Read the source before changing what it says.\n",
         "## The rules that bite here\n",

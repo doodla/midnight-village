@@ -194,6 +194,8 @@ void main() {
       expect(lineViolations(BadCopy.banned), [
         contains('banned "Waiting for"'),
       ]);
+      expect(lineViolations(BadCopy.dealt), [contains('banned "dealt"')]);
+      expect(lineViolations('Started as {dealt}'), isEmpty);
       expect(lineViolations(BadCopy.gesture), [
         contains('explains a gesture ("Tap")'),
       ]);
