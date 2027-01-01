@@ -17,6 +17,7 @@ import '../skin/dress.dart';
 import '../skin/ground.dart';
 import '../skin/ground_scope.dart';
 import 'night_card_link.dart';
+import 'night_card_opens.dart';
 import 'night_frame.dart';
 
 /// What a phone's own night action told it, still to be read as the talk
@@ -51,30 +52,25 @@ class NightCard {
 
 /// [card] over the talk, until it is in My night's envelope ([note]).
 ///
-/// It stays where the board had it, with no cut, while the day comes up round
-/// it (a taller one draws in to end above the talk's button, [foot]); one still
-/// to come opens as the day begins to, over the middle of the board (24
-/// December 2026: who chose last took the sunrise for having missed it). Once
-/// the talk stands and it has been up for its reading time
-/// ([FaceContent.readingTime], from when it opened), it goes into the envelope
-/// by itself, unless it [NightCard.waits] for the first touch anywhere; the
-/// lift of a finger on it, or Back, does it at once.
+/// A card already open stays in place above [foot]. New results open in
+/// the centre, from a finger that is down, as dawn begins. Once the talk
+/// stands and the reading time has passed, the card tucks itself away. A [NightCard.waits] card stays
+/// for the first touch. Lifting on the card or going Back sends it in.
 /// A finger resting on it keeps it, and so does a screen reader. A touch that
 /// comes down before the talk has stood for [firstMoment] was meant for the
 /// screen before and does nothing to it. Everything beside it takes its own
 /// touches all the while: nothing waits for it. While it goes ([goesIn]) the
 /// place it lay on takes the touch still meant for it: nothing under it opens.
 ///
-/// It shrinks to a little less than the envelope and slides behind its front
-/// paper, in front of the open flap; [onIn] then lets the flap fall. Reduce
-/// motion: gone in one frame. It hides at once, as any face does, when
-/// another route covers it, the screen leaves or the app goes to the
-/// background; only one that waits is back when the app is.
+/// [onIn] closes the flap after the card slides in. Reduced motion and
+/// opening the report skip the slide. Covering or leaving the screen or
+/// switching apps hides it immediately. Only a waiting card returns.
 class NightCardOver extends StatefulWidget {
   const NightCardOver({
     super.key,
     required this.card,
     this.calls = 0,
+    this.reading = false,
     required this.now,
     required this.note,
     required this.room,
@@ -90,6 +86,9 @@ class NightCardOver extends StatefulWidget {
 
   /// One more: the card is called in, as by a touch on it.
   final int calls;
+
+  /// The envelope was held open. Give its report the board at once.
+  final bool reading;
 
   /// The envelope ([SealedNote]).
   final GlobalKey note;
@@ -219,6 +218,11 @@ class _NightCardOverState extends State<NightCardOver>
   @override
   void didUpdateWidget(NightCardOver old) {
     super.didUpdateWidget(old);
+    if (_card == null || _finger != null || _held) return;
+    if (widget.reading && !old.reading) {
+      _lay ??= _rectOf(_face);
+      return _gone(guards: true);
+    }
     if (widget.calls != old.calls) _tuck();
   }
 
@@ -346,9 +350,9 @@ class _NightCardOverState extends State<NightCardOver>
     return box.localToGlobal(Offset.zero) & box.size;
   }
 
-  Widget _over(BuildContext context, OverlayChildLayoutInfo info) => Stack(
+  Widget _over(BuildContext context, BoxConstraints constraints) => Stack(
     children: [
-      Positioned.fill(child: _open(context, info)),
+      Positioned.fill(child: _open(context, constraints.biggest)),
       if (_lay case final lay?)
         Positioned.fromRect(
           rect: lay,
@@ -357,11 +361,10 @@ class _NightCardOverState extends State<NightCardOver>
     ],
   );
 
-  Widget _open(BuildContext context, OverlayChildLayoutInfo info) {
+  Widget _open(BuildContext context, Size screen) {
     final card = _card;
     if (card == null || _away) return const SizedBox.shrink();
     final note = _rectOf(widget.note);
-    final screen = info.overlaySize;
     // Where the board had it, while the screen is the one it was there on: a
     // phone turned since shows it as one that came out of the envelope.
     _screen ??= screen;
@@ -416,6 +419,8 @@ class _NightCardOverState extends State<NightCardOver>
         ],
       ),
     );
+    // Opening and tucking move one picture of the face.
+    final picture = RepaintBoundary(child: face);
     final within = Rect.fromLTRB(0, top, screen.width, math.max(top, bottom));
     // Taller than the talk's board (large text on a small phone): once the
     // talk stands it draws in to it, clear of the button.
@@ -448,9 +453,10 @@ class _NightCardOverState extends State<NightCardOver>
           child: KeyedSubtree(
             key: _face,
             child: was == null
-                ? _Opens(
+                ? CardOpens(
                     from: (card.finger?.at ?? within.center) - within.center,
-                    child: face,
+                    duration: Motion.within(context, Motion.reveal),
+                    child: picture,
                   )
                 : TweenAnimationBuilder(
                     tween: Tween(end: tall),
@@ -460,7 +466,7 @@ class _NightCardOverState extends State<NightCardOver>
                       constraints: BoxConstraints(maxHeight: tall),
                       child: child,
                     ),
-                    child: face,
+                    child: picture,
                   ),
           ),
         ),
@@ -518,38 +524,18 @@ class _NightCardOverState extends State<NightCardOver>
                 top: 0,
                 width: 0,
                 height: 0,
-                child: RepaintBoundary(
-                  child: OverlayPortal.overlayChildLayoutBuilder(
-                    controller: _portal,
-                    overlayChildBuilder: _over,
-                    child: const SizedBox.shrink(),
-                  ),
+                child: OverlayPortal(
+                  controller: _portal,
+                  // Only the overlay's size matters here. Tracking the
+                  // portal's transform would force a layout every frame.
+                  overlayChildBuilder: (context) =>
+                      RepaintBoundary(child: LayoutBuilder(builder: _over)),
+                  child: const SizedBox.shrink(),
                 ),
               ),
             ],
           ),
         );
-}
-
-/// One still to come grows as it opens, from its finger ([from], off its
-/// middle). Reduce motion: there.
-class _Opens extends StatelessWidget {
-  const _Opens({required this.from, required this.child});
-
-  final Offset from;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => TweenAnimationBuilder(
-    tween: Tween(begin: 0.0, end: 1.0),
-    duration: Motion.within(context, Motion.reveal),
-    curve: Motion.curve,
-    builder: (context, open, child) => Transform.translate(
-      offset: from * (1 - open),
-      child: Transform.scale(scale: open, child: child),
-    ),
-    child: child,
-  );
 }
 
 /// The card where the board had it, or in the middle of the talk's board

@@ -1,6 +1,8 @@
 """The arithmetic of an opening (openings.py): what the first screen took, and what came
 after it, kept apart. Times are ms from the navigation's start unless a name says else."""
 
+from collections import Counter, defaultdict
+
 
 class Coming:
     """The files a page has asked for and not got. The clock is the caller's, in s."""
@@ -16,6 +18,83 @@ class Coming:
         if name in self.now:
             del self.now[name]
             self.last = at
+
+
+class WorkerScripts:
+    """Chrome starts a dedicated worker's script on the page CDP session (empty
+    loaderId), but finishes on the worker session. Playwright follows both. Match
+    script starts by full URL and occurrence, never by which download finishes first.
+    Keep ordinary scripts in the sequence even if the page loads a worker's URL too.
+    """
+
+    def __init__(self):
+        self.counts, self.workers = Counter(), {}
+        self.requests, self.responses, self.ended = defaultdict(list), {}, set()
+        self.headers, self.unchanged, self.files = {}, set(), {}
+
+    def asked(self, event):
+        name, url = event["requestId"], event["request"]["url"]
+        if event.get("type") == "Script":
+            if event.get("loaderId") == "":
+                self.workers[name] = (url, self.counts[url])
+            self.counts[url] += 1
+
+    def request(self, req):
+        if req.resource_type == "script":
+            self.requests[req.url].append(req)
+
+    def response(self, reply):
+        if reply.request.resource_type == "script":
+            self.responses[reply.request] = reply
+
+    def end(self, req):
+        if req.resource_type == "script":
+            self.ended.add(req)
+
+    def extra(self, event):
+        # HTTP/1 exposes the actual response header block. Resource Timing uses a
+        # fixed 300 bytes for headers, even on a tiny local server.
+        self.headers[event["requestId"]] = len(event.get("headersText", ""))
+        if event.get("statusCode") == 304:
+            self.unchanged.add(event["requestId"])
+
+    def ready(self, coming):
+        for name, (url, index) in self.workers.items():
+            if name not in coming.now or index >= len(self.requests[url]):
+                continue
+            req = self.requests[url][index]
+            if req in self.ended:
+                yield name, req, self.responses.get(req)
+
+    def account(self, timings):
+        """Attach the body sizes after settling. CDP's worker encodedDataLength
+        and Playwright's sizes() can both omit the entire body in Chrome 156.
+        Return the responses whose decoded sizes need to be read directly."""
+        by_url = defaultdict(list)
+        for row in timings:
+            by_url[row["name"]].append(row)
+        unread = []
+        # Resource Timing lists entries by start time. An earlier request for
+        # the same script can finish after a later one served from cache.
+        for name, (url, _) in self.workers.items():
+            row = by_url[url].pop(0) if by_url[url] else {}
+            if name not in self.files:
+                continue
+            file, reply = self.files[name]
+            if row.get("transferSize") == 0 and file["from"] == "network":
+                file["from"] = "http cache"
+            if file["from"] == "network":
+                file["wire"] = self.headers.get(name, 0)
+                if name not in self.unchanged:
+                    if row:
+                        file["wire"] += row["encodedBodySize"]
+                    elif name in self.headers:
+                        # The page's timing buffer can fill up on a large app.
+                        file["wire"] += int(reply.headers.get("content-length", 0))
+            file["unpacked"] = row.get("decodedBodySize", 0)
+            if not file["unpacked"]:
+                unread.append((file, reply))
+        return unread
 
 
 def empty(ranges):

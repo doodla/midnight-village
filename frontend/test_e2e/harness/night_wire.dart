@@ -34,6 +34,34 @@ class PlayerWire {
     DebugPlayer player,
   ) => _open(client, player, '/ws/game/$gameId/');
 
+  static Future<PlayerWire> actions(
+    DebugApiClient client,
+    String gameId,
+    DebugPlayer player,
+  ) async {
+    final wire = await _open(client, player, '/ws/game/$gameId/?actions=1');
+    final offer = await wire.waitForEvent('actions', timeout: eventTimeout);
+    if (offer['version'] != 1) throw StateError('Unexpected action version');
+    return wire;
+  }
+
+  Future<Map<String, dynamic>> command(
+    int id,
+    String kind,
+    Map<String, dynamic> body,
+  ) {
+    final start = mark;
+    _channel.sink.add(
+      jsonEncode({'type': 'action', 'id': id, 'kind': kind, 'body': body}),
+    );
+    return waitForEvent(
+      'action_reply',
+      where: (e) => e['id'] == id,
+      after: start,
+      timeout: eventTimeout,
+    );
+  }
+
   /// Same, for the table's lobby socket (`/ws/lobby/<code>/`): the one the lobby
   /// screen and the host handover use.
   static Future<PlayerWire> connectLobby(

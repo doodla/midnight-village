@@ -1,9 +1,7 @@
-"""Nothing a socket RECEIVES writes to the database (CLAUDE.md principle 7).
+"""Database writes while a socket handles a phone's frame are refused by default.
 
-A player's action goes over HTTP; a socket only carries events out. So while a consumer
-handles a frame the phone sent (``websocket.receive``), every statement that writes is
-refused with ``WriteFromAFrameError``, on every server (live too: nothing writes there today,
-so the refusal changes no play, and a mistake cannot ship quietly).
+The one exception is a negotiated game action routed through its authenticated
+DRF view. Other frame handlers, including malformed frames, remain read-only.
 
 ``TolerantJsonWebsocketConsumer.dispatch`` (every routed consumer's base; a test walks the
 router) runs the frame's handler inside ``received()``. The mark is a context variable,
@@ -55,6 +53,16 @@ def received(consumer: str) -> Generator[None]:
         _RECEIVING.reset(token)
 
 
+@contextlib.contextmanager
+def action_view() -> Generator[None]:
+    """Permit the selected game POST only for the duration of the view."""
+    token = _RECEIVING.set(None)
+    try:
+        yield
+    finally:
+        _RECEIVING.reset(token)
+
+
 def is_write(sql: str) -> bool:
     """The statement changes data or schema (its first word; anywhere, after a WITH)."""
     words = _WORD.findall(sql[:2000])
@@ -71,8 +79,8 @@ def refuse_writes_from_frames(execute, sql, params, many, context):
     if consumer is not None and is_write(str(sql)):
         raise WriteFromAFrameError(
             f"{_writer()}: {consumer} wrote to the database while handling a frame a"
-            f" phone sent ({str(sql)[:80]}...). A player's action goes over HTTP (CLAUDE.md"
-            " principle 7); a socket only sends events. Fix: move it to a view."
+            f" phone sent ({str(sql)[:80]}...). Only authenticated action"
+            " views may write while a socket handles a frame."
         )
     return execute(sql, params, many, context)
 

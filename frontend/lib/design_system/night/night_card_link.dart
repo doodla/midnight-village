@@ -22,6 +22,13 @@ class NightCardLink {
   bool get up => _up;
   var _up = false;
 
+  /// The app went out of sight: told here too, since a cut board is gone
+  /// before it can say its card closed.
+  void appLeft() {
+    shows(false);
+    finger.noHold();
+  }
+
   void shows(bool shown) {
     _up = shown;
     if (shown) finger.opened();

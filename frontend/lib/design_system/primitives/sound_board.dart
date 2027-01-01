@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../copy/copy.dart';
 import '../feel/ambient.dart';
 import '../feel/leaving.dart';
+import '../feel/motion_transform.dart';
 import '../feel/press.dart';
 import '../feel/press_paint.dart';
 import '../feel/sounds.dart';
@@ -229,6 +230,10 @@ class SoundHorn extends StatelessWidget {
     ),
   );
 
+  static Matrix4 _turn(double t) => Matrix4.rotationZ(
+    -_swing * (1 - t / 2) * math.sin(t * 2 * math.pi) * 2 * math.pi,
+  );
+
   Widget _swinging(Widget horn) => Ambient(
     id: 'horn',
     still: 0,
@@ -237,19 +242,11 @@ class SoundHorn extends StatelessWidget {
     reverse: false,
     cue: _once,
     running: swings!,
-    builder: (context, at, child) => AnimatedBuilder(
+    builder: (context, at, child) => MotionTransform(
       animation: at,
-      builder: (context, child) => Transform.rotate(
-        angle:
-            -_swing *
-            (1 - at.value / 2) *
-            math.sin(at.value * 2 * math.pi) *
-            2 *
-            math.pi,
-        alignment: Alignment.topCenter,
-        child: child,
-      ),
-      child: child,
+      alignment: Alignment.topCenter,
+      matrix: _turn,
+      child: child!,
     ),
     child: horn,
   );
