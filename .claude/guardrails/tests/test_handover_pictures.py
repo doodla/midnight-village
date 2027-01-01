@@ -18,12 +18,15 @@ import threading
 import time
 import types
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from unittest import mock
 
 REPO = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(REPO / "tool"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 from by_path import load as load_from  # noqa: E402
+from waits import BOUND, until  # noqa: E402
 
 
 def swap(case: unittest.TestCase, module, **names) -> None:
@@ -800,15 +803,17 @@ class MainKept(StoreCase):
         self.run_for("a" * 40, ["09-vote"], "old")
         old = self.store / "key-old"
         os.utime(old, (time.time() - 3600, time.time() - 3600))
-        fake, pruned = self.draw, []
+        fake, pruned, first = self.draw, [], threading.Lock()
 
         def draw_while_another_prunes(checkout, states, width, height, out, what):
-            if str(checkout) == "/main" and not pruned:
-                pruned.append(True)
-                for other in ("key-c", "key-b"):
+            if str(checkout) == "/main" and first.acquire(blocking=False):
+                later = time.time() + 60
+                for other in ("key-c", "key-b"):  # used later, and with a picture
                     (self.store / other / "412x915").mkdir(parents=True)
-                    time.sleep(0.02)
+                    (self.store / other / "412x915" / "09-vote.png").write_text("")
+                    os.utime(self.store / other, (later, later))
                 self.pictures.prune(self.store / "key-b")
+                pruned.append(True)
             return fake(checkout, states, width, height, out, what)
 
         self.pictures.draw = draw_while_another_prunes
@@ -863,7 +868,14 @@ class MainKept(StoreCase):
         lock = self.store / "key-x.lock"
         fd = os.open(lock, os.O_RDWR | os.O_CREAT)
         fcntl.flock(fd, fcntl.LOCK_EX)  # the first prune holds the old lock
-        inside, done = threading.Event(), threading.Event()
+        opened, inside, done = (threading.Event() for _ in range(3))
+        flock = fcntl.flock
+
+        def opened_then_locks(*args):
+            opened.set()
+            return flock(*args)
+
+        swap(self, fcntl, flock=opened_then_locks)
         picture = key / "412x915" / "08-talk.png"
 
         def run():
@@ -871,21 +883,21 @@ class MainKept(StoreCase):
                 picture.parent.mkdir(parents=True, exist_ok=True)
                 picture.write_bytes(b"main")
                 inside.set()
-                done.wait(10)
+                done.wait(BOUND)
 
         worker = threading.Thread(target=run, daemon=True)
         worker.start()
-        time.sleep(0.3)
+        until(opened.is_set, "the run opened the old lock file", worker.is_alive)
         shutil.rmtree(key)  # the first prune finishes: key and lock go
         lock.unlink()
         os.close(fd)
-        self.assertTrue(inside.wait(10))
+        until(inside.is_set, "the run holds the key", worker.is_alive)
         os.utime(key, (0, 0))
         with contextlib.redirect_stdout(io.StringIO()):
             self.pictures.prune(self.store / "key-other")  # a second prune
         survived = picture.is_file()
         done.set()
-        worker.join(10)
+        worker.join(BOUND)
         self.assertTrue(survived, "prune removed a key a run holds on a new lock")
 
     def test_main_s_picture_missing_is_a_failure_never_new(self):
@@ -963,16 +975,33 @@ class MainKept(StoreCase):
 
     def test_the_parts_are_drawn_at_the_same_time(self):
         self.pictures.WORKERS, self.pictures.MIN_SHARD = 2, 1
-        together, alone = threading.Barrier(2, timeout=3), []
+        together, alone = threading.Barrier(2), []
+        handed_out = threading.Event()
+
+        class Pool(ThreadPoolExecutor):
+            """Says when it has every part, and so every thread it will have."""
+
+            def __init__(self, max_workers):
+                handed_out.clear()
+                super().__init__(max_workers, thread_name_prefix="draws-a-part")
+
+            def map(self, *args, **options):
+                drawn = super().map(*args, **options)
+                handed_out.set()
+                return drawn
 
         def meets_another(checkout, states, width, height, out, what):
-            try:
-                together.wait()
-            except threading.BrokenBarrierError:
+            me = threading.current_thread().name
+            if me.startswith("draws-a-part"):
+                handed_out.wait(BOUND)
+            names = [thread.name for thread in threading.enumerate()]
+            if sum(name.startswith("draws-a-part") for name in names) > 1:
+                together.wait(BOUND)
+            else:
                 alone.append(what)
-                together.reset()
             return self.draw(checkout, states, width, height, out, what)
 
+        swap(self, self.pictures, ThreadPoolExecutor=Pool)
         self.pictures.draw = meets_another
         self.run_for("a" * 40, ["08-talk", "09-vote"])
         self.assertEqual(alone, [], "a part was drawn with no other beside it")

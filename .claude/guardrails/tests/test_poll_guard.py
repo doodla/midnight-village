@@ -6,6 +6,7 @@ Run with: uv run --no-project python -m unittest discover -s .claude/guardrails/
 """
 
 import json
+import os
 import subprocess
 import sys
 import unittest
@@ -161,12 +162,15 @@ class TheRuleIsWhereHelpersRead(unittest.TestCase):
     RULE = "just heavy --ask"
 
     def test_an_area_brief_prints_it(self):
-        # not a screen's brief: that one walks the app with Flutter, which GitHub's backend job lacks
+        """Not a screen's brief: that one walks the app with Flutter, which GitHub's backend
+        job lacks. Git is let use no transport, so the brief's fetch ends at once: the test
+        neither waits on the network nor moves the refs every worktree shares."""
         done = subprocess.run(
             [sys.executable, str(ROOT / "tool" / "brief.py"), "copy"],
             capture_output=True,
             text=True,
             cwd=ROOT,
+            env={**os.environ, "GIT_ALLOW_PROTOCOL": "none"},
         )
         self.assertEqual(done.returncode, 0, done.stderr[-300:])
         self.assertIn(self.RULE, done.stdout)

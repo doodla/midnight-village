@@ -474,10 +474,13 @@ def mapped(screens, there=False, how="event", ys=(FOOTER["y"],), owed=0):
     async def trigger():
         page.there = True
 
-    async def no_wait(_s):
-        return None
+    now = [0.0]
+
+    async def no_wait(seconds):
+        now[0] += seconds
 
     with (
+        mock.patch.object(moments.time, "monotonic", lambda: now[0]),
         mock.patch.object(moments.asyncio, "sleep", no_wait),
         mock.patch.object(checks, "png", bytes.decode),
         mock.patch.object(checks, "cut", lambda img, box, k=1.0: img),
@@ -495,8 +498,7 @@ class MapAnswers(unittest.TestCase):
         self.assertEqual(mapped(["1 of 4 locked", *after])[0], "Play again")
 
     def test_an_answer_that_never_changes_is_not_kept(self):
-        with mock.patch.object(checks, "ANSWER_DRAWN_MOST", 0.2):
-            self.assertIsNone(mapped(["1 of 4 locked", "4 of 4 locked"]))
+        self.assertIsNone(mapped(["1 of 4 locked", "4 of 4 locked"]))
 
     def test_an_answer_already_on_the_screen_before_the_step_is_kept(self):
         # g1 Drunk's "night -> talk": a wait that checks the talk its last tap brought.
@@ -528,10 +530,7 @@ class MapAnswers(unittest.TestCase):
     def test_an_answer_that_never_holds_still_is_unchecked_and_says_so(self):
         restless = ["Play again, a", "Play again, b"] * 100_000
         said = io.StringIO()
-        with (
-            mock.patch.object(checks, "ANSWER_DRAWN_MOST", 0.2),
-            contextlib.redirect_stdout(said),
-        ):
+        with contextlib.redirect_stdout(said):
             self.assertIsNone(mapped(restless, there=True, how="wait"))
         self.assertIn("never held still", said.getvalue())
 

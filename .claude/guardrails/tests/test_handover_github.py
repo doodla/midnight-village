@@ -9,7 +9,6 @@ import re
 import signal
 import subprocess
 import sys
-import time
 import unittest
 import unittest.mock
 from pathlib import Path
@@ -463,10 +462,9 @@ class InTheRun(Tip):
             ("pictures", ".", [PY, "-c", wait]),
             ("on github", ".", [PY, "-c", "raise SystemExit('never run here')"]),
         ]
-        began = time.monotonic()
 
         def answer(state):
-            if time.monotonic() - began < 0.5:
+            if state["steps"][0]["status"] == handover_file.WAITING:
                 return False
             return self.settle(
                 state,

@@ -25,7 +25,7 @@ HEAVY = ROOT / "tool" / "heavy.py"
 sys.path.insert(0, str(ROOT / "tool"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import heavy  # noqa: E402
-from waits import BOUND, until  # noqa: E402
+from waits import BOUND, gone, until  # noqa: E402
 
 
 def runs(*processes):
@@ -58,14 +58,14 @@ class Heavy(unittest.TestCase):
             process.wait()
         shutil.rmtree(self.tmp, ignore_errors=True)
 
-    def start(self, *command, name="job", env=None, alone=False):
+    def start(self, *command, name="job", env=None, alone=False, tool=HEAVY):
         """heavy running `command`, not waited for. What it says goes to `said(name)`."""
         self.saying[name] = self.tmp / f"{name}-{len(self.started)}.said"
         with open(self.saying[name], "w") as said:
             process = subprocess.Popen(
                 [
                     sys.executable,
-                    str(HEAVY),
+                    str(tool),
                     *(["--alone"] if alone else []),
                     "--name",
                     name,
@@ -109,7 +109,11 @@ class Queue(Heavy):
             runs(a, b),
         )
         c, c_held, c_go = self.holder("c")
-        until(lambda: "waiting 1" in self.status(), "the third waits", runs(c))
+        until(
+            lambda: "waiting 1: `c`" in self.status() or c_held.exists(),
+            "the third waits, its name written",
+            runs(c),
+        )
         self.assertFalse(c_held.exists(), "the third ran with both slots held")
         out = self.status()
         self.assertIn("2 of 2 slots busy, 1 waiting", out)
@@ -211,13 +215,7 @@ class Queue(Heavy):
         said = self.said("job")
         self.assertIn("left 1 process", said)
         pid = int(marker.read_text())
-        until(
-            lambda: (
-                not Path(f"/proc/{pid}").exists()
-                or "Z" in Path(f"/proc/{pid}/stat").read_text().split(")")[1][:3]
-            ),
-            "the daemon is gone",
-        )
+        until(lambda: gone(pid), "the daemon is gone")
         # and the slot is free at once
         queue = heavy.Queue(self.tmp / "state", 1)
         self.assertEqual(queue.holders(), [])
@@ -234,7 +232,7 @@ class Queue(Heavy):
         pid = int(marker.read_text())
         process.send_signal(signal.SIGKILL)
         process.wait(timeout=BOUND)
-        until(lambda: not Path(f"/proc/{pid}").exists(), "the command is gone")
+        until(lambda: gone(pid), "the command is gone")
         self.assertEqual(heavy.Queue(self.tmp / "state", 1).holders(), [])
 
     def test_ctrl_c_reaches_the_whole_command(self):
@@ -248,9 +246,7 @@ class Queue(Heavy):
         pid = int(marker.read_text())
         process.send_signal(signal.SIGINT)
         process.wait(timeout=BOUND)
-        until(
-            lambda: not Path(f"/proc/{pid}").exists(), "the background part is gone too"
-        )
+        until(lambda: gone(pid), "the background part is gone too")
 
     def test_a_signal_the_moment_the_command_starts_still_reaches_it(self):
         """On a busy machine Ctrl-C can come before heavy has said where it goes."""
@@ -303,13 +299,37 @@ class Queue(Heavy):
         a_go.write_text("x")
 
     def test_peak_memory_and_time_are_kept_and_shown(self):
+        """The command holds its memory until heavy has looked at it: two looks ended after
+        it had it, so the second began after too."""
+        held, go, looks = (self.tmp / name for name in ("held", "go", "looks"))
+        looks.touch()
+        tool = self.tmp / "heavy_seen.py"
+        tool.write_text(
+            f"import sys\nsys.path.insert(0, {str(ROOT / 'tool')!r})\n"
+            "import heavy\nreal = heavy.tree_memory_mb\n"
+            "def seen(session):\n"
+            "    found = real(session)\n"
+            f"    with open({str(looks)!r}, 'a') as out: out.write('x')\n"
+            "    return found\n"
+            "heavy.tree_memory_mb = seen\n"
+            "sys.exit(heavy.main(sys.argv[1:]))\n"
+        )
         code = (
             "import pathlib,time\n"
             "b = bytearray(300 * 2**20); b[::4096] = b'x' * len(b[::4096])\n"
-            "time.sleep(0.6)"
+            f"pathlib.Path({str(held)!r}).touch()\n"
+            f"while not pathlib.Path({str(go)!r}).exists(): time.sleep(0.02)"
         )
-        done = self.start(sys.executable, "-c", code, name="big")
-        done.wait(timeout=BOUND)
+        done = self.start(sys.executable, "-c", code, name="big", tool=tool)
+        until(held.exists, "the command has its memory", runs(done))
+        before = looks.stat().st_size
+        until(
+            lambda: looks.stat().st_size >= before + 2,
+            "heavy looked at its memory",
+            runs(done),
+        )
+        go.write_text("x")
+        self.assertEqual(done.wait(timeout=BOUND), 0)
         said = self.said("big")
         self.assertRegex(said, r"peak memory \d\.\d GB")
         rows = [

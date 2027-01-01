@@ -20,8 +20,10 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parents[3]
 FRAMES = ROOT / "tool" / "phone_frames"
 sys.path.insert(0, str(FRAMES))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 import app_words  # noqa: E402
 import script  # noqa: E402
+from waits import BOUND  # noqa: E402
 
 VOTE = """part of 'copy.dart';
 
@@ -202,7 +204,7 @@ class TheCheck(Fixture):
             [sys.executable, "-I", str(FRAMES / "app_words.py"), str(gone)],
             capture_output=True,
             text=True,
-            timeout=60,
+            timeout=BOUND,
         )
         lines = [x for x in done.stderr.splitlines() if "VoteCopy.voteFor" in x]
         self.assertEqual(done.returncode, 2, done.stderr)

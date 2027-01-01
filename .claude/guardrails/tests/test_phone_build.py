@@ -21,6 +21,7 @@ import time
 import unittest
 from pathlib import Path
 from typing import ClassVar
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[3]
 FRAMES = ROOT / "tool" / "phone_frames"
@@ -445,12 +446,25 @@ class AsTheLiveHost(unittest.TestCase):
         self.assertEqual([x[5] for x in lines], [False, True, True, False])
 
     def test_an_answer_the_browser_drops_is_written_down_as_dropped(self):
-        port = self.serve(net={"latency": 0, "down": 40_000})
-        wire = socket.create_connection(("127.0.0.1", port), BOUND)
-        wire.sendall(b"GET /assets/font.ttf HTTP/1.1\r\nHost: a\r\n\r\n")
-        wire.recv(10)
-        wire.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0))
-        wire.close()
+        gone, parts = threading.Event(), []
+        self.addCleanup(gone.set)
+
+        def carry(_line, size):
+            """The head goes out; the body only once the browser is gone."""
+            parts.append(size)
+            if len(parts) == 2:
+                gone.wait(BOUND)
+
+        with mock.patch.object(app_server.Line, "carry", carry):
+            port = self.serve(net={"latency": 0, "down": 40_000})
+            wire = socket.create_connection(("127.0.0.1", port), BOUND)
+            wire.sendall(b"GET /assets/font.ttf HTTP/1.1\r\nHost: a\r\n\r\n")
+            wire.recv(10)
+            reset = struct.pack("ii", 1, 0)
+            wire.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, reset)
+            wire.close()
+            gone.set()
+            self.logged(1)
         ((*_, path, status, sent, _, whole),) = self.logged(1)
         self.assertEqual((path, status, whole), ("/assets/font.ttf", 200, False))
         self.assertLess(sent, len(self.WORDS))
