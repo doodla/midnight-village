@@ -408,8 +408,8 @@ class TestNightWithADroppedPlayer:
 
         assert night.refresh().phase == Phase.NIGHT  # not closed without her
         delays = night.timer_delays(2)
-        assert len(delays) == 1  # the window's own deadline is back
-        assert 55 < delays[0] <= 60
+        assert len(delays) == 1  # the window's own latest close is back
+        assert 65 < delays[0] <= 70
         night.post("seer", "skip")
         # Everyone is done: the close waits for the minimum length, then closes.
         assert night.refresh().phase == Phase.NIGHT
@@ -443,13 +443,14 @@ class TestNightWithADroppedPlayer:
         deferred = [cb for k, _, cb in night.scheduled if k.endswith(":wave:2")][-1]
         connect(night, "seer")
         Game.objects.filter(id=night.game.id).update(
-            phase_deadline=timezone.now() - timedelta(seconds=1)
+            phase_deadline=timezone.now() - timedelta(seconds=11)
         )
 
         with night.committed():
             deferred()
 
-        assert night.refresh().phase == Phase.DISCUSSION  # the deadline wins
+        # The window's end (its deadline and the extra night time) wins.
+        assert night.refresh().phase == Phase.DISCUSSION
 
     def test_the_doppelganger_window_keeps_its_exact_length_whatever_happens_to_a_phone(
         self, make_night
@@ -937,6 +938,18 @@ def presence_checks(night: Night, name: str) -> list[tuple[float, Any]]:
 
 
 class TestSocketRowsAndHeartbeats:
+    def test_registering_the_same_channel_refreshes_one_socket(self, make_night):
+        night = make_night(ROLES)
+        night.start()
+        args = (night.game.id, night.users["seer"].id, "reconnected")
+        with night.committed():
+            assert game_presence.register_connection(*args)
+            assert not game_presence.register_connection(*args)
+        assert socket_rows(night, "seer") == 1
+        with night.committed():
+            assert game_presence.unregister_connection(*args)
+        assert socket_rows(night, "seer") == 0
+
     def test_a_fresh_row_is_connected_and_a_stale_one_is_not(self, make_night) -> None:
         night = make_night(ROLES)
         night.start()
@@ -1264,7 +1277,7 @@ class TestConsumerHeartbeat(TransactionTestCase):
         game, _host, other, _third = await _make_table()
         with self.settings(ONUW_PRESENCE_HEARTBEAT_SECONDS=0.1):
             ws = _communicator(game.id, other)
-            assert (await ws.connect())[0]
+            await up_to_the_beat(ws)  # the upgrade precedes the presence write
 
             @database_sync_to_async
             def row():
@@ -1302,7 +1315,7 @@ class TestConsumerHeartbeat(TransactionTestCase):
     ):
         game, _host, other, _third = await _make_table()
         ws = _communicator(game.id, other)
-        assert (await ws.connect())[0]
+        await up_to_the_beat(ws)  # the upgrade precedes the presence write
 
         @database_sync_to_async
         def fields():

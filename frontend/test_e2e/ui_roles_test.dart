@@ -137,7 +137,7 @@ Future<void> _play(Phone r, ReferenceGame g, int seat) async {
   );
   await r.shoot('window-2');
   if (r.board.prompt.sleeps) {
-    expect(r.button.label, NightCopy.nothingToDo);
+    await r.looksWhoIsWithThem();
   } else {
     final mine = _windowTwo(g, seat);
     if (mine.isEmpty) {
@@ -153,8 +153,8 @@ Future<void> _play(Phone r, ReferenceGame g, int seat) async {
     await r.tapButton(until: () => r.button.phase == ButtonPhase.done);
     await r.shoot('chosen');
   }
-  // A result the phone's Choose brought stays on the board past the window
-  // until it is touched; a pass ("You did nothing") lets the talk come at once.
+  // A result the phone's Choose brought stays up past the window, over
+  // the talk too, until it is touched; a pass ("You did nothing") lets the talk come at once.
   final touches = !r.board.prompt.sleeps && _windowTwo(g, seat).isNotEmpty;
   await r.tableMovesOn(
     broughtAResult: touches,

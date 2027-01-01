@@ -269,21 +269,24 @@ String _$newBuildClockHash() => r'43d5584d2c7279349d754f567e71648521f70fb9';
 
 /// The app learning of a newer build and renewing itself at a safe moment
 /// (`NewBuild`, `mayReloadNow`). Null where there is nothing to renew: a
-/// local run, a test, the installed app. Started by `App`.
+/// local run, a test, the installed app; and where a reload would lose the
+/// player's sign-in ([storageRefused]). Started by `App`.
 
 @ProviderFor(newBuild)
 final newBuildProvider = NewBuildProvider._();
 
 /// The app learning of a newer build and renewing itself at a safe moment
 /// (`NewBuild`, `mayReloadNow`). Null where there is nothing to renew: a
-/// local run, a test, the installed app. Started by `App`.
+/// local run, a test, the installed app; and where a reload would lose the
+/// player's sign-in ([storageRefused]). Started by `App`.
 
 final class NewBuildProvider
     extends $FunctionalProvider<NewBuild?, NewBuild?, NewBuild?>
     with $Provider<NewBuild?> {
   /// The app learning of a newer build and renewing itself at a safe moment
   /// (`NewBuild`, `mayReloadNow`). Null where there is nothing to renew: a
-  /// local run, a test, the installed app. Started by `App`.
+  /// local run, a test, the installed app; and where a reload would lose the
+  /// player's sign-in ([storageRefused]). Started by `App`.
   NewBuildProvider._()
     : super(
         from: null,
@@ -317,4 +320,4 @@ final class NewBuildProvider
   }
 }
 
-String _$newBuildHash() => r'8417ad81ef6a170a74a6e029c5f62355819a13cc';
+String _$newBuildHash() => r'b9d1565df5ff9c2b556295ac21da48a4209e4ced';

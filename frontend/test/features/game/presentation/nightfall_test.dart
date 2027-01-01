@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/rendering.dart';
@@ -8,7 +9,10 @@ import 'package:midnight_village/design_system/feel/phase_change.dart';
 import 'package:midnight_village/design_system/layout/space.dart';
 import 'package:midnight_village/design_system/night/night_board.dart';
 import 'package:midnight_village/design_system/primitives/art_picture.dart';
+import 'package:midnight_village/design_system/primitives/art_precache.dart';
 import 'package:midnight_village/design_system/primitives/clock_banner.dart';
+import 'package:midnight_village/design_system/primitives/mood.dart';
+import 'package:midnight_village/design_system/primitives/scene_switcher.dart';
 import 'package:midnight_village/design_system/primitives/sky_stage.dart';
 import 'package:midnight_village/design_system/skin/skin_id.dart';
 import 'package:midnight_village/features/game/presentation/shell/waits.dart';
@@ -19,6 +23,8 @@ import '../../../helpers/contract/server_json.dart' show serverMyTable;
 import '../../../helpers/frame_pixels.dart';
 import '../../../helpers/mock_http_client.dart' show HeldReplies;
 import '../../../helpers/name_pieces.dart';
+import '../../../helpers/pump_skinned.dart';
+import '../../../helpers/real_wait.dart';
 import '../../../helpers/shell_setup.dart';
 
 /// The nightfall through the real shell, as the dawn is held
@@ -581,4 +587,41 @@ void main() {
     }
     await s.close(tester);
   });
+
+  for (final (size, ratio) in const [
+    (Size(360, 640), 2.0),
+    (Size(360, 780), 3.0),
+    (Size(412, 915), 2.625),
+    (Size(1024, 1366), 2.0),
+  ]) {
+    testWidgets('the village decoded ahead for 04 is the whole of the one '
+        'behind 05 and 06, at ${size.width.toInt()} x '
+        '${size.height.toInt()} by $ratio', (tester) async {
+      tester.view.physicalSize = size * ratio;
+      tester.view.devicePixelRatio = ratio;
+      addTearDown(tester.view.reset);
+      final cache = PaintingBinding.instance.imageCache
+        ..clear()
+        ..clearLiveImages();
+      await pumpSkinned(tester, const SizedBox.expand());
+      final context = tester.element(find.byType(SizedBox).last);
+      final more = <Object>[];
+      debugPacedDecode = more.add;
+      addTearDown(() => debugPacedDecode = null);
+
+      SceneSwitcher.precacheHeader(context);
+      await untilReal(
+        tester,
+        () => cache.currentSize > 0 && cache.pendingImageCount == 0,
+        what: '04\'s village',
+      );
+      var done = false;
+      unawaited(
+        Mood.precache(context, MoodKind.night).then((_) => done = true),
+      );
+      await untilReal(tester, () => done, what: 'the night\'s village');
+      expect(more, isEmpty, reason: 'nothing left to decode for 05 and 06');
+      await tester.pumpWidget(const SizedBox());
+    });
+  }
 }

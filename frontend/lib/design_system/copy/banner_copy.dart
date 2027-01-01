@@ -14,6 +14,7 @@ abstract final class BannerCopy {
   /// going out says it, `LostSign`); a screen reader hears them.
   static const notSent = Words._('Not sent');
   static const offline = Words._('Not connected');
+  static const confirming = Words._('Confirming');
   static const tryAgain = Words._('Try again');
   static const leftGame = Words._('You left this game.');
 

@@ -7,7 +7,8 @@
 
     just heavy <command...>        run it when a slot is free (waits its turn)
     just heavy --status [<job>]    who holds a slot, since when, who waits; or one job
-    just heavy --start <command...> | --ask [<job>] | --again <job>    jobs (tool/jobs.py)
+    just heavy --start <command...> | --ask [<job>] | --again <job> | --cancel <job>
+                                  jobs (tool/jobs.py)
     tool/heavy.py [--name WORDS] [--alone] [--] <command...>
 
 `--alone` takes every slot, for a job whose numbers another job beside it would skew (a
@@ -50,7 +51,7 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from heavy_uses import clash, uses
+from heavy_uses import clash, command_of, uses
 
 # One figure for every job: the largest peak in history.jsonl, 6,041 MB (11 Dec 2026, 15 GB:
 # whole-suite Flutter runs 5.0 to 6.0 GB; five builds at once restarted the machine). A figure
@@ -528,7 +529,7 @@ def main(argv: list[str]) -> int:
     name = None
     alone = False
     args = list(argv)
-    if args[:1] in (["--start"], ["--ask"], ["--again"]) or (
+    if args[:1] in (["--start"], ["--ask"], ["--again"], ["--cancel"]) or (
         args[:1] == ["--status"] and len(args) == 2
     ):
         import jobs
@@ -550,10 +551,9 @@ def main(argv: list[str]) -> int:
             name, args = args[1], args[2:]
         else:
             break
-    if args[:1] == ["--"]:
-        args = args[1:]
+    args, refused = command_of(args)
     if not args:
-        print(__doc__, file=sys.stderr)
+        say(refused or __doc__ or "")
         return 2
     if passes_through(os.environ):
         os.execvp(args[0], args)

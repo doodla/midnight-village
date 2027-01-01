@@ -40,7 +40,9 @@ asked to do, not what the text happens to contain:
   `xargs`, `find -exec`, `setsid`, `flock`), and a git alias from the clone;
 - where it cannot read what a shell will run (a shell fed by a pipe or a
   here-string in a command that also names a committing git call), it blocks
-  and says to run the git command directly.
+  and says to run the git command directly;
+- where git itself does not answer in time (an alias, where a push goes, the hooks'
+  path), it blocks and says so.
 
 The gate itself is fast (seconds: format, lint, types, analyze); GitHub runs the
 suites. So a commit needs no long Bash timeout.
@@ -53,7 +55,6 @@ is not) and .claude/hooks/test_gate_routing.sh (against a real clone).
 import json
 import re
 import shlex
-import subprocess
 import sys
 from pathlib import Path
 
@@ -61,7 +62,7 @@ from pathlib import Path
 # as a script, and the tests load it from here).
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from merge_rules import CALLERS, merge_by_hand
-from push_rules import live_pushes
+from push_rules import NoAnswer, ask_git, live_pushes, start_clock
 from shell_text import (
     ASSIGNMENT,
     LIFTED,
@@ -286,16 +287,13 @@ def alias_of(found, sub):
 
 
 def read_alias(cwd, sub):
-    try:
-        got = subprocess.run(
-            ["git", "-C", cwd, "config", "--get", f"alias.{sub}"],
-            capture_output=True,
-            text=True,
-            timeout=5,
+    got = ask_git(cwd, "config", "--get", f"alias.{sub}")
+    if got.returncode not in (0, 1):  # 1: there is no such alias
+        raise NoAnswer(
+            f"git could not say whether `{sub}` is an alias ({got.stderr.strip()}), so this"
+            " command could not be checked and was not run."
         )
-    except (OSError, subprocess.SubprocessError):
-        return ""
-    return got.stdout.strip() if got.returncode == 0 else ""
+    return got.stdout.strip()
 
 
 def check_git(tokens, found, depth, switches=()):
@@ -531,25 +529,22 @@ def analyze(command, found, depth=0):
 def problems_with(command, cwd="."):
     """(what is wrong with the command, whether it makes a commit that does not name the hooks)."""
     found = Findings(cwd)
-    analyze(command, found)
+    try:
+        analyze(command, found)
+    except NoAnswer as e:  # beside what was found before it
+        found.add(str(e))
     return found.problems, found.commits and found.unhooked
 
 
 def hooks_path_problem(cwd):
     """Why a commit from cwd would not run the git hooks, or None."""
-    top = subprocess.run(
-        ["git", "-C", cwd, "rev-parse", "--show-toplevel"],
-        capture_output=True,
-        text=True,
-    )
+    top = ask_git(cwd, "rev-parse", "--show-toplevel")
     if top.returncode != 0:
         return None
     root = top.stdout.strip()
     if not (Path(root) / HOOKS_PATH / "pre-commit").is_file():
         return None  # a checkout from before the git hooks: nothing to enforce
-    cur = subprocess.run(
-        ["git", "-C", root, "config", "core.hooksPath"], capture_output=True, text=True
-    ).stdout.strip()
+    cur = ask_git(root, "config", "core.hooksPath").stdout.strip()
     if cur == HOOKS_PATH:
         return None
     return (
@@ -566,9 +561,13 @@ def main():
     if not any(word in command for word in ("git", "GIT_", "merge")):
         return 0
     cwd = data.get("cwd") or "."
+    start_clock()
     problems, commits = problems_with(command, cwd)
-    if commits:
-        p = hooks_path_problem(cwd)
+    if commits and not problems:
+        try:
+            p = hooks_path_problem(cwd)
+        except NoAnswer as e:
+            p = str(e)
         if p:
             problems.append(p)
     if problems:

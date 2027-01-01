@@ -26,7 +26,7 @@ from apps.core.presence import (  # noqa: F401  (re-exported)
     ensure_check_timer,
     heartbeat_loop,
     heartbeat_seconds,
-    next_check_delay,
+    look_again,
     seconds_since_newest,
     stale_seconds,
 )

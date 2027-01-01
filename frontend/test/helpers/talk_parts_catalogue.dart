@@ -40,8 +40,9 @@ final List<PartSample> talkPartsCatalogue = [
     'PrimaryButton',
     PartState.rest,
     (c) => PrimaryButton.on(
-      label: Words.forTest('3 of 6 ready'),
-      tries: TalkCopy.notReady,
+      label: Words.forTest('Ready to vote'),
+      detail: '3 of 6 ready',
+      tries: TalkCopy.takeBack,
       onPressed: () {},
     ),
   ),

@@ -15,6 +15,7 @@ import pytest
 
 from apps.core import timers
 from apps.onuw.models import Phase
+from tests.onuw.picking import CENTER, TABLE
 from tests.onuw.scheduling import scheduling
 from tests.onuw.seating import SEED
 from tests.onuw.test_night_windows import Night, _Recorder
@@ -28,7 +29,7 @@ def make_night(db, django_capture_on_commit_callbacks):
     recorder = _Recorder()
     scheduled: list[tuple[str, float, Any]] = []
 
-    def fake_schedule(key, delay, job, params=None):
+    def fake_schedule(key, delay, job, params=None, *, unless_sooner=False):
         # Record the timer; calling the callback runs the job as a firing would.
         scheduled.append(
             (key, delay, functools.partial(timers.run_job_quietly, job, params))
@@ -72,3 +73,23 @@ def make_night(db, django_capture_on_commit_callbacks):
             )
 
         yield factory
+
+
+@pytest.fixture
+def open_night(make_night):
+    """A timed night whose first window is open (``picking.TABLE`` unless given roles):
+    the Doppelganger's when her card is dealt."""
+
+    def factory(roles: dict[str, str] = TABLE, **settings: Any) -> Night:
+        merged = {
+            "night_wave_seconds": 60,
+            "night_doppelganger_window_seconds": 15,
+            "discussion_seconds": 300,
+            "voting_seconds": 120,
+            **settings,
+        }
+        night = make_night(roles, CENTER, **merged)
+        night.start()
+        return night
+
+    return factory

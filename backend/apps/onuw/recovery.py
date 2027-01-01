@@ -44,18 +44,21 @@ logger = logging.getLogger(__name__)
 # Phases that run on a clock (and so need a timer to move on).
 TIMED_PHASES = (Phase.NIGHT, Phase.DISCUSSION, Phase.VOTING)
 
-# After a restart no phone is connected yet. A deadline that is overdue, or less
-# than this many seconds away, is moved to this long from now when its timer is
-# rebuilt, so phones can reconnect before the vote is revealed or the night closes.
+# After a restart no phone is connected yet. A rebuilt timer ends its stage no sooner
+# than this from now, so phones can reconnect before the vote is revealed or the night
+# closes; a shown clock with less than this left is moved to this long from now, one
+# that has run out never is.
 RECOVERY_RECONNECT_ALLOWANCE_SECONDS = 15
 
 
 def _grant_reconnect_allowance(game: Game) -> None:
     """Give a rebuilt timer room for phones to reconnect.
 
-    If the game's deadline is overdue or closer than the allowance, move it to
+    If the game's deadline is closer than the allowance, move it to
     now + RECOVERY_RECONNECT_ALLOWANCE_SECONDS and persist it (so clients show
-    the right countdown), updating ``game`` in place. The extension depends only
+    the right countdown), updating ``game`` in place. A deadline that has passed
+    stays: phones show zero, and a clock at zero never goes back up (the timer alone
+    is late, ``_seconds_to_rebuilt_end``). The extension depends only
     on the clock and the stored deadline, never on what any player did, so it is
     the same for every game state (including the fixed Doppelganger window,
     whose length therefore still says nothing about her). Compare-and-set: if
@@ -66,7 +69,7 @@ def _grant_reconnect_allowance(game: Game) -> None:
         return
     now = timezone.now()
     floor = now + timedelta(seconds=RECOVERY_RECONNECT_ALLOWANCE_SECONDS)
-    if deadline >= floor:
+    if deadline <= now or deadline >= floor:
         return
     moved = Game.objects.filter(
         id=game.id,
@@ -82,6 +85,15 @@ def _grant_reconnect_allowance(game: Game) -> None:
             .values_list("phase_deadline", flat=True)
             .first()
         )
+
+
+def _seconds_to_rebuilt_end(game: Game) -> float | None:
+    """How long a rebuilt timer waits before it ends the open stage: until its real
+    end, and never less than phones need to reconnect. None: no clock ends it."""
+    ends_in = basics.seconds_to_end(game)
+    if ends_in is None:
+        return None
+    return max(ends_in, float(RECOVERY_RECONNECT_ALLOWANCE_SECONDS))
 
 
 # A night still at window 0 after this long has not "just started": it is stuck.
@@ -107,32 +119,32 @@ def timer_prefixes(game: Game) -> tuple[str, ...]:
 def _night_timer_plan(game: Game) -> tuple[float, dict[str, Any]] | None:
     """(delay, callback) for the open night window's one timer, or None.
 
-    Normally the window's deadline. If everyone it waits for is done and the
-    window may close, the close is due at its minimum length instead (that is
-    what the lost "deferred close" timer was for; it re-checks when it fires);
-    a window whose minimum has passed is due at once. A fixed-length window (Doppelganger) only ever has
-    its deadline. A window with no deadline and nothing to close has no timer:
-    only the host moves it.
+    Normally the window's end (``_seconds_to_rebuilt_end``). If everyone it waits
+    for is done and the window may close, the close is due at its minimum length
+    instead (that is what the lost "deferred close" timer was for; it re-checks
+    when it fires); a window whose minimum has passed is due at once. Once the
+    shown clock has run out, phones that have just dropped count as dropped: the
+    early close's re-check would put back an end due before they return. A
+    fixed-length window (Doppelganger) only ever has its deadline. A window with
+    no end and nothing to close has no timer: only the host moves it.
     """
     window = game.current_wave
-    deadline_delay: float | None = None
-    if game.phase_deadline is not None:
-        deadline_delay = max(
-            0.0, (game.phase_deadline - timezone.now()).total_seconds()
-        )
+    end_delay = _seconds_to_rebuilt_end(game)
+    shown = game.phase_deadline
+    ran_out = shown is not None and shown <= timezone.now()
     ready_delay: float | None = None
     if night_window._fixed_window_seconds(
         game, window
-    ) == 0 and readiness._night_ready_to_close(game, ignore_recent_drops=True):
+    ) == 0 and readiness._night_ready_to_close(game, ignore_recent_drops=not ran_out):
         ready_delay = night_window._min_close_delay(game)
-    delays = [d for d in (deadline_delay, ready_delay) if d is not None]
+    delays = [d for d in (end_delay, ready_delay) if d is not None]
     if not delays:
         return None
     delay = min(delays)
     # The early (minimum-length) close re-checks readiness when it fires; the
-    # deadline timer closes unconditionally.
+    # end's timer closes unconditionally.
     closes_early = ready_delay is not None and (
-        deadline_delay is None or ready_delay < deadline_delay
+        end_delay is None or ready_delay < end_delay
     )
     return delay, basics._window_job_params(game, window, deferred=closes_early)
 
@@ -142,26 +154,24 @@ def _phase_timer_plan(
 ) -> tuple[str, float, str, dict[str, Any]] | None:
     """(key, delay, job, params) for the timer the game's stored state calls for.
 
-    Only asked for when the timer is missing (after a restart, or lost), so an
-    overdue / nearly due deadline is first given the reconnect allowance.
+    Only asked for when the timer is missing (after a restart, or lost), so a
+    nearly due deadline is first given the reconnect allowance.
     """
     _grant_reconnect_allowance(game)
-    if in_look_stage(game) and game.phase_deadline is not None:
-        # The look backstop (the allowance above never clears a deadline).
-        delay = max(0.0, (game.phase_deadline - timezone.now()).total_seconds())
+    if game.phase == Phase.NIGHT and game.current_wave in NIGHT_WINDOWS:
+        key = basics._window_timer_key(game, game.current_wave)
+        plan = _night_timer_plan(game)
+        return None if plan is None else (key, plan[0], "night_window", plan[1])
+    delay = _seconds_to_rebuilt_end(game)
+    if delay is None:
+        return None
+    if in_look_stage(game):
         return (
             look_stage._look_timer_key(game),
             delay,
             "card_look",
             {"game_id": str(game.id)},
         )
-    if game.phase == Phase.NIGHT and game.current_wave in NIGHT_WINDOWS:
-        key = basics._window_timer_key(game, game.current_wave)
-        plan = _night_timer_plan(game)
-        return None if plan is None else (key, plan[0], "night_window", plan[1])
-    if game.phase_deadline is None:
-        return None
-    delay = max(0.0, (game.phase_deadline - timezone.now()).total_seconds())
     if game.phase == Phase.DISCUSSION:
         return (
             f"{game.id}:discussion",
@@ -224,10 +234,10 @@ def _drops_to_time(game: Game, prs: list[PlayerRole]) -> list[PlayerRole]:
 def ensure_timers(game: Game, player_roles: list[PlayerRole] | None = None) -> None:
     """Make sure the timers the game's stored state calls for are registered.
 
-    Re-creates, if missing: the phase / night-window timer (an overdue deadline
-    fires promptly, not never), the deferred "everyone has acted but the
-    minimum length has not passed" close, and the grace timers of dropped
-    players that still have something to do (``_drops_to_time``). Cheap when the
+    Re-creates, if missing: the phase / night-window timer (an overdue end
+    fires within the reconnect allowance, not never), the deferred "everyone has
+    acted but the minimum length has not passed" close, and the grace timers of
+    dropped players that still have something to do (``_drops_to_time``). Cheap when the
     timers are already registered: no database access beyond ``player_roles`` if
     given. (A night that never opened its first window is only repaired by
     recover_timers at start-up, never lazily.)

@@ -176,6 +176,44 @@ TABLES = {
         ),
         counted=True,
     ),
+    # A crowded vote and two kinds of night choice on the same deck.
+    "eight": Table(
+        "8 seats: seven other players, a single pick and a two-card swap",
+        8,
+        {
+            "Werewolf": 2,
+            "Seer": 1,
+            "Robber": 1,
+            "Troublemaker": 1,
+            "Drunk": 1,
+            "Insomniac": 1,
+            "Minion": 1,
+            "Villager": 1,
+            "Tanner": 1,
+            "Hunter": 1,
+        },
+        [
+            (
+                "Seer",
+                [
+                    "Werewolf",
+                    "Werewolf",
+                    "Robber",
+                    "Drunk",
+                    "Insomniac",
+                    "Tanner",
+                    "Hunter",
+                ],
+                ["Troublemaker", "Minion", "Villager"],
+            )
+        ],
+        guest=(
+            "Troublemaker",
+            ["Werewolf", "Seer", "Minion", "Villager", "Insomniac", "Tanner", "Hunter"],
+            ["Werewolf", "Robber", "Drunk"],
+        ),
+        counted=True,
+    ),
     # The roles the other tables leave out: the Doppelganger's own window (the
     # village asleep, 05, for everyone else) and the Masons.
     "wakers": Table(

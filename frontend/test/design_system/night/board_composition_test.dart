@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/night/board_layout.dart';
 import 'package:midnight_village/design_system/night/night_board.dart';
+import 'package:midnight_village/design_system/night/night_frame.dart';
 import 'package:midnight_village/design_system/night/night_pick.dart';
 import 'package:midnight_village/design_system/primitives/clock_banner.dart';
 import 'package:midnight_village/design_system/primitives/face_down_card.dart';
@@ -317,7 +318,7 @@ void _checks(Dress dress) {
         await _pump(tester, BoardPage(dress: dress, viewer: viewer));
         final frame = tester.widget<ScreenFrame>(find.byType(ScreenFrame));
         expect(frame.topScene, LayeredSceneId.nightVillage);
-        expect(frame.topSceneFrom, NightBoard.villageFrom);
+        expect(frame.topSceneFrom, NightFrame.villageFrom);
         expect(frame.topArtLayout, TopArtLayout.strip, reason: viewer.name);
       }
     });
@@ -415,7 +416,7 @@ void _checks(Dress dress) {
       );
       for (final safeTop in [0.0, 24.0, 47.0, 59.0]) {
         final box = Size(390, TopArtLayout.strip.height + safeTop);
-        final focus = LayeredArt.focusFrom(scene, box, NightBoard.villageFrom);
+        final focus = LayeredArt.focusFrom(scene, box, NightFrame.villageFrom);
         final geometry = SceneGeometry.cover(
           LayeredScene(
             folder: scene.folder,
@@ -427,7 +428,7 @@ void _checks(Dress dress) {
         );
         // Canvas row [villageFrom] is the top of the box.
         expect(
-          geometry.point(Offset(0, NightBoard.villageFrom)).dy,
+          geometry.point(Offset(0, NightFrame.villageFrom)).dy,
           closeTo(0, 1),
           reason: '$safeTop',
         );

@@ -3,28 +3,30 @@ import 'dart:math' as math;
 
 import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../design_system/copy/copy.dart';
 import '../../../../design_system/feel/card_flight.dart';
-import '../../../../design_system/feel/phase_change.dart';
+import '../../../../design_system/layout/set_words.dart';
 import '../../../../design_system/layout/space.dart';
 import '../../../../design_system/faces/held_face.dart';
-import '../../../../design_system/primitives/clock_banner.dart';
+import '../../../../design_system/faces/reading_time.dart';
 import '../../../../design_system/primitives/face_down_card.dart';
 import '../../../../design_system/primitives/paper_flip.dart';
 import '../../../../design_system/primitives/primary_button.dart';
 import '../../../../design_system/primitives/sent_tap.dart';
 import '../../../../design_system/primitives/screen_frame.dart';
-import '../../../../design_system/skin/art_set.dart';
 import '../../../../design_system/skin/dress.dart';
+import '../../../../design_system/skin/skin.dart';
 import '../../../../design_system/skin/skin_choice.dart';
-import '../../../../design_system/skin/ground.dart';
 import '../../../../design_system/teach/teach_once.dart';
+import '../../../../design_system/teach/learned_store.dart';
 import '../../../../design_system/teach/teaching_hold.dart';
 import '../../domain/game_me.dart';
 import '../live_game.dart';
 import '../stage_seconds.dart';
+import 'card_frame.dart';
 import 'lane_tap.dart';
 import 'waiting_tags.dart';
 
@@ -33,8 +35,9 @@ import 'waiting_tags.dart';
 /// text ([GameMe.report]'s card) for as long as it is held; "Ready" is locked
 /// until the card has been turned on this phone in this stage (a tap on it
 /// replays the hold cue), then sends `ready` through the game's outbox: it
-/// stays down until the server has it (lost, it says "Try again"), and rests
-/// as a check and how many are ready. Until then the count is under the
+/// stays down until the server has it (lost, it says "Try again"), and for
+/// good once it has: the same paper, darker, with a check, and the title says
+/// what is next. How many are ready is under the
 /// button's words; under the button, who the table still waits on: a small tag
 /// with the hourglass for each player still to look ([WaitingTags]; none where
 /// the server did not say who). Their room is kept from the start, so the card
@@ -85,6 +88,16 @@ class YourCardScreen extends ConsumerStatefulWidget {
 class _YourCardScreenState extends ConsumerState<YourCardScreen>
     with SentTap, LaneTap {
   final _replay = CueReplay();
+
+  /// A tap turned the card over: it lies down again by itself once it was
+  /// read, or at the next tap. A hold on it takes it from there.
+  var _open = false;
+  Timer? _covers;
+
+  /// It has just covered itself: a touch now was meant for it, not for the
+  /// button that came back under it ([lateTouch]).
+  var _justCovered = false;
+
   final _tags = TagPlanner();
 
   /// The stage in which this phone held its card for a reveal that counts.
@@ -123,8 +136,60 @@ class _YourCardScreenState extends ConsumerState<YourCardScreen>
     await preferences.setFlag(_flag(me));
   }
 
+  void _looked(GameMe me) {
+    if (_revealedIn != me.stage) unawaited(_remember(me));
+    if (mounted) setState(() => _revealedIn = me.stage);
+  }
+
+  void _shows(bool shown) {
+    void show() {
+      if (!mounted) return;
+      setState(() {
+        _held = shown;
+        if (!shown) _open = false;
+      });
+    }
+
+    if (!shown && !_justCovered) _covers?.cancel();
+    // The face hides in a build when [_open] is taken away.
+    SchedulerBinding.instance.schedulerPhase ==
+            SchedulerPhase.persistentCallbacks
+        ? SchedulerBinding.instance.addPostFrameCallback((_) => show())
+        : show();
+  }
+
+  void _tapped(GameMe me) {
+    if (_justCovered) return;
+    _covers?.cancel();
+    setState(() => _open = !_open);
+    if (!_open) return;
+    _looked(me);
+    unawaited(ref.read(learnedCuesProvider.notifier).learn(Cue.hold));
+    if (MediaQuery.accessibleNavigationOf(context)) return;
+    _covers = Timer(
+      me.report.card.readingTime(MediaQuery.textScalerOf(context)),
+      () {
+        if (!mounted) return;
+        setState(() {
+          _open = false;
+          _justCovered = true;
+        });
+        _covers = Timer(lateTouch, () {
+          if (mounted) setState(() => _justCovered = false);
+        });
+      },
+    );
+  }
+
+  bool _slowTap(GameMe me) {
+    if (_open) return false;
+    _tapped(me);
+    return _open;
+  }
+
   @override
   void dispose() {
+    _covers?.cancel();
     _replay.dispose();
     super.dispose();
   }
@@ -140,37 +205,31 @@ class _YourCardScreenState extends ConsumerState<YourCardScreen>
 
   Widget _screen(BuildContext context) {
     final me = widget.game.settledMe;
-    return ScreenFrame(
-      ground: GroundKind.night,
-      topScene: LayeredSceneId.nightVillage,
-      topArtLayout: TopArtLayout.backdrop,
-      fitsHeight: true,
-      bodyOver: true,
-      topSlot: ClockBanner(
-        title: CardCopy.headline,
-        countdown: stageCountdown(
-          _notifier,
-          deadline: me.deadline,
-          startedAt: me.stageStartedAt,
-        ),
+    return CardFrame(
+      title: me.ready ?? false ? CardCopy.nightNext : CardCopy.headline,
+      countdown: stageCountdown(
+        _notifier,
+        deadline: me.deadline,
+        startedAt: me.stageStartedAt,
       ),
       // The card takes the whole room between the title and the foot (the
       // face's portrait is as large as that allows); it is the screen's
       // board, which stands first at the nightfall.
-      body: LayoutBuilder(
-        builder: (context, room) => Center(
-          child: ChangePart(
-            name: ScreenPart.board,
-            child: _card(
-              me,
-              math.min(room.maxWidth, HeldFace.maxWidth),
-              room.maxHeight,
-              _reach(context, me, room),
-            ),
-          ),
-        ),
+      board: (context, room) => _card(
+        me,
+        math.min(room.maxWidth, HeldFace.maxWidth),
+        room.maxHeight,
+        _reach(context, me, room),
       ),
-      actions: [_foot(context, me)],
+      // A tap opened it: the next one, here too, puts it down.
+      actions: [
+        GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          excludeFromSemantics: true,
+          onTap: _open ? () => _tapped(me) : null,
+          child: _foot(context, me),
+        ),
+      ],
     );
   }
 
@@ -178,7 +237,7 @@ class _YourCardScreenState extends ConsumerState<YourCardScreen>
   /// the card is held. A screen reader keeps them and can press them: its card
   /// stays up until it is put down, and in a browser nothing says it moved on.
   Widget _foot(BuildContext context, GameMe me) => _OutOfReach(
-    when: _held,
+    when: _held || _justCovered,
     child: AnimatedOpacity(
       opacity: _held ? 0 : 1,
       duration: Motion.within(
@@ -197,16 +256,35 @@ class _YourCardScreenState extends ConsumerState<YourCardScreen>
     ),
   );
 
-  static const _actionGap = Space.xs;
+  /// The button sinks into this air and stays there: more of it than its own
+  /// edge and the rough of two papers, so it never touches a name.
+  static const _actionGap = Space.md;
 
-  /// How far the held card comes down: to the button, and into its room and the
-  /// tags' where the room above is too low to read a role in; never past them.
+  /// How far the held card comes down: over the button's top edge, which is
+  /// out of sight then, and into its room (its two lines), the tags' and the
+  /// margin under them where the room above is too low to read a role in; as
+  /// clear of the screen's edge as a face over the night board.
   double _reach(BuildContext context, GameMe me, BoxConstraints room) {
-    const toButton = ScreenFrame.overActions;
+    final tight = CardFrame.tight(context);
+    final toButton = tight ? Space.xs : ScreenFrame.overActions;
     final lacks = HeldFace.readable(context) - room.maxHeight;
-    if (lacks <= toButton || !WaitingTags.shows(me)) return toButton;
+    final overEdge = toButton + Space.xs;
+    if (lacks <= overEdge || !WaitingTags.shows(me)) return overEdge;
     final tags = WaitingTags.heightOf(context, me, _tags, room.maxWidth);
-    return math.min(lacks, toButton + Sizes.finger + _actionGap + tags);
+    final type = context.skin.typography;
+    final button = [
+      for (final style in [type.buttonLabelLarge, type.caption])
+        SetWords.of(context, CardCopy.ready, style).lineHeight,
+    ].fold(0.0, (sum, line) => sum + line);
+    final margin = tight ? 0.0 : Space.screenBottom - Space.sm;
+    return math.min(
+      lacks,
+      toButton +
+          math.max(ButtonSize.large.primaryHeight, button) +
+          _actionGap +
+          tags +
+          margin,
+    );
   }
 
   /// The card the night board's "You" is carried from (`CardFlight`), face
@@ -214,24 +292,25 @@ class _YourCardScreenState extends ConsumerState<YourCardScreen>
   Widget _card(GameMe me, double width, double height, double reach) =>
       CardFlightFrom(
         tag: CardFlightTag.own,
-        child: TeachingHold(
-          target: CardCopy.headline,
-          face: me.report.card,
-          replay: _replay,
-          inPlace: true,
-          reach: reach,
-          onRevealChanged: (shown) {
-            if (mounted) setState(() => _held = shown);
-          },
-          onRevealed: () {
-            if (_revealedIn != me.stage) unawaited(_remember(me));
-            if (mounted) setState(() => _revealedIn = me.stage);
-          },
-          cover: (teaching) => FaceDownCard(
-            size: FaceDownSize.hero,
-            cardWidth: width,
-            cardHeight: height,
-            hold: teaching,
+        child: GestureDetector(
+          onTap: () => _tapped(me),
+          excludeFromSemantics: true,
+          child: TeachingHold(
+            target: CardCopy.headline,
+            face: me.report.card,
+            replay: _replay,
+            inPlace: true,
+            reach: reach,
+            open: _open,
+            onSlowTap: () => _slowTap(me),
+            onRevealChanged: _shows,
+            onRevealed: () => _looked(me),
+            cover: (teaching) => FaceDownCard(
+              size: FaceDownSize.hero,
+              cardWidth: width,
+              cardHeight: height,
+              hold: teaching,
+            ),
           ),
         ),
       );
@@ -243,8 +322,10 @@ class _YourCardScreenState extends ConsumerState<YourCardScreen>
         : CommonCopy.progress.fill({'d': progress.done, 'n': progress.needed});
     if (me.ready ?? false) {
       return PrimaryButton.done(
-        label: count ?? CommonCopy.readyDone,
+        label: CardCopy.ready,
+        detail: count,
         roomForDetail: true,
+        stays: true,
         size: ButtonSize.large,
       );
     }
@@ -263,6 +344,7 @@ class _YourCardScreenState extends ConsumerState<YourCardScreen>
       detail: count,
       roomForDetail: true,
       tap: tap,
+      stays: true,
       onPressed: () => unawaited(
         tap.again
             ? tryAgain(() => _notifier.retry(OutboxLane.ready))

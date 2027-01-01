@@ -4,12 +4,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/faces/face_content.dart';
 import 'package:midnight_village/design_system/faces/held_face.dart';
 import 'package:midnight_village/design_system/faces/night_report.dart';
+import 'package:midnight_village/design_system/faces/role_steps.dart';
 import 'package:midnight_village/design_system/layout/space.dart';
 import 'package:midnight_village/design_system/models/role.dart';
 import 'package:midnight_village/design_system/night/choose_prompt.dart';
-import 'package:midnight_village/design_system/primitives/board_pieces.dart';
+import 'package:midnight_village/design_system/faces/step_pictures.dart';
 import 'package:midnight_village/design_system/skin/dress.dart';
-import 'package:midnight_village/design_system/skin/skin_id.dart';
 
 import '../../helpers/pump_skinned.dart';
 import '../../helpers/screen_sweep.dart'
@@ -65,9 +65,9 @@ void main() {
     await tester.pump();
   }
 
-  testWidgets('its name is the biggest thing said, over how it wins and the '
-      'cards of its team', (tester) async {
-    final hero = SkinId.fallback.skin.typography.heroRole.fontSize!;
+  testWidgets('its name is the biggest thing said, over the cards of its '
+      'team', (tester) async {
+    double sizeOf(Element text) => (text.widget as Text).style!.fontSize!;
     for (final MapEntry(key: name, value: face) in faces.entries) {
       final page = face.pages.first;
       await pumpOn(tester, face, const Size(412, 844));
@@ -76,13 +76,31 @@ void main() {
         final title = find
             .descendant(of: find.byType(HeldFace), matching: find.text(role))
             .first;
-        expect(tester.widget<Text>(title).style?.fontSize, hero, reason: name);
-        final names = page.mates?.names ?? const <String>[];
-        expect(find.byType(BoardCard), findsNWidgets(names.length));
-        for (final mate in names) {
-          final card = find.ancestor(
-            of: find.text(mate),
-            matching: find.byType(BoardCard),
+        final said = find.descendant(
+          of: find.byType(HeldFace),
+          matching: find.byType(Text),
+        );
+        for (final other in said.evaluate()) {
+          if (other == title.evaluate().single) continue;
+          expect(
+            sizeOf(title.evaluate().single),
+            greaterThan(sizeOf(other)),
+            reason: '$name: ${(other.widget as Text).data}',
+          );
+        }
+        final portrait = find
+            .descendant(
+              of: find.byType(HeldFace),
+              matching: find.byType(StepCard),
+            )
+            .first;
+        final names = page.steps!.act.whereType<CardPiece>();
+        for (final CardPiece(label: mate) in names) {
+          final card = find.widgetWithText(StepPicture, mate).first;
+          expect(
+            tester.getTopLeft(card).dx,
+            greaterThan(tester.getTopRight(portrait).dx),
+            reason: '$name: $mate beside her own card',
           );
           expect(
             tester.getTopLeft(card).dy,
@@ -114,7 +132,7 @@ void main() {
         }
         for (final mate in long.values) {
           final drawn = find.descendant(
-            of: find.byType(BoardCard),
+            of: find.byType(StepCard),
             matching: find.text(mate),
           );
           expect(drawn, findsOneWidget, reason: '$mate whole');

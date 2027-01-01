@@ -9,6 +9,7 @@ Run with: uv run --no-project python -m unittest discover -s .claude/guardrails/
 import sys
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "tool"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -91,11 +92,14 @@ class TheShortWay(ReleaseRepo):
 
     # ---- 2. every required check, by our own runs, at the first attempt ----
 
+    def required_of(self, run: int) -> list[dict]:
+        return [j for j in self.github.jobs[run] if j["name"] in self.required]
+
     def test_no_check_may_be_anything_but_a_success(self):
         pull, merge = self.one()
         runs = {r["path"]: r["id"] for r in self.runs(pull["head"]["sha"])}
         for path in FILES:
-            for job in self.github.jobs[runs[path]]:
+            for job in self.required_of(runs[path]):
                 for ended in ("failure", "skipped", "neutral", "cancelled", None):
                     with self.subTest(job["name"], ended=ended):
                         job["conclusion"] = ended
@@ -106,7 +110,7 @@ class TheShortWay(ReleaseRepo):
     def test_a_check_that_never_ran_is_not_proof(self):
         pull, merge = self.one()
         for run in self.runs(pull["head"]["sha"]):
-            for job in list(self.github.jobs[run["id"]]):
+            for job in self.required_of(run["id"]):
                 self.github.jobs[run["id"]].remove(job)
                 self.doubt(merge, job["name"])
                 self.github.jobs[run["id"]].append(job)
@@ -274,13 +278,14 @@ class TheShortWay(ReleaseRepo):
                 "backend/justfile",
                 "frontend/tool/run_harness.sh",
                 ".claude/guardrails/tests/test_workflows.py",
+                ".claude/guardrails/tests/test_heavy.py",
+                ".claude/guardrails/tests/waits.py",
+                ".claude/settings.json",
+                "tool/names.txt",
                 "backend/vercel.json",
                 "backend/uv.lock",
                 "backend/tests/tiers.py",
-                "backend/tests/conftest.py",
                 "frontend/dart_test.yaml",
-                "frontend/pubspec.yaml",
-                "frontend/pubspec.lock",
             ),
             start=10,
         ):
@@ -291,10 +296,59 @@ class TheShortWay(ReleaseRepo):
                 self.doubt(merge, f"what checks or releases it ({name})")
                 self.github.check(merge, "push", "main")
 
+    FREE = (
+        "tool/film/look.py",
+        ".claude/guardrails/tests/test_play_verdict.py",
+        "backend/tests/onuw/conftest.py",
+        "frontend/pubspec.yaml",
+        "frontend/pubspec.lock",
+    )
+
+    def test_what_neither_checks_nor_releases_the_game_is_like_any_file(self):
+        self.ask(self.squash(self.pull(2, dict.fromkeys(self.FREE, "1\n"))))
+
+    def test_a_free_file_loosens_nothing_else(self):
+        """Every required check at the first attempt, and one held file beside it holds."""
+        free = dict.fromkeys(self.FREE, "1\n")
+        for number, (field, value, why) in enumerate(
+            (
+                ("conclusion", "failure", "failure"),
+                ("conclusion", "skipped", "skipped"),
+                ("run_attempt", 2, "attempt"),
+            ),
+            start=10,
+        ):
+            with self.subTest(field, value=value):
+                pull = self.pull(number, {**free, "docs/a.md": f"{number}\n"})
+                run = next(
+                    r
+                    for r in self.github.runs
+                    if r["head_sha"] == pull["head"]["sha"] and "backend" in r["path"]
+                )
+                kept = dict(run)
+                if field == "conclusion":
+                    for job in self.github.jobs[run["id"]]:
+                        job["conclusion"] = value
+                run[field] = value
+                merge = self.squash(pull)
+                self.doubt(merge, why)
+                run.update(kept)
+                for job in self.github.jobs[run["id"]]:
+                    job["conclusion"] = "success"
+                self.ask(merge)
+                self.github.check(merge, "push", "main")
+        held = self.squash(self.pull(20, {**free, "x": "1\n", "tool/heavy.py": "1\n"}))
+        self.doubt(held, "(tool/heavy.py)")
+
+    def test_a_migration_beside_a_free_file_waits(self):
+        more = {"backend/apps/core/migrations/0099_x.py": "1\n"}
+        merge = self.squash(self.pull(2, {**dict.fromkeys(self.FREE, "1\n"), **more}))
+        self.doubt(merge, "migration")
+
     def test_it_also_waits_when_an_earlier_unchecked_merge_changed_them(self):
-        tool = self.squash(self.pull(2, {"tool/x.py": "1\n"}))
+        tool = self.squash(self.pull(2, {"tool/x.toml": "1\n"}))
         _, merge = self.one()
-        self.doubt(merge, "tool/x.py")
+        self.doubt(merge, "tool/x.toml")
         self.github.check(tool, "push", "main")  # main has checked it in full since
         self.ask(merge)
 
@@ -351,20 +405,64 @@ class TheShortWay(ReleaseRepo):
     def main_before(self, merge: str) -> str:
         return self.sh("rev-parse", f"{merge}^")
 
-    def test_a_live_check_that_was_cut_off_or_run_by_hand_opens_nothing(self):
-        live = self.squash(self.pull(5, {"backend/apps/a.py": "2\n"}))
+    def test_a_live_check_cut_off_not_due_or_by_hand_never_mends_a_failed_one(self):
+        self.broken()
+        live = self.squash(self.pull(6, {"backend/apps/b.py": "2\n"}))
         self.go_live(live, "server")
         self.github.check(live, "push", "main")
+        _, merge = self.one({"backend/apps/c.py": "new\n"})
         run = self.github.live_check(live, "cancelled")
-        _, merge = self.one({"backend/apps/b.py": "new\n"})
         self.doubt(merge, "broken game")
         run.update(conclusion="success", event="workflow_dispatch")
         self.doubt(merge, "broken game")
         run.update(event="push")
+        (_, tried) = self.github.jobs[run["id"]]
+        tried["conclusion"] = "skipped"
+        self.doubt(merge, "broken game")
+        for strange in ("neutral", "cancelled", None):
+            tried["conclusion"] = strange
+            self.doubt(merge, "Live game works after the merge")
+        tried["conclusion"] = "success"
         self.ask(merge)
         run = self.github.live_check(live, "failure")
         run.update(event="workflow_dispatch")
         self.doubt(merge, "broken game")
+
+    def test_a_red_live_check_run_again_and_cut_off_is_not_forgotten(self):
+        bad = self.broken()
+        _, merge = self.one({"backend/apps/c.py": "new\n"})
+        (run,) = [r for r in self.runs(bad) if r["conclusion"] == "failure"]
+        for status, conclusion in (
+            ("queued", None),
+            ("in_progress", None),
+            ("completed", "cancelled"),
+        ):
+            with self.subTest(status, ended=conclusion):
+                run.update(run_attempt=2, status=status, conclusion=conclusion)
+                self.doubt(merge, "broken game")
+
+    def test_a_try_that_passed_off_mains_line_opens_nothing(self):
+        aside = self.pull(8, {"docs/x.md": "1\n"})["head"]["sha"]
+        _, merge = self.one()
+        self.github.live_check(aside)
+        self.doubt(merge, "broken game")
+
+    def test_releases_without_a_try_go_on_up_to_the_most_there_may_be(self):
+        most = mock.patch.object(live_proof, "AT_MOST", 2)
+        most.start()
+        self.addCleanup(most.stop)
+        for number in (5, 6, 7):
+            live = self.squash(self.pull(number, {"backend/apps/a.py": f"{number}\n"}))
+            self.go_live(live, "server")
+            self.github.check(live, "push", "main")
+            self.github.live_check(live, tried="skipped")
+            _, merge = self.one({"backend/apps/b.py": f"{number}\n"})
+            if number < 7:
+                self.ask(merge)
+            else:
+                self.doubt(merge, "broken game")
+            self.github.pulls.pop()
+            self.sh("push", "-qf", "origin", f"{live}:main")
 
     def test_a_way_back_across_a_migration_waits(self):
         name = "backend/apps/core/migrations/0099_x.py"

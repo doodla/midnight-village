@@ -283,9 +283,11 @@ def drawn(state: dict) -> list[str]:
         f"- Identical to main at both sizes ({len(same)}): "
         + (", ".join(f"`{s}`" for s in same) or "none")
     )
-    out.append(
-        "- Each changed state alone, full size: `frontend/build/handover/<state>-<width>x<height>.png`"
-    )
+    if shots.get("sheets"):
+        folder = Path(shots["sheets"][0]).parent  # they stand beside their sheets
+        out.append(
+            f"- Each changed state alone, full size: `{folder}/<state>-<width>x<height>.png`"
+        )
     for state_name, was, now in shots.get("wordier", []):
         out.append(
             f"- More words on screen at once: `{state_name}` shows {now}, main shows {was}."
