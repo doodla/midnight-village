@@ -14,6 +14,7 @@ import 'hanging_lantern.dart';
 import 'one_light.dart';
 import 'paper_light.dart';
 import 'torn_paper.dart';
+import 'retained_art.dart';
 
 export 'board_card_back.dart';
 
@@ -50,7 +51,7 @@ enum BoardPaper {
 /// a tab of paper glued over the portrait's foot and the card's own. A card far
 /// from the light is a little darker, unless it stands [inLight]; one that is
 /// [raised] (hanged) casts a bigger shadow. Plain, it is the words alone.
-class BoardCard extends StatelessWidget {
+class BoardCard extends RetainedArt {
   const BoardCard({
     super.key,
     this.name,
@@ -148,7 +149,26 @@ class BoardCard extends StatelessWidget {
       paper == BoardPaper.werewolfDeck;
 
   @override
-  Widget build(BuildContext context) {
+  bool sameDrawing(BoardCard previous) =>
+      previous.decodeAt == decodeAt &&
+      identical(previous.picture, picture) &&
+      previous.window == window &&
+      previous.name == name &&
+      previous.role == role &&
+      previous.strip == strip &&
+      previous.paper == paper &&
+      previous.size == size &&
+      previous.portraitWidth == portraitWidth &&
+      previous.rect == rect &&
+      previous.angle == angle &&
+      previous.raised == raised &&
+      previous.inLight == inLight &&
+      previous.stripHeight == stripHeight &&
+      previous.headerHeight == headerHeight &&
+      previous.semantics == semantics;
+
+  @override
+  Widget draw(BuildContext context) {
     final skin = context.skin;
     final parts = skin.parts;
     final type = skin.typography;

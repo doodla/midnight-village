@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 import '../copy/copy.dart';
 import '../feel/press.dart';
 import '../layout/space.dart';
+import '../primitives/deckle_parts.dart';
 import '../primitives/paper_grain.dart';
 import '../primitives/paper_light.dart';
 import '../skin/elevation.dart';
@@ -388,7 +389,7 @@ class _SheepPainter extends CustomPainter {
     canvas
       ..drawPath(piece.shift(_thick), Paint()..color = edge)
       ..drawPath(piece, Paint()..color = wool);
-    PaperGrain.paintIn(canvas, piece.getBounds(), piece);
+    PaperGrain.paintParts(canvas, piece.getBounds(), DeckleParts.whole(piece));
   }
 
   @override

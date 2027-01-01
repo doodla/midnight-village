@@ -171,10 +171,10 @@ class GameMe {
       seats: NightSeat.seatsOf(me),
       practiceIds: _practiceIds(me['players'] as List),
       prompt: me['action_prompt'] == null ? null : ChoosePrompt.fromMe(me),
-      deck: {
+      deck: Map.unmodifiable({
         for (final entry in (me['roles_in_game'] as List).cast<Map>())
           serverRole(entry['role']): entry['count'] as int,
-      },
+      }),
       report: NightReport.fromMe(me),
       nightResultCount: results.length,
       nightResultsSeen: me['night_results_seen'] as int,

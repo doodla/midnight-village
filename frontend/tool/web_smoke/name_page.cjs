@@ -199,6 +199,21 @@ async function rows({ browser, url, check }) {
   const notes = await context.newPage();
   await notes.goto(url + LINK, { waitUntil: 'commit' });
   await notes.waitForSelector('#mv-name input');
+  const released = await notes.evaluate(() => {
+    const join = document.querySelector('#mv-name [type=submit]');
+    const contact = () => join.classList.contains('contact');
+    const finger = (type) => join.dispatchEvent(new PointerEvent(type, { isPrimary: true, button: 0 }));
+    for (const type of ['pointercancel', 'lostpointercapture', 'pointerleave', 'pointerup', 'visibilitychange', 'blur']) {
+      finger('pointerdown');
+      if (!contact()) return false;
+      if (type === 'blur') window.dispatchEvent(new Event(type));
+      else if (type === 'visibilitychange') document.dispatchEvent(new Event(type));
+      else finger(type);
+      if (contact()) return false;
+    }
+    return !join.closest('form').classList.contains('busy');
+  });
+  check(released, 'contact lights on press and clears on lift or interruption without submitting');
   const slip = () => notes.evaluate(() => document.querySelector('#mv-notes').open);
   const line = await notes.evaluate(() => { const r = document.querySelector('.notes').getBoundingClientRect(); return r.height; });
   check(line >= 48, `the notes line is a finger high (${line})`);

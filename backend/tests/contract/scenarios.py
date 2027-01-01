@@ -2835,6 +2835,7 @@ def record_all(run: Recording) -> None:
         no_one_scenarios,
         pass_scenarios,
         rename_scenarios,
+        socket_action_scenarios,
         story_scenarios,
         stream_scenarios,
     )
@@ -2847,3 +2848,4 @@ def record_all(run: Recording) -> None:
     moved_scenarios.moved_table(run)
     rename_scenarios.rename_table(run)
     knock_scenarios.knock_table(run)
+    socket_action_scenarios.action_samples(run)

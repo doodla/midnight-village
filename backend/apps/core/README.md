@@ -42,7 +42,8 @@ durable timers: the parts any game uses. What each request and event carries:
 - **What a socket leaves while open is undone in `tidy_steps`**, never in `disconnect`, which only
   a phone that leaves reaches: every ending runs the steps, once, and one that fails does not
   stop the next (`backend/tests/onuw/test_sockets_tidy_up.py`).
-- **A socket writes nothing while it handles a phone's frame** (`frames.py`): actions are HTTP.
+- **Received frames are read-only by default** (`frames.py`). Only a negotiated game command
+  can enter the corresponding authenticated POST view through `backend/apps/onuw/socket_actions.py`.
 - **The live `Server-Timing` header says only the connection time and a rounded total**:
   round-trip and message counts can depend on other players' hidden moves
   (`backend/tests/perf/test_header_hides_play.py`; full detail only with `SERVER_TIMING_DETAIL`).

@@ -662,6 +662,13 @@ final screens = <String, Screen>{
         text(VoteCopy.progress),
         text(VoteCopy.noOne),
       ],
+      for (final label in [VoteCopy.voteFor, VoteCopy.changeTo])
+        'waiting for $label': [
+          headline(VoteCopy.headline),
+          button(BannerCopy.confirming),
+          text(label),
+          text(VoteCopy.noOne),
+        ],
       // Given: the plaque rests as a check and the count, no button.
       'given': [
         headline(VoteCopy.headline),
