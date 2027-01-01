@@ -1,0 +1,22 @@
+{
+  "type": "action_reply",
+  "id": 1,
+  "status": 200,
+  "body": {
+    "status": "submitted",
+    "target_player_id": 29,
+    "locked": true,
+    "progress": {
+      "stage": "vote",
+      "done": 1,
+      "needed": 5,
+      "pending": [
+        28,
+        29,
+        30,
+        31
+      ],
+      "gone": []
+    }
+  }
+}

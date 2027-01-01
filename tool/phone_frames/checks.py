@@ -9,6 +9,8 @@ it did the same, outside the timed window:
 
 - its actions: the requests that change something (not reads) the map pass's step sent
   at once (within ACT_SOON of the finger), e.g. `POST /onuw/games/{id}/ready/`;
+- Ready and Vote for: the count belongs to this phone and its vote is for Bea,
+  checked against the local server outside the timed window (`check_stored`);
 - its answer: the picture of the words the step waited for ("Ready"), cropped where the
   map pass saw them, must be the same picture (at most ANSWER_DIFF of it differs); the
   map pass keeps that picture only once it is drawn and holds still (`Settling`);
@@ -22,6 +24,9 @@ A step that fails one is lost: the run stops there and says which and why
 import base64
 import io
 import re
+
+import field_samples
+from moment_plan import Lost
 
 # The map pass counts an action as the step's own when it left this soon after the
 # finger (s); the measured pass, slowed, gets ACT_WAIT to send it.
@@ -54,6 +59,8 @@ def action(method, url):
     (`POST /onuw/games/{id}/ready/`); None for a read or a request that is not the app's."""
     if method.upper() in ("GET", "HEAD", "OPTIONS") or "/api/" not in url:
         return None
+    if field_samples.is_beacon(url):
+        return None
     path = url.split("/api", 1)[1].split("?", 1)[0]
     path = _UUID.sub("{id}", path)
     path = _CODE.sub("/{code}", path)
@@ -78,11 +85,9 @@ def missing(expected, sent):
     return [a for a in expected if a not in sent]
 
 
-def differs(a, b, threshold=24, blur=2, shift=2):
-    """The share of picture `a` that differs from `b` (PIL images, any mode), at the
-    best of the alignments within `shift` px, both blurred by `blur` px: an answer's
-    box has fractional edges and the paper is speckled, so a crop one pixel off or a
-    JPEG of it read 9% different without them (see ANSWER_DIFF)."""
+def _deltas(a, b, blur, shift):
+    """Aligned differences in CSS pixels. A fractional crop and JPEG noise
+    can account for 9% of a speckled answer without alignment and smoothing."""
     from PIL import ImageChops, ImageFilter  # here: the rest runs without Pillow
 
     a, b = a.convert("L"), b.convert("L")
@@ -91,17 +96,140 @@ def differs(a, b, threshold=24, blur=2, shift=2):
     if blur:
         a, b = a.filter(ImageFilter.BoxBlur(blur)), b.filter(ImageFilter.BoxBlur(blur))
     w, h = a.size
-    best = 1.0
     for dx in range(-shift, shift + 1):
         for dy in range(-shift, shift + 1):
             here = (max(0, dx), max(0, dy), w + min(0, dx), h + min(0, dy))
             there = (max(0, -dx), max(0, -dy), w + min(0, -dx), h + min(0, -dy))
-            diff = ImageChops.difference(a.crop(here), b.crop(there))
-            hist = diff.point(lambda v: 255 if v > threshold else 0).histogram()
-            best = min(
-                best, hist[255] / max(1, (here[2] - here[0]) * (here[3] - here[1]))
-            )
-    return best
+            yield ImageChops.difference(a.crop(here), b.crop(there))
+
+
+def differs(a, b, threshold=24, blur=2, shift=2):
+    """Smallest share of pixels over the threshold at any alignment."""
+    return min(
+        sum(diff.histogram()[threshold + 1 :]) / max(1, diff.width * diff.height)
+        for diff in _deltas(a, b, blur, shift)
+    )
+
+
+_COUNTS = {
+    "04 Ready": ("ready", "night"),
+    "08 Ready to vote": ("ready", "discussion"),
+    "09 Vote for": ("vote", "voting"),
+}
+
+
+def count_action(name):
+    """Actions whose confirmation is a new count with a check mark."""
+    return _COUNTS.get(name.rpartition(": ")[-1], (None, None))[0]
+
+
+def vote_pick(name):
+    return name.rpartition(": ")[-1] == "09 pick Bea"
+
+
+def _matches_table(state, table, game, phase, after, pick):
+    """Nobody has confirmed before the tap. Only this phone has afterwards."""
+    if state["game_id"] != game or state["phase"] != phase:
+        return False
+    if phase == "night" and state["current_wave"] != 0:
+        return False
+    phone = table.me["id"]
+    others = {n: table.bots.players[n][0] for n in table.names}
+    seats = {phone, *others.values()}
+    players = state["players"]
+    if len(players) != len(seats) or len(seats) != len(others) + 1:
+        return False
+    ids = [p["user_id"] for p in players]
+    if set(ids) != seats or any(type(i) is not int for i in (*ids, *seats)):
+        return False
+    if phase != "voting":
+        return all(p["ready"] is (after and p["user_id"] == phone) for p in players)
+    locked = state["vote_locked"]
+    if any(locked[str(i)] is not (after and not pick and i == phone) for i in ids):
+        return False
+    if state["vote_no_one"][str(phone)] is not False:
+        return False
+    target = state["votes"][str(phone)]
+    if pick and not after:
+        return target is None
+    # A lock is allowed to overtake its pick. A stored pick must still be Bea.
+    if target is None:
+        return not after
+    return type(target) is int and target == others["Bea"]
+
+
+async def check_stored(name, table, app, *, after, key=None, tap=None):
+    """A seated bot reads the existing DEBUG oracle. Never send it to the phone
+    or save its contents (all roles and votes), including on an error. Bind
+    both checks to the same deal, phone and target even across a rematch."""
+    when = "after" if after else "before"
+    try:
+        bots, game = table.bots, table.seen["game"]
+        field_samples.require_local(app, bots.api.removesuffix("/api"))
+        current = (game, table.me["id"], bots.players["Bea"][0])
+        if not _UUID.fullmatch(game) or (key is not None and key != current):
+            raise ValueError
+        reply = await bots.call("GET", f"/onuw/games/{game}/debug-state/", "Bea")
+        if reply.status_code != 200:
+            raise ValueError
+        pick = vote_pick(name)
+        phase = "voting" if pick else _COUNTS[name.rpartition(": ")[-1]][1]
+        state = reply.json()
+        matches = _matches_table(state, table, game, phase, after, pick)
+        if (
+            pick
+            and after
+            and not matches
+            and _matches_table(state, table, game, phase, False, pick)
+        ):
+            # Let the lock proceed with an outstanding draft. No credit for
+            # persistence until Bea is actually stored.
+            if any(
+                a.get("kind") == "vote"
+                and a.get("lock") is False
+                and a.get("status") is None
+                and a.get("reply_ms") is None
+                for a in (tap or {}).get("actions", ())
+            ):
+                return None
+    except Exception:  # noqa: BLE001 - no HTTP error, game id or private body in Lost
+        raise Lost(name, f"cannot verify local game state {when} the tap") from None
+    if not matches:
+        raise Lost(name, f"stored state differs from the script {when} the tap")
+    return current
+
+
+async def before_tap(name, table, app, expected, final):
+    if count_action(name):
+        answer = expected.get(name, {}).get("answer") or {}
+        if answer.get("word") not in answer_words(final):
+            raise Lost(name, "missing or mismatched count, map the run again")
+    return await check_stored(name, table, app, after=False)
+
+
+def _count_matches(reference, crop, kind):
+    """Compare the seal and the digits at the same alignment. The 13 px
+    seal check accepts its entrance animation but misses a lone 6 vs 8.
+    The 3 px check sees those digits. Ready has its own lower count line
+    below the animated check. On a locked vote the count is the title.
+    """
+    from PIL import ImageFilter
+
+    # Meet the softer screencast JPEG part way. Allow up to two CSS px
+    # of crop shift plus one of existing rounding, ignoring the perimeter.
+    reference = reference.filter(ImageFilter.GaussianBlur(0.4))
+    top = 2 * reference.height // 3 if kind == "ready" else 7
+    for delta in _deltas(reference, crop, blur=1, shift=3):
+        w, h = delta.size
+        if w <= 14 or h <= top + 7:
+            continue
+        means = delta.filter(ImageFilter.BoxBlur(6))
+        if means.crop((7, 7, w - 7, h - 7)).getextrema()[1] > 48:
+            continue
+        fine = delta.filter(ImageFilter.BoxBlur(1))
+        if fine.crop((7, top, w - 7, h - 7)).getextrema()[1] <= 10:
+            return True
+    return False
 
 
 def png(data):
@@ -112,15 +240,30 @@ def png(data):
 
 
 def cut(img, box, k=1.0):
-    """The part of a picture under a box in CSS px (`k`: the picture's px per CSS px)."""
-    return img.crop(
-        (
-            int(box["x"] * k),
-            int(box["y"] * k),
-            int((box["x"] + box["w"]) * k) + 1,
-            int((box["y"] + box["h"]) * k) + 1,
-        )
-    )
+    """Match the CSS clip used for the reference screenshot, at k pixels per CSS px.
+
+    Chrome truncates the clip dimensions. Including an extra row and column
+    stretched a 48x23 seat count to 49x24, failing even on identical text.
+    """
+    x, y = int(box["x"] * k), int(box["y"] * k)
+    w, h = (max(1, round(int(box[key]) * k)) for key in ("w", "h"))
+    return img.crop((x, y, x + w, y + h))
+
+
+def answer_words(markers):
+    """Labels and plain text can be pictured. Disappearance and change cannot."""
+    return [m.removeprefix("=") for m in markers if not m.startswith(("!", "~"))]
+
+
+def transition(steps, markers):
+    """Keep settling distinct from both first movement and a recognisable answer."""
+    return {
+        "kind": "transition",
+        "answer_expected": bool(answer_words(markers)),
+        "content_ms": steps[-1][0],
+        "first_change_ms": steps[0][0],
+        "steps": steps[:12],
+    }
 
 
 class Settling:
@@ -164,7 +307,17 @@ class Settling:
         )
 
 
-def shows(answer, frame, width):
+def settled_answer(name, answer, got):
+    reference = png(base64.b64decode(answer["png"]))
+    share = differs(reference, got)
+    why = lost_answer(answer["word"], share)
+    count = count_action(name)
+    if not why and count and not _count_matches(reference, got, count):
+        why = "the settled count or check mark differs from the mapped answer"
+    return share, why
+
+
+def shows(answer, frame, width, *, detail=False, count=None):
     """Does a screencast frame (JPEG bytes, of a phone `width` CSS px wide) show the
     answer (the map pass's PNG crop, at CSS scale) where the map pass saw it? The width
     is the run's own: a box read at another one is read at the wrong scale (a film at
@@ -172,7 +325,64 @@ def shows(answer, frame, width):
     speed width)."""
     img = png(frame)
     crop = cut(img, answer["box"], img.size[0] / width)
-    return differs(png(base64.b64decode(answer["png"])), crop) <= ANSWER_DIFF
+    reference = png(base64.b64decode(answer["png"]))
+    if count:
+        return _count_matches(reference, crop, count)
+    if differs(reference, crop) > ANSWER_DIFF:
+        return False
+    return not detail or differs(reference, crop, blur=1) <= ANSWER_DIFF
+
+
+def tap_answer(name, answer, shots, baseline, down, width):
+    count = count_action(name)
+    ms = answer_ms(answer, shots, baseline, down, width, count=count)
+    proof = {"count_checked": True} if count and ms is not None else {}
+    return {"answer_ms": ms, **proof}
+
+
+def answer_ms(answer, shots, baseline, down, width, *, count=None):
+    """After the settled crop passes, time the start of the last uninterrupted
+    run of matching frames. Work back so earlier animation needs no inspection.
+    The explicit screenshot from Page.base is essential: an initial screencast
+    frame can be stale, and the first frame after the tap may be the answer.
+    """
+    if not answer or baseline is None or baseline[0] >= down:
+        return None
+    # Blurring the paper can hide a change in a short label on a wide button
+    # ("Choose 2 cards" to "Choose 1 more"). If they look alike, require both
+    # comparisons on the entire sequence. An unchanged baseline still vetoes it.
+    detail = not count and shows(answer, baseline[1], width)
+
+    def matches(frame):
+        return shows(answer, frame, width, detail=detail, count=count)
+
+    if ((count or detail) and matches(baseline[1])) or any(
+        matches(frame)
+        for at, frame in shots
+        if baseline[0] <= at <= down and frame is not baseline[1]
+    ):
+        return None
+    return _sustained(shots, down, matches)
+
+
+def opening_ms(answer, shots, origin, width):
+    """A new page has no before picture. Start its clock at navigation."""
+    if not answer:
+        return None
+    return _sustained(shots, origin, lambda frame: shows(answer, frame, width))
+
+
+def _sustained(shots, down, matches):
+    first = None
+    for at, frame in sorted(shots, key=lambda s: s[0], reverse=True):
+        if at <= down:
+            break
+        if not matches(frame):
+            if at == first:  # conflicting pictures at the same instant
+                return None
+            break
+        first = at
+    return None if first is None else round((first - down) * 1000)
 
 
 def held_showed(steps, hold):
