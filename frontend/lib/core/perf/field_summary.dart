@@ -236,6 +236,8 @@ Map<String, Object?> _pace(FieldPacing pacing, int entries) {
           'worst': _r(p.worst),
           'page': p.page,
           'drawing': p.drawing,
+          'due': p.due,
+          'missed': p.missed,
         },
     };
   }

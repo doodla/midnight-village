@@ -55,7 +55,9 @@
         "over_100": 0,
         "worst": 66.5,
         "page": 0,
-        "drawing": 1
+        "drawing": 1,
+        "due": 4,
+        "missed": 3
       }
     },
     "changes": {
@@ -67,7 +69,9 @@
         "over_100": 0,
         "worst": 16.7,
         "page": 0,
-        "drawing": 0
+        "drawing": 0,
+        "due": 1,
+        "missed": 0
       }
     }
   },

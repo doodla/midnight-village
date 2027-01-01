@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -5,6 +7,7 @@ import 'package:midnight_village/core/perf/field_pacing.dart';
 import 'package:midnight_village/core/perf/field_recorder.dart';
 import 'package:midnight_village/core/perf/field_summary.dart';
 import 'package:midnight_village/core/perf/perf.dart';
+import 'package:midnight_village/design_system/primitives/scene_switcher.dart';
 
 const _step = 1000 / 60;
 
@@ -38,27 +41,51 @@ List<num> _counts(PaceStats p) => [
   p.drawing,
 ];
 
+class _SlowToOpen extends StatefulWidget {
+  const _SlowToOpen({super.key, required this.onOpen});
+
+  final VoidCallback onOpen;
+
+  @override
+  State<_SlowToOpen> createState() => _SlowToOpenState();
+}
+
+class _SlowToOpenState extends State<_SlowToOpen> {
+  @override
+  void initState() {
+    super.initState();
+    widget.onOpen();
+  }
+
+  @override
+  Widget build(BuildContext context) => const SizedBox.expand();
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   late double t;
   late FieldPacing pacing;
-  setUp(() {
+  void setUpPacing() {
     t = 0;
     pacing = FieldPacing(
       now: () => t,
       screenAt: (_) => 'talk',
       movesAt: (_) => const [],
     );
-  });
+  }
+
+  setUp(setUpPacing);
 
   void draw(
     int number,
     double finish, {
     bool more = false,
     double build = 3,
+    double? page,
     double raster = 5,
   }) {
+    t = finish - raster - build + (page ?? build);
     pacing
       ..frameEnded(number, wantsMore: more)
       ..timings([_picture(number, finish, build: build, raster: raster)]);
@@ -212,11 +239,154 @@ void main() {
     expect(pacing.screens['talk']!.pictures, 1);
   });
 
+  group(
+    'the picture a movement starts with counts from its frame\'s start',
+    () {
+      test('after rest', () {
+        draw(1, 100);
+        draw(2, 5000, more: true, build: 80, raster: 10);
+        draw(3, 5000 + _step);
+        final talk = pacing.screens['talk']!;
+        expect(_counts(talk), [2, 1, 1, 0, 1, 0]);
+        expect(talk.worst, closeTo(90, 0.01));
+        expect((talk.due, talk.missed), (6, 4));
+      });
+
+      test('from the picture before when that was still being drawn', () {
+        draw(1, 100);
+        draw(2, 130, more: true, build: 20, raster: 20);
+        expect(pacing.screens['talk']!.ms, closeTo(30, 0.01));
+      });
+
+      test(
+        'a tab hidden and shown again during the rest takes nothing away',
+        () {
+          draw(1, 100);
+          t = 200;
+          pacing.hidden();
+          t = 900;
+          pacing.shown();
+          draw(2, 1000, more: true);
+          expect(pacing.screens['talk']!.ms, closeTo(8, 0.01));
+        },
+      );
+    },
+  );
+
+  group('the slots of a 60-a-second screen', () {
+    PaceStats run(Iterable<double> finishes) {
+      for (final (i, finish) in finishes.indexed) {
+        draw(i, finish, more: true);
+      }
+      return pacing.screens['talk']!;
+    }
+
+    for (final seed in [1, 2, 3]) {
+      test('a steady run with 3 ms of jitter misses none (seed $seed)', () {
+        final random = Random(seed);
+        final talk = run([
+          for (var i = 0; i <= 1800; i++)
+            100 + i * 16.7 + random.nextDouble() * 6 - 3,
+        ]);
+        expect(talk.missed, 0);
+        expect(talk.due, closeTo(1800, 5));
+      });
+
+      test('nor when its first picture came at another moment of the slot '
+          '(seed $seed)', () {
+        final random = Random(seed);
+        for (final late in [4.0, 8.0, 12.0]) {
+          final talk = run([
+            100 + late,
+            for (var i = 1; i <= 120; i++)
+              100 + i * _step + random.nextDouble() * 6 - 3,
+          ]);
+          expect(talk.missed, lessThanOrEqualTo(1), reason: '$late ms');
+          setUpPacing();
+        }
+      });
+    }
+
+    test('a steady 22 ms misses about a quarter, and is never late', () {
+      final talk = run([for (var i = 0; i <= 600; i++) 100 + i * 22.0]);
+      expect(talk.late, 0);
+      expect(talk.missed / talk.due, closeTo(1 - _step / 22, 0.01));
+    });
+
+    test('one stall of 200 ms misses 11', () {
+      final talk = run([
+        for (var i = 0; i <= 30; i++) 100 + i * _step,
+        for (var i = 0; i <= 30; i++) 800 + i * _step,
+      ]);
+      expect((talk.due, talk.missed), (30 + 12 + 30, 11));
+    });
+
+    test('pictures in pairs fill one slot of two', () {
+      final talk = run([
+        for (var i = 0; i < 60; i++) ...[
+          100 + i * 2 * _step,
+          104 + i * 2 * _step,
+        ],
+      ]);
+      expect(talk.missed / talk.due, closeTo(0.5, 0.02));
+    });
+
+    for (final rate in [90, 120]) {
+      test('a $rate Hz phone fills them all, and its own are counted too', () {
+        final own = 1000 / rate;
+        pacing = FieldPacing(
+          now: () => t,
+          screenAt: (_) => 'talk',
+          movesAt: (_) => const [],
+          intervals: [PaceStats.sixty, own],
+        );
+        final talk = run([
+          for (var i = 0; i <= rate; i++) 100 + i * own,
+          for (var i = 1; i <= 60; i++) 1100 + i * _step,
+        ]);
+        expect(talk.missed, 0);
+        expect(talk.due, closeTo(120, 1));
+        expect(talk.slots[own]!.due, closeTo(2 * rate, 1));
+        expect(talk.slots[own]!.missed, closeTo(rate - 60, 1));
+      });
+    }
+
+    test('a rest between two movements is no missed slot', () {
+      draw(1, 100, more: true);
+      draw(2, 100 + _step);
+      draw(3, 3000, more: true);
+      draw(4, 3000 + _step);
+      final talk = pacing.screens['talk']!;
+      expect((talk.due, talk.missed), (3, 0));
+    });
+  });
+
+  group('the side a late picture waited for', () {
+    test('a picture queued behind a 40 ms drawing: the drawing only', () {
+      draw(1, 100, more: true);
+      draw(2, 140, more: true, build: 45, page: 4, raster: 40);
+      expect(_counts(pacing.screens['talk']!), [1, 1, 0, 0, 0, 1]);
+    });
+
+    test('a page busy with the picture\'s own frame: the page', () {
+      draw(1, 100, more: true);
+      draw(2, 150, more: true, build: 40, page: 38, raster: 5);
+      expect(_counts(pacing.screens['talk']!), [1, 1, 0, 0, 1, 0]);
+    });
+
+    test('a page too busy to take the picture back: the drawing', () {
+      draw(1, 100, more: true);
+      draw(2, 200, more: true, page: 3, raster: 90);
+      expect(_counts(pacing.screens['talk']!), [1, 1, 1, 0, 0, 1]);
+    });
+  });
+
   group('in the recorder', () {
     FieldRecorder recorderOf(double Function() now) =>
         FieldRecorder(now: now, controlAt: (_, _) => null);
 
     void drawn(FieldRecorder r, int number, double finish) {
+      t = finish - 5;
       r.pacing.frameEnded(number, wantsMore: true);
       r.takeTimings([_picture(number, finish)]);
     }
@@ -224,19 +394,19 @@ void main() {
     test('each change of screen counts its own pictures, and the screen all; '
         'one still moving when a report goes out stays', () {
       final recorder = recorderOf(() => t)..screen('talk');
+      drawn(recorder, 0, 90);
       t = 100;
       recorder.moving(#home, 'crossfade');
       recorder.moving(#shell, 'dawn');
+      drawn(recorder, 1, 150);
       t = 200;
       recorder.moving(#home, null);
-      for (final (i, at) in [90.0, 150.0, 300.0].indexed) {
-        drawn(recorder, i, at);
-      }
+      drawn(recorder, 2, 300);
       recorder.clear(keepPending: true);
       expect(recorder.pacing.screens, isEmpty);
+      drawn(recorder, 3, 390);
       t = 400;
       recorder.moving(#shell, null);
-      drawn(recorder, 3, 390);
       drawn(recorder, 4, 500);
       expect(recorder.pacing.changes.keys, ['dawn']);
       expect(recorder.pacing.changes['dawn']!.pictures, 1);
@@ -245,14 +415,14 @@ void main() {
 
     test('two switchers moving at once: each settles only its own change', () {
       final recorder = recorderOf(() => t);
+      drawn(recorder, 0, 90);
       t = 100;
       recorder.moving(#home, 'crossfade');
       recorder.moving(#shell, 'dawn');
+      drawn(recorder, 1, 150);
       t = 200;
       recorder.moving(#home, null);
-      for (final (i, at) in [90.0, 150.0, 300.0].indexed) {
-        drawn(recorder, i, at);
-      }
+      drawn(recorder, 2, 300);
       expect(recorder.pacing.changes['crossfade']!.pictures, 1);
       expect(recorder.pacing.changes['dawn']!.pictures, 2);
     });
@@ -307,6 +477,56 @@ void main() {
       expect(recorder.pacing.screens, isEmpty);
     });
 
+    testWidgets('a switcher\'s change counts its own opening picture, the '
+        'slowest of it', (tester) async {
+      t = 1000;
+      final recorder = recorderOf(() => t)..install();
+      Perf.recorder = recorder;
+      addTearDown(() {
+        Perf.recorder = const PerfOff();
+        recorder.uninstall();
+      });
+      Future<void> frame(String stage, {required int before}) async {
+        const raster = 5.0;
+        final start = t;
+        await tester.pumpWidget(
+          Directionality(
+            textDirection: TextDirection.ltr,
+            child: MediaQuery(
+              data: const MediaQueryData(size: Size(360, 800)),
+              child: SceneSwitcher<String>(
+                stage: stage,
+                changeBetween: (_, _) => PhaseChange.crossfade,
+                child: _SlowToOpen(
+                  key: ValueKey(stage),
+                  onOpen: () => t += stage == 'vote' ? 130 : 2,
+                ),
+              ),
+            ),
+          ),
+          duration: const Duration(milliseconds: 16),
+        );
+        // A test's frames all have one number.
+        final number = tester.platformDispatcher.frameData.frameNumber - before;
+        final page = t - start;
+        t += raster;
+        recorder.takeTimings([
+          _picture(number, t, build: page, raster: raster),
+        ]);
+      }
+
+      await frame('talk', before: 1);
+      expect(recorder.pacing.screens, isEmpty);
+      t = 5000;
+      await frame('vote', before: 0);
+      final change = recorder.pacing.changes['crossfade']!;
+      expect(_counts(change), [1, 1, 1, 1, 1, 0]);
+      expect(change.worst, closeTo(135, 0.01));
+      expect(change.missed, 7);
+      expect(recorder.pacing.screens['opening']!.pictures, 1);
+      await tester.pumpAndSettle();
+    });
+
     testWidgets('a frame that leaves an animation running says it wants '
         'another', (tester) async {
       final recorder = recorderOf(() => 0)..install();
@@ -339,7 +559,9 @@ void main() {
     PaceStats some(int pictures) {
       final stats = PaceStats();
       for (var i = 0; i < pictures; i++) {
-        stats.add(i == 0 ? 60 : 16.66, build: 2, raster: i == 0 ? 40 : 4);
+        stats
+          ..add(i == 0 ? 60 : 16.66, build: 2, raster: i == 0 ? 40 : 4)
+          ..fill(PaceStats.sixty, i == 0 ? 4 : 1);
       }
       return stats;
     }
@@ -369,6 +591,8 @@ void main() {
       'worst': 60.0,
       'page': 0,
       'drawing': 1,
+      'due': 12,
+      'missed': 3,
     });
     expect((pace['changes']! as Map).keys, ['vote_opens', 'vote_ends']);
   });

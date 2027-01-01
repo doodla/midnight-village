@@ -129,8 +129,12 @@ void main() {
       ),
     ]);
     recorder.pacing
-      ..screens['talk'] = (PaceStats()..add(66.5, build: 3, raster: 60))
-      ..changes['vote_opens'] = (PaceStats()..add(16.7, build: 3, raster: 6));
+      ..screens['talk'] = (PaceStats()
+        ..add(66.5, build: 3, raster: 60)
+        ..fill(PaceStats.sixty, 4))
+      ..changes['vote_opens'] = (PaceStats()
+        ..add(16.7, build: 3, raster: 6)
+        ..fill(PaceStats.sixty, 1));
 
     final text = fieldSummaryJson(recorder, commit: 'faf62a1', end: 'hidden')!;
     final summary = jsonDecode(text) as Map<String, Object?>;
@@ -467,7 +471,10 @@ void main() {
           ..over100 = 123
           ..worst = 1234.5
           ..page = 234
-          ..drawing = 1000;
+          ..drawing = 1000
+          ..slots[PaceStats.sixty] = (SlotCount()
+            ..due = 37000
+            ..missed = 2345);
       }
     }
     recorder.screen('talk');
