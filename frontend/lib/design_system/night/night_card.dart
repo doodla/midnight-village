@@ -57,9 +57,9 @@ class NightCard {
 /// too, out of the finger still down. Once the talk stands and the reading
 /// time has passed, the card tucks itself away. A [NightCard.waits] card stays
 /// for the first touch. Lifting on the card or going Back sends it in.
-/// A finger resting on it keeps it, and so does a screen reader. A touch that
+/// A finger resting on it keeps it, and so does a screen reader. A tap that
 /// comes down before the talk has stood for [firstMoment] was meant for the
-/// screen before and does nothing to it. Everything beside it takes its own
+/// screen before and does not put it away. Everything beside it takes its own
 /// touches all the while: nothing waits for it. While it goes ([goesIn]) the
 /// place it lay on takes the touch still meant for it: nothing under it opens.
 ///
@@ -143,6 +143,10 @@ class _NightCardOverState extends State<NightCardOver>
 
   /// Touches mean this card now ([NightCardOver.firstMoment]).
   var _answers = false;
+
+  /// [_finger] came down before that: it keeps the card, and its lift puts
+  /// away only a card already read.
+  var _early = false;
   int? _finger;
 
   /// [NightCard.finger] is still down.
@@ -319,13 +323,15 @@ class _NightCardOverState extends State<NightCardOver>
   }
 
   void _down(PointerDownEvent event) {
-    if (_answers) _finger ??= event.pointer;
+    if (_finger != null) return;
+    _finger = event.pointer;
+    _early = !_answers;
   }
 
   void _up(PointerEvent event) {
     if (event.pointer != _finger) return;
     _finger = null;
-    if (event is PointerUpEvent || _due) _tuck();
+    if (event is PointerUpEvent && !_early || _due) _tuck();
   }
 
   void _downBeside(PointerDownEvent event) {
