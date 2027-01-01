@@ -67,6 +67,8 @@ dev_dependencies:
   # Testing
   mocktail: ^1.0.5
   fake_async: ^1.3.3
+  # The phone's time of day set back under a change of screen
+  clock: ^1.1.3
   # Reads lib/design_system/copy/copy.dart's lines for the copy budget test
   analyzer: ^14.7.0
 
