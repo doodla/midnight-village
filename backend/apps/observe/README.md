@@ -15,8 +15,7 @@ No game logic; imports `apps.core.throttles` and `apps.core.wire` only.
   hour enter the separate receipt table. Keyed requests prune receipts after 48 hours.
 - `summary.clean` accepts only known fields and labels in `vocabulary.py`. Requests have route templates.
   Device classes, renderer, isolation and fallback, tap and frame timings, failures, votes, late replies,
-  lost taps, disconnects, error counts, stalls, restarts and `pace` (how steadily pictures came while
-  something moved, per screen and per named change of screen) can be measured without storing names,
+  lost taps, disconnects, error counts, stalls, restarts and `pace` can be measured without storing names,
   roles, targets, raw browser strings or exception text. Reports keep at most 16 samples per timing.
   Rows are stamped to the hour and pruned after 30 days or beyond the latest 2,000.
 - `GET /api/observe/report/?last=N[&commit=<hex>][&renderer=<name>][&groups=N]`
@@ -32,19 +31,9 @@ No game logic; imports `apps.core.throttles` and `apps.core.wire` only.
   `last`; a bad value is 400. Allowance: `field_report`, 60 an hour.
   `FIELD_REPORT_KEY=... just field-report [--commit P] [--renderer R] [--groups N]`
   prints it (`tool/field_report.py`).
-- `pace` is measured only while something moves (`frontend/lib/core/perf/field_pacing.dart`). THE figure is
-  `smooth`, 1 - `missed` / `due`: of the 1/60 s slots that passed, the share a picture came in. A steady
-  45 a second is about 75 % smooth and never `late`; `late`, `over_50`, `over_100` and `worst` are for hitches.
-  Read `pictures` / `due` beside it: low smooth with pictures near due means uneven drawing times, not
-  missing pictures (drawings of 4 and 13 ms in turn can read 50 %).
-  Of the late ones, `page` is the page's own frame, `drawing` from sent to back, so also a page too busy
-  to take the picture back.
-  A 90 or 120 Hz phone is held to 60 too: 100 % says it kept 60, not its own rate. Two pictures in one
-  slot fill one, so its `due` is below `pictures`, and `per_second` may be over 60.
-  A picture is filed under the screen shown when its frame began, so the one a change opens with can
-  count under the screen being left; `changes` files it under its change. The first picture a page
-  shows has none before it and is not counted. An entry without `due` and `missed` (the first builds)
-  is kept, and adds nothing to `smooth`.
+- `pace` (rules: `frontend/lib/core/perf/field_pacing.dart`) counts only while something moves. Its figure is `smooth`,
+  1 - `missed` / `due`: the share of 1/60 s slots a picture came in, on faster screens too; the rest is for hitches.
+  Low `smooth` with `pictures` near `due` means uneven drawing times, not missing pictures.
 - The evening's diary (`diary.py`): the events a whole table hears, as plain lines in Redis, 30 days
   from an evening's first line, then gone. People are letters, new ones each evening; an ALLOWED
   list (`_says`) names every event and field that may be in it: never a name, a code, an id, a card
