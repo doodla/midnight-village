@@ -75,6 +75,11 @@ LobbyWebSocketFactory lobbyWebSocketFactory(Ref ref) {
       open(tokenStorage, SocketPath.lobby(lobbyCode), at: () => 'waiting');
 }
 
+/// The table and deck show the last lobby or a waiting lantern. An automatic
+/// retry can change the error or loading state while both stay the same.
+(LobbyState?, bool) lobbyReading(AsyncValue<LobbyState> read) =>
+    (read.value, read.value == null && read.hasError);
+
 /// Manages lobby state for a given lobby code.
 ///
 /// Coordinates HTTP state fetches with real-time WebSocket events.

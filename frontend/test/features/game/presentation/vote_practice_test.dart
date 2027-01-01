@@ -66,7 +66,7 @@ void main() {
     final picks = await pump(tester, const Size(390, 844));
     final me = GameMe.fromJson(recordedMe('me_voting_practice'));
     await pressLikeAFinger(tester, voteRow('Scarecrow'));
-    await tester.pump();
+    await tester.pump(Duration.zero);
     final scarecrow = me.seats.firstWhere((s) => s.name == 'Scarecrow').id;
     expect(picks, [VoteChoice.player(scarecrow)]);
   });

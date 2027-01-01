@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/router/back_policy.dart';
 import '../../../core/requests/player_request.dart';
 import '../../../design_system/layout/set_words.dart';
+import '../../../design_system/primitives/retained_art.dart';
 import '../../../design_system/primitives/waiting_sign.dart';
 import '../../../design_system/primitives/pending.dart';
 import '../../../design_system/copy/copy.dart';
@@ -162,18 +163,18 @@ class _AtTableScreenState extends ConsumerState<AtTableScreen> {
       );
     }
     final code = table.lobbyCode;
-    ref.listen(lobbyProvider(code), _follow);
+    final provider = lobbyProvider(code);
+    ref.listen(provider, _follow);
     ref.listen(tableSendingsProvider, (was, now) => _goesAgain(was, now, code));
-    final read = ref.watch(lobbyProvider(code));
-    final lobby = read.value;
+    final (lobby, failing) = ref.watch(provider.select(lobbyReading));
     final viewer = _viewer;
     if (lobby == null || viewer == null) {
       return _Waiting(
-        offline: read.error != null,
-        onRetry: () => ref.invalidate(lobbyProvider(code)),
+        offline: failing,
+        onRetry: () => ref.invalidate(provider),
       );
     }
-    final notifier = ref.read(lobbyProvider(code).notifier);
+    final notifier = ref.read(provider.notifier);
     final origin = ref.watch(appOriginProvider);
     return Listener(
       onPointerDown: (event) {

@@ -31,6 +31,7 @@ imports only the ones before it (`backend/tests/onuw/test_module_directions.py`)
 | `choose_night.py`, `settled.py` | the night's requests (a tapped card, a choice, the prompt); early results |
 | `night_picks.py` | cards tapped and not confirmed: how picks are read and kept, and counted at the close |
 | `views.py` | HTTP: dealing a game, a player's own page (`GET /me/`), the timer sweep |
+| `socket_actions.py` | Game command allowlist, POST dispatch and private replies |
 | `views_play.py` | HTTP: what a player sends during a game (night choice, vote, ready, a knock, ...) |
 | `views_read.py` | HTTP: pages that only read (players, current and recent games, results) |
 | `view_helpers.py` | what the views share: the common refusals, reading the stage a request names |
@@ -39,7 +40,7 @@ imports only the ones before it (`backend/tests/onuw/test_module_directions.py`)
 
 The engine (`engine/`) is pure Python with no Django; `backend/apps/onuw/engine/choose.py` reads a `choose`,
 `backend/apps/onuw/engine/timeline.py` builds the end board's night, `backend/apps/onuw/engine/decks.py` the automatic decks,
-`backend/apps/onuw/engine/offer.py` the cards offered when an own set no longer fits (`deal.offer`),
+`backend/apps/onuw/engine/offer.py` the cards offered (`deal.offer`),
 `backend/apps/onuw/engine/validation.py` is the one rule table for every length and seat count.
 
 ## Rules that bite here

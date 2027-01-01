@@ -20,7 +20,7 @@ import pytest
 from rest_framework.test import APIClient
 from rest_framework.throttling import SimpleRateThrottle
 
-from apps.observe import views
+from apps.observe import storage, views
 from apps.observe.models import FieldSummary
 from config.settings import base
 
@@ -86,7 +86,7 @@ def test_a_summary_larger_than_the_cap_is_refused() -> None:
 
 def test_old_rows_and_rows_beyond_the_newest_go_in_one_clean_up(monkeypatch) -> None:
     """Aged by the database's own clock."""
-    monkeypatch.setattr(views, "KEEP_ROWS", 3)
+    monkeypatch.setattr(storage, "KEEP_ROWS", 3)
     old = FieldSummary.objects.create(body=summary())
     FieldSummary.objects.filter(id=old.id).update(
         received_at=Now() - timedelta(days=31)
@@ -104,7 +104,7 @@ def test_one_address_is_limited_and_a_room_of_tables_is_not(monkeypatch) -> None
     The owner reading the report from the same address takes nothing from them."""
     rates = dict(base.REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"])
     monkeypatch.setattr(SimpleRateThrottle, "THROTTLE_RATES", rates)
-    monkeypatch.setattr(views, "KEEP_ROWS", 10)
+    monkeypatch.setattr(storage, "KEEP_ROWS", 10)
     cache.clear()
     try:
         with override_settings(FIELD_REPORT_KEY=KEY):
@@ -225,6 +225,27 @@ def test_commit_and_renderer_choose_the_summaries_before_the_report_merges_them(
 
 
 @override_settings(FIELD_REPORT_KEY=KEY)
+def test_end_filter_precedes_last_and_combines_with_the_build_and_renderer() -> None:
+    for commit, renderer, end in (
+        ("aaaaaaa", "skwasm", "end_board"),
+        ("bbbbbbb", "skwasm", "end_board"),
+        ("aaaaaaa", "canvaskit", "end_board"),
+        ("aaaaaaa", "skwasm", "hidden"),
+    ):
+        assert beacon({**build_summary(commit, renderer), "end": end}) == 204
+
+    filters = {"commit": "aaaaaaa", "renderer": "skwasm"}
+    for end, ends in (("end_board", 1), ("hidden", 0)):
+        got = read_report(**filters, end=end, last=1).json()
+        assert got["filter"] == {**filters, "end": end}
+        assert got["summaries"] == 1
+        assert got["at_game_end"] == ends
+        assert got["by"][0]["commit"] == filters["commit"]
+        assert got["by"][0]["renderer"] == filters["renderer"]
+    assert read_report(**filters).json()["summaries"] == 2
+
+
+@override_settings(FIELD_REPORT_KEY=KEY)
 def test_last_counts_the_summaries_of_that_build_only(two_builds_two_renderers) -> None:
     assert beacon(build_summary("bbbbbbb2c0ffee", "skwasm")) == 204
     assert beacon(build_summary("cccccc3c0ffee", "skwasm")) == 204
@@ -252,6 +273,7 @@ def test_the_groups_asked_for_are_the_most_that_come_back(
     "params",
     [
         {"renderer": "webgl"},
+        {"end": "unknown"},
         {"commit": "not-hex"},
         {"commit": "g" * 7},
         {"commit": "a" * 41},
@@ -262,7 +284,9 @@ def test_a_filter_that_is_not_one_is_refused(params) -> None:
     assert read_report(**params).status_code == 400
 
 
-@pytest.mark.parametrize("params", [{"commit": "aaaaaaa"}, {"renderer": "skwasm"}])
+@pytest.mark.parametrize(
+    "params", [{"commit": "aaaaaaa"}, {"renderer": "skwasm"}, {"end": "hidden"}]
+)
 def test_a_filtered_report_is_as_closed_as_the_report(
     two_builds_two_renderers, params
 ) -> None:
