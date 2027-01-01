@@ -2546,6 +2546,77 @@
       "description": "Something that is not a summary: nothing kept."
     },
     {
+      "name": "ws/game/action_reply_action",
+      "kind": "ws",
+      "socket": "game",
+      "group": "socket",
+      "type": "action_reply",
+      "recipients": [
+        "requester"
+      ],
+      "description": "Only the requesting socket gets the answer to http/game/choose_submitted_robber.",
+      "answer": "http/game/choose_submitted_robber"
+    },
+    {
+      "name": "ws/game/action_reply_ready",
+      "kind": "ws",
+      "socket": "game",
+      "group": "socket",
+      "type": "action_reply",
+      "recipients": [
+        "requester"
+      ],
+      "description": "Only the requesting socket gets the answer to http/game/ready_talk.",
+      "answer": "http/game/ready_talk"
+    },
+    {
+      "name": "ws/game/action_reply_refused",
+      "kind": "ws",
+      "socket": "game",
+      "group": "socket",
+      "type": "action_reply",
+      "recipients": [
+        "requester"
+      ],
+      "description": "Only the requesting socket gets the answer to http/game/vote_not_a_player.",
+      "answer": "http/game/vote_not_a_player"
+    },
+    {
+      "name": "ws/game/action_reply_seen",
+      "kind": "ws",
+      "socket": "game",
+      "group": "socket",
+      "type": "action_reply",
+      "recipients": [
+        "requester"
+      ],
+      "description": "Only the requesting socket gets the answer to http/game/night_results_seen.",
+      "answer": "http/game/night_results_seen"
+    },
+    {
+      "name": "ws/game/action_reply_vote",
+      "kind": "ws",
+      "socket": "game",
+      "group": "socket",
+      "type": "action_reply",
+      "recipients": [
+        "requester"
+      ],
+      "description": "Only the requesting socket gets the answer to http/game/vote_locked.",
+      "answer": "http/game/vote_locked"
+    },
+    {
+      "name": "ws/game/actions",
+      "kind": "ws",
+      "socket": "game",
+      "group": "socket",
+      "type": "actions",
+      "recipients": [
+        "requester"
+      ],
+      "description": "Only on a game connection that asked to send actions."
+    },
+    {
       "name": "ws/game/again_mark",
       "kind": "ws",
       "socket": "game",

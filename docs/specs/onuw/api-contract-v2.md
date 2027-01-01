@@ -61,16 +61,12 @@ commit.
 - **Settings** are merged per key and only the keys given are validated, so a stored value nobody touches never
   blocks a change. A deck being built is stored card by card; `deal` reports whether it fits.
 - **The cards the game offers (`deal.offer`).** While the table waits with a set that does not fit: `{"seats",
-  "out", "in"}`, the cards to take out or put in so that the deal is accepted, else null (also when no exact choice
-  exists, or the set already fits who is here). It is for the table's number, or who is here at an open table; when fewer are here than the number but
-  enough to play, for them, and `seats` is that count. The automatic deck has one only then, and stays automatic. It never takes a Werewolf, nor one Mason alone, and special cards the
-  host put in one by one after the others (the server notes them in `settings.by_hand`; a phone never sends it). The order:
-  `backend/apps/onuw/engine/offer.py`.
-- **The cards dealt last (`settings.dealt`).** The server's note of each deal; a phone never sends it. The app says from it
-  which cards are missing now.
+  "out", "in"}`, the cards to take out or put in so that the deal is accepted, else null. For the table's number,
+  or who is here at an open table; with fewer here than the number but enough to play, for them, and `seats` is that
+  count (the automatic deck: only then). Never a Werewolf, nor one Mason alone; cards the host put in one by one go
+  last. `settings.by_hand` and `settings.dealt` (the last game's cards) are the server's own notes; no phone sends them.
 - **Using the offer.** `POST /lobbies/<code>/use-offer/`, `{"offer", "asked"}`, the offer as it was shown (the app always
-  sends `asked`), host-only: all of it is applied if the game still offers the same, a copy of a used tap changes
-  nothing, and it answers the lobby body.
+  sends `asked`), host-only: all of it is applied if the game still offers the same. Answers the lobby body.
   `409 offer_moved` (another offer now, or none), `409 lobby_in_game`, `409 stale_request`, `400 bad_request`, `403`,
   `404 lobby_not_found`: nothing changes.
 - **Tokens** come from a permutation seeded by the table code, kept across play again.
@@ -217,6 +213,46 @@ socket costs one read, never a stuck screen. The work beside it, every 15 s, als
 
 **`player_left`:** on the game socket it carries `player_id`; on the lobby socket nothing.
 
+### Private game commands
+
+With `actions=1` and a valid access token, a game socket may offer
+`{"type":"actions","version":1}` after its first beat. Use that connection for the first
+attempt of each command below. Lobby, host, sign-in and recovery reads use HTTP.
+
+Send one JSON text frame ≤16 KiB. Its only fields are `type` (`action`), `id` (integer
+1…2^53 − 1), `kind` (path suffix below) and `body` (the POST body).
+
+| Kind | What must survive a retry |
+| --- | --- |
+| `action` | `action_type=choose`, stage, chosen count and picks |
+| `ready` | stage, ready value and asked time |
+| `vote` | stage, target (including null), lock and asked time |
+| <code>night-results/seen</code> | seen count |
+
+POST views recheck the socket’s game, credential, membership and rules. Only the sending
+socket gets `{"type":"action_reply","id":1,"status":200,"body":{...}}` with matching id
+and HTTP result. No other socket gets it, even for the same player. No group broadcast of choices. Ids match replies only. Section 9
+covers duplicates, including lost replies. Refusals and stale clocks follow HTTP rules.
+
+Resend the same body over HTTP immediately on disconnect, failed send, expired token
+or server failure. Without an offer use HTTP directly. For silence wait 250 ms (vote
+lock), 450 ms (pick) or 2 s (other). Either vote reply can win. Only the latest request
+can retry or update the displayed vote. Locks send their target immediately, superseding
+pending picks and locks. Reconnect once immediately, then back off. Reconcile with the server
+and wait for a fresh offer before sending socket commands.
+
+While voting in foreground on an offered socket, ping after 500 ms of silence. Replace
+after another 900 ms of silence. `{"type":"ping"}` gets one ordered private
+`{"type":"pong"}` without changing presence or game state.
+
+When HTTP starts for an unanswered vote, check the sender. Ping with a 900 ms deadline
+even during incoming updates. Keep an active probe’s deadline. If that probe predates
+a newer unanswered vote, check that vote when the earlier probe answers. Account for
+older pings first. A lost pong can cause a reconnect. A private reply for the checked
+vote or a known newer command also proves the sender works, even after HTTP wins.
+Do not apply a late result twice.
+Leaving voting or hiding cancels the check. Heartbeat and disconnect grace stay unchanged.
+
 ## 9. Sending a request twice
 
 A phone whose answer is lost sends the request again; the game ends as if sent once
@@ -225,8 +261,8 @@ A phone whose answer is lost sends the request again; the game ends as if sent o
 answers `false`, or knocks again once 5 s have passed. After its
 first copy ended the stage it is `409 wrong_stage`. A second `join` is `400 already_in_lobby` (also at a full or dealt
 table), a `leave` `400 not_in_lobby` (`404` once the table is gone), a `start` `400 lobby_not_waiting`: the app counts
-its resend as done and rereads the table. A second `play-again` is 200 and changes nothing (409 once a game runs); a
-second `use-offer` with the same `asked` is 200 and changes nothing, a new tap `409 offer_moved`: the app rereads.
+its resend as done and rereads the table. A second `play-again` is 200 and changes nothing (409 once a game runs); so
+is a second `use-offer` with the same `asked`; a new tap `409 offer_moved`.
 Very late is a new tap: after "Play again" a `start` deals (403 if the host role moved), after the next game a
 `play-again` reopens the table, unless it carries `after_game`.
 

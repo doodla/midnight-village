@@ -182,7 +182,7 @@ final _you = <String, (NightPrompt, List<Object>)>{
 /// to look at their card, then is quiet (and carries the plain fallback words no board shows).
 List<Object> _buttons(NightPrompt prompt) => [
   if (prompt.instruction == NightCopy.noChoice) ...[
-    NightCopy.whoIsWithYou,
+    TalkCopy.myNight,
     NightCopy.nothingToDo,
   ] else ...[
     _asked(prompt).$1,
@@ -698,6 +698,13 @@ final screens = <String, Screen>{
         text(VoteCopy.progress),
         text(VoteCopy.noOne),
       ],
+      for (final label in [VoteCopy.voteFor, VoteCopy.changeTo])
+        'waiting for $label': [
+          headline(VoteCopy.headline),
+          button(BannerCopy.confirming),
+          text(label),
+          text(VoteCopy.noOne),
+        ],
       // Given: the plaque rests as a check and the count, no button.
       'given': [
         headline(VoteCopy.headline),

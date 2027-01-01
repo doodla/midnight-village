@@ -26,9 +26,15 @@ void main() {
               'screen reader presses its Close',
           'lib/features/game/presentation/shell/talk_screen.dart':
               'a touch anywhere covers My night opened by a tap; the page',
+          'lib/features/lobby/presentation/at_table_screen.dart':
+              'which cards were offered when the finger came down; the page, '
+              'the controls take the tap',
           'lib/design_system/night/night_board.dart':
               'the finger that put a result away lifts before the dawn; the '
               'page, no part',
+          'lib/design_system/board/bold_night.dart':
+              'a touch anywhere puts an open result away, as on the night '
+              'board; the page, no part',
         },
       ))
         if (listener.hasMatch(file.code)) file.path,

@@ -185,8 +185,7 @@ async def test_whoever_the_read_refuses_hears_no_results() -> None:
     ben = users["Ben"]
     await in_db(User.objects.filter(pk=ben.pk).update)(is_active=False)
     assert (await in_db(_get)(game.id, ben)).status_code == 401
-    heard = await _opened(game.id, ben, "none")
-    assert not {"me", "game_results"} & set(_kinds(heard))
+    assert not await _lets_in(game.id, ben)
 
 
 @pytest.mark.parametrize("change", ["switched off", "taken out"])

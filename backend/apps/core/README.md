@@ -12,7 +12,7 @@ durable timers: the parts any game uses. What each request and event carries:
 | `games.py` | how a game plugs in: `GameHooks` per `Lobby.game_type`, registered from `AppConfig.ready` (ONUW: `backend/apps/onuw/hooks.py`) |
 | `lobbies.py` | joins, play again, where am I (`current_table`), the lobby's number (`told_body`, `bump_rev`) |
 | `rename.py` | a player's own new name at a waiting table |
-| `use_offer.py` | the host's one tap on what the game offers for the settings (`GameHooks.apply_offer`) |
+| `use_offer.py` | the host's tap on the game's offer (`GameHooks.apply_offer`) |
 | `host.py` | host handover and the owner leaving |
 | `again.py` | the end board's "Play again" marks and leaves, told on the finished game's socket (`GameHooks.end_board`) |
 | `consumers.py`, `middleware.py` | the lobby's socket (a phone that says it still waits, `at=waiting`, is told of a running game as it opens), and what the game's socket shares with it (`TolerantJsonWebsocketConsumer`); who a socket is, and what its address says |
@@ -43,7 +43,8 @@ durable timers: the parts any game uses. What each request and event carries:
 - **What a socket leaves while open is undone in `tidy_steps`**, never in `disconnect`, which only
   a phone that leaves reaches: every ending runs the steps, once, and one that fails does not
   stop the next (`backend/tests/onuw/test_sockets_tidy_up.py`).
-- **A socket writes nothing while it handles a phone's frame** (`frames.py`): actions are HTTP.
+- **Received frames are read-only by default** (`frames.py`). Only a negotiated game command
+  can enter the corresponding authenticated POST view through `backend/apps/onuw/socket_actions.py`.
 - **The live `Server-Timing` header says only the connection time and a rounded total**:
   round-trip and message counts can depend on other players' hidden moves
   (`backend/tests/perf/test_header_hides_play.py`; full detail only with `SERVER_TIMING_DETAIL`).

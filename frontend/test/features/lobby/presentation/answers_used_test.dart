@@ -21,12 +21,10 @@ import '../../../helpers/said.dart';
 // back fails here.
 
 /// The requests sent from the [from]th on, as "METHOD path", leaving out
-/// 01's home numbers (the players online, the last game), which are read
-/// beside a way in, never in its row.
+/// 01's public online count. A fresh guest needs no last-game read.
 List<String> _sent(TableSetup setup, int from) => [
   for (final r in setup.http.requests.skip(from))
-    if (r.path != '/stats/online/' && r.path != '/onuw/me/recent-games/')
-      '${r.method} ${r.path}',
+    if (r.path != '/stats/online/') '${r.method} ${r.path}',
 ];
 
 /// Pumps frames, no time passing (so no slow poll comes due), until [done].

@@ -55,13 +55,13 @@ like is its picture (`just look <state>`, `just screens`); what it says is the c
      `CardCopy.nightNext` with the check. A given vote (09) is one line, a check and the count. The navy plate only
      ever means "not yet".
    - **Done is what the server has:** the check, the count, the red row, "Chosen", your own hourglass
-     gone. Until then the button stays down with its words and takes no second tap; lost, it says
+     gone. Until then the button stays down with its words and takes no second tap. After one second,
+     `BannerCopy.confirming` appears above the full action in the same space. Lost, it says
      `BannerCopy.tryAgain` over what it tries ("Vote for Cleo") until it lands. A lost taking back leaves Ready
      down with its check, over `TalkCopy.takeBack`.
    A practice player is done at once. No copy says whom anyone voted for before the end board; the night names no one.
 9. **Sentences.** At most 8 words; only a role card's may be longer (operator, 24 December 2026; section 3, "Role
-   text"). No "!", "please", "Are you sure" or "you can". The only questions are "Who dies today?" and
-   `NightCopy.whoIsWithYou`, and on the role
+   text"). No "!", "please", "Are you sure" or "you can". The only questions are "Who dies today?" and on the role
    cards the three that name the case a player is in (`questionKept`). Plumbing words ("server", "error", "loading") are banned (`banned` in
    `frontend/test/design_system/copy/copy_rules.dart`).
 10. **Amber.** One amber fill per screen, always the primary button; art is exempt. On day grounds it gets a 2 px
@@ -250,17 +250,15 @@ The faces: `frontend/lib/design_system/faces/face_content.dart`.
   server says the deal would go (`deal.ok`). Until then the one main button says what to do and a tap does it:
   players before the deck. The phone holds no deck-size rule.
 - **The deck is always face up** (owner, 21 November 2026: everybody sees which characters
-  are selected), for host and guests; a deck that does not fit is said once, by the main button.
-- No card leaves the table unseen. When friends go or come the server offers the cards (`deal.offer`): they stand
-  lifted out of the deck, the app's own set too once `TableCopy.playWith` is tapped, and one tap on them or the button
-  uses them. No offer: the button opens 03. At `DeckCopy.any` the app's own cards change with who is here, seen to fly.
-- Over the deck, on every phone: the last game's cards that are missing (`settings.dealt`, `cardsGone`), from the very
-  cards the row shows. Nothing of Villagers while one stays, nothing past four kinds.
-- Guest: waiting is said by the shape, not a sentence.
-- A dropped member's token dims, with no words; a host handover changes that phone's layout, with no words.
-- A tap on your own name opens the sheet you change it on (issue #34), until a game starts; nothing on the screen
-  says so, and a screen reader hears `SpokenCopy.changeName` with the name.
-- A practice player's row carries `TableCopy.practice`, is never dimmed (no phone to drop) and counts as seated.
+  are selected); a deck that does not fit is said once, by the main button.
+- No card leaves the table unseen: when friends go or come the server offers the cards (`deal.offer`), lifted
+  (the app's own set after `TableCopy.playWith`), and one tap uses them. No offer: the button opens 03.
+- Over the deck: which of the last game's cards (`settings.dealt`) the row lacks (`cardsGone`).
+- Guest: the shape says waiting.
+- A dropped member's token dims, a host handover changes that phone's layout, with no words.
+- A tap on your own name opens the sheet you change it on (issue #34), until a game starts; only a screen reader is
+  told (`SpokenCopy.changeName`).
+- A practice player's row carries `TableCopy.practice`, is never dimmed and counts as seated.
 - Pass: guest "Wait or scan"; host "Show the code, then deal".
 
 **03 Tonight's game** (host; the set-up page, until the deal)
@@ -329,9 +327,9 @@ The faces: `frontend/lib/design_system/faces/face_content.dart`.
   every role alike; its flap stirs as 08 opens until it was opened once (no words). A hold shows it while it lasts;
   a tap shows it for its reading time, then it covers.
 - **What the night action told (24 December 2026: 31 of 31 such cards stood at 0 s and held up the table):** the card
-  the night has open, by itself or by a tap, stays over 08 as the day comes, and goes into My night by itself once 08 stands and it was up for
-  its reading time (`ReadingTime`); a touch on it does it at once, a resting finger or a screen reader
-  keeps it. It leaves the clock and Ready free. News the night's end brings opens as the day begins to come, the sunrise
+  the night has open, by itself, by a tap or under a finger, stays over 08 as the day comes, and goes into My night by itself once 08 stands and it was up for
+  its reading time (`ReadingTime`); a touch on it does it at once, a finger on it (since the night, too)
+  or a screen reader keeps it. It leaves the clock and Ready free. News the night's end brings opens as the day begins to come, the sunrise
   behind it. The last one to choose pressed for it, so it goes the same way; what nobody pressed for (the Insomniac's
   look) stays until the first touch anywhere, which still does its own thing. While the card goes, its place takes late taps. Ready answers
   all the while. A phone that slept or was offline as 08 opened plays no card.
@@ -356,7 +354,9 @@ The faces: `frontend/lib/design_system/faces/face_content.dart`.
 - **A given vote**: the seal is pressed on the row at the tap;
   the server has it: the row turns dried-blood red (owner, 22 November 2026, option B).
   A change takes seal and red off the old row at once.
-  Every other row stays tappable (#339): a tap asks `VoteCopy.changeTo`, which moves the seal.
+  Every other row stays tappable (#339), even while waiting for confirmation.
+  Tapping another name previews the change locally. Pressing `VoteCopy.changeTo` sends it immediately.
+  A late answer to the earlier vote cannot replace the new choice.
   One seal, ever: a lost vote's lifts off and its name stays lifted. Only a lost pick is `BannerCopy.notSent`.
 - Who is still to vote is rule 8's. A player who left stays tappable. At rest the
   plaque says the count, or `VoteCopy.voted` where there is none.
@@ -438,9 +438,9 @@ the Doppelganger; no sound or vibration at night.
 - **No gate at night.** Holding "You" shows what you may do (a role told its team: the board says it); once the turn is over, only what it did.
 - **The button follows the SERVER's prompt**; cards a pick cannot take are dimmed, so a slip cannot waste a turn.
   Doing nothing is picking "You". The phone holds no rules: it compares picks with the prompt's shapes.
-- **A phone with nothing to choose** is asked one thing, the same whatever the role: `NightCopy.whoIsWithYou`
-  (December 2026: Werewolves met their partner only in the morning). It names the news, never the card, which they have
-  read; where nobody is, the card says `RoleCopy.sleep`. The card lifts its lower
+- **A phone with nothing to choose** has one button, the same whatever the role: `TalkCopy.myNight`
+  (December 2026: Werewolves met their partner only in the morning), the name of the envelope that holds the card
+  by day; where nobody is, the card says `RoleCopy.sleep`. The card lifts its lower
   edge once, once more if nobody looks, then never. A tap on the card or the button shows it (a press under 0.3 s
   is a tap, though the face showed): one height for every sleeper, covered at a tap or after its reading time, kept by
   a resting finger, open again at will. The foot is empty

@@ -47,6 +47,7 @@ class Phone:
     def __init__(self, clock, frames, owing=(), changed=(), requests=()):
         self.clock, self.frames, self.owing = clock, frames, owing
         self.changes, self.requests, self.shots = changed, requests, []
+        self.compositor_ms = list(changed)
         phone = self
 
         class Inner:
@@ -219,10 +220,11 @@ class AWaitThatGaveUp(unittest.TestCase):
 
     def test_its_moment_keeps_it_and_the_table_marks_it(self):
         run, _ = self.waited([(0, 99000)])
-        run.P.page.evaluate = mock.AsyncMock(return_value=None)
+        run.P.page.evaluate = mock.AsyncMock(return_value={})
         for name in ("g1 Drunk: 04 Ready", "another"):
             run.moments.append({"name": name, "kind": "tap", "t0": 0, "t1": 9})
         asyncio.run(run.collect())
+        self.assertEqual(run.rec["compositor_ms"], [])
         rec = {"frames": [], "lt": [], "loaf": []}
         rows = report.measure(rec, run.moments)
         self.assertEqual([bool(r.get("gave_up")) for r in rows], [True, False])
@@ -287,7 +289,14 @@ class AColdOpening(unittest.TestCase):
     def test_each_pass_reads_the_build_and_ends_on_another(self):
         for measuring in (False, True):
             with self.subTest(measuring=measuring):
-                self.assertEqual(self.opened(WASM, measuring).ran, WASM)
+                run = self.opened(WASM, measuring)
+                self.assertEqual(run.ran, WASM)
+                if measuring:
+                    run.P.page.add_init_script.assert_awaited_once_with(
+                        moments.event_timing.OBSERVER
+                    )
+                else:
+                    run.P.page.add_init_script.assert_not_awaited()
                 with self.assertRaisesRegex(RuntimeError, "JavaScript build ran"):
                     self.opened(JS, measuring)
 
@@ -311,6 +320,76 @@ class AnotherBuild(unittest.TestCase):
             asyncio.run(run._built())
         run.args.thread = "any"
         asyncio.run(run._built())
+
+
+class HeldReference(unittest.TestCase):
+    def test_an_open_face_cannot_be_saved_as_a_button_reference(self):
+        phone = mock.AsyncMock()
+        phone.find.side_effect = [{"x": 10, "y": 20, "w": 100, "h": 40}, LookupError()]
+        run = moments.Run(mock.Mock(dump=False), phone, None, {}, False)
+        run.quiet = mock.AsyncMock()
+        run.record = mock.AsyncMock()
+        with self.assertRaises(LookupError):
+            asyncio.run(run.tap("hold", "hidden", ["Ready"], hold=3.5))
+        phone.touch.assert_awaited_once_with(60, 40, 3.5)
+        run.record.assert_not_awaited()
+
+    def test_wait_for_the_face_before_closing_and_for_the_cover_before_cropping(self):
+        phone = mock.AsyncMock()
+        phone.find.return_value = {"x": 10, "y": 20, "w": 100, "h": 40}
+        run = moments.Run(mock.Mock(dump=False), phone, None, {}, False)
+        log = mock.Mock()
+        run.quiet = mock.AsyncMock()
+        run.record = mock.AsyncMock()
+        log.attach_mock(run.quiet, "settle")
+        log.attach_mock(phone.put_down, "close")
+        log.attach_mock(run.record, "crop")
+        asyncio.run(run.tap("hold", "hidden", ["Ready"], hold=3.5))
+        self.assertEqual(
+            [call[0] for call in log.mock_calls], ["settle", "close", "settle", "crop"]
+        )
+
+
+class DrawingSamples(unittest.TestCase):
+    def test_only_the_drawing_jobs_inside_the_moment_count(self):
+        rec = {"owed": {"jobs": [[0, 10], [10, 20], [25, 30], [35, 50]]}}
+        self.assertEqual(
+            report.drawing(rec, 10, 50),
+            {
+                "drawing_jobs": 2,
+                "drawing_ms_p50": 5,
+                "drawing_ms_p95": 10,
+                "drawing_ms_max": 10,
+            },
+        )
+        self.assertEqual(report.drawing(rec, 40, 60), {})
+        self.assertEqual(report.drawing({"owed": {"drawn": 7}}, 0, 60), {})
+
+    def test_unavailable_heaps_do_not_look_like_zero_memory(self):
+        rec = {"mem": [[3, 0, 0], [8, 0, 0]]}
+        self.assertEqual(report.drawing(rec, 0, 10), {"memory_samples": 2})
+
+    def test_moments_share_no_samples_and_missing_data_is_not_zero(self):
+        self.assertEqual(report.drawing({}, 0, 10), {})
+        rec = {
+            "compositor_ms": [0, 5, 15, 20],
+            "mem": [[1, 100, 0], [19, 80, 200], [20, 300, 0]],
+        }
+        self.assertEqual(
+            report.drawing(rec, 0, 20),
+            {
+                "captured_frames": 3,
+                "capture_gap_ms_p50": 5,
+                "capture_gap_ms_p95": 10,
+                "memory_samples": 2,
+                "js_heap_peak_bytes": 100,
+                "drawing_heap_peak_bytes": 200,
+            },
+        )
+        self.assertEqual(
+            report.drawing(rec, 20, 21),
+            {"captured_frames": 1, "memory_samples": 1, "js_heap_peak_bytes": 300},
+        )
 
 
 if __name__ == "__main__":
