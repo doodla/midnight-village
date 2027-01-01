@@ -158,8 +158,9 @@ class Held(Bench):
                 up = time.time()
             if back:
                 await asyncio.sleep(0.04)
+                down = time.time()
                 await self.finger("touchStart", xy)
-                await asyncio.sleep(0.45)
+                await asyncio.sleep(0.5)
                 await self.finger("touchEnd")
                 up = time.time()
             await asking
@@ -170,21 +171,28 @@ class Held(Bench):
         row = {"change": name, "lead": lead, "lift": lift, "back": back}
         screen = "look" if name == "table" else name + " done"
         screen = (screen if name != "deck" else "look", back_of(self.game))
-        if lead is None or screen not in self.calm:
-            self.calm.setdefault(screen, end)
+        alone = lead is not None and screen not in self.calm
         if lead is None:
+            self.calm.setdefault(screen, end)
             self.changes.append((name, self.steps(pictures, asked, end)))
+        if alone:  # the first deal with this card back: nothing to compare it with
+            self.strip(f"alone-{len(self.found)}-{name}", pictures, asked, end)
+            return end
         row["off"] = round(far(self.calm[screen], end), 4)
-        if row["off"] > SAME and lead and up and up - down < 0.35:
-            await asyncio.sleep(7)  # a slow tap leaves a card to be read, for a while
-            row["read"], end = row["off"], await self.still()
-            row["off"] = round(far(self.calm[screen], end), 4)
+        slow = lead is not None and up is not None and up - down < 0.35
+        if row["off"] > SAME and lead is not None and up is not None:
+            row["read"] = row["off"]  # a slow tap leaves a card to be read, for a while
+            while row["off"] > SAME and time.time() < up + 14:
+                await asyncio.sleep(0.4)
+                end = await self.look()
+                row["off"] = round(far(self.calm[screen], end), 4)
+            row["open for"] = round(time.time() - up, 1)
         long = 2.5 if name == "deck" else 1.4  # the deal has the moon rise first
         rest = [s for at, s in pictures if up and asked + long < at < up]
         if rest:  # the new screen has long been there, and the finger still lies on it
             calm = self.calm[screen].resize((206, 458))
             row["under"] = round(far(calm, rest[-1]), 3)
-        wrong = row["off"] > SAME
+        wrong = row["off"] > SAME or ("read" in row and not slow)
         row["wrong"] = wrong
         self.found.append(row)
         n = len(self.found)
@@ -293,6 +301,7 @@ async def main():
     a.add_argument("--dpr", type=float, default=1)
     a.add_argument("--seed", type=int, default=1)
     a.add_argument("--rounds", type=int, default=12)
+    a.add_argument("--again", action="store_true", help="only back on the night card")
     a.add_argument("--chrome", default="")
     a = a.parse_args()
     a.api, a.app, a.h2 = "http://127.0.0.1:8011", "http://127.0.0.1:8012", 8014
@@ -318,7 +327,10 @@ async def main():
                     tap = lift < 0.1 and name == "deck"  # it would change the deck
                     if plan[name][0] + lift < (0.35 if tap else 0.03):
                         plan[name] = (0.5, lift, again)
-                if n >= 0 and n % 2:
+                if a.again:
+                    back = (rng.choice((0.1, 0.5)), rng.choice((0.02, 0.06, 0.12, 0.2)))
+                    plan = {"night": (*back, True)}
+                elif n >= 0 and n % 2:
                     del plan["deck"]  # on the table itself: nothing to hold there
                 if await t.round(n, plan if n >= 0 else {}):
                     n += 1
