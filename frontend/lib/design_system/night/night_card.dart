@@ -52,9 +52,10 @@ class NightCard {
 
 /// [card] over the talk, until it is in My night's envelope ([note]).
 ///
-/// A card already open stays in place above [foot]. New results open in
-/// the centre, from a finger that is down, as dawn begins. Once the talk
-/// stands and the reading time has passed, the card tucks itself away. A [NightCard.waits] card stays
+/// A card already open stays in place above [foot]. New results open in the
+/// centre as dawn begins; a card whose hold began on the board opens there
+/// too, out of the finger still down. Once the talk stands and the reading
+/// time has passed, the card tucks itself away. A [NightCard.waits] card stays
 /// for the first touch. Lifting on the card or going Back sends it in.
 /// A finger resting on it keeps it, and so does a screen reader. A touch that
 /// comes down before the talk has stood for [firstMoment] was meant for the

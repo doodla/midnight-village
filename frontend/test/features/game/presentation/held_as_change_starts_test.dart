@@ -270,6 +270,33 @@ void main() {
         await s.close(tester);
       });
 
+      testWidgets('let go of, touched again and lifted as the talk comes, all '
+          'in one frame: My night is shut and opens on a hold (reduce motion: '
+          '$still)', (tester) async {
+        final s = await _at(tester, _night, still: still);
+        final you = tester.getCenter(_own);
+        final first = await tester.startGesture(you);
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(_face, findsOneWidget);
+        _comes(s, _talk);
+        await tester.idle();
+        await first.up(timeStamp: const Duration(milliseconds: 430));
+        final again = await tester.createGesture(pointer: 77);
+        await again.down(you, timeStamp: const Duration(milliseconds: 431));
+        expect(find.byType(TalkScreen), findsNothing);
+        await _step(tester, s);
+        expect(find.byType(TalkScreen), findsOneWidget);
+        await again.up(timeStamp: const Duration(milliseconds: 480));
+        await _run(tester, s, frames: 300);
+        final note = find.byType(SealedNote);
+        expect(tester.widget<SealedNote>(note).open, isFalse);
+        final hold = await tester.startGesture(tester.getCenter(note));
+        await _run(tester, s, frames: 25);
+        expect(find.byType(MyNightPanel), findsOneWidget);
+        await hold.up();
+        await s.close(tester);
+      });
+
       for (final loads in [false, true]) {
         for (final ms in [110, 119, 121, 130, 140, 200, 250]) {
           testWidgets('lifted at $ms ms, past the hold with no frame between: '

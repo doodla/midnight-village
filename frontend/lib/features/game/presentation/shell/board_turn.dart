@@ -127,7 +127,7 @@ class BoardTurn {
       me.gameId,
       NightCard(
         face: report.you(turn),
-        place: news ? null : taken.place,
+        place: news || onHold ? null : taken.place,
         opened: news || !keeps.shows ? null : _openedAt,
         waits: news && !asked,
         finger: news ? null : taken.finger,
