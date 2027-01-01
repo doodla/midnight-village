@@ -6,6 +6,8 @@ import 'package:midnight_village/design_system/board/board_ground.dart';
 import 'package:midnight_village/design_system/board/board_light.dart';
 import 'package:midnight_village/design_system/board/board_host.dart';
 import 'package:midnight_village/design_system/board/board_hour.dart';
+import 'package:midnight_village/design_system/board/board_pictures.dart';
+import 'package:midnight_village/design_system/primitives/asked_again.dart';
 import 'package:midnight_village/design_system/primitives/scene_switcher.dart';
 import 'package:midnight_village/design_system/skin/art_set.dart';
 
@@ -14,7 +16,9 @@ import 'bold_harness.dart' show HeardBundle;
 
 /// The one board under every stage ([BoardHost]), with stages of a word each.
 class _Evening {
-  final asked = HeardBundle();
+  _Evening({String? lost}) : asked = HeardBundle(lost: lost, losses: 50);
+
+  final HeardBundle asked;
 
   /// What each stage was told, in order.
   final told = <String>[];
@@ -69,6 +73,45 @@ void _phone(WidgetTester tester, Size size) {
 }
 
 void main() {
+  for (final (next, stock) in [('other', false), (null, false), (null, true)]) {
+    final description = stock
+        ? 'stock retries stop offstage and resume on the next stage'
+        : 'no retry for an old stage picture after leaving for $next';
+    testWidgets(description, (tester) async {
+      _phone(tester, const Size(360, 640));
+      final lost = stock
+          ? BoardPictures.front(skinsUnderTest.values.first.art)
+          : const ArtImage('private-role.webp', pixels: Size(576, 768));
+      final pictures = [if (!stock) lost];
+      final strict = AskedAgain.debugOnError;
+      AskedAgain.debugOnError = (path, error) {
+        if (path != lost.path) strict?.call(path, error);
+      };
+      addTearDown(() => AskedAgain.debugOnError = strict);
+      final evening = _Evening(lost: lost.path);
+      await evening.show(tester, 'card', pictures: pictures);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(evening.asked.askedAgain, 1);
+
+      await evening.show(tester, next);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 750));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 3));
+      expect(evening.asked.askedAgain, 1);
+
+      await evening.show(tester, 'new card', pictures: pictures);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(evening.asked.askedAgain, 2);
+      await tester.pump(const Duration(seconds: 2));
+      expect(evening.asked.askedAgain, 3);
+      await tester.pumpWidget(const SizedBox.shrink());
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testWidgets('one stage after another lies on the same ground: nothing is '
       'read twice, and the hour changes once', (tester) async {
     _phone(tester, const Size(411, 915));

@@ -7,6 +7,7 @@ import 'package:midnight_village/design_system/primitives/value_stepper.dart';
 import '../../../helpers/contract/contract_samples.dart';
 import '../../../helpers/extra_time.dart';
 import '../../../helpers/finger.dart';
+import '../../../helpers/still_screen.dart';
 import '../../../helpers/table_setup.dart';
 
 // 03's row for the seconds the night's second turn gives those who still owe
@@ -74,12 +75,24 @@ void main() {
     );
     await tester.ensureVisible(more);
     await tester.pumpAndSettle();
-    await pressLikeAFinger(tester, more);
-    await tester.pump(const Duration(milliseconds: 300));
+    final otherTimers = find.byWidgetPredicate(
+      (w) =>
+          w is LabelledStepper &&
+          w.label != _name &&
+          w.label != DeckCopy.players,
+    );
+    final others = tester.elementList(otherTimers).toSet();
+    expect(others, isNotEmpty);
+    final work = await recordWork(() async {
+      await pressLikeAFinger(tester, more);
+      await tester.pump(const Duration(milliseconds: 300));
+    });
     expect(setup.patches, [
       {extraTimeKey: 60},
     ]);
     expect(_row(tester).stepper.onHigher, isNull, reason: '60 is the most');
+    expect(tester.elementList(otherTimers).toSet(), others);
+    expect(work.rebuilt.where(others.contains), isEmpty);
     await setup.close(tester);
   });
 

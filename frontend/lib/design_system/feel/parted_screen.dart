@@ -231,9 +231,12 @@ class RenderPartedScreen extends RenderProxyBox {
     }
     final placed = <(RenderPartMark, Matrix4, Rect, double, int)>[];
     final holders = <RenderPartMark, RenderPartMark>{};
+    // One traversal of the shared branches, fresh for each review. A
+    // transform, a scroll or an opacity can change without a layout.
+    final paths = _Paths(this);
     for (final mark in _roll.marks) {
       if (!_placed(mark)) continue;
-      if (_place(mark) case (
+      if (paths.place(mark) case (
         final transform,
         final alpha,
         final depth,
@@ -347,61 +350,6 @@ class RenderPartedScreen extends RenderProxyBox {
     final k = span <= 0 ? 1.0 : ((t - run.start) / span).clamp(0.0, 1.0);
     final e = Motion.climb.transform(k);
     return (place, _leaving ? e : 1 - e);
-  }
-
-  /// How [mark] is drawn from this box: the transform to its place, the
-  /// share of ink what it sits in leaves it, how many parts it sits in
-  /// (each moves on its own, drawn over the part it sits in) and the
-  /// innermost of them. Null when it is not drawn on its own: under a mask
-  /// or a clip that cuts it, or not shown at all.
-  (Matrix4, double, int, RenderPartMark?)? _place(RenderPartMark mark) {
-    final transform = Matrix4.identity();
-    var alpha = 1.0;
-    var depth = 0;
-    RenderPartMark? holder;
-    RenderObject child = mark;
-    while (child != this) {
-      final parent = child.parent;
-      if (parent == null) return null;
-      switch (parent) {
-        case RenderPartMark() when _roll.holds(parent):
-          depth++;
-          holder ??= parent;
-        case RenderShaderMask():
-        case RenderOffstage(offstage: true):
-          return null;
-        case RenderIndexedStack(:final index):
-          var i = 0;
-          for (
-            var at = parent.firstChild;
-            at != child;
-            at = parent.childAfter(at!)
-          ) {
-            i++;
-          }
-          if (i != index) return null;
-        case RenderOpacity(:final opacity):
-          alpha *= opacity;
-        case RenderAnimatedOpacity(:final opacity):
-          alpha *= opacity.value;
-      }
-      final clip = parent.describeApproximatePaintClip(child);
-      final step = Matrix4.identity();
-      parent.applyPaintTransform(child, step);
-      transform.setFrom(step.multiplied(transform));
-      if (clip != null) {
-        final rect = MatrixUtils.transformRect(
-          transform,
-          Offset.zero & mark.size,
-        );
-        final room = clip.inflate(0.5);
-        if (!room.contains(rect.topLeft) || !room.contains(rect.bottomRight)) {
-          return null;
-        }
-      }
-      child = parent;
-    }
-    return (transform, alpha, depth, holder);
   }
 
   PartLook _look(PartRun? run, double t, {required bool ground}) {

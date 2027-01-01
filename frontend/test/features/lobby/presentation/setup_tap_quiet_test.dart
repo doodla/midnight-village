@@ -488,7 +488,6 @@ void main() {
       ..physicalSize = const Size(360, 640);
     addTearDown(tester.view.reset);
     final setup = await open(tester, sample: 'detail_auto_deck_5');
-    // Not a card's: the grid has a scroller of its own.
     final page = Scrollable.of(
       tester.element(find.text(DeckCopy.talk)),
     ).position;

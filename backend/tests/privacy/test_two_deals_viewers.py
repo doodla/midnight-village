@@ -264,7 +264,17 @@ AFTER_THE_END = {
     "game.player_left": "a leave from the end board",
 }
 CONSUMERS = {"lobby": LobbyConsumer, "game": GameConsumer}
-NOT_FRAMES = {"connect", "disconnect", "receive_json", "dispatch", "websocket_connect"}
+# receive and receive_json handle input from one phone. The private replies
+# are compared with authenticated POSTs in test_contract_privacy and
+# test_socket_actions. Only channel-layer messages belong in this inventory.
+NOT_FRAMES = {
+    "connect",
+    "disconnect",
+    "receive",
+    "receive_json",
+    "dispatch",
+    "websocket_connect",
+}
 
 
 def _frames() -> set[str]:
