@@ -6,6 +6,7 @@ import 'package:midnight_village/core/perf/perf_records.dart';
 import 'package:midnight_village/features/game/domain/screen_table.dart';
 import 'package:midnight_village/features/game/presentation/shell/table_changes.dart';
 
+import '../../helpers/lib_scan.dart';
 import 'perf_kit.dart';
 
 /// The words a summary may hold are the server's closed lists
@@ -35,12 +36,11 @@ void main() {
 
   test('every declared change of screen is one the server keeps', () {
     final written = {
-      for (final file in Directory('lib').listSync(recursive: true))
-        if (file is File && file.path.endsWith('.dart'))
-          for (final m in RegExp(
-            r"\bPhaseChange\(\s*'(\w+)'",
-          ).allMatches(file.readAsStringSync()))
-            m.group(1)!,
+      for (final file in libFiles())
+        for (final m in RegExp(
+          r"\bPhaseChange\(\s*'(\w+)'",
+        ).allMatches(file.code))
+          m.group(1)!,
     };
     expect(
       written,
