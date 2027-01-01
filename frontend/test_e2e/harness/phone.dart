@@ -366,7 +366,7 @@ class Phone {
   /// [rest] (the rest of the table, through the API) ends the window. When
   /// the phone's Choose [broughtAResult], it is up by itself: inside the night
   /// the board stays with it until the player touches it away; the talk comes
-  /// under it, and a touch there puts it into My night.
+  /// under it, a finger keeps it there and its lift puts it into My night.
   Future<void> tableMovesOn(
     Future<void> Function() rest, {
     required bool broughtAResult,
@@ -379,16 +379,22 @@ class Phone {
       reason: 'the table has moved on',
     );
     expect(resultUp, isTrue, reason: 'the result stays until touched');
-    await shoot('result-stays');
     if (boardKept) {
+      await shoot('result-stays');
       await tester.tapAt(tester.getCenter(find.byType(UntilTouched).first));
       return tester.pump();
     }
-    // A touch counts once the talk has stood a moment.
+    // By itself it goes once it was up for its reading time, which a slow
+    // machine spends before the talk stands: a finger keeps it here.
+    final finger = await tester.startGesture(
+      tester.getCenter(find.byType(HeldFace).last),
+    );
+    await shoot('result-stays');
     await tester.pump(Motion.dawn);
     await tester.pump(NightCardOver.firstMoment);
     await tester.pump();
-    await tester.tapAt(tester.getCenter(find.byType(HeldFace)));
+    expect(find.byType(HeldFace), findsOneWidget, reason: 'under the finger');
+    await finger.up();
     await ui.pumpUntil(() => !resultUp, reason: 'the card in My night');
   }
 
