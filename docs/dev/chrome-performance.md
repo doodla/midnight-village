@@ -1,106 +1,115 @@
-# Chrome on a phone: the bench and the baseline
+# Chrome performance
 
-How the app runs in Chrome on an Android phone, measured. Baseline: main at `2e4b4b7`, 24 Dec 2026, the
-WebAssembly build players get. The work on it, dearest first: issue #542.
-The speed spec is issue #268; the real phones' own numbers come from `just field-report` (the lead runs it).
+Goals #268, experiments #542 and [24 December baseline](https://github.com/doodla/midnight-village/blob/d53d13c/docs/dev/chrome-performance.md).
 
-## The bench
+## Does this build meet the targets?
 
-All of it is headless Chrome on this machine: a phone-sized screen (411 or 412 wide, 2.625 device
-pixels), the processor slowed 1, 2, 4 or 6 times, the network slowed (150 ms added, 9 Mbit/s down, 3 up).
+Score host, guest and scroll separately. `python tool/phone_frames/bar.py /tmp/host.json`
+exits 0 for a pass, 1 for misses or gaps, 2 for invalid or empty. Retest immediate
+lift with `--tap-ms 0` (default 70 ms). Holds keep their length.
 
-- **A whole game, every moment timed**: `just phone-frames --cpu 4 --games 1 --out f.json` (it existed).
-  A tap's first change is the picture on the screen (Chrome's own frames of it), not the page's frame: in the build
-  players get, the drawing thread's time is in it. A step is over once its last picture is on the screen.
-  **An opening ends at its last change**: its last working frame or the last change of the picture, the later one
-  (`tool/phone_frames/stillness.py`; two seconds of a blinking caret alone tell it, and are not counted; a file still
-  coming, or a picture owed for longer than a caret's beat, starts the two seconds again).
-  The JavaScript build draws a caret in the page's own frame, 230 to 390 ms at 4x: such frames are told by their half-second
-  beat (checked on one saved run's two openings, not on a live one).
-  A wait that ran out of time instead is said, with the pictures owed, and marked in the table ("the wait gave up").
-  The run ends without a number when the phone ran another build than the one asked for (the app falls back to
-  JavaScript by itself), or drew the WebAssembly one on the page's own thread though `PHONE_FRAMES_HEADERS` did not change
-  the headers; the build that ran is printed and is `ran` in the JSON.
-- **What each moment was spent on**: run it with `PHONE_FRAMES_FLAGS=--no-strip-wasm` (the build keeps its functions' names) and
-  `--trace t.json`, then `tool/chrome_bench/causes.py f.raw.json t.json --wasm-symbols <build>/canvaskit/skwasm.js.symbols`.
-  It ends with the ranking: every moment's main-thread ms by phase of a frame (build, layout, paint, torn edges, text
-  layout, picture decoding), dearest first. Phases overlap (a LayoutBuilder builds inside layout): never add them up.
-  Without names a phase is a dash.
-  It reads Chrome's own trace (a trace Chrome cut short is said, and a moment past its end has no numbers): the page's main thread by kind of work and by part of the app, the
-  functions by name, and the graphics process's time. For the JavaScript build give
-  `--map <build>/main.dart.js.map` (made with `--source-maps`) and `--wasm-symbols <build>/canvaskit/chromium/canvaskit.js.symbols`.
-  The raw file's `mem` has a traced run's memory once a second: ms, script heap, drawing library (CanvasKit's or skwasm's), in bytes.
-  A traced run is slower: take names and shares from it, times from an untraced run.
-- **Opening the app**: `just phone-frames --openings` (`tool/chrome_bench/openings.py`: first and repeat visits, cold and by a
-  table's link, bytes, processor time, long tasks; `--trace <folder>`). An app already served, the live one too: `tool/chrome_bench/start.py`.
-- **A change against main**: `PHONE_FRAMES_FRONTEND=<checkout>/frontend just phone-frames ...` measures another checkout the same way.
-- **The words it looks for** are the measured app's own, by copy key (`tool/phone_frames/app_words.py`).
-  A reworded control needs no bench edit; a key the app lacks stops the run before the build, with one line naming the key and its file.
+Target [100 ms feedback](https://web.dev/articles/rail) and
+[60 Hz](https://docs.flutter.dev/perf/ui-performance). Each tap, drag or transition
+with ≥10 draws needs worker p95 ≤16.67 ms. Every complete gameplay draw,
+even at rest, must return within 100 ms. Still screens need no draws.
+Ready and Vote require the seal, count, stored intent and 2xx (`lock: true` for Vote).
+On threaded Wasm a draw must start and finish between send and match.
 
-### Other builds
+## Repeat a player’s game
 
-Plain `just phone-frames` (and so `just speed-verdict` and `just play-through`) builds what players get: the WebAssembly
-build, with the live build's flags (`frontend/tool/vercel_build.sh`) and served with its headers (`frontend/vercel.json`).
-The settings are in `tool/phone_frames/build_kind.sh`:
+Run A B B A alone. Match browser, server, seed, device and network.
+Remap per build, density and table.
 
-- The JavaScript build alone, what a browser that cannot run the other gets: `PHONE_FRAMES_BUILD=js just phone-frames ...`
-- One checkout, two builds, a verdict: `just speed-verdict HEAD HEAD --base-env PHONE_FRAMES_BUILD=js`
-  (`--head-env` sets the other side; each side gets only its own settings).
-  "Across moments": slower on 16 of 16 is a shift, not "level".
-- `PHONE_FRAMES_FLAGS` adds build flags (split at spaces, no quotes);
-  `PHONE_FRAMES_HEADERS="Name: value; Name: value"` replaces the headers (a value cannot hold `;`; empty sends none).
+```sh
+just phone-frames --table owners --games 2 --width 390 --dpr 1.5 --cpu 4 --memory --out /tmp/host.json
+just phone-frames --table eight --guest --width 390 --dpr 1.5 --cpu 4 --memory --out /tmp/guest.json
+just phone-frames --deck-scroll --table owners --width 390 --dpr 1.5 --cpu 4 --memory --out /tmp/deck.json
+just phone-frames --openings --runs 3 --cpu 4 --net phone --out /tmp/open.json
+```
 
-The build and its flags name its folder and are in its stamp; headers are not, since they do not change the build.
+Try full DPR, `four`, `wakers`. Chrome’s 150 ms at 9/3 Mbit/s can skip WS.
+Use `--api-link` on both games for 75 ms each way on API HTTP and WS.
+Openings restart Chrome with a worker. Check the form. LCP may be a logo.
+Tap after three deck round trips. Drags target 45 moves in 750 ms then
+125 ms held. `drag_ms` ends at lift. Draws include settling.
 
-The wasm build draws on a thread of its own (the drawing thread). causes.py prints
-`drawing thread busy N ms: ...` for each moment and its worst frame (JSON `worker_busy_ms`, `worker_kinds_ms`);
-a build without one says "no drawing thread", and a moment the trace does not cover says "NOT IN THE TRACE".
+## Read the evidence
 
-### What the lab can and cannot say
+Check `ran` and `runtime_by_page` (absent on old runs). Errors or crashes,
+lost steps, timeouts and traces invalidate summaries. Console counts are diagnostic.
 
-The lab has no graphics chip: Chrome draws in software in its graphics process, and the page waits for it
-on every frame. That wait is over half of every lab frame, so **a lab frame time is not a phone's frame time**,
-and every lab frame is over 50 ms even with the processor not slowed.
+| Reading | Meaning |
+| --- | --- |
+| `tap.contact_ms` | Down to lift. `held_ms` is requested. |
+| `tap.first_ms` | First visible control change. |
+| `tap.answer_ms` | Sustained mapped answer, blank if uncertain. |
+| Transitions | `trigger_done_ms` includes bots. `answer_ms` times words, `content_ms` the last substantial change. |
+| `tap.final_ms` | Last substantial change except holds. |
+| `tap.held` | Face or report (≤1 s), span, time left, then `cover_ms` to mapped cover after lift. Remap old runs. |
+| `tap.server_ms`, `tap.action_2xx_ms` | First reply, first success. A 4xx cannot start a count change. Check `tap.actions` for retries. |
+| Callbacks | Page time through the next task. Several can share a frame. |
+| Drawing | Skwasm request through worker reply. Both must fall inside the moment. |
+| Capture gaps | Screencast intervals including holds. |
+| [Event Timing](https://www.w3.org/TR/event-timing/) | Longest event per interaction. Under 16 ms may be missing. |
+| Memory | JS heap and drawing Wasm capacity each second. Check process memory too. |
 
-- **Carries over to a phone**: the processor time on the page's main thread outside that wait (the app's
-  code, Flutter, the drawing library CanvasKit, garbage collection), how many frames a screen draws, what
-  is fetched at the start, memory.
-- **Needs the owner's phone**: how long a frame waits on a real graphics chip, and so the share of frames
-  over 50 ms. The lab's graphics time only says how much drawing was asked for.
+Chrome uses software WebGL and page CPU throttling. Check phone FPS on deals,
+reveals, votes and rematches. Test large text, reduced motion, backgrounding
+and role privacy during fetches.
 
-## Opening the app
+## Close the loop on phones
 
-`just phone-frames --openings`, 24 Dec, main at `c160cb2e`: files compressed as the live host sends them, the app's own
-service worker, 4x, the phone network (150 ms, 9 Mbit/s, in the file server), three runs, median (range), from `/`:
+Repeat A B B A on unstamped host builds with
+`PHONE_FRAMES_DEFINES=FIELD_QUIET=true just phone-frames --field-samples`.
+Verify build order. Equal program sizes cannot prove identity.
+Keep reports private. Hiding resets counters, even midgame.
 
-| visit | first screen, ms | of it to Flutter's first frame | main thread's work, ms | tasks over 50 ms together | the app's files, kB |
-|---|---|---|---|---|---|
-| first | 6070 (5903 to 6453) | 4442 | 2346 (2188 to 2577) | 872 | 34, 4079 |
-| second (each file asked for again, "unchanged") | 2999 (2951 to 3340) | 1724 | 2067 (2026 to 2268) | 917 | 28, 8 |
-| later (from the worker) | 2270 (2262 to 2328) | 1029 | 1557 (1503 to 1709) | 498 | 1, 0 |
+```sh
+live=$(mktemp)
+just field-report --commit "$BASE" --renderer skwasm --groups 12 --end end_board --json > "$live"
+python tool/phone_frames/field_ratio.py --base "$BASE" --device 'android chrome' \
+  "$live" /tmp/a1.raw.json /tmp/b1.raw.json /tmp/b2.raw.json /tmp/a2.raw.json
+```
 
-The same runs two hours later, on a busier machine, were 10 to 60% slower: compare only runs taken in turns.
+Scale each order’s share above 50 ms. Repeat with `--over 100`. Counts
+can rise as shares fall. `vote_windows` counts end summaries spanning both
+vote transitions once. Scale slow frames per round separately when both
+edges also appear in each lab game. Compare revotes and duration.
+Check `vote_counts` for routes, failures and lost taps. Repeat independent
+games. Recheck on phones after release.
 
-## In a game
+[Web Vitals](https://web.dev/articles/vitals) require field p75 by device class
+(INP ≤200 ms, LCP ≤2.5 s, CLS ≤0.1). Compare individual lab visits separately.
 
-One untraced run and two traced ones, one game each, at 4x; the untraced and one traced run stopped at the
-night pick, so what comes after it rests on one traced run (a trace slows the phone).
+```sh
+dir=$(mktemp -d)
+npm install --prefix "$dir" --ignore-scripts web-vitals@6.2.3
+just phone-frames --vitals-js "$dir/node_modules/web-vitals/dist/web-vitals.iife.js"
+```
 
-- **Every screen rests.** 0 frames in 3 s on the table, set-up and end board; 2 to 6 on 01, join, card,
-  night, talk and vote (the clock's second, the sky). A resting clock screen costs the main thread 25 to 40 ms a second.
-- **What a step costs the main thread** (traced, ms of work), measured before a torn piece at rest was kept as one drawing (#487):
+## Find the cost
 
-| step | all |
-|---|---|
-| Start the game, the deal, your card (265 frames) | 3243 |
-| vote to end board | 1741 |
-| night to talk | 1674 |
-| Start a table | 1549 |
-| talk to vote | 1322 |
-| card to night | 1047 |
-| set-up: add a role | 922 |
-| set-up: take it out | 705 |
-| hold the card | 641 |
-| Play again | 639 |
-| Edit to set-up | 600 |
-| a friend joins (each) | 140 to 206 |
+Use `--list` to choose `--moments`. Set `PHONE_FRAMES_FRONTEND` to another checkout’s frontend.
+The default uses the release Wasm build and headers. See `tool/phone_frames/build_kind.sh`
+for flags, header overrides and `PHONE_FRAMES_BUILD=js`.
+
+`just speed-verdict origin/main --table eight --guest --require-targets`
+compares first responses, checked results, confirmations and longest draws on a
+controlled link. Only first responses count toward the trend. Held results
+time content before lift. Add `--vitals-js` for page metrics. Failed runs,
+missing evidence or missed candidate limits fail the check.
+
+For names, set `PHONE_FRAMES_FLAGS=--no-strip-wasm` and add `--trace t.json`. Run
+`tool/chrome_bench/causes.py f.raw.json t.json --wasm-symbols <build>/canvaskit/skwasm.js.symbols`.
+For JS use `--source-maps` and supply `--map` plus CanvasKit symbols. Phases overlap.
+Missing pages stay visible. Exit 3 means partial coverage, 2 means no match.
+[Chrome](https://developer.chrome.com/docs/devtools/performance/reference#frames) can both drop
+a frame and show a partial update. Count each presentation once. Retime without tracing.
+
+Follow Flutter’s [performance](https://docs.flutter.dev/perf/best-practices),
+[web profiling](https://docs.flutter.dev/perf/web-performance),
+[startup](https://docs.flutter.dev/deployment/web#reduce-cold-start-latency) and
+[Wasm](https://docs.flutter.dev/platform-integration/web/wasm) guidance. Pin improvements with
+`recordWork` in widget tests. From `frontend/`, compare all fixtures with
+`flutter test --no-pub --dart-define=ENV=dev --dart-define=PROBE_OUT=build/work.json test_screens/catalogue_probe.dart`.
+This counts Flutter work on a simulated clock.

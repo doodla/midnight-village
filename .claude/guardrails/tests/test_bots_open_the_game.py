@@ -51,6 +51,11 @@ def reads(game, names):
 
 
 class PhoneFrames(unittest.TestCase):
+    def test_local_bot_reads_ignore_environment_proxies(self):
+        with mock.patch.object(phone_frames.httpx, "AsyncClient") as create:
+            phone_frames.Bots("http://127.0.0.1:8080/api", None)
+        self.assertIs(create.call_args.kwargs["trust_env"], False)
+
     def test_after_every_deal_and_inside_no_moment(self):
         for name, at in script.TABLES.items():
             log = []
@@ -161,7 +166,7 @@ class TapHold(unittest.TestCase):
         toucher.has.return_value = False
         args = argparse.Namespace(
             api="http://a", app="http://b", parts="04 your card", speeds="1", chrome="",
-            dump="",
+            dump="", switch="",
         )  # fmt: skip
         with (
             mock.patch.object(check, "async_playwright", playwright),

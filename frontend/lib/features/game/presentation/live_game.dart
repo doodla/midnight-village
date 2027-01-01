@@ -10,6 +10,7 @@ import '../../../core/api/api_exception.dart';
 import '../../../core/healing/healing.dart';
 import '../../../core/host/host_change.dart';
 import '../../../core/logging/app_logger.dart';
+import '../../../core/perf/perf.dart' show Perf, VoteRoute;
 import '../../../core/requests/player_request.dart';
 import '../../../design_system/copy/copy.dart';
 import '../../../design_system/primitives/pending.dart' show RequestRefused;
@@ -34,6 +35,7 @@ import '../domain/server_clock.dart';
 import '../domain/stage_progress.dart';
 import 'game_socket.dart';
 import 'outbox.dart';
+import 'socket_actions.dart';
 import 'tap_sending.dart';
 
 export 'outbox.dart';
@@ -116,9 +118,6 @@ class LiveGameNotifier extends _$LiveGameNotifier
   @override
   String? _meAskedAt;
 
-  @override
-  int _ids = 0;
-
   /// The results count this phone has acknowledged in this session.
   @override
   int? _acked;
@@ -134,10 +133,12 @@ class LiveGameNotifier extends _$LiveGameNotifier
     ref.onDispose(() {
       health.report(SocketHealth.game(gameId), up: false);
       _events?.cancel();
+      _slowReconnect?.cancel();
       _healTimer?.cancel();
       _retryTimer?.cancel();
       _outcomeTimer?.cancel();
       _stopSending();
+      _actions.disconnect();
     });
     ref.watch(gamePlaceProvider(gameId)).says = () => ref.mounted
         ? state.value?.server.placeName ?? GamePlace.none
@@ -259,7 +260,8 @@ class LiveGameNotifier extends _$LiveGameNotifier
 
   /// Read number [seq] as it lands. [answered]: a view of a later stage came
   /// while it was out, so its failing is no failure and nothing is tried
-  /// again for it, but for the clock ([_readForClock]).
+  /// again for it, but for the clock ([_readForClock]) or a stage later still
+  /// that a beat told ([_behindBeat]).
   Future<void> _land(
     int seq,
     Future<FetchedMe> read, {
@@ -269,6 +271,10 @@ class LiveGameNotifier extends _$LiveGameNotifier
       final fetched = await read;
       if (!ref.mounted) return;
       _accept(seq, fetched, crossed: answered());
+      if (_behindBeat) {
+        _beatAskedAt = _beatAhead;
+        _again = true;
+      }
       _lineHeard(read: seq);
     } on NotFoundException {
       if (ref.mounted) _tableGone();
@@ -276,7 +282,7 @@ class LiveGameNotifier extends _$LiveGameNotifier
       if (!ref.mounted) return;
       logger.w('LiveGame: fetch failed', error: e);
       if (e is ForbiddenException) _invalidateTable();
-      if (answered()) return _readForClock();
+      if (answered() && !_behindBeat) return _readForClock();
       final current = state.value;
       if (current == null) {
         // Failing once is news; failing again is not (no frame for it).
@@ -288,6 +294,8 @@ class LiveGameNotifier extends _$LiveGameNotifier
       // Whatever asked for this fetch (a taken choose, an event, a "Try
       // again") still needs it: again, with backoff, until one succeeds.
       _scheduleRetry();
+    } finally {
+      _beatAhead = null;
     }
   }
 
@@ -333,6 +341,10 @@ class LiveGameNotifier extends _$LiveGameNotifier
 
   @override
   void _afterApply(GameMe me, {bool told = false}) {
+    if (_actions.available) {
+      ref.read(gameWebSocketProvider(gameId))?.probeWhenQuiet =
+          me.phase == GamePhase.voting;
+    }
     _armHealing(me);
     _service.askAhead(me);
     final table = ref.read(myTableProvider.exists)

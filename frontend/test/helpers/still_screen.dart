@@ -3,6 +3,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart'
+    show UncontrolledProviderScope;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/primitives/countdown.dart';
 import 'package:midnight_village/design_system/faces/held_face.dart';
@@ -17,9 +19,10 @@ import 'package:midnight_village/design_system/faces/held_face.dart';
 //   redraws anything shows many times), asks for frames only from a source
 //   on [restSources] (or, until it moves, [movingToAmbient]); each such
 //   frame rebuilds inside that source, and every layer it draws again (a
-//   repaint boundary that needed paint) stands inside it. A screen with none
-//   of them on it asks for no frame at all. Only a frame that comes again
-//   counts: one that comes once (a "slow" line, a deadline passing) is news.
+//   repaint boundary that needed paint) stands inside it. While the first
+//   lobby read retries, only Riverpod itself may rebuild ([_onlyRetry]).
+//   Elsewhere only a frame that comes again counts. One that comes once
+//   (a "slow" line, a deadline passing) is news.
 // - [clockTickProblems]: a tick of every clock on the screen rebuilds the
 //   clock (`ClockTick`) and nothing else, and paints inside its room alone.
 
@@ -41,16 +44,6 @@ const restSources = {
 /// one is on a screen its frames are allowed, and a frame it draws in may
 /// paint beyond it.
 const movingToAmbient = {'HoldCue'};
-
-/// States the rest rule does not hold yet, each with what it finds: a to-do
-/// that only shrinks.
-const restNotYet = {
-  '02-table-offline':
-      'the table socket\'s reconnect attempts (a growing backoff) tell the '
-      'table its connection again, and 02 is drawn again with its lantern '
-      'out, unchanged (3 frames in 16 s)',
-  '03-deck-offline': 'as 02-table-offline',
-};
 
 /// How long a state is watched at rest: past the game's 5 s poll and the
 /// table's 15 s one (`HealTiming`), which must redraw nothing that did not
@@ -96,8 +89,9 @@ Element? _elementOf(RenderObject object) {
   return null;
 }
 
-/// What one frame did: what it rebuilt and what it painted.
-class _Frame {
+/// Widget and paint calls across the frames in [recordWork]. Repeated visits
+/// are counted separately. The clock and rest checks sample a single frame.
+class FrameWork {
   final rebuilt = <Element>[];
   final painted = <RenderObject>[];
 
@@ -138,16 +132,22 @@ List<RenderObject> _marked(WidgetTester tester) {
 }
 
 /// Runs [body] with every rebuild and paint of its frames recorded.
-Future<_Frame> _recorded(
+Future<FrameWork> recordWork(
   Future<void> Function() body, {
   WidgetTester? tester,
 }) async {
-  final frame = _Frame();
+  final frame = FrameWork();
   final before = tester == null ? const <RenderObject>[] : _marked(tester);
   final rebuild = debugOnRebuildDirtyWidget;
   final paint = debugOnProfilePaint;
-  debugOnRebuildDirtyWidget = (e, _) => frame.rebuilt.add(e);
-  debugOnProfilePaint = frame.painted.add;
+  debugOnRebuildDirtyWidget = (e, built) {
+    rebuild?.call(e, built);
+    frame.rebuilt.add(e);
+  };
+  debugOnProfilePaint = (object) {
+    paint?.call(object);
+    frame.painted.add(object);
+  };
   try {
     await body();
   } finally {
@@ -205,7 +205,7 @@ List<String> _tickerFiles() {
 }
 
 /// What is wrong with one frame at rest, or null when it is allowed.
-String? _frameProblem(_Frame frame) {
+String? _frameProblem(FrameWork frame) {
   final allowed = restSources.keys.toSet();
   final all = {...allowed, ...movingToAmbient};
   final outside = [
@@ -219,16 +219,21 @@ String? _frameProblem(_Frame frame) {
     (e) => _within(e, movingToAmbient).isNotEmpty,
   );
   if (moving) return null;
-  // A face held up by a finger (in the overlay; one turned in place is
-  // the card's own): Flutter lays its overlay layer out again at
-  // every frame (`OverlayPortal.overlayChildLayoutBuilder`, so the face
-  // follows the card), and a frame while it is up draws from the overlay.
-  // The finger is on the glass: nothing is at rest.
-  final heldUp = find
+  // OverlayPortal.overlayChildLayoutBuilder lays the overlay out every
+  // frame so a held face follows its anchor. The overlay can draw again,
+  // but the face inside it should stay painted while held still.
+  final held = find
       .byType(HeldFace)
       .evaluate()
-      .any((e) => _within(e, const {'PaperFlip'}).isEmpty);
-  if (heldUp) return null;
+      .where((e) => _within(e, const {'PaperFlip'}).isEmpty);
+  if (held.isNotEmpty) {
+    for (final face in held) {
+      if (frame.painted.contains(face.renderObject)) {
+        return 'painted the held card again';
+      }
+    }
+    return null;
+  }
   // Every layer drawn again stands inside its source.
   final escaped = {
     for (final o in frame.layers)
@@ -281,7 +286,7 @@ Future<({bool atRest, bool painted, bool changed})> stepAtRest(
   if (!tester.binding.hasScheduledFrame) {
     return (atRest: true, painted: false, changed: false);
   }
-  final frame = await _recorded(() => tester.pump(), tester: tester);
+  final frame = await recordWork(() => tester.pump(), tester: tester);
   return (
     atRest: _frameProblem(frame) == null,
     painted: frame.painted.isNotEmpty,
@@ -301,14 +306,32 @@ class RestReport {
   final List<String> problems;
 }
 
+/// Riverpod schedules the offline lobby read through its scope. Only that
+/// scope and the inherited widget exposing its unchanged child may rebuild.
+/// No layout, layer update or paint is due for another failed read.
+bool _onlyRetry(FrameWork frame) {
+  if (frame.marked.isNotEmpty || frame.painted.isNotEmpty) return false;
+  return switch (frame.rebuilt) {
+    [
+      Element(widget: UncontrolledProviderScope(:final child)),
+      Element(widget: InheritedWidget(child: final exposed)),
+    ] =>
+      identical(child, exposed),
+    _ => false,
+  };
+}
+
 /// The rest rule (see the top of this file): pumps the state until it is at
 /// rest, then watches it for [restWindow].
-Future<RestReport> watchAtRest(WidgetTester tester) async {
+Future<RestReport> watchAtRest(
+  WidgetTester tester, {
+  bool offlineLobby = false,
+}) async {
   final binding = tester.binding;
-  Future<_Frame?> step() async {
+  Future<FrameWork?> step() async {
     await binding.delayed(_step);
     if (!binding.hasScheduledFrame) return null;
-    return _recorded(() => tester.pump(), tester: tester);
+    return recordWork(() => tester.pump(), tester: tester);
   }
 
   // To rest: a quiet stretch with no frame beyond the allowed ones.
@@ -329,6 +352,16 @@ Future<RestReport> watchAtRest(WidgetTester tester) async {
     final frame = await step();
     if (frame == null) continue;
     frames++;
+    if (offlineLobby) {
+      if (!_onlyRetry(frame)) {
+        final work = frame.rebuilt.map((e) => e.widget.runtimeType);
+        final issue =
+            'offline lobby rebuilt $work, painted ${frame.painted.length}, '
+            'marked ${frame.marked.length}';
+        (problems[issue] ??= []).add(t);
+      }
+      continue;
+    }
     final problem = _frameProblem(frame);
     if (problem != null) (problems[problem] ??= []).add(t);
   }
@@ -339,11 +372,13 @@ Future<RestReport> watchAtRest(WidgetTester tester) async {
         e.widget.runtimeType.toString(),
   };
   return RestReport(frames, [
+    if (offlineLobby && frames > 3)
+      'the offline lobby asked for $frames frames in ${restWindow.inSeconds} s',
     // Frames that come once, as one short run (an entrance, a "slow" line
     // fading in at 5 s, a deadline passing), are news; frames that come
     // again are a screen drawing itself.
     for (final MapEntry(:key, value: at) in problems.entries)
-      if (at.last - at.first > _once)
+      if (offlineLobby || at.last - at.first > _once)
         'at rest, ${at.length} frames in ${restWindow.inSeconds} s $key '
             '(allowed: ${sources.isEmpty ? 'none on this screen' : sources.join(', ')})',
   ]);
@@ -360,7 +395,7 @@ Future<List<String>> clockTickProblems(WidgetTester tester) async {
   // layout builders would hide a plain markNeedsBuild until a ticker runs).
   ClockTick.debugTickAll();
   // Only the frame's build, layout and paint: no ticker runs in it.
-  final frame = await _recorded(() async => tester.binding.drawFrame());
+  final frame = await recordWork(() async => tester.binding.drawFrame());
   final problems = <String>[];
   final outside = [
     for (final e in frame.rebuilt)

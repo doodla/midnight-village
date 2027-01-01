@@ -16,6 +16,10 @@ part 'healing.g.dart';
 
 @immutable
 class HealTiming {
+  static const slowReconnect = Duration(milliseconds: 300);
+  static const voteLockFallback = Duration(milliseconds: 250);
+  static const votePickFallback = Duration(milliseconds: 450);
+
   const HealTiming({
     this.afterDeadline = const Duration(seconds: 2),
     this.poll = const Duration(seconds: 5),

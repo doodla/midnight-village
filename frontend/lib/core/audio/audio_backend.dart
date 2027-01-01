@@ -112,6 +112,11 @@ abstract interface class AudioBackend {
   /// The audio clock, in seconds (frozen while suspended).
   double get now;
 
+  /// The phone's own clock, in seconds since 1970: how far the theme has gone
+  /// ([ThemePlayer]). Unlike [now] it is about the same on every phone, and
+  /// goes on while nothing sounds.
+  double get wallClock;
+
   /// What the output adds between the clock and the speaker's buffer, in
   /// seconds (0 when the platform does not say).
   double get baseLatency;

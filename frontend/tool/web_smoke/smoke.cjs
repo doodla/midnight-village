@@ -16,7 +16,7 @@
 // its code, in their bodies or their Referer; and a picture still on its way as the first
 // visit's worker takes the page is kept as the others are. The phones the WebAssembly build is
 // not for, a WebAssembly build that fails to start, and a phone that held main's
-// JavaScript-only deploy: fallback.cjs.
+// JavaScript-only deploy: fallback.cjs. The scanned link's name page: name_page.cjs.
 //
 // usage: node tool/web_smoke/smoke.cjs <release build/web>
 // Needs the `playwright` package (NODE_PATH, or installed beside this file)
@@ -36,6 +36,7 @@ const COMMIT_A = 'a'.repeat(40);
 const COMMIT_B = 'b'.repeat(40);
 const { compile, resolve } = require('./routes.cjs');
 const fallback = require('./fallback.cjs');
+const namePage = require('./name_page.cjs');
 // vercel.json as Vercel compiles and walks it (routes.cjs), not read by hand.
 const routes = compile();
 
@@ -123,7 +124,7 @@ let slow = null;
 const types = {
   '.js': 'text/javascript', '.mjs': 'text/javascript', '.html': 'text/html',
   '.json': 'application/json', '.wasm': 'application/wasm', '.webp': 'image/webp',
-  '.png': 'image/png', '.ttf': 'font/ttf', '.otf': 'font/otf', '.txt': 'text/plain',
+  '.png': 'image/png', '.ttf': 'font/ttf', '.woff2': 'font/woff2', '.otf': 'font/otf', '.txt': 'text/plain',
 };
 // Vercel's own paths (/_vercel/...), answered as Vercel does before any route:
 // its two scripts (recorded copies, tool/web_smoke/vercel/), and their intake,
@@ -217,7 +218,7 @@ async function open(context, url, label) {
     if (window.top === window) window.mvHeldAtOpen = !!navigator.serviceWorker && navigator.serviceWorker.controller != null;
   });
   await page.goto(url);
-  // The launch mark goes on Flutter's first frame (web/flutter_bootstrap.js).
+  // The launch mark goes once Flutter has rasterized a picture (webFirstPicture).
   const painted = await page
     .waitForFunction(() => document.getElementById('launch') === null, null, { timeout: 30000 })
     .then(() => true, () => false);
@@ -585,6 +586,10 @@ async function reloads({ tab }, loads, what) {
     if (process.env.WEB_SMOKE_DEBUG) console.log(JSON.stringify(all));
     await phone.close();
 
+    // The scanned link's name page, and the app that never comes (name_page.cjs).
+    current = 'A';
+    await namePage.rows({ browser, url, check });
+
     // 11. A picture still on its way as the worker takes the page: the worker's script waits
     // until this page (no earlier one's late request) asks for the picture, the picture until
     // the worker holds the page.
@@ -606,6 +611,7 @@ async function reloads({ tab }, loads, what) {
     check(taken && (await kept(waiting.page, () => [LATE], 'A')).get(LATE) === true,
       `a picture that arrives after the worker took the page is kept too (taken: ${taken})`);
     await slowly.close();
+    await require('./art.cjs').rows({ browser, url, open, check });
   } finally {
     await browser.close();
     server.close();

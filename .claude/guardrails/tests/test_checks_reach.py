@@ -1,25 +1,37 @@
 """What the required checks and the release run (tool/checks_reach.py) is never joined with
-other changes: `ALONE` in tool/train.py holds it all, and a new call shows at once.
+other changes: `ALONE` in tool/protected.py holds it all, and a new call shows at once.
 
 Run with: uv run --no-project python -m unittest discover -s .claude/guardrails/tests
 """
 
+import re
 import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 REPO = Path(__file__).resolve().parents[3]
+# judges of a hook, a build or a check, two whose names are not their tool's, one unknown
+JUDGE_TESTS = """android_downloads file_sizes git_guard guardrails heavy instruction_links
+phone_build poll_guard python_floor recipes_everywhere release_assets vercel_build
+play_through vercel_routes web_build_cached never_seen play_through_never_seen""".split()
+SENT = "frontend/lib/main.dart"  # players get this
 sys.path.insert(0, str(REPO / "tool"))
 import checks_reach  # noqa: E402
+import protected  # noqa: E402
 import train  # noqa: E402
 
 
 def lets_through(root: Path) -> list[str]:
-    """What the checks run in `root` and a group would let in."""
-    return [f for f in checks_reach.reached(root) if not train.why_alone("1", [f])]
+    """What the checks run in `root` and a group, or the short way live, would let in."""
+    return [
+        f
+        for f in checks_reach.reached(root)
+        if not train.why_alone("1", [f]) or not protected.protects(f)
+    ]
 
 
 class TheRealTree(unittest.TestCase):
@@ -28,12 +40,12 @@ class TheRealTree(unittest.TestCase):
             lets_through(REPO),
             [],
             "the required checks or the release now run these: add them to ALONE in"
-            " tool/train.py",
+            " tool/protected.py",
         )
 
     def test_the_list_holds_nothing_that_is_gone_or_no_longer_run(self):
         found = set(checks_reach.reached(REPO))
-        self.assertEqual(sorted(train.ALONE - found - {"tool/checks_reach.py"}), [])
+        self.assertEqual(sorted(protected.ALONE - found - {"tool/checks_reach.py"}), [])
 
     def test_what_is_known_to_judge_the_game_is_found(self):
         found = checks_reach.reached(REPO)
@@ -51,6 +63,103 @@ class TheRealTree(unittest.TestCase):
         ):
             with self.subTest(name):
                 self.assertIn(name, found)
+
+    def test_each_name_missing_from_the_list_shows(self):
+        """The list is all that keeps such a file out of a group with players' changes."""
+        found = checks_reach.reached(REPO)
+        with mock.patch.object(checks_reach, "reached", return_value=found):
+            for stem in {name.rsplit(".", 1)[0] for name in protected.ALONE}:
+                twins = [n for n in protected.ALONE if n.rsplit(".", 1)[0] == stem]
+                with (
+                    self.subTest(stem),  # x.py and x.sh hold each other
+                    mock.patch.object(protected, "ALONE", protected.ALONE - set(twins)),
+                ):
+                    self.assertEqual(
+                        sorted(lets_through(REPO)), sorted(set(twins) & set(found))
+                    )
+
+    def test_what_may_ride_with_players_changes(self):
+        """One answer in both places: the group (train) and the short way live (live_proof)."""
+        tests = ".claude/guardrails/tests"
+        for name, may in (
+            ("tool/phone_frames/moments.py", True),
+            ("tool/tap_hold/check.py", True),
+            (f"{tests}/test_play_through_tables.py", True),
+            (f"{tests}/test_speed_verdict.py", True),
+            *((f"{tests}/test_{judge}.py", False) for judge in JUDGE_TESTS),
+            (f"{tests}/waits.py", False),  # judges use it
+            ("tool/phone_frames/names.json", False),  # no script: the reach is blind
+            (".claude/settings.json", False),
+            (".claude/hooks/git_guard.py", False),
+            ("frontend/tool/skin_art.py", False),
+            ("frontend/tool/web_smoke/smoke.cjs", False),
+            ("backend/tests/conftest.py", True),
+            ("backend/tests/onuw/conftest.py", True),
+            ("frontend/pubspec.yaml", True),
+            ("frontend/pubspec.lock", True),
+            ("backend/tests/tiers.py", False),
+            ("backend/conftest.py", False),
+            ("tool/selectors.py", False),  # in place of Python's own
+            ("tool/json/look.py", False),
+            ("tool/live_proof/__init__.py", False),  # in place of tool/live_proof.py
+            ("tool/heavy.sh", False),
+            ("backend/uv.lock", False),
+            ("backend/pyproject.toml", False),
+            (".github/workflows/backend-tests.yml", False),
+            ("justfile", False),
+            ("docs/dev/main-ruleset.json", False),
+            ("tool/heavy.py", False),
+        ):
+            with self.subTest(name):
+                self.assertIs(protected.protects(name), not may)
+                self.assertEqual(train.why_alone("1", [name, SENT]) == "", may)
+
+    def test_each_test_that_may_ride_judges_only_tools_that_may(self):
+        tests = REPO / ".claude/guardrails/tests"
+        found = [
+            p for p in tests.glob("*.py") if protected.idle(str(p.relative_to(REPO)))
+        ]
+        self.assertTrue(found)
+        held = protected.ALONE | protected.HOOKED
+        held -= {"tool/by_path.py"}  # how a test loads a file, not what it judges
+        for file in found:
+            text = file.read_text()
+            named = set(
+                re.findall(r"tool/[\w/]+\.\w+|\.github/|\.claude/(?!guard)", text)
+            )
+            used = re.findall(r"(?m)^\s*(?:from|import) (\w+)", text)
+            used += re.findall(r"load\(\"(\w+)", text)
+            named |= {f"tool/{module}.py" for module in used}
+            for name in held:  # a path written in pieces: ROOT / "tool" / "heavy.py"
+                if re.search(rf"[\"'/]{re.escape(name.removeprefix('tool/'))}\b", text):
+                    named.add(name)
+            if file.name == "test_speed_verdict.py":
+                named.discard("tool/heavy.py")  # starts it; test_heavy.py judges it
+            with self.subTest(file.name):
+                self.assertEqual(
+                    sorted(n for n in named if n in held or n.startswith(".")), []
+                )
+
+    def test_a_tool_a_hook_runs_is_held(self):
+        ran = set()
+        for file in (REPO / ".claude/hooks").rglob("*"):
+            if file.is_file() and "test_" not in file.name and file.suffix != ".pyc":
+                ran |= set(re.findall(r"tool/[\w/]+\.(?:py|sh)", file.read_text()))
+        ran = {name for name in ran if (REPO / name).is_file()}
+        self.assertLessEqual(protected.HOOKED, ran)
+        self.assertEqual([n for n in sorted(ran) if not protected.protects(n)], [])
+
+    def test_no_judge_of_the_release_leans_on_what_may_ride(self):
+        """A test that is alone, importing one that is not, would be weakened by it."""
+        tests = REPO / ".claude/guardrails/tests"
+        for file in sorted(tests.glob("*.py")):
+            if protected.idle(file.relative_to(REPO).as_posix()):
+                continue
+            for used in re.findall(r"(?m)^\s*(?:from|import) (\w+)", file.read_text()):
+                if (tests / f"{used}.py").is_file():
+                    with self.subTest(file.name, uses=used):
+                        name = f".claude/guardrails/tests/{used}.py"
+                        self.assertTrue(protected.protects(name))
 
     def test_a_hand_over_and_a_report_may_join(self):
         for name in (

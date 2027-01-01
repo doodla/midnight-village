@@ -11,6 +11,8 @@ import 'package:midnight_village/design_system/primitives/until_touched.dart';
 import 'package:midnight_village/features/game/presentation/end/end_reveal.dart'
     show RenderRevealPaint;
 
+import 'held_press.dart';
+
 // Nothing that is on the screen moves unless it is the thing being touched
 // (the owner, 28 November 2026, on 01 in Chrome on a Pixel: "when I tap, the
 // name field also drops" and "things jump when the page loads and settles").
@@ -34,7 +36,9 @@ import 'package:midnight_village/features/game/presentation/end/end_reveal.dart'
 // What it cannot catch: a motion drawn by a transform (a screen's own
 // arrival is not a layout; the card turn's own continuity test holds those),
 // a phone size outside `sweepSizes`, and a `Pressable` whose press draws
-// nothing (a press is read from its layer, not from pixels).
+// nothing (a press is read from its layer, not from pixels). One that is down
+// already and still takes a tap (08's Ready, taken back) has no press left to
+// give: it is read from its pixels, which must change under the finger.
 
 /// The parts a player sees: words, a field's text, every paper piece and
 /// the landmarks ([_landmarks]).
@@ -164,21 +168,6 @@ List<RenderPressLayer> _pressed(WidgetTester tester) {
   return out;
 }
 
-/// Down for its answer, whoever touches what (`Pressable.held`): no finger's
-/// press.
-bool _held(RenderPressLayer press) =>
-    (press.debugCreator! as DebugCreator).element
-        .findAncestorWidgetOfExactType<Pressable>()
-        ?.held ??
-    false;
-
-bool _inside(RenderObject r, RenderObject? of) {
-  for (RenderObject? p = r; p != null; p = p.parent) {
-    if (identical(p, of)) return true;
-  }
-  return false;
-}
-
 bool _holdsField(RenderObject r) {
   var found = false;
   void visit(RenderObject c) {
@@ -222,13 +211,14 @@ Future<List<String>> touchProblems(WidgetTester tester) async {
   // away at a touch beside it, so its own parts are asked before that.
   for (final (point, what, taker) in _takers(tester, screen).reversed) {
     final before = _pressed(tester).toSet();
+    final down = await DownAlready.at(tester, taker, before, frames);
     final gesture = await tester.startGesture(point);
     await frames();
     final pressed = _pressed(tester).where((p) => !before.contains(p));
     // Its own part: a press drawn round the detector or inside it.
     final box = taker.renderObject!;
-    final own = pressed.where((p) => _inside(p, box) || _inside(box, p));
-    if (own.isEmpty) {
+    final own = pressed.where((p) => isInside(p, box) || isInside(box, p));
+    if (own.isEmpty && !(await down?.answers(tester) ?? false)) {
       final shows = pressed.isEmpty
           ? 'shows no press'
           : 'presses ${describePart(pressed.first)} instead';
@@ -265,7 +255,7 @@ Future<List<String>> touchProblems(WidgetTester tester) async {
     await frames();
     final down = [
       for (final p in _pressed(tester))
-        if (!_held(p)) p,
+        if (!isHeld(p)) p,
     ];
     final after = _parts(tester, layout: false);
     if (down.length > 1) {
@@ -286,7 +276,7 @@ Future<List<String>> touchProblems(WidgetTester tester) async {
     for (final MapEntry(key: part, value: was) in still.entries) {
       final now = after[part];
       if (now == null || own.contains(part) || !_moved(was, now)) continue;
-      final touched = press != null && _inside(part, press);
+      final touched = press != null && isInside(part, press);
       if (touched && !_holdsField(press)) continue;
       problems.add(
         'a touch on $what moves ${describePart(part)} from ${_at(was)} to '

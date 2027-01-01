@@ -132,7 +132,8 @@ final joinDraftProvider = NotifierProvider<JoinDraftNotifier, JoinDraft>(
 /// mid-way (the sign-in that comes first puts the app in the table's shell)
 /// loses nothing:
 /// - the name: this device's own guest account when it has that name, else
-///   a new guest account with it (the server has no rename);
+///   a new guest account with it (a name is changed only at a table,
+///   `rename_sheet.dart`);
 /// - then a new table (`defaults: "v2"`, always) or a join by code, whose
 ///   answer is the table's lobby ([LobbySeed]: 02 draws it, no second read);
 /// - then the screen `/me/table/` names (02) follows, the answer being where

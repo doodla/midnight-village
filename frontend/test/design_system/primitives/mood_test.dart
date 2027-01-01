@@ -101,11 +101,58 @@ class _BadOnce extends CachingAssetBundle {
       : rootBundle.load(key);
 }
 
+/// Leaves time to change screens before the village arrives.
+class _SlowVillage extends CachingAssetBundle {
+  _SlowVillage({this.first});
+
+  final String? first;
+  final ready = Completer<void>();
+
+  @override
+  Future<ByteData> load(String key) async {
+    if (key.endsWith('.webp') && key != first) await ready.future;
+    return rootBundle.load(key);
+  }
+}
+
 void main() {
   setUp(() {
     Mood.forget();
     Mood.composed = 0;
     Mood.painted = 0;
+  });
+
+  testWidgets('recomposing a warmed village releases each image handle', (
+    tester,
+  ) async {
+    _forgetPictures();
+    await _ahead(tester, rootBundle);
+    final live = <ui.Image>{};
+    final (created, disposed) = (ui.Image.onCreate, ui.Image.onDispose);
+    ui.Image.onCreate = (image) {
+      created?.call(image);
+      live.add(image);
+    };
+    ui.Image.onDispose = (image) {
+      disposed?.call(image);
+      live.remove(image);
+    };
+    addTearDown(() {
+      ui.Image.onCreate = created;
+      ui.Image.onDispose = disposed;
+    });
+
+    for (var i = 0; i < 3; i++) {
+      await tester.pumpWidget(
+        _reading(rootBundle, const Mood(kind: MoodKind.night)),
+      );
+      expect(find.byType(RawImage), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+      Mood.forget();
+      await tester.pump();
+    }
+    expect(Mood.composed, 3);
+    expect(live.length, 0);
   });
 
   // The web reads its pictures through a bundle of its own, and a decoded
@@ -316,6 +363,69 @@ void main() {
   });
 
   group('what it keeps: nothing leaks, nothing is made twice', () {
+    testWidgets(
+      'a loaded layer can be evicted before cancelling its siblings',
+      (tester) async {
+        _forgetPictures();
+        final art = skinsUnderTest.values.first.art;
+        const id = LayeredSceneId.nightVillage;
+        final first = art.layer(id, art.layeredScene(id).files.first);
+        final bundle = _SlowVillage(first: first.path);
+        Future<void> show(MoodKind kind) => tester.pumpWidget(
+          _reading(bundle, Mood(kind: kind, scene: kind == MoodKind.night)),
+        );
+        await show(MoodKind.day);
+        await show(MoodKind.night);
+        await untilReal(
+          tester,
+          () => imageCache.currentSize > 0,
+          what: 'the first village layer',
+        );
+        expect(imageCache.pendingImageCount, greaterThan(0));
+        // Simulate memory pressure before the rest of the layers arrive.
+        // Flutter releases the final cache handles after this frame.
+        imageCache.clear();
+        tester.binding.scheduleFrame();
+        await tester.pump();
+        await show(MoodKind.day);
+        expect(tester.takeException(), isNull);
+        expect(find.byType(RawImage), findsOneWidget);
+        expect(Mood.composed, 1);
+      },
+    );
+
+    for (final previous in [MoodKind.day, MoodKind.lantern]) {
+      testWidgets('returning to the ${previous.name} picture while night '
+          'loads drops the unwanted composition', (tester) async {
+        _forgetPictures();
+        final bundle = _SlowVillage();
+        Future<void> show(MoodKind kind) => tester.pumpWidget(
+          _reading(bundle, Mood(kind: kind, scene: kind == MoodKind.night)),
+        );
+
+        // One is already on display and the other is in the cache.
+        await show(MoodKind.day);
+        await show(MoodKind.lantern);
+        expect(Mood.composed, 2);
+        await show(MoodKind.night);
+        expect(imageCache.pendingImageCount, greaterThan(0));
+        await show(previous);
+        expect(find.byType(RawImage), findsOneWidget);
+        bundle.ready.complete();
+        await untilReal(
+          tester,
+          () => imageCache.pendingImageCount == 0,
+          what: 'the abandoned village layers to decode',
+        );
+        await tester.pump();
+        expect(Mood.composed, 2);
+        expect(Mood.cachedPictures, 2);
+        await show(MoodKind.night);
+        expect(Mood.composed, 3, reason: 'the decoded layers remain usable');
+        expect(find.byType(RawImage), findsOneWidget);
+      });
+    }
+
     Future<void> arrived(WidgetTester tester, int composedBefore) async {
       for (var i = 0; i < 1000 && Mood.composed == composedBefore; i++) {
         await tester.runAsync(

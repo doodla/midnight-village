@@ -80,6 +80,17 @@ void main() {
     expect(_taps(rule, [PlayerPick(ben.id), _left]), [_left]);
   });
 
+  test('the cards every shape takes: two for the Troublemaker, no one count '
+      'for the Seer, one for the rest', () {
+    for (final sample in _prompts) {
+      expect(_rule(sample).count, switch (sample) {
+        'me_choose_prompt_troublemaker' => 2,
+        'me_choose_prompt_seer' || 'me_choose_doppelganger_followup' => null,
+        _ => 1,
+      }, reason: sample);
+    }
+  });
+
   test('a tap keeps the picks "You", a shape or its start', () {
     final seer = _rule('me_choose_prompt_seer');
     expect(_taps(seer, [_left, _right]), [_left, _right]);

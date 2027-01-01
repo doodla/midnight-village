@@ -16,6 +16,7 @@ PARTIAL = ".partial"  # chrome_trace.PARTIAL: beside a trace Chrome cut short
 CATEGORIES = [
     "devtools.timeline",
     "disabled-by-default-devtools.timeline",
+    "disabled-by-default-devtools.timeline.frame",
     "v8",
     "v8.execute",
     "disabled-by-default-v8.cpu_profiler",

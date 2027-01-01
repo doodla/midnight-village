@@ -21,18 +21,20 @@ import 'failure_report.dart';
 import 'live_table.dart';
 import 'time_budget.dart';
 import 'ui_harness.dart';
+import 'vote_wire.dart';
 
 /// Runs [script] on a fresh app at a phone's size, recording a failure with
 /// its filmstrip folder, and tears the app down whatever happens.
 Future<void> runPhone(
   WidgetTester tester,
   String name,
-  Future<void> Function(Phone r) script,
-) async {
+  Future<void> Function(Phone r) script, {
+  VoteWire? voteWire,
+}) async {
   tester.view.physicalSize = const Size(780, 1688);
   tester.view.devicePixelRatio = 2;
   addTearDown(tester.view.reset);
-  final ui = UiHarness(tester);
+  final ui = UiHarness(tester, voteWire: voteWire);
   final phone = Phone(tester, ui, name);
   try {
     await ui.pumpApp();
@@ -183,13 +185,13 @@ class Phone {
     for (final ready in [true, false, true]) {
       await tapButton(
         until: () =>
-            button.label ==
-            (ready
-                ? CommonCopy.progress.fill({
-                    'd': 1,
-                    'n': t.table.players.length,
-                  })
-                : TalkCopy.readyToVote),
+            button.label == TalkCopy.readyToVote &&
+            button.phase == (ready ? ButtonPhase.on : ButtonPhase.ready) &&
+            button.detail ==
+                CommonCopy.progress.fill({
+                  'd': ready ? 1 : 0,
+                  'n': t.table.players.length,
+                }),
       );
       await api(
         () => pollUntil(
@@ -226,8 +228,18 @@ class Phone {
     );
     expect((await api(oracle))['vote_locked']['${alice.userId}'], isFalse);
     await shoot('vote-picked');
+    if (ui.voteWire case final wire? when wire.fault == VoteFault.pickReply) {
+      // Do not give the vote yet: it would supersede the lost pick.
+      await ui.pumpUntil(
+        () => wire.replayAnswered,
+        reason: 'HTTP replay of the unanswered pick',
+        rounds: 200,
+      );
+    }
 
+    // A lost lock can now recover before the slow-answer message appears.
     await tapButton(until: () => button.phase == ButtonPhase.done);
+    expect(text(BannerCopy.confirming), isFalse);
     await api(
       () => pollUntil(
         () async => (await oracle())['vote_locked']['${alice.userId}'] == true,
@@ -383,7 +395,7 @@ class Phone {
   /// A sleeper's board in window 2 asks once who is with them: the look shows
   /// their own card, and a touch covers it.
   Future<void> looksWhoIsWithThem() async {
-    expect(button.label, NightCopy.whoIsWithYou);
+    expect(button.label, TalkCopy.myNight);
     await tester.tap(find.byType(PrimaryButton).last);
     await ui.pumpUntil(
       () => find.byType(HeldFace).evaluate().isNotEmpty,
