@@ -5,7 +5,7 @@ set -euo pipefail
 hours="${1:-24}"
 repo="doodla/midnight-village"
 git fetch -q origin '+refs/heads/*:refs/remotes/origin/*'
-main="$(python3 tool/change_base.py --main)"
+main="$(PYTHONPATH=tool python3 -c 'from change_base import MAIN; print(MAIN)')"
 
 all=0 clash=0
 while read -r number branch; do
