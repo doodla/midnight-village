@@ -1,7 +1,7 @@
+import '../../core/perf/field_pacing.dart';
 import '../../core/perf/perf_env.dart';
 import '../../core/update/build_id.dart';
 import 'speed_script.dart';
-import 'speed_stats.dart';
 
 /// One play of the recorded game.
 class SpeedRound {
@@ -12,7 +12,7 @@ class SpeedRound {
     required this.missed,
   });
 
-  final Map<Moment, SpeedStats> moments;
+  final Map<Moment, PaceStats> moments;
   final Set<Moment> restless;
 
   /// Pictures already decoded as the deal began.
@@ -44,7 +44,7 @@ class SpeedResult {
 
   bool get gameKept => visit['code_kept'] == true;
 
-  Iterable<({int round, Moment moment, SpeedStats stats})> get _all sync* {
+  Iterable<({int round, Moment moment, PaceStats stats})> get _all sync* {
     for (final (index, round) in rounds.indexed) {
       for (final MapEntry(:key, :value) in round.moments.entries) {
         yield (round: index + 1, moment: key, stats: value);
@@ -52,13 +52,20 @@ class SpeedResult {
     }
   }
 
-  int get smooth {
-    final moving = _all.fold(0.0, (sum, one) => sum + one.stats.ms);
-    final stood = _all.fold(0.0, (sum, one) => sum + one.stats.stood);
-    return moving == 0 ? 0 : (100 * (1 - stood / moving)).floor();
+  /// Of 100 sixtieths of a second with something moving, how many had their
+  /// picture.
+  int get smooth => percent(_all.map((one) => one.stats), PaceStats.sixty) ?? 0;
+
+  /// The share of [stats]' slots of [length] a picture came in; null where
+  /// nothing moved.
+  static int? percent(Iterable<PaceStats> stats, double length) {
+    final slots = stats.map((one) => one.slots[length]).nonNulls;
+    final due = slots.fold(0, (sum, one) => sum + one.due);
+    final missed = slots.fold(0, (sum, one) => sum + one.missed);
+    return due == 0 ? null : (100 * (due - missed)) ~/ due;
   }
 
-  ({int round, Moment moment, SpeedStats stats}) get worst =>
+  ({int round, Moment moment, PaceStats stats}) get worst =>
       _all.reduce((a, b) => b.stats.worst > a.stats.worst ? b : a);
 
   /// Seconds as they are read: 0.02, 0.2, 1.3.
@@ -100,7 +107,7 @@ class SpeedResult {
             'pictures_ready_before_deal': round.picturesReady,
             'moments': {
               for (final MapEntry(:key, :value) in round.moments.entries)
-                key.name: value.toJson(),
+                key.name: _count(value),
             },
             if (round.restless.isNotEmpty)
               'never_still': [for (final moment in round.restless) moment.name],
@@ -111,14 +118,29 @@ class SpeedResult {
     };
   }
 
+  Map<String, Object?> _count(PaceStats stats) => {
+    'smooth': percent([stats], PaceStats.sixty),
+    'smooth_own_rate': percent([stats], period),
+    'pictures': stats.pictures,
+    'due': stats.due,
+    'missed': stats.missed,
+    'moving_ms': stats.ms.round(),
+    'longest_gap_ms': stats.worst.round(),
+    'late': stats.late,
+    'late_page': stats.page,
+    'late_drawing': stats.drawing,
+    'over_50_ms': stats.over50,
+    'over_100_ms': stats.over100,
+  };
+
   static const _notes = [
     'The start makes the secret cards\' pictures ready before the deal, as '
         'the live start does. No effect is warmed.',
     'Chrome\'s own store of compiled effects cannot be seen from a page: '
         'round 1 may not be cold.',
-    'A gap is counted only while something moves: the first picture after a '
-        'still screen is in longest_to_make_ms alone.',
-    'smooth: moving time less what late pictures stood past 16.7 ms; late is '
-        'over 25 ms.',
+    'smooth: of the 60ths of a second with something moving, the share that '
+        'had a picture; smooth_own_rate: the same at screen_hz.',
+    'late: a gap over 25 ms; late_page and late_drawing: our code, or the '
+        'drawing, took over 16.7 ms. Both can be true.',
   ];
 }

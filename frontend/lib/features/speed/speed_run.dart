@@ -1,7 +1,5 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:math' as math;
-import 'dart:ui' show FramePhase, FrameTiming;
 
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
@@ -16,7 +14,6 @@ import 'recorded_table.dart';
 import 'recording.dart';
 import 'speed_result.dart';
 import 'speed_script.dart';
-import 'speed_stats.dart';
 
 sealed class SpeedState {
   const SpeedState();
@@ -125,7 +122,7 @@ class SpeedRun extends ValueNotifier<SpeedState> with WidgetsBindingObserver {
       now: now,
       screenAt: (at) => script.at(at)?.name ?? '',
       movesAt: (_) => const [],
-      stats: () => SpeedStats(period),
+      intervals: {PaceStats.sixty, period}.toList(),
     );
     script = SpeedScript(
       table: table,
@@ -133,19 +130,8 @@ class SpeedRun extends ValueNotifier<SpeedState> with WidgetsBindingObserver {
       now: now,
       halted: () => _halt,
     );
-    final made = {for (final moment in Moment.values) moment: 0.0};
-    void timed(List<FrameTiming> batch) {
-      pacing.timings(batch);
-      for (final timing in batch) {
-        final begun = timing.timestampInMicroseconds(FramePhase.buildStart);
-        if (script.at(begun / 1000) case final moment?) {
-          final ms = timing.totalSpan.inMicroseconds / 1000;
-          made[moment] = math.max(made[moment]!, ms);
-        }
-      }
-    }
-
-    final scheduler = SchedulerBinding.instance..addTimingsCallback(timed);
+    final scheduler = SchedulerBinding.instance
+      ..addTimingsCallback(pacing.timings);
     pacing.install();
     try {
       value = SpeedPlaying(table);
@@ -155,10 +141,7 @@ class SpeedRun extends ValueNotifier<SpeedState> with WidgetsBindingObserver {
       return SpeedRound(
         moments: {
           for (final moment in Moment.values)
-            moment:
-                (pacing.screens[moment.name] as SpeedStats? ??
-                      SpeedStats(period))
-                  ..longestToMake = made[moment]!,
+            moment: pacing.screens[moment.name] ?? PaceStats(),
         },
         restless: script.restless,
         picturesReady: ready,
@@ -166,7 +149,7 @@ class SpeedRun extends ValueNotifier<SpeedState> with WidgetsBindingObserver {
       );
     } finally {
       pacing.uninstall();
-      scheduler.removeTimingsCallback(timed);
+      scheduler.removeTimingsCallback(pacing.timings);
     }
   }
 

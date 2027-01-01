@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app.dart';
+import '../../core/perf/field_pacing.dart';
 import '../../design_system/copy/copy.dart';
 import '../../design_system/layout/space.dart';
 import '../../design_system/load_once_bundle.dart';
@@ -222,10 +223,12 @@ class _SpeedResultPageState extends State<SpeedResultPage> {
     ],
   );
 
-  static String _cell(SpeedRound round, Moment moment) =>
-      switch (round.moments[moment]) {
-        final stats? when stats.pictures > 0 =>
-          '${stats.smooth} · ${SpeedResult.seconds(stats.worst)} s',
-        _ => '-',
-      };
+  static String _cell(
+    SpeedRound round,
+    Moment moment,
+  ) => switch (round.moments[moment]) {
+    final stats? when stats.pictures > 0 =>
+      '${SpeedResult.percent([stats], PaceStats.sixty)} · ${SpeedResult.seconds(stats.worst)} s',
+    _ => '-',
+  };
 }
