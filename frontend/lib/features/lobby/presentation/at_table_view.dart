@@ -431,7 +431,7 @@ class _Rows extends StatelessWidget {
 /// A member's row; a dropped phone's whole row dimmed (its token more),
 /// with no words, so it reads at a glance; a practice player's tagged
 /// "Practice" (never dimmed: it has no phone to drop).
-class _Row extends StatelessWidget {
+class _Row extends RetainedArt {
   const _Row({
     required this.player,
     required this.own,
@@ -445,7 +445,17 @@ class _Row extends StatelessWidget {
   final VoidCallback? onTap;
 
   @override
-  Widget build(BuildContext context) {
+  bool sameDrawing(_Row previous) =>
+      previous.player.id == player.id &&
+      previous.player.token == player.token &&
+      previous.player.displayName == player.displayName &&
+      previous.player.practice == player.practice &&
+      previous.own == own &&
+      previous.away == away &&
+      identical(previous.onTap, onTap);
+
+  @override
+  Widget draw(BuildContext context) {
     final row = PlayerRow(
       token: player.token,
       name: player.displayName,

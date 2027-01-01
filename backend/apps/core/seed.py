@@ -59,11 +59,36 @@ def seeded_codes(seed: int) -> Iterator[str]:
         yield "".join(rng.choice(LOBBY_CODE_ALPHABET) for _ in range(6))
 
 
+def game_art(game: uuid.UUID) -> tuple[int, int]:
+    """Mirror gameHash in card_back.dart for an ASCII id. The two selectors
+    are CardBack.forGame and WerewolfPortrait.forGame, in enum order."""
+    value = 5381
+    for char in str(game):
+        value = (value * 33 + ord(char)) & 0x7FFFFFFF
+    back = value % 5
+    for char in "#werewolf":
+        value = (value * 33 + ord(char)) & 0x7FFFFFFF
+    return back, value % 3
+
+
 def seeded_ids(seed: int, code: str) -> Iterator[uuid.UUID]:
-    """The ids a game dealt at table ``code`` from ``seed`` tries, in order."""
-    rng = random.Random(f"{seed}:{code}:game-id")  # noqa: S311 (seeded for replay, not secret)
+    """Distinct ids per table, the same art for the corresponding rounds.
+
+    The measured game gets a different code while the map table exists. Pick
+    the look from the seed alone. Keep id retries off both that stream and
+    the deal's own random stream. Only an emitted id advances the round.
+    """
+    rng = random.Random(f"{seed}:{code}:game-id")  # noqa: S311 (seeded for replay)
+    looks = random.Random(f"{seed}:game-art")  # noqa: S311 (seeded for replay)
     while True:
-        yield uuid.UUID(int=rng.getrandbits(128), version=4)
+        art = looks.randrange(5), looks.randrange(3)
+        for _ in range(TRIES):
+            candidate = uuid.UUID(int=rng.getrandbits(128), version=4)
+            if game_art(candidate) == art:
+                yield candidate
+                break
+        else:
+            raise ValueError("Could not match the seeded game art")
 
 
 def seeded_id(seed: int, code: str, taken: Callable[[uuid.UUID], bool]) -> uuid.UUID:

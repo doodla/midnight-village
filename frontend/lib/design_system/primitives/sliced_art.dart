@@ -4,12 +4,14 @@ import 'package:flutter/widgets.dart';
 
 import '../layout/set_words.dart';
 import '../layout/space.dart';
+import '../load_once_bundle.dart';
 import '../skin/dress.dart';
 import '../skin/end_art.dart';
 import '../skin/skin.dart';
 import 'asked_again.dart';
 import 'paper_grain.dart';
 import 'screen_lantern.dart';
+import 'retained_art.dart';
 
 /// A picture cut in slices that stretch, drawn with its ends and corners at
 /// the size the board shows them and only the middle stretched: a nine-slice
@@ -17,7 +19,7 @@ import 'screen_lantern.dart';
 /// that runs the whole height). Flutter's own `centerSlice`, with the scale
 /// that makes one logical pixel of end of `art.pixelsPerPoint` file pixels, so
 /// an end is the same size at every width and height; nothing is distorted.
-class SlicedArt extends StatelessWidget {
+class SlicedArt extends RetainedArt {
   const SlicedArt({super.key, required this.art, this.slice, this.size});
 
   final SliceArt art;
@@ -30,13 +32,15 @@ class SlicedArt extends StatelessWidget {
 
   /// The picture [art] is drawn from, decoded once whatever its size (so
   /// one decoded ahead, `EndBoardArt.warm`, is the one drawn).
-  static ImageProvider imageOf(Skin skin, SliceArt art) => ExactAssetImage(
-    skin.art.end.piece(art.piece).path,
-    scale: art.pixelsPerPoint,
-  );
+  static ImageProvider imageOf(Skin skin, SliceArt art) =>
+      ArtAsset(skin.art.end.piece(art.piece).path, scale: art.pixelsPerPoint);
 
   @override
-  Widget build(BuildContext context) {
+  bool sameDrawing(SlicedArt previous) =>
+      previous.art == art && previous.slice == slice && previous.size == size;
+
+  @override
+  Widget draw(BuildContext context) {
     return AskedAgain(
       context.skin.art.end.piece(art.piece).path,
       builder: (key, lost) => Image(
