@@ -37,6 +37,7 @@ import sys
 from collections import defaultdict
 from typing import Any
 
+import compositor
 import phases
 
 PARTIAL = ".partial"  # beside a trace Chrome cut short
@@ -347,6 +348,8 @@ class Trace:
         opened = defaultdict(list)
         self.marks = []  # (name, ts, pid, tid)
         chunks = defaultdict(list)
+        frames = defaultdict(list)
+        self.worker_urls = {}
         for e in events:
             ph = e.get("ph")
             key = (e.get("pid"), e.get("tid"))
@@ -369,6 +372,13 @@ class Trace:
                 self.marks.append((e["name"], e["ts"], e.get("pid"), e.get("tid")))
             elif ph == "P" and e["name"] in ("Profile", "ProfileChunk"):
                 chunks[(e["pid"], e["id"])].append(e)
+            elif e.get("name") in compositor.EVENTS:
+                frames[e["pid"]].append(e)
+            elif e.get("name") == "TracingSessionIdForWorker":
+                info = e.get("args", {}).get("data", {})
+                worker = (e["pid"], info.get("workerThreadId", e["tid"]))
+                self.worker_urls[worker] = info.get("url") or ""
+        self.compositors = {pid: compositor.Track(es) for pid, es in frames.items()}
         self.procs, self.names = procs, names
         # Chrome said its buffer filled (capture.py leaves this file beside the trace):
         # the trace stops early, and nothing after its last event is known.

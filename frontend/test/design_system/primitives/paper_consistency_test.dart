@@ -10,6 +10,7 @@ import 'package:midnight_village/design_system/primitives/story_card.dart';
 import 'package:midnight_village/design_system/primitives/twine.dart';
 import 'package:midnight_village/design_system/primitives/vote_slip.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
+import 'package:midnight_village/design_system/faces/step_pictures.dart';
 import 'package:midnight_village/design_system/models/role.dart';
 import 'package:midnight_village/design_system/night/night_board.dart';
 import 'package:midnight_village/design_system/primitives/chips.dart';
@@ -88,7 +89,7 @@ void main() {
         unlocked: CardCopy.ready,
         why: 'names what unlocks it',
       ),
-      'design_system/night/night_board.dart': (
+      'design_system/night/night_board_button.dart': (
         says: NightCopy.chooseNone,
         unlocked: null,
         why: 'the pick it waits for ("Choose a card", "Choose 1 more")',
@@ -216,6 +217,7 @@ void main() {
         // A card of the Werewolf team in the deck in play (08) is cut from
         // the team's red, as its tag is.
         // So is a face-up Werewolf-team card of a night's story (08, held),
+        // one on a role's card (04, 06 and 03b, 24 December 2026),
         // and a Werewolf-team face on the night order's rail (08).
         // And the owner's one other red: a vote's slip once it is LOCKED
         // (22 November 2026, "red row and seal"), never a slip at rest,
@@ -224,6 +226,7 @@ void main() {
             (w is VoteSlip && w.sealed) ||
             (w is DeckPile && w.role.team == TeamId.werewolf) ||
             (w is StoryCardFace && w.role?.team == TeamId.werewolf) ||
+            (w is StepCard && w.role?.team == TeamId.werewolf) ||
             (w is RailFace && w.role.team == TeamId.werewolf)) {
           found = true;
         }

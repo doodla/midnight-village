@@ -49,13 +49,17 @@ def _start_look_stage(
     backstop fires, or the host moves on. Shows nothing about roles. The clock is
     already stored (``set_look_clock``). ``dealt``: the game's rows as
     ``_player_roles`` reads them; ``deal_timers`` are scheduled with the backstop."""
-    look = timers.Plan(
-        _look_timer_key(game),
-        look_seconds(game),
-        "card_look",
-        {"game_id": str(game.id)},
+    ends_in = basics.seconds_to_end(game, now=game.night_window_opened_at)
+    look = (
+        []
+        if ends_in is None
+        else [
+            timers.Plan(
+                _look_timer_key(game), ends_in, "card_look", {"game_id": str(game.id)}
+            )
+        ]
     )
-    basics._schedule_all_after_commit([look, *deal_timers])
+    basics._schedule_all_after_commit([*look, *deal_timers])
     progress = readiness.look_progress(game, dealt)
     basics._send_after_commit([(f"game_{game.id}", {"type": "progress", **progress})])
     if any(is_practice(pr.user) for pr in dealt):

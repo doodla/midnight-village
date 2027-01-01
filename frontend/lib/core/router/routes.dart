@@ -5,6 +5,11 @@ import '../../features/lobby/presentation/home_gate.dart';
 
 part 'routes.g.dart';
 
+/// Every way in is one page: a join by a link ends at `/`, and home goes on
+/// there instead of starting again under a page slide.
+Page<void> _home(HomeGate gate) =>
+    NoTransitionPage<void>(key: const ValueKey('home'), child: gate);
+
 /// Home: the table's shell when signed in (01 at no table, 02 at a waiting
 /// table, the game in a game), else 01 Join.
 @TypedGoRoute<HomeRoute>(path: '/')
@@ -12,7 +17,8 @@ class HomeRoute extends GoRouteData with $HomeRoute {
   const HomeRoute();
 
   @override
-  Widget build(BuildContext context, GoRouterState state) => const HomeGate();
+  Page<void> buildPage(BuildContext context, GoRouterState state) =>
+      _home(const HomeGate());
 }
 
 /// A table's link (its QR code, Share): 01 with the name and "Join", or the
@@ -24,8 +30,8 @@ class JoinRoute extends GoRouteData with $JoinRoute {
   final String code;
 
   @override
-  Widget build(BuildContext context, GoRouterState state) =>
-      HomeGate(code: code.toUpperCase());
+  Page<void> buildPage(BuildContext context, GoRouterState state) =>
+      _home(HomeGate(code: code.toUpperCase()));
 }
 
 /// A game's link (the debug toolbar opens one; an old address may still name
@@ -39,5 +45,6 @@ class GameRoute extends GoRouteData with $GameRoute {
   final String gameId;
 
   @override
-  Widget build(BuildContext context, GoRouterState state) => const HomeGate();
+  Page<void> buildPage(BuildContext context, GoRouterState state) =>
+      _home(const HomeGate());
 }

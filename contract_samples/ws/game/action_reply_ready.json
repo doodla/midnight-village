@@ -1,0 +1,21 @@
+{
+  "type": "action_reply",
+  "id": 1,
+  "status": 200,
+  "body": {
+    "status": "ok",
+    "ready": true,
+    "progress": {
+      "stage": "talk",
+      "done": 1,
+      "needed": 5,
+      "pending": [
+        28,
+        29,
+        30,
+        31
+      ],
+      "gone": []
+    }
+  }
+}

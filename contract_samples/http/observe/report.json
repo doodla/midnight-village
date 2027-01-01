@@ -251,6 +251,21 @@
       }
     }
   },
+  "errors": {
+    "summaries_with_any": 1,
+    "by": [
+      {
+        "screen": "vote",
+        "kind": "widgets type",
+        "n": 3
+      },
+      {
+        "screen": "talk",
+        "kind": "async state",
+        "n": 1
+      }
+    ]
+  },
   "stalls": {
     "measured": 1,
     "with_any": 1,
@@ -272,6 +287,13 @@
       "device": "android chrome",
       "summaries": 1,
       "at_game_end": 1,
+      "vote_windows": {
+        "with_frames": 1,
+        "windows": 0,
+        "frames": 0,
+        "over_50": 0,
+        "over_100": 0
+      },
       "first": "2024-03-08T00:00:00Z",
       "last": "2024-03-08T00:00:00Z",
       "taps": [
@@ -515,6 +537,21 @@
             "landed": 0
           }
         }
+      },
+      "errors": {
+        "summaries_with_any": 1,
+        "by": [
+          {
+            "screen": "vote",
+            "kind": "widgets type",
+            "n": 3
+          },
+          {
+            "screen": "talk",
+            "kind": "async state",
+            "n": 1
+          }
+        ]
       },
       "stalls": {
         "measured": 1,

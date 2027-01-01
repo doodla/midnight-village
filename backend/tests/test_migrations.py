@@ -419,3 +419,21 @@ class TestLobbyRev:
             ("REV234", 0),
             ("REV567", 0),
         ]
+
+
+def test_receipts_leave_existing_reports_and_old_writers_alone(migrator) -> None:
+    before = [("observe", "0002_server_count")]
+    after = [("observe", "0003_delivery_receipt")]
+    old = migrator.apply(before).get_model("observe", "FieldSummary")
+    old.objects.create(body={"v": 1})
+    new = migrator.apply(after)
+    receipt = new.get_model("observe", "DeliveryReceipt")
+    receipt.objects.create(digest=b"0" * 32, hour=timezone.now())
+    old.objects.create(body={"v": 1})
+    assert new.get_model("observe", "FieldSummary").objects.count() == 2
+
+    migrator.apply(before)
+    assert old.objects.count() == 2
+    again = migrator.apply(after)
+    assert not again.get_model("observe", "DeliveryReceipt").objects.exists()
+    assert again.get_model("observe", "FieldSummary").objects.count() == 2

@@ -26,12 +26,15 @@ release does not wait for that when `tool/live_proof.py` proves that every requi
 succeeded, at the first attempt, on exactly the merged tree: the pull request's own run when it held all of main, or a
 joined branch's (below). Its docstring lists what a proof needs. **Any doubt waits for main's own
 checks, as before**; so do, always, a migration and a change to what checks, builds or releases the
-game (`PROTECTED` in the script: workflows, tools, justfiles, hooks, libraries, build settings).
+game (`tool/protected.py`: workflows, justfiles, hooks, libraries, build settings, and every tool that a required
+check or the release runs). A tool none of them runs, such as filming, counts like any other file, and so do
+a backend test set-up (conftest) and the app's `pubspec` files: the description says why those change (`tool/guard_edits.py`).
 
-* **Main's own checks still run**, to the end unless a newer merge replaces them: its run holds both
-  changes, but a red one then says only that one of them broke it. A test that fails only sometimes can now show after
-  the change is live. Then "main is red" says so, and nothing more takes the short way until main
-  is green. At most one release is ever ahead of main's checks.
+* **Main skips its own checks for a merge that takes this short way** (`tool/main_round.py`): the same files
+  already passed them, and the run says "Proved by" with the links. Anything that waits runs them in full, to the
+  end unless a newer merge replaces them. So does the first merge a day or 25 changes after the last full round,
+  and every merge while the issue "main is red" is open. A test that fails only sometimes can show after the change
+  is live: that issue then says that these files had passed before.
 * **After a failed live check** only a way back takes it: exactly a tree that was live
   and passed its live check, not below the floor, no migration in between. About one release in ten has such
   a check of its own, so a way back mostly waits for main's checks like any other merge.
@@ -41,7 +44,8 @@ game (`PROTECTED` in the script: workflows, tools, justfiles, hooks, libraries, 
     checks once; `just release --merge 477 474` then merges them in that order, as one deployment. One
     change that lacks part of main is joined the same way;
   - tools go together, players' changes go together, never both in one group. A migration goes alone, and
-    so does what the required checks or the release really run (`ALONE` in `tool/train.py`);
+    so does what the required checks or the release really run (`ALONE` in `tool/protected.py`); a
+    tool that none of them runs, a backend test set-up (conftest) and the app's `pubspec` files ride with players' changes;
   - when the joined checks are red nothing merges, and `--merge` says who steps out.
 * **Turns:** a merge replaces main's running checks, so a steady stream of merges would leave main never
   checked and nothing would go live. `just release --merge` refuses while main's own checks
@@ -81,7 +85,8 @@ game (`PROTECTED` in the script: workflows, tools, justfiles, hooks, libraries, 
 | `ALLOWED_HOSTS` | comma-separated. The settings add `VERCEL_URL` and `VERCEL_PROJECT_PRODUCTION_URL` themselves; every other address people use must be listed, or Django answers 400. Set today: `midnight-village-anthelion.vercel.app`, `midnight-village-api.vercel.app`, `midnight-village-git-main-anthelion.vercel.app` and the app's host `midnight-village-app-anthelion.vercel.app` (the socket origin check uses this list). Applies from the next build. |
 | `CORS_ALLOWED_ORIGINS` | comma-separated origins of the app |
 | `CSRF_TRUSTED_ORIGINS` | comma-separated (admin only) |
-| `DB_CONN_MAX_AGE` | optional, default `0` |
+| `DB_CONN_MAX_AGE` | optional, default `0`. A nonzero value disables the instance pool. |
+| `DB_POOL_SIZE` | maximum reusable connections per process, default `16`. Set to `0` to disable. |
 | `DB_SSLMODE` | optional, default `require` |
 | `ONUW_TIMER_QUEUE_TOPIC` | optional, default `onuw-timers` |
 | `CRON_SECRET` | the timer sweep's secret (`Authorization: Bearer ...`); unset = the sweep refuses everything |
@@ -112,6 +117,38 @@ harness endpoints answer 403.
 Not yet seen on the live server: a socket closed at the function's maximum duration mid-game,
 a silent death noticed by the presence check, the longest queue delay (the 3600 s phase limit),
 a cold start after a long idle, many tables at once.
+
+## Game action rollout
+
+Deploy the server first. Verify the opening beat and `actions` offer, then deploy the app.
+For HTTP only, redeploy with `ONUW_SOCKET_ACTIONS=0` (takes effect on reconnect) or build the
+app with `--dart-define=GAME_SOCKET_ACTIONS=false`.
+
+Run required checks, PostgreSQL socket tests and the full harness including `socket_votes_test.dart`
+and `ui_game_test.dart`. Verify HTTP works with socket actions off. Drop a reply and check for
+one successful HTTP replay with the original tap time. Test idle resume, backgrounding and a
+network change during voting on iOS and Android against preview.
+
+### Simultaneous reconnects
+
+Split ten tables across two instances. Disconnect during pick changes, reconnect to the other
+instance while replaying over HTTP, send older picks late and lock together. Measure both the
+HTTP reply and the new socket offer. Require matching votes on every phone and in storage,
+one reveal and result per listener, private replies and confirmation only for committed votes.
+Redis buffers 512 messages per worker across tables and 100 per phone. An “over capacity”
+log means dropped messages and blocks release.
+
+Each process allows six socket actions, four handshake reads and two presence workers.
+A game's registration and cleanup share a worker. Row locks coordinate instances.
+Each ASGI loop permits six concurrent POSTs. Reads and timers share the same database pool,
+which starts empty, checks connections on checkout, waits up to five seconds and shrinks
+after 15 seconds idle. Keep the pooled provider URL and check capacity across overlapping
+deployments. Watch for checkout timeouts.
+
+After rollout, compare picks and locks by device with `just field-report --commit <sha>`.
+`socket` and `http` count initial attempts, `fallback` the first switch to HTTP and `accepted`
+successful socket replies. Counts can span summaries. A newer tap, stage or state can
+supersede a pending reply. Check tallies and lost taps too. No target or identifier is recorded.
 
 ## Request limits
 
@@ -264,26 +301,13 @@ Nobody copies a report by hand: the live app measures itself, and the numbers la
   `frontend/tool/web_smoke/vercel/`). Vercel's host itself still serves, and logs, `/join/<code>` when a phone opens
   a link, like any page. Their intake (`/_vercel/...`) is Vercel's own and is not caught by vercel.json's rewrite;
   the service worker passes it to the network (it is not in the worker's file list). There is no CSP.
-- **The phones' own numbers (our server)**: the app's field recorder runs quietly on the live app (it draws nothing). It
-  sends a summary of a few KB with `navigator.sendBeacon` at each game's end (once the end board has been at rest a
-  second, never as someone taps Play again) and one of the play before the tab is hidden
-  (`frontend/lib/core/perf/field_summary.dart`, `field_beacon.dart`). Per kind of tap up to 16 values of each leg (finger
-  to first frame, request left, answer, applied, shown), frames per screen, screen changes, requests with
-  `Server-Timing`, cold starts, and a few coarse facts of the phone. A build with no commit sends nothing. Measuring can
-  never change what the app does: every hook goes through a guard that drops whatever the recorder throws
-  (`GuardedRecorder`), and `--dart-define=FIELD_QUIET=true` runs the tests and the harness with it on.
-- **What the server keeps** (`backend/apps/observe/`, `POST /api/observe/summary/`): one row per summary, 8 KB at most,
-  limited per address, stamped to the hour, cleared after 30 days or beyond the newest 2,000. Every label is made of
-  the closed lists' words (`vocabulary.py`: the app's screens, controls, socket events, this server's routes with ids
-  as `·`), so no name, role, code or id can be kept; of the phone only "android chrome" and the like, pixel ratio,
-  cores, memory, renderer, `isolated` and `fallback`, how often it froze or its page died mid-game, and what failed or was lost, as counts.
-- **Reading them is the owner's only**: a summary sent mid-game says which screens and controls one phone used, which
-  can tell what it did at night, so `GET /api/observe/report/` answers 404 unless the request carries the server's
-  `FIELD_REPORT_KEY` (an environment variable; unset, the report is closed to everyone and the summaries are kept).
-  With the key on both sides, `FIELD_REPORT_KEY=... just field-report` (`tool/field_report.py`) prints the
-  last summaries merged; its options and parts: `backend/apps/observe/README.md`.
-  `backend/tests/core/test_open_routes.py` checks every route: no 5xx for a hostile body or address, and nothing a caller sends comes back
-  to anyone without an account.
+- **The phones' own numbers (our server)**. Deploy the server before the web app. A stamped web build records
+  tap, request and frame timings (`frontend/lib/core/perf/`). `GuardedRecorder` isolates failures.
+  Test with `--dart-define=FIELD_QUIET=true`. See `backend/apps/observe/README.md` for delivery, retention and fields.
+- **Owner access only**. Even anonymous screen and control counts could reveal a night action.
+  `GET /api/observe/report/` returns 404 without the server’s `FIELD_REPORT_KEY`. Unset disables reading only.
+  Read aggregates with `FIELD_REPORT_KEY=... just field-report`. `backend/tests/core/test_open_routes.py`
+  checks hostile inputs and anonymous access.
 - **Not free, so not on** (each needs Pro): Speed Insights Plus, Observability Plus, drains, Web Analytics custom
   events. On Hobby, Observability keeps 12 hours with no latency figures and runtime logs keep 1 hour.
 

@@ -82,7 +82,12 @@ KnownCard knownCard(NightReport report) {
     WerewolvesResult() ||
     LoneWerewolfResult() ||
     MinionResult() ||
-    MasonsResult() => KnownCard._(own, [...copied, ...told.lines]),
+    MasonsResult() => KnownCard._(own, [
+      ...copied,
+      // A lone Werewolf who did not look is told so in My night, not here.
+      for (final line in told.lines)
+        if (line != SawCopy.didNothing) line,
+    ]),
     // Nothing about this card: what they did stays in My night.
     SwappedResult() ||
     DidNothingResult() ||

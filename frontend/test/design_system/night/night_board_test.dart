@@ -11,6 +11,7 @@ import 'package:midnight_village/design_system/night/night_pick.dart';
 import 'package:midnight_village/design_system/primitives/face_down_card.dart';
 import 'package:midnight_village/design_system/primitives/hold_to_reveal.dart';
 import 'package:midnight_village/design_system/primitives/paper_card.dart';
+import 'package:midnight_village/design_system/primitives/paper_mark.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/design_system/primitives/clock_banner.dart';
 import 'package:midnight_village/design_system/skin/skin_tilt.dart';
@@ -64,7 +65,7 @@ void main() {
       (Viewer.loneWerewolf, NightCopy.loneWerewolfTitle),
       (Viewer.doppelganger, NightCopy.doppelgangerTitle),
       (Viewer.villager, CommonCopy.nightTitle),
-      (Viewer.windowOneSleeper, CommonCopy.nightTitle),
+      (Viewer.windowOneSleeper, NightCopy.nightFalls),
     ]) {
       await BoardHarness.of(viewer).pump(tester);
       expect(find.text(title), findsOneWidget, reason: viewer.name);
@@ -135,10 +136,62 @@ void main() {
     });
   });
 
-  testWidgets('the button follows the picks: "Choose a card", "Choose 1 '
+  testWidgets('with nothing picked the button says how many, by the prompt\'s '
+      'shapes, and a screen reader hears the same', (tester) async {
+    for (final (viewer, words) in [
+      (Viewer.troublemaker, 'Choose 2 cards'),
+      (Viewer.seer, 'Choose cards'),
+      (Viewer.doppelgangerFollowUp, 'Choose cards'),
+      (Viewer.robber, 'Choose a card'),
+      (Viewer.drunk, 'Choose a card'),
+      (Viewer.loneWerewolf, 'Choose a card'),
+      (Viewer.doppelganger, 'Choose a card'),
+    ]) {
+      await BoardHarness.of(viewer).pump(tester);
+      expect(button(tester), (words, ButtonPhase.locked), reason: viewer.name);
+      expect(
+        tester.getSemantics(find.byType(PrimaryButton)).label,
+        words,
+        reason: viewer.name,
+      );
+    }
+  });
+
+  testWidgets('a copied role\'s follow-up says its own count: the shapes '
+      'decide, not the name', (tester) async {
+    final me = Viewer.doppelgangerFollowUp.nightMe;
+    (me['action_prompt'] as Map)['shapes'] = [
+      {'players': 2},
+    ];
+    await BoardHarness(me).pump(tester);
+    expect(button(tester), (NightCopy.chooseTwo, ButtonPhase.locked));
+  });
+
+  testWidgets('the button keeps its height from nothing picked to one center '
+      'card picked, at every text size', (tester) async {
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    for (final size in const [Size(320, 568), Size(360, 640), Size(390, 844)]) {
+      for (final scale in [1.0, 1.6, 2.0]) {
+        tester.view
+          ..devicePixelRatio = 1
+          ..physicalSize = size;
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        await BoardHarness.of(Viewer.seer).pump(tester);
+        double height() => tester.getSize(find.byType(PrimaryButton)).height;
+        final before = height();
+        expect(button(tester).$1, NightCopy.chooseCards);
+        await tapCard(tester, NightCopy.left);
+        expect(button(tester).$1, NightCopy.chooseMore);
+        expect(height(), before, reason: '$size, text x$scale');
+      }
+    }
+  });
+
+  testWidgets('the button follows the picks: "Choose cards", "Choose 1 '
       'more", then what it will send', (tester) async {
     await BoardHarness.of(Viewer.seer).pump(tester);
-    expect(button(tester), (NightCopy.chooseNone, ButtonPhase.locked));
+    expect(button(tester), (NightCopy.chooseCards, ButtonPhase.locked));
     await tapCard(tester, NightCopy.left);
     expect(button(tester), (NightCopy.chooseMore, ButtonPhase.locked));
     await tapCard(tester, NightCopy.right);
@@ -398,37 +451,37 @@ void main() {
     }
   });
 
-  testWidgets('a sleeper is asked nothing: no button, "Nothing to do" in its '
-      'place, and a tap bobs a card and picks or sends nothing', (
-    tester,
-  ) async {
-    final board = BoardHarness.of(Viewer.villager);
-    expect(board.prompt.sleeps, isTrue);
-    await board.pump(tester);
-    expect(button(tester), (NightCopy.nothingToDo, ButtonPhase.done));
+  testWidgets(
+    'a sleeper is asked only to look at their own card, then '
+    '"Nothing to do" is in its place; a tap bobs a card and picks or sends nothing',
+    (tester) async {
+      final board = BoardHarness.of(Viewer.villager);
+      expect(board.prompt.sleeps, isTrue);
+      await board.pump(tester);
+      expect(button(tester), (TalkCopy.myNight, ButtonPhase.ready));
 
-    await tapCard(tester, ben.name);
-    // The card lifts and settles: a fidget, never a pick.
-    final bob = find.ancestor(
-      of: find.text(ben.name),
-      matching: find.byType(CueWave),
-    );
-    expect(bob, findsWidgets);
-    await tapCard(tester, NightCopy.middle);
-    await tapCard(tester, NightCopy.you);
-    await tester.pump(const Duration(seconds: 1));
-    expect(lifted(tester), isEmpty);
-    await pressLikeAFinger(tester, find.byType(PrimaryButton));
-    await tester.pump();
-    expect(board.sent, isEmpty);
-    expect(button(tester), (NightCopy.nothingToDo, ButtonPhase.done));
+      await tapCard(tester, ben.name);
+      // The card lifts and settles: a fidget, never a pick.
+      final bob = find.ancestor(
+        of: find.text(ben.name),
+        matching: find.byType(CueWave),
+      );
+      expect(bob, findsWidgets);
+      await tapCard(tester, NightCopy.middle);
+      await tapCard(tester, NightCopy.you);
+      await tester.pump(const Duration(seconds: 1));
+      expect(lifted(tester), isEmpty);
+      expect(board.sent, isEmpty);
+      // A tap on "You" was the look (own_card_look_test.dart).
+      expect(button(tester), (NightCopy.nothingToDo, ButtonPhase.done));
 
-    // Holding "You" still shows the card and that there is nothing to do.
-    final press = await tester.startGesture(tester.getCenter(you));
-    await tester.pump(HoldToReveal.holdDelay);
-    expect(find.text(NightCopy.noChoice), findsOneWidget);
-    await press.up();
-  });
+      // Holding "You" still shows the card: she sleeps.
+      final press = await tester.startGesture(tester.getCenter(you));
+      await tester.pump(HoldToReveal.holdDelay);
+      expect(find.text(RoleCopy.sleep), findsOneWidget);
+      await press.up();
+    },
+  );
 
   testWidgets('a sleeper in a first game is not waved at to pick', (
     tester,
@@ -540,7 +593,7 @@ void main() {
     await tester.pump();
     expect(find.byType(HeldFace), findsNothing);
     expect(lifted(tester), isEmpty);
-    expect(button(tester), (NightCopy.chooseNone, ButtonPhase.locked));
+    expect(button(tester), (NightCopy.chooseCards, ButtonPhase.locked));
     await tapCard(tester, NightCopy.left);
     await tapCard(tester, NightCopy.middle);
     await _choose(tester);
@@ -558,10 +611,10 @@ void main() {
     expect(board.prompt.choosesLeft, 0);
     await board.pump(tester);
     await tapCard(tester, NightCopy.left);
-    await pressLikeAFinger(tester, find.byType(PrimaryButton));
+    await pressLikeAFinger(tester, find.byType(WaitingMark));
     await tester.pump();
     expect(board.sent, isEmpty);
-    expect(button(tester), (NightCopy.nothingToDo, ButtonPhase.done));
+    expect(find.byType(HeldFace), findsNothing);
   });
 
   group('a phone whose turn the server already has starts at "Chosen"', () {
@@ -578,7 +631,7 @@ void main() {
         'chosen 2', (tester) async {
       final armed = BoardHarness.of(Viewer.doppelgangerFollowUp);
       await armed.pump(tester);
-      expect(button(tester), (NightCopy.chooseNone, ButtonPhase.locked));
+      expect(button(tester), (NightCopy.chooseCards, ButtonPhase.locked));
 
       final me = Viewer.doppelgangerFollowUp.nightMe;
       (me['action_prompt'] as Map)
@@ -592,7 +645,7 @@ void main() {
   testWidgets('a new stage starts a fresh board', (tester) async {
     final board = BoardHarness.of(Viewer.windowOneSleeper);
     await board.pump(tester);
-    expect(button(tester), (NightCopy.nothingToDo, ButtonPhase.done));
+    expect(find.byType(WaitingMark), findsOneWidget);
     board.show(recordedMe('me_choose_prompt_drunk'));
     await tester.pumpWidget(board.build());
     expect(lifted(tester), isEmpty);

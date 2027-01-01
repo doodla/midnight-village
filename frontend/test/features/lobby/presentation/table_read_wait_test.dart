@@ -8,7 +8,6 @@ import 'package:midnight_village/core/websocket/reopen_on_network_return.dart';
 import 'package:midnight_village/design_system/skin/skin_choice.dart';
 import 'package:midnight_village/features/auth/domain/auth_state.dart';
 import 'package:midnight_village/features/auth/domain/user.dart';
-import 'package:midnight_village/features/auth/presentation/auth_notifier.dart';
 import 'package:midnight_village/features/lobby/data/lobby_service.dart';
 import 'package:midnight_village/features/lobby/domain/lobby_state.dart';
 import 'package:midnight_village/features/lobby/domain/where_am_i.dart';
@@ -20,6 +19,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../../helpers/contract/from_sample.dart';
 import '../../../helpers/contract/server_json.dart';
 import '../../../helpers/mock_websocket.dart';
+import '../../../helpers/signed_in.dart';
 import '../../../helpers/timer_control.dart';
 
 // After a while without network a read has failed again and again, and waits
@@ -41,9 +41,7 @@ class _Phone {
     when(() => service.fetchLobby(_code)).thenAnswer((_) => _ask(lobbies));
     container = ProviderContainer(
       overrides: [
-        authProvider.overrideWithValue(
-          AuthState.authenticated(User(id: 1, displayName: 'Ana')),
-        ),
+        accountOf(AuthState.authenticated(User(id: 1, displayName: 'Ana'))),
         lobbyServiceProvider.overrideWithValue(service),
         lobbyWebSocketFactoryProvider.overrideWithValue(
           (_) => MockWebSocketChannel(),

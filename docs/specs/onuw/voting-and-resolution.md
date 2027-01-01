@@ -21,7 +21,7 @@ Players should try to determine what team they are currently on, not what team t
 ### Mechanics
 
 1. When the discussion timer expires, voting begins immediately
-2. On a count of three, every player simultaneously points at one other player
+2. On a count of three, every player simultaneously points at one other player, or votes for no one
 3. Votes are cast at the same instant — no player sees another's vote before committing
 
 ### Voting Rules
@@ -32,6 +32,9 @@ Players should try to determine what team they are currently on, not what team t
 | No self-votes | Players cannot vote for themselves |
 | Simultaneous | All votes are revealed at the same instant |
 | Final | A vote may change until the vote ends |
+
+The vote for no one is our own (#339): in the box everybody points at another player,
+and a table that wants nobody dead points round in a circle, one vote each.
 
 ### In the app: picking and giving a vote
 

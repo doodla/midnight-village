@@ -16,6 +16,10 @@ part 'healing.g.dart';
 
 @immutable
 class HealTiming {
+  static const slowReconnect = Duration(milliseconds: 300);
+  static const voteLockFallback = Duration(milliseconds: 250);
+  static const votePickFallback = Duration(milliseconds: 450);
+
   const HealTiming({
     this.afterDeadline = const Duration(seconds: 2),
     this.poll = const Duration(seconds: 5),
@@ -58,6 +62,7 @@ class HealTiming {
 
   /// A Start or a Play again with no answer is sent again by itself for at
   /// most this long after the tap: later, the table is not the one tapped on.
+  /// Nor is a Leave that knew of no game taken for the one just finished.
   final Duration repeatFor;
 
   /// At a waiting table (02) or a finished game (10, 11), where only an
@@ -69,7 +74,8 @@ class HealTiming {
 
   /// A friend who came while the game runs (`DoorWatch`): how often the table
   /// is asked, slower from [doorSlowAfter] on, and not at all after
-  /// [doorStopsAfter] with the page left open (one tap asks again).
+  /// [doorStopsAfter] with the page left open (one tap asks again). A Leave
+  /// with no answer stops going by itself then too (`TableSendings`).
   final Duration doorPoll;
   final Duration doorSlowAfter;
   final Duration doorSlowPoll;
@@ -98,8 +104,8 @@ class HealTiming {
 @Riverpod(keepAlive: true)
 HealTiming healTiming(Ref ref) => const HealTiming();
 
-/// The clock the app compares server deadlines with when the server's own
-/// (its `Date` header) cannot be read. Tests set it.
+/// The phone's own clock. Server deadlines are compared with it only when an
+/// answer came whose time (the server's own) cannot be read. Tests set it.
 @Riverpod(keepAlive: true)
 DateTime Function() clock(Ref ref) => DateTime.now;
 

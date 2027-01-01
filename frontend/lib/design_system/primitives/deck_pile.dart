@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 
 import '../feel/press.dart';
 import '../feel/press_paint.dart';
+import '../layout/set_words.dart';
 import '../models/role.dart';
 import '../skin/dress.dart';
 import '../skin/paper_parts.dart';
@@ -132,7 +133,7 @@ class DeckPile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final labelWidth = _measure(context, label);
+    final labelWidth = DeckPile.labelWidth(context, label);
     final card = cardSize(portraitWidth, labelWidth, stripHeight);
     final (left, right) = reach(card, count, nameOnly: nameOnly);
     final turn = _fan(nameOnly);
@@ -198,19 +199,10 @@ class DeckPile extends StatelessWidget {
     );
   }
 
-  static double _measure(BuildContext context, String text) {
-    final painter = TextPainter(
-      text: TextSpan(text: text, style: context.skin.typography.tag),
-      textDirection: Directionality.of(context),
-      textScaler: MediaQuery.textScalerOf(context),
-      maxLines: 1,
-    )..layout();
-    final width = painter.width;
-    painter.dispose();
-    return width.ceilToDouble();
-  }
-
   /// How wide the words [text] are on a strip at this phone's text size.
-  static double labelWidth(BuildContext context, String text) =>
-      _measure(context, text);
+  static double labelWidth(BuildContext context, String text) => SetWords.of(
+    context,
+    text,
+    context.skin.typography.tag,
+  ).width.ceilToDouble();
 }
