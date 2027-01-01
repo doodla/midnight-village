@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:ui';
 
+import '../../../design_system/models/role.dart';
 import 'end_board_cards.dart';
 import 'end_board_metrics.dart';
 
@@ -10,7 +11,9 @@ import 'end_board_metrics.dart';
 /// The scroll a board that scrolls opens at. Opened down the board at all,
 /// the eave cuts a card, at least [EndMetrics.cutLeast] of it showing, as the
 /// lip cuts one below: more above. Within that, the most it can show whole
-/// above the foot's lip: the hanged and the viewer's own card; else the
+/// above the foot's lip: the hanged with what hangs on them, the living
+/// Werewolves and the viewer's own card; else without the viewer's; else with
+/// fewer of the Werewolves (the nearest the hanged stay), then none; else the
 /// hanged with what hangs on them; else the hanged's cards, the foot cutting
 /// the first vote tag on each with [EndMetrics.tagShows] of it in view; else
 /// the hanged's cards alone; else the same of the vote's dead (the Hunter's
@@ -60,6 +63,11 @@ double openingOf(
     return best;
   }
 
+  // The Werewolves who got away, those nearest the hanged first.
+  final wolves = [
+    for (final c in cards.reversed)
+      if (!c.noOne && !c.hanged && c.face == RoleId.werewolf) c.leaned,
+  ];
   final voted = hanged.where((c) => !c.pickedByHunter);
   // The least that shows of the first tag on each of the vote's dead.
   final tagTops = [
@@ -73,7 +81,17 @@ double openingOf(
   // vote's dead with every vote come before the Hunter's pick with votes cut,
   // but for the eave's cut.
   final ranges = [
-    (range([...hanged.map((c) => c.reach), ...you]), uncut: false),
+    for (var n = wolves.length; n >= 0; n--) ...[
+      (
+        range([...hanged.map((c) => c.reach), ...wolves.take(n), ...you]),
+        uncut: false,
+      ),
+      if (n > 0)
+        (
+          range([...hanged.map((c) => c.reach), ...wolves.take(n)]),
+          uncut: true,
+        ),
+    ],
     (range(hanged.map((c) => c.reach)), uncut: true),
     (allTops, uncut: false),
     (range(voted.map((c) => c.reach)), uncut: true),

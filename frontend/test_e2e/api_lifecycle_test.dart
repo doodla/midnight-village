@@ -220,10 +220,7 @@ void main() {
         carol.userId: false,
         dave.userId: true,
       });
-      expect(
-        await grace.readInside(t.pendingTimers),
-        containsAll(['wave:2', 'grace:${carol.userId}']),
-      );
+      await t.expectDropTimer(carol, grace, alongside: 'wave:2');
 
       // Every other phone chooses (Dave has nothing to choose). The Drunk has
       // not.
@@ -324,7 +321,7 @@ void main() {
       var mark = aliceWire.mark;
       await t.dropGame(carol);
       await _presence(aliceWire, carol, false, after: mark);
-      expect(await t.pendingTimers(), contains('grace:${carol.userId}'));
+      await t.expectDropTimer(carol, grace);
       await _choose(t, alice, [_center0]);
       await _choose(t, bob);
       await _choose(t, t.player('Dave'));
@@ -400,10 +397,7 @@ void main() {
         await t.dropGame(dave);
         await _presence(aliceWire, dave, false, after: mark);
         expect((await t.presenceAsSeenBy(alice))[dave.userId], isFalse);
-        expect(
-          await grace.readInside(t.pendingTimers),
-          contains('grace:${dave.userId}'),
-        );
+        await t.expectDropTimer(dave, grace);
 
         await _vote(t, alice, bob);
         await _vote(t, bob, alice);
@@ -500,8 +494,13 @@ void main() {
       await _connectEveryone(t);
       final alice = t.player('Alice'), carol = t.player('Carol');
       final aliceWire = t.gameWire(alice);
-      final extra = await t.connectExtraGame(carol);
+      // The upgrade can finish before the server counts the socket. Wait
+      // for the initial arrival on Alice's stream before measuring drops,
+      // and for the second registration before closing either connection.
+      await _presence(aliceWire, carol, true);
       final mark = aliceWire.mark;
+      final extra = await t.connectExtraGame(carol);
+      await extra.waitForEvent('beat', timeout: eventTimeout);
 
       await extra.close();
       await t.dropGame(carol);
@@ -509,8 +508,9 @@ void main() {
       // The returning phone is the barrier: the server handled both closes
       // before it handled this connect, so a presence event for the first close
       // (the bug) would already be in Alice's events.
+      final afterDrop = aliceWire.mark;
       await t.connectGame(carol);
-      await _presence(aliceWire, carol, true, after: mark);
+      await _presence(aliceWire, carol, true, after: afterDrop);
       expect(
         [
           for (final e in aliceWire.events.skip(mark))
@@ -643,9 +643,9 @@ void main() {
 
     test('the handover timer is armed only while the owner has NO socket '
         '(a lobby socket alone keeps it off), and the owner coming back '
-        'cancels it before it fires: nobody is told anything', () async {
+        'before it fires keeps the role: nobody is told anything', () async {
       final t = await _openTable({
-        'host_handover_seconds': _longGrace,
+        'host_handover_seconds': _graceSeconds,
         'disconnect_grace_seconds': 0,
       });
       addTearDown(t.closeAll);
@@ -655,7 +655,7 @@ void main() {
         await t.connectGame(p);
         await t.connectLobby(p);
       }
-      final box = TimeBox('the handover period', _longGraceDuration);
+      final box = TimeBox('the handover period', _grace);
       final marks = {
         for (final p in [carol, dave]) p: t.gameWire(p).mark,
       };
@@ -677,16 +677,17 @@ void main() {
         timeout: eventTimeout,
       );
 
-      // She comes back inside the period: the timer is gone, nothing was said.
+      // She comes back inside the period. The timer may stand until its time; it
+      // leaves the list only when its work is done, and then nothing was said.
       final back = t.gameWire(carol).mark;
       await t.connectGame(alice);
       await _presence(t.gameWire(carol), alice, true, after: back);
+      await box.readInside(() async {});
       await pollUntil(
         () async => !(await t.pendingTimers()).contains('host_handover'),
-        reason: 'the handover timer to be cancelled',
-        timeout: eventTimeout,
+        reason: 'the handover timer to have fired',
+        timeout: box.timeout,
       );
-      await box.readInside(() async {});
       for (final p in [carol, dave]) {
         expect(
           [
@@ -1033,10 +1034,7 @@ Future<({Duration closedAfter, List<String> trace})> _dropThenEveryoneElseActs(
     ['night', 2],
     reason: 'with $dropped dropped, the window must wait for the grace period',
   );
-  expect(
-    await grace.readInside(t.pendingTimers),
-    contains('grace:${player.userId}'),
-  );
+  await t.expectDropTimer(player, grace);
 
   await _phaseChange(wire, 'discussion', after: mark, timeout: grace.timeout);
   final closedAfter = grace.elapsed;

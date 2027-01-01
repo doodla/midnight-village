@@ -34,6 +34,9 @@ abstract final class Perf {
 /// never what was picked. The server's `vocabulary.LOST_TAPS`.
 enum PlayerTap { choose, vote, ready, ack }
 
+/// Counts only. A fallback means the first HTTP send after a socket attempt.
+enum VoteRoute { socket, accepted, fallback, http }
+
 /// What the app tells the recorder. Nothing here may carry a player's name,
 /// a role, a card or a vote: the hooks take kinds, paths and times only.
 abstract interface class PerfRecorder {
@@ -45,11 +48,14 @@ abstract interface class PerfRecorder {
   /// A player request ([playerRequest]) starts: its mark, or null.
   RequestMark? playerRequestStarted();
 
-  /// A tap got no usable answer (none in time, or the server failed) and the
-  /// phone knows it: once per tap, not per try.
+  /// A tap got no usable answer (none in time, or the server failed) and is
+  /// called lost ("Not sent."; an ack says nothing): once per tap, not per
+  /// try (`CountedTap`).
   void tapLost(PlayerTap kind);
 
-  /// A tap that was lost reached the server without another tap.
+  void voteRoute(VoteRoute route, {required bool lock});
+
+  /// The server has a tap that was lost, by itself or by "Try again": once.
   void tapLanded(PlayerTap kind);
 
   /// A message arrived on the socket at [url] (never recorded: only its
@@ -106,6 +112,9 @@ final class PerfOff implements PerfRecorder {
   void tapLost(PlayerTap kind) {}
 
   @override
+  void voteRoute(VoteRoute route, {required bool lock}) {}
+
+  @override
   void tapLanded(PlayerTap kind) {}
 
   @override
@@ -159,6 +168,10 @@ final class GuardedRecorder implements PerfRecorder {
         final RequestMark mark => _GuardedRequestMark(mark),
         null => null,
       };
+
+  @override
+  void voteRoute(VoteRoute route, {required bool lock}) =>
+      quietly(() => inner.voteRoute(route, lock: lock));
 
   @override
   void tapLost(PlayerTap kind) => quietly(() => inner.tapLost(kind));

@@ -3,6 +3,29 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../healing/healing.dart';
+import '../perf/perf.dart';
+
+/// One tap in the count of lost taps ([PerfRecorder.tapLost]): one loss at
+/// most, and one landing at most, only after its loss.
+class CountedTap {
+  CountedTap(this.kind);
+
+  final PlayerTap kind;
+  bool _lost = false;
+  bool _landed = false;
+
+  void lost() {
+    if (_lost) return;
+    _lost = true;
+    Perf.recorder.tapLost(kind);
+  }
+
+  void landed() {
+    if (!_lost || _landed) return;
+    _landed = true;
+    Perf.recorder.tapLanded(kind);
+  }
+}
 
 /// One request of a player's tap, sent until the server has it: when it goes
 /// again, and when the player is told it is lost. [R] is what one sending
@@ -23,6 +46,7 @@ abstract class Resending<R, O> {
     required void Function(R) onAnswer,
     required void Function(bool lost) onLost,
     required void Function() onStuck,
+    this.counted,
   }) : _timing = timing,
        _post = post,
        _onAnswer = onAnswer,
@@ -39,9 +63,18 @@ abstract class Resending<R, O> {
 
   final void Function() _onStuck;
 
+  /// Null: its loss is not counted.
+  @protected
+  final CountedTap? counted;
+
   /// Whether [reply] is an answer: nothing is sent after it.
   @protected
   bool isAnswer(R reply);
+
+  /// Whether [reply] says the server did what was tapped: a refusal is an
+  /// answer, and no landing. Asked only of a [counted] tap.
+  @protected
+  bool isDone(R reply) => false;
 
   /// Whether the server was reached, if only to fail there (a 5xx).
   @protected
@@ -51,6 +84,19 @@ abstract class Resending<R, O> {
   /// the backoff. If not, the tap is lost at once, until the line is back.
   @protected
   bool goesAgain(R reply) => true;
+
+  /// Can the first unanswered sending be repeated without a reconnect?
+  @protected
+  bool get retryOnSilence => false;
+
+  /// A short first wait can race a silent socket against HTTP without
+  /// shortening the window for subsequent HTTP retries.
+  @protected
+  Duration get firstWait => _timing.doubtAfter;
+
+  /// A failed first sending over a different transport can switch at once.
+  @protected
+  bool get fallbackOnFailure => false;
 
   /// The phone itself says it is on no network: the player is told sooner. It
   /// goes again all the same.
@@ -173,7 +219,7 @@ abstract class Resending<R, O> {
     _onSign = onSign;
     _young = _newestOut = true;
     _out++;
-    _youngTimer = Timer(_timing.doubtAfter, _aged);
+    _youngTimer = Timer(_sent == 0 ? firstWait : _timing.doubtAfter, _aged);
     unawaited(_answerTo(++_sent));
   }
 
@@ -187,6 +233,7 @@ abstract class Resending<R, O> {
     }
     _out--;
     final answered = isAnswer(reply);
+    if (counted case final tap? when isDone(reply)) tap.landed();
     if (_ended) {
       if (answered || _out == 0) complete(outcomeOf(reply));
       return;
@@ -208,6 +255,10 @@ abstract class Resending<R, O> {
     if (_ended) return;
     final reached = wasReached(reply);
     final again = !_last && goesAgain(reply);
+    if (again && _sent == 1 && fallbackOnFailure) {
+      _send(onSign: false);
+      return;
+    }
     final lineWasUp = _onSign || (reached && _failures > 0);
     _reached = reached;
     if (again) {
@@ -222,7 +273,12 @@ abstract class Resending<R, O> {
 
   void _aged() {
     _young = false;
-    if (_owed) {
+    if (retryOnSilence && !offline) {
+      // A queued vote replaces this one, even if a socket event also
+      // asked for a retry. Only the first attempt gets a timer-only retry.
+      _onStuck();
+      if (!isLast && (_owed || _sent == 1)) _send(onSign: _owed);
+    } else if (_owed) {
       _send(onSign: true);
     } else {
       _onStuck();
@@ -240,6 +296,7 @@ abstract class Resending<R, O> {
     _lost = lost;
     if (lost) {
       _wasLost = true;
+      counted?.lost();
       _lostTimer?.cancel();
     } else {
       _done = Completer();

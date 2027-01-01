@@ -12,7 +12,8 @@ import 'torn_paper.dart';
 /// by [id] (the same piece is torn the same on every build and phone) and the
 /// paper shadow of [elevation], leaning from the screen's light. On a plain
 /// screen it is the cut paper the game has always had ([cutPaper], with
-/// [radius] or the skin's corner), so a part may use it anywhere.
+/// [radius] or the skin's corner), so a part may use it anywhere. Torn paper
+/// may be shaded: [shade] is drawn in [fill]'s place.
 Decoration deckledPaper(
   BuildContext context, {
   required Color fill,
@@ -27,6 +28,7 @@ Decoration deckledPaper(
   bool edgeLine = true,
   BorderSide? side,
   BorderRadius? radius,
+  Gradient? shade,
 }) {
   final skin = context.skin;
   if (!context.dress.isPaper) {
@@ -44,7 +46,8 @@ Decoration deckledPaper(
   final edgeWidth = skin.shape.edgeWidth;
   final parts = skin.parts;
   return TornPaper(
-    color: fill,
+    color: shade == null ? fill : null,
+    gradient: shade,
     shape: DeckleBorder(
       seed: deckleSeed(id),
       depth: depth ?? parts.deckleDepth,

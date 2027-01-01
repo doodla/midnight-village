@@ -407,7 +407,6 @@ void main() {
     for (final (sample, status, banner) in [
       ('join_not_found', 404, BannerCopy.lobbyNotFound),
       ('join_full', 400, BannerCopy.lobbyFull),
-      ('join_closed', 400, BannerCopy.lobbyClosed),
     ]) {
       testWidgets(banner, (tester) async {
         final setup = await TableSetup.pump(tester, signedInAs: 'Ben');

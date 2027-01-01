@@ -29,7 +29,7 @@ accounts alive at any moment are at most one table's seats per person, plus the
 ones finished games' results hold (which go with their table).
 
 ``settings.practice`` is written only here: the settings PATCH and a new table's
-settings never set or clear it (``strip_setting``).
+settings never set or clear it (``games.known_only``).
 
 Names are a fixed list of village things, never a person's name, so even an app
 that shows no "Practice" tag reads them as not people. No randomness here: the
@@ -180,8 +180,6 @@ def _seat_one(lobby: Lobby, taken_names: set[str]) -> LobbyMember:
 
 
 def strip_setting(settings: Any) -> Any:
-    """``settings`` without ``practice``: only ``set_practice`` writes that key (the
-    settings PATCH and a new table's settings never set or clear it)."""
     if isinstance(settings, dict) and SETTING_KEY in settings:
         return {k: v for k, v in settings.items() if k != SETTING_KEY}
     return settings

@@ -14,7 +14,7 @@ import logging
 from django.db import transaction
 from django.utils import timezone
 
-from . import basics, look_stage, night_window, readiness, settled
+from . import basics, look_stage, night_picks, night_window, readiness, settled
 from .models import Game, Phase, PlayerRole
 from .protocol import (
     NIGHT_WINDOWS,
@@ -116,16 +116,17 @@ def _auto_advance_wave(game: Game, wave_number: int, deferred: bool = False) -> 
     ``deferred`` marks the early close scheduled for a window's minimum length
     (everyone it waited for was done). Anything may have happened since: a
     player treated as gone may have reconnected. So it re-checks, under the
-    lock, that the window may still close; if not, the window's normal deadline
-    timer is put back instead. A deadline that has been reached always closes.
+    lock, that the window may still close; if not, the window's normal
+    timer is put back instead. An end that has been reached (``basics.stage_ends_at``)
+    always closes.
     In the ordinary case (still ready) this closes at exactly the same moment.
     """
     if game.current_wave != wave_number:
         return  # Wave already advanced — stale callback.
     if deferred:
-        deadline = game.phase_deadline
-        deadline_reached = deadline is not None and timezone.now() >= deadline
-        if not deadline_reached and not readiness._night_ready_to_close(game):
+        ends_at = basics.stage_ends_at(game)
+        end_reached = ends_at is not None and timezone.now() >= ends_at
+        if not end_reached and not readiness._night_ready_to_close(game):
             night_window._restore_deadline_timer(game)
             return
     advance_wave(game)
@@ -152,13 +153,16 @@ def advance_wave(game: Game) -> None:
         start_night_phase(game)
         return
     basics._cancel_after_commit(basics._window_timer_key(game, window))
+    # Cards tapped and never confirmed count: from here on they are chooses.
+    rows = night_picks.count_at_close(game, window)
     if window == 1:
         # A Doppelganger always copies: her stored look, else the server's seeded
         # one, resolved before the rest, so an unsubmitted follow-up (a Drunk must
         # swap, a Minion still looks) gets the same default as any other timeout.
         night_window._resolve_doppelganger_look(game)
-    state = basics.build_game_state(game)
-    night_actions = night_window._collect_window_actions(game, window)
+        rows = list(game.player_roles.all())
+    state = basics.game_state_from(game, rows)
+    night_actions = night_window._collect_window_actions(game, window, state, rows)
 
     _, new_state, results = night_window._resolve_window_safely(
         game, state, night_actions, window

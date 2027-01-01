@@ -27,7 +27,8 @@ part 'end_board_pinned.dart';
 // night faces, hidden tags and the reveal never move a card. Nothing here
 // draws; `presentation/end/` does, from this plan.
 //
-// What it decides: the order (living winners, living losers, the dead, and
+// What it decides: the order (living winners, living losers, at a big table
+// the living Werewolves after them, the dead, and
 // No one's piece when a vote went to no one: in the hanged card's place when
 // nobody hanged, else last), rows
 // of two, a name too long for its slot alone on its row, sizes (a winner's
@@ -83,12 +84,20 @@ EndBoardPlan planEndBoard({
   final tagHeight = EndMetrics.tagHeightFor(nameLine);
   final slot = (boardWidth - 2 * EndMetrics.insetX) / 2 - 2 * EndMetrics.clear;
 
-  // The order: living winners, living losers, then the dead.
+  // The order: living winners, living losers, then the dead. Where someone
+  // hanged at a table whose board scrolls (by its size, so the order is one
+  // on every phone), the living Werewolves are the last of the living.
+  final gotAway = <EndSeat>[
+    if (!nobody && seats.length > EndMetrics.fitsUpTo)
+      for (final s in seats)
+        if (!s.died && s.plays == RoleId.werewolf) s,
+  ];
   final living = [
     for (final s in seats)
-      if (!s.died && s.won) s,
+      if (!s.died && s.won && !gotAway.contains(s)) s,
     for (final s in seats)
-      if (!s.died && !s.won) s,
+      if (!s.died && !s.won && !gotAway.contains(s)) s,
+    ...gotAway,
   ];
   // No one (null in the order) is a piece only when a vote went to no one.
   final noOneVoters = [
@@ -97,8 +106,13 @@ EndBoardPlan planEndBoard({
   ];
   final noOne = noOneVoters.isNotEmpty;
   final dead = <EndSeat?>[...deaths.all, if (noOne && nobody) null];
-  // A single living card joins the dead in the last row, the dead on the left.
-  if (living.length.isOdd && dead.isNotEmpty) dead.add(living.removeLast());
+  // A single living card joins the dead in the last row, the dead on the left;
+  // a Werewolf only beside one of them, never on a row under their votes.
+  if (living.length.isOdd &&
+      dead.isNotEmpty &&
+      (gotAway.isEmpty || dead.length.isOdd)) {
+    dead.add(living.removeLast());
+  }
   final firstDead = living.length;
   final order = <EndSeat?>[...living, ...dead, if (noOne && !nobody) null];
   int idOf(EndSeat? s) => s?.seat.id ?? EndCard.noOneId;

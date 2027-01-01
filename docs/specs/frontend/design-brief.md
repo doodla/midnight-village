@@ -16,6 +16,7 @@ the phone stays out of the way unless it is needed.
 - 3 to 10 players, about 10 minutes a game.
 - Guests only. No accounts.
 - Version 1 is for phones held upright, including a phone's browser. On a wider screen the phone layout is shown centered. Tablet and landscape layouts are later.
+  A phone held sideways shows one screen over the whole app, "Turn your phone"; upright again, the player is where they were.
 
 ## 2. The look
 
@@ -94,7 +95,7 @@ one illustrator tidies the set so they look like one hand made them.
 1. **Doppelganger window**, only if that card is in the deck.
    The Doppelganger looks at a player, copies the role, and if that role acts (Seer, Robber, Troublemaker, Drunk) does the action straight away.
    This window always lasts the same time, whatever she does and even if the card is in the center, so its length gives nothing away.
-   If she has not looked when it closes, the server makes her look (a seeded pick).
+   If she has tapped nobody when it closes, the server makes her look (a seeded pick).
 2. **Shared window.** Everyone with a choice chooses at once, from the same board (`first-time-play.md`).
    - When the window closes the server works through the choices in the official order: team views, Seer, Robber, Troublemaker, Drunk.
    - Each player is shown their result (Werewolves, Minion and Masons their team, a lone Werewolf the center card they

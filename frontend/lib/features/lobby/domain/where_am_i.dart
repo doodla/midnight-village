@@ -152,6 +152,10 @@ class MyTable {
       gameId == id &&
       (status != TableStatus.waiting || gamePhase == GamePhase.results);
 
+  /// Whether the table waits again after game [id]: the host has played again
+  /// and nothing is dealt yet, as far as this phone has heard.
+  bool waitsAfter(String id) => status == TableStatus.waiting && gameId == id;
+
   /// Its phase. Null with a [gameId]: not known (told late of the deal, the
   /// game may be at any stage), and the game's own `/me/` says it.
   final GamePhase? gamePhase;

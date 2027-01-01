@@ -16,7 +16,7 @@ import 'sweep_run.dart';
 // is on the to-do list in not_yet_swept.dart, so a new state is swept the
 // moment it is in the catalogue: there is no second place to add it. The
 // to-do list only shrinks: what is on it is still a state of the catalogue,
-// and nothing is on it that main's list did not have. So with settled_test's
+// and nothing is on it that main's list did not have. So with settled_run's
 // to-do (settled_not_yet.dart), whose keys are id prefixes, and its widened
 // to-do (settled_widened_not_yet.dart), whose keys are exact, and the reach
 // rule's to-do (reach_not_yet.dart), whose keys are the kit's pieces.
@@ -137,7 +137,7 @@ void main() {
       reason:
           'Something was put on $_settledList, or a key there was widened. '
           'A state meets the settled rules (test/helpers/settled_parts.dart) '
-          'before it is handed over: fix what settled_test.dart says.',
+          'before it is handed over: fix what settled_run.dart says.',
     );
   });
 
@@ -178,7 +178,7 @@ void main() {
       reason:
           'frontend/$_widenedList: an entry was added: ${added.join(', ')}. '
           'Fix the '
-          'state, do not park it: settled_test.dart says what moves '
+          'state, do not park it: settled_run.dart says what moves '
           '(test/helpers/settled_parts.dart, its rules).',
     );
   });

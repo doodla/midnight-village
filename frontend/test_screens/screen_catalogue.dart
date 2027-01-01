@@ -15,7 +15,9 @@ import 'end_board_pages.dart';
 import 'end_night_pages.dart';
 import 'end_reveal_pages.dart';
 import 'end_fixtures.dart';
+import 'extra_time_fixtures.dart';
 import 'opened_fixtures.dart';
+import 'sent_fixtures.dart';
 import 'shell_fixtures.dart';
 import 'story_fixtures.dart';
 import 'table_fixtures.dart';
@@ -43,7 +45,6 @@ class ScreenEntry {
     this.frames,
     this.sweep = const SweepPlan(),
     this.textScale = 1,
-    this.leavesAtTouch = false,
   }) : notBuilt = null,
        registeredAt = _registeredAt();
 
@@ -56,7 +57,6 @@ class ScreenEntry {
       frames = null,
       sweep = const SweepPlan(),
       textScale = 1,
-      leavesAtTouch = false,
       registeredAt = const [];
 
   /// File name stem of the PNG, e.g. `02-table`; states add a suffix.
@@ -94,12 +94,6 @@ class ScreenEntry {
   /// state at 1, which the sweep turns through every text size already: it
   /// is drawn, not swept again.
   final double textScale;
-
-  /// A night board kept past its turn (the table has moved on): the first
-  /// touch puts its result away and the next screen comes as the finger
-  /// lifts, so the own card's touch rule (`touchedEntries`) does not run on
-  /// it; `night_result_at_dawn_test.dart` holds what that touch does.
-  final bool leavesAtTouch;
 
   /// The `path:line` of each file frame of the call that made this entry, the
   /// callers outward: where the state is registered. The catalogue's own assembly
@@ -161,7 +155,7 @@ typedef _Pump = Future<void> Function(WidgetTester tester);
 
 // Why a state has no main action (`SweepPlan.noMainAction`).
 const _opening = 'the opening reads the saved account: it waits';
-const _onItsWay = 'the tap is on its way: its button is busy';
+const _onItsWay = 'the tap is on its way: its button is busy, or held down';
 const _waits = 'the screen waits for what it shows (a Waiting sign)';
 const _elsewhere =
     'seated at another table: Join is not offered (never a second seat); the '
@@ -173,8 +167,8 @@ const _held =
     "the card is held: the screen's foot is its alone, and Ready is back as "
     'it is let go (waiting_held_test.dart)';
 const _done =
-    'done (ready, chosen or locked): it waits for the others; a send that '
-    'failed is a quiet line with its own Try again';
+    'done (ready, chosen or locked): the server has it, and it waits for the '
+    'others';
 
 /// A state with no main action, saying [why] (a wait for the others, a
 /// lock): `SweepPlan.noMainAction`, the sweep's one opt-out; drawn at the
@@ -197,17 +191,8 @@ class _AtText {
   final _Pump build;
 }
 
-/// A night board kept past its turn at [scale] (`ScreenEntry.leavesAtTouch`):
-/// done, it waits for the player's touch.
-class _KeptAtDawn {
-  const _KeptAtDawn(this.build, {this.scale = 1});
-
-  final _Pump build;
-  final double scale;
-}
-
-/// A rebuilt screen's states ([states]: suffix to a builder, a [_NoMain], an
-/// [_AtText] or a [_KeptAtDawn]), each a player screen next to [mock].
+/// A rebuilt screen's states ([states]: suffix to a builder, a [_NoMain] or an
+/// [_AtText]), each a player screen next to [mock].
 List<ScreenEntry> _rebuilt(
   String id,
   String? mock,
@@ -235,15 +220,6 @@ List<ScreenEntry> _rebuilt(
         build: build,
         playerScreen: true,
         textScale: scale,
-      ),
-      _KeptAtDawn(:final build, :final scale) => ScreenEntry(
-        '$id$suffix',
-        mock: mock,
-        build: build,
-        playerScreen: true,
-        sweep: SweepPlan.noMainAction(_done),
-        textScale: scale,
-        leavesAtTouch: true,
       ),
       _ => throw ArgumentError('$id$suffix: not a state: $state'),
     },

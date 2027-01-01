@@ -49,6 +49,7 @@ class _HostState extends State<_Host> {
     overrides: learnedOverrides(Cue.values.toSet()),
     child: VoteView(
       me: _me,
+      pick: _me.myVote?.choice,
       clock: Countdown.held(72),
       onPick: (choice) => setState(
         () => _me = _me.withVote(MyVote.local(choice.playerId, locked: false)),

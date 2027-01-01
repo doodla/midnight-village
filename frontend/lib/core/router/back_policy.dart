@@ -11,7 +11,8 @@ export 'back_rule.dart';
 
 /// The app's one back policy: every Back, the phone's back button, its
 /// back gesture (predictive back on Android) and the browser's Back, comes
-/// here, on the one page the app has (`HomeGate`).
+/// here, on the one page the app has (`HomeGate`); while the phone is held
+/// sideways its cover keeps them (`Upright`).
 ///
 /// 1. A sheet or a dialog open on top is a route of its own: Back closes it
 ///    before anything reaches this policy (the navigator pops it).

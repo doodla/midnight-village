@@ -35,6 +35,23 @@ String _uuid(math.Random random) {
 
 void main() {
   group('the Werewolf of a game', () {
+    test('the replay server selects the same art as the phone', () {
+      // Shared examples with backend/tests/core/test_replay_art.py.
+      const pairs = {
+        '309d6b79-965e-4a32-9ae4-45508201e2bd': (0, 1),
+        '7d3f2c1a-5b8e-4c2d-9a6f-1e0b3c4d5e6f': (1, 0),
+        '9a1e5c7b-3d2f-4b6a-8c0e-2f4a6b8c0d1e': (2, 2),
+        '986e86cb-0ab8-4b67-a26b-7f62b1852f27': (3, 0),
+        '73f778aa-f6fa-4db8-a56a-bd72fb710734': (4, 2),
+      };
+      for (final id in pairs.keys) {
+        expect((
+          CardBack.forGame(id).index,
+          WerewolfPortrait.forGame(id).index,
+        ), pairs[id]);
+      }
+    });
+
     test('the same game is the same portrait, every time', () {
       const id = '7d3f2c1a-5b8e-4c2d-9a6f-1e0b3c4d5e6f';
       expect(WerewolfPortrait.forGame(id), WerewolfPortrait.forGame(id));

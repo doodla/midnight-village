@@ -91,9 +91,11 @@ flutter-test-times top="40":
 # The widget tests without the golden ones (GitHub runs those as their own job,
 # `just flutter-test-golden`; on Linux `just flutter-test` runs both). It runs a test file per
 # core, where flutter's own default is half of them. `just test-widgets 2 5` is
-# the second of five parts: GitHub runs the five side by side.
+# the second of five parts: GitHub runs the five side by side, each file whole in one of
+# them (tool/test_parts.py), and a part fails unless every file it was given ran.
 test-widgets part="" of="":
-    ../tool/heavy.py -- flutter test {{quiet}} --dart-define=ENV=dev --exclude-tags golden --concurrency {{num_cpus()}} --file-reporter json:build/test-report.jsonl {{ if part == "" { "" } else { "--total-shards " + of + " --shard-index $((" + part + " - 1))" } }} || { ../tool/failed_tests.py flutter build/test-report.jsonl; exit 1; }
+    files="{{ if part == "" { "" } else { "$(../tool/test_parts.py files " + part + " " + of + ")" } }}" && ../tool/heavy.py -- flutter test {{quiet}} --dart-define=ENV=dev --exclude-tags golden --concurrency {{num_cpus()}} --file-reporter json:build/test-report.jsonl $files || { ../tool/failed_tests.py flutter build/test-report.jsonl; exit 1; }
+    {{ if part == "" { "true" } else { "../tool/test_parts.py ran " + part + " " + of + " build/test-report.jsonl" } }}
 
 # Run tests with coverage (excludes the live-backend e2e harness)
 flutter-test-cov:

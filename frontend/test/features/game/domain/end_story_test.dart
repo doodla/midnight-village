@@ -97,7 +97,7 @@ void main() {
           for (final s in story.steps)
             if (s.actors.isEmpty) s,
         ];
-        const end = ' in the middle: no swap.';
+        const end = ' in the center: no swap.';
         final toldRoles = [
           for (final s in asleep)
             ...s.line
@@ -238,11 +238,11 @@ void main() {
       [for (final s in story.steps) s.line],
       [
         'Doppelganger Ana copies Ben: now a Seer.',
-        'Doppelganger Ana peeks at two middle cards.',
-        'Lone Werewolf Cleo peeks at a middle card.',
+        'Doppelganger Ana peeks at two center cards.',
+        'Lone Werewolf Cleo peeks at a center card.',
         'Minion Dev sees the Werewolves.',
         'Masons Esme and Fin meet.',
-        'Drunk Gus swaps with a middle card.',
+        'Drunk Gus swaps with a center card.',
         'Insomniac Hana wakes: still Insomniac.',
       ],
       reason: "Ben's Seer did nothing: no step",
@@ -297,13 +297,13 @@ void main() {
     expect(wolves.werewolf, isTrue);
     // The Drunk the server moved (he chose nothing): still his step.
     final drunk = story.steps.firstWhere((s) => s.kind == StoryKind.take);
-    expect(drunk.line, 'Drunk Gus swaps with a middle card.');
+    expect(drunk.line, 'Drunk Gus swaps with a center card.');
   });
 
   test('a dead card that moved: Ben robs the Werewolf he hangs with', () {
     final story = storyOf('results_moved_dead_card');
     final id = idsOf('results_moved_dead_card');
-    expect(story.steps.last.line, 'Troublemaker in the middle: no swap.');
+    expect(story.steps.last.line, 'Troublemaker in the center: no swap.');
     final robbery = story.steps[story.steps.length - 2];
     expect(robbery.line, "Robber Ben takes Cleo's card.");
     expect(robbery.after.players[id['Ben']]!.face, RoleId.werewolf);
@@ -317,7 +317,7 @@ void main() {
     expect(lines('results_tie'), [
       'Werewolves Cleo and Esme meet.',
       'Robber Ben: no swap.',
-      'Troublemaker in the middle: no swap.',
+      'Troublemaker in the center: no swap.',
     ], reason: "Ana's Seer did nothing and is left out");
     expect(lines('results_ten_none_moved'), [
       'Doppelganger Annabelle Whitlock copies Rosalind Fairweather: '
@@ -327,7 +327,7 @@ void main() {
       'Minion Wolfgang sees the Werewolves.',
       'Masons Bartholomew and Esmeralda meet.',
       'Robber Rosalind Fairweather: no swap.',
-      'Troublemaker in the middle: no swap.',
+      'Troublemaker in the center: no swap.',
       'Insomniac Penelope wakes: still Insomniac.',
     ]);
     expect(
@@ -344,7 +344,7 @@ void main() {
     final step = storyOf(
       'results_three_players',
     ).steps.singleWhere((s) => s.actors.isEmpty);
-    expect(step.line, 'Robber and Troublemaker in the middle: no swap.');
+    expect(step.line, 'Robber and Troublemaker in the center: no swap.');
     expect(step.asleep, [0, 1]);
   });
 

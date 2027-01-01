@@ -28,6 +28,14 @@ BoardPaper paperOf(EndCardLook look) => switch (look) {
   EndCardLook.werewolfLost => BoardPaper.werewolfLost,
 };
 
+/// The paper of [look]'s side at its full colour, as a winner's: a hanged
+/// card's, won or lost.
+BoardPaper fullPaperOf(EndCardLook look) => paperOf(switch (look) {
+  EndCardLook.loser => EndCardLook.winner,
+  EndCardLook.werewolfLost => EndCardLook.werewolfWon,
+  _ => look,
+});
+
 /// Who wants another game and who has left, for the cards under it
 /// ([EndCardView]): the marks change as they come, the plan never does.
 class EndMarksScope extends InheritedWidget {
@@ -214,7 +222,8 @@ class EndCardView extends StatelessWidget {
   final EndBoardPlan plan;
   final Offset origin;
 
-  /// The card's face, as the settled board shows it. [up] is the reveal's twin
+  /// The card's face, as the settled board shows it: a hanged card in full
+  /// colour and in the light, won or lost. [up] is the reveal's twin
   /// held up in the middle of the board, in the light at [litAt]: its portrait
   /// full and bright, as a winner's is, and filling a card of [up]'s size (as
   /// wide as the card, the art as wide as the paper lets it), untilted (the
@@ -252,15 +261,12 @@ class EndCardView extends StatelessWidget {
           name: c.name,
           role: c.face,
           strip: c.strip.displayName,
-          paper: paperOf(switch (c.look) {
-            EndCardLook.loser => EndCardLook.winner,
-            EndCardLook.werewolfLost => EndCardLook.werewolfWon,
-            final look => look,
-          }),
+          paper: fullPaperOf(c.look),
           size: up.size,
           portraitWidth: up.width - 2 * BoardCard.inset,
           rect: litAt ?? up,
           raised: true,
+          inLight: true,
           headerHeight: c.header,
           stripHeight: c.stripHeight,
           semantics: spokenCard(c, plan),
@@ -269,12 +275,13 @@ class EndCardView extends StatelessWidget {
           name: c.name,
           role: c.face,
           strip: c.strip.displayName,
-          paper: paperOf(c.look),
+          paper: c.hanged ? fullPaperOf(c.look) : paperOf(c.look),
           size: c.rect.size,
           portraitWidth: c.portraitWidth,
           rect: litAt ?? c.rect,
           angle: (marks?.gone(c.id) ?? false) ? c.leftAngle : c.angle,
           raised: c.hanged,
+          inLight: c.hanged,
           headerHeight: c.header,
           stripHeight: c.stripHeight,
           semantics: spokenCard(c, plan, marks),

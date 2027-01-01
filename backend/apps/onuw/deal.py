@@ -25,11 +25,13 @@ from apps.core.models import Lobby, LobbyMember
 from . import basics
 from .engine.decks import MIN_AUTO_PLAYERS, auto_deck
 from .engine.validation import (
+    cards_in,
     clamp_night_timing,
     length_ranges,
     running_lengths,
     seats_of,
     seats_range,
+    stored_counts,
     validate_onuw_settings,
 )
 from .models import Game
@@ -44,10 +46,14 @@ def _allow_untimed() -> bool:
 def dealt_settings(settings: Any) -> dict[str, Any]:
     """The settings a deal of a table with ``settings`` uses: stored timer values the
     server refuses today (a table older code wrote) clamped, so no stored table is
-    stuck (``engine.validation.clamp_night_timing``). A ``night_protocol`` key an
+    stuck (``engine.validation.clamp_night_timing``), and its card counts as numbers
+    (``stored_counts``). A ``night_protocol`` key an
     older table still stores is carried along and ignored. A new dict."""
     base = settings if isinstance(settings, dict) else {}
-    return dict(clamp_night_timing(base, allow_untimed=_allow_untimed()))
+    out = dict(clamp_night_timing(base, allow_untimed=_allow_untimed()))
+    if isinstance(out.get("roles"), dict):
+        out["roles"] = stored_counts(out["roles"])
+    return out
 
 
 def deal_refusal(lobby: Lobby, members: list[LobbyMember]) -> Any | None:
@@ -86,9 +92,7 @@ def _deck_size(settings: Any, player_count: int) -> int:
         deck = deck_preview(settings, player_count) or {}
     else:
         deck = settings.get("roles")
-    if not isinstance(deck, dict):
-        return 0
-    return sum(c for c in deck.values() if isinstance(c, int) and c > 0)
+    return sum(cards_in(deck).values())
 
 
 def lengths(settings: Any) -> dict[str, int]:
@@ -116,13 +120,7 @@ def deck_cards(settings: Any, size: int) -> dict[str, int]:
         deck = auto_deck(max(size, MIN_AUTO_PLAYERS), settings.get("deck_chip"))
     else:
         deck = settings.get("roles")
-    if not isinstance(deck, dict):
-        return {}
-    return {
-        role: count
-        for role, count in deck.items()
-        if isinstance(role, str) and type(count) is int and count > 0
-    }
+    return cards_in(deck)
 
 
 def table_size(settings: Any, present: int) -> int:
@@ -142,7 +140,7 @@ def _dealt_deck(lobby: Lobby) -> dict[str, int] | None:
     roles = None if game is None else (game.settings or {}).get("roles")
     if not isinstance(roles, dict):
         return None
-    return {r: c for r, c in roles.items() if type(c) is int and c > 0}
+    return cards_in(roles)
 
 
 def lobby_extras(lobby: Lobby) -> dict[str, Any]:

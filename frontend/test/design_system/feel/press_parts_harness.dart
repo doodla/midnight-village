@@ -52,7 +52,7 @@ class PressPart {
   /// stays.
   final List<Type> restLayers;
 
-  /// A tap on it acts (a hold's card does not: a tap is never a reveal).
+  /// A tap on it acts (a hold's card does not).
   final bool commits;
 }
 

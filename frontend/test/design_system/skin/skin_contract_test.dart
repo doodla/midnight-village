@@ -127,6 +127,8 @@ const _kinds = {
 Future<Size> _pixels(String path) async {
   final bytes = await rootBundle.load(path);
   final codec = await ui.instantiateImageCodec(bytes.buffer.asUint8List());
+  // The web worker decodes exactly one frame of a skin picture.
+  expect(codec.frameCount, 1, reason: path);
   final frame = await codec.getNextFrame();
   final size = Size(
     frame.image.width.toDouble(),
@@ -536,6 +538,7 @@ void main() {
         final declared = <String>{};
         for (final picture in [
           for (final piece in HousePiece.values) art.house(piece),
+          for (final piece in FarPiece.values) art.far(piece),
           for (final token in TokenId.values) art.sign(token),
         ]) {
           declared.add(picture.path);

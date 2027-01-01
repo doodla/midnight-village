@@ -46,6 +46,7 @@ pytestmark = [
 
 APPS = Path(__file__).resolve().parents[2] / "apps"
 LEAVE = "/lobbies/{code}/leave/"
+RENAME = "/lobbies/{code}/rename/"
 PATIENCE = 20
 
 
@@ -55,6 +56,23 @@ def _goes_silent(t: Table, name: str) -> None:
         last_seen=Now() - timedelta(hours=1)
     )
     t.fire(presence.check_key("game", t.game_id, t.pid(name)))
+
+
+def _a_second_line_comes_and_goes(t: Table, name: str) -> None:
+    """On the lobby and on the game, beside the phone's open line."""
+    lines = (
+        (t.code, host.register_lobby_connection, host.unregister_lobby_connection),
+        (
+            t.game_id,
+            game_presence.register_connection,
+            game_presence.unregister_connection,
+        ),
+    )
+    for place, opens, closes in lines:
+        with t._capture_on_commit(execute=True):
+            opens(place, t.pid(name), "second")
+        with t._capture_on_commit(execute=True):
+            assert closes(place, t.pid(name), "second") is False
 
 
 def _in_the_lobby(t: Table, names: list[str]) -> None:
@@ -90,6 +108,7 @@ def _a_hand(t: Table, names: list[str], seed: int) -> None:
     t.start_random(seed)
     for name in names:
         t.connect(name)
+    _a_second_line_comes_and_goes(t, names[-1])
     _goes_silent(t, names[-1])
     t.connect(names[-1])
     for name in names:
@@ -139,6 +158,7 @@ def _on_to_a_new_table(run: Recording, seed: int) -> None:
             new.players = old.players
             new.call("POST", "Dev", "/lobbies/", {"game_type": "onuw"})
             assert old.seat_practice() == []
+            new.call("POST", "Dev", RENAME, {"display_name": "Devi"})  # at two tables
             new.call("POST", "Dev", LEAVE)
         old.call("POST", "Dev", LEAVE)
     assert not User.objects.filter(
@@ -177,10 +197,26 @@ def _functions_that_lock() -> dict[str, str]:
     return found
 
 
+# Joins what never changes: a seat's game and its person (``hooks.lock_games``).
+MAY_JOIN = 'FOR UPDATE OF "onuw_game"'
+
+
+def _joined_locks(found: set[str]) -> Any:
+    def look(execute: Any, sql: str, params: Any, many: bool, context: Any) -> Any:
+        locks = "FOR UPDATE" in sql or "FOR NO KEY UPDATE" in sql
+        if locks and " JOIN " in sql and MAY_JOIN not in sql:
+            found.add(sql)
+        return execute(sql, params, many, context)
+
+    return connection.execute_wrapper(look)
+
+
 def test_no_two_things_at_a_table_lock_in_opposite_order(
     django_capture_on_commit_callbacks: Any,
 ) -> None:
+    joined: set[str] = set()
     with (
+        _joined_locks(joined),
         recorded() as seen,
         recording(django_capture_on_commit_callbacks) as run,
     ):
@@ -189,6 +225,11 @@ def test_no_two_things_at_a_table_lock_in_opposite_order(
 
     found = circles(seen.transactions)
     assert not found, "\n\n".join(map(str, found))
+
+    # Such a read finds NO row when the joined column changed while it waited.
+    assert not joined, (
+        "Lock the row by itself, then read the other table: " + "\n".join(joined)
+    )
 
     played = {name.replace(".<locals>", "") for name in seen.functions}
     unplayed = [

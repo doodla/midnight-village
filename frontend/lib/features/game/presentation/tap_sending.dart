@@ -1,6 +1,9 @@
+import '../../../core/healing/healing.dart';
+import '../../../core/perf/perf.dart';
 import '../../../core/requests/resending.dart';
 import '../data/stage_requests.dart';
 import 'outbox.dart';
+import 'socket_actions.dart';
 
 /// One tap in a game being sent until the server has it ([Resending]). The
 /// same for every lane of the [Outbox]. The copies are one request: the
@@ -14,8 +17,30 @@ class TapSending extends Resending<StageReply, TapOutcome> {
     required super.onAnswer,
     required super.onLost,
     required super.onStuck,
+    TapSending? before,
+    this.socket,
     this.unanswered = const [],
-  });
+  }) : super(counted: _countedOf(request, before));
+
+  /// What [request] counts as when it is lost, in the place of [before].
+  static CountedTap? _countedOf(StageRequest request, TapSending? before) =>
+      switch (request) {
+        ChooseRequest() => CountedTap(PlayerTap.choose),
+        // A stored pick counts at the reveal, given or not: a pick and the
+        // vote for the same name are one vote, lost or landed once.
+        VoteRequest(:final stage, :final targetId) => switch (before) {
+          TapSending(request: final VoteRequest older, :final counted)
+              when older.stage == stage && older.targetId == targetId =>
+            counted,
+          _ => CountedTap(PlayerTap.vote),
+        },
+        ReadyRequest() => CountedTap(PlayerTap.ready),
+        // With no results to have seen, every read would show it stored.
+        AckRequest(seen: 0) => null,
+        // Nobody is told of a lost ack: it counts when another tap of the
+        // same line would say "Not sent.".
+        AckRequest() => CountedTap(PlayerTap.ack),
+      };
 
   final int id;
   final StageRequest request;
@@ -35,14 +60,51 @@ class TapSending extends Resending<StageReply, TapOutcome> {
   );
 
   /// A read shows it stored.
-  void landed() => settle(const Landed());
+  void landed() {
+    stored();
+    settle(const Landed());
+  }
+
+  /// A read shows it stored, and its turn over with it.
+  void stored() => counted?.landed();
 
   /// Its stage or turn is over, a newer tap took its place, or the game is
   /// left: it is not sent again. What is still out says how it ended.
   void drop(DeclineReason reason) => dropWith(Declined(reason));
 
+  // A vote can hang for 20 seconds on the web with no event to wake it.
+  // Copies keep the stage and tap time, so a late one cannot move a newer vote.
+  @override
+  bool get retryOnSilence => request is VoteRequest || socket != null;
+
+  // Give a lock priority over a tentative pick. A missing pick may be
+  // superseded by the player's confirmation before we need to replay it.
+  @override
+  Duration get firstWait {
+    if (request case VoteRequest(:final lock) when socket != null) {
+      final limit = lock
+          ? HealTiming.voteLockFallback
+          : HealTiming.votePickFallback;
+      if (limit < super.firstWait) return limit;
+    }
+    return super.firstWait;
+  }
+
+  /// The first sending alone may use the game socket. The outbox owns
+  /// fallback and timing, so a queued tap still takes precedence.
+  final SocketActions? socket;
+
+  @override
+  bool get fallbackOnFailure => socket != null;
+
+  @override
+  void ended() => socket?.cancel(id);
+
   @override
   bool isAnswer(StageReply reply) => reply.answer != ChooseAnswer.notSent;
+
+  @override
+  bool isDone(StageReply reply) => reply.answer == ChooseAnswer.taken;
 
   @override
   bool wasReached(StageReply reply) => reply.reached;

@@ -4,7 +4,8 @@ part of breaks_app.APP): nothing 08 draws, says or buzzes tells what the night d
 from breaks_kit import Break, Edit
 
 TALK = "frontend/lib/features/game/presentation/shell/talk_screen.dart"
-SEALED_TEST = "frontend/test/features/game/presentation/talk_opens_sealed_test.dart"
+SEALED_TEST = "frontend/test/features/game/presentation/talk_opens_sealed_all.dart"
+SEALED_RUN = SEALED_TEST.replace("_all.dart", "_run.dart")  # what it runs
 # One role that woke against the one that slept, the hold learned (same_for_every_role.dart).
 SEER_AS_VILLAGER = (
     f"{SEALED_TEST}::08 before a hold, the hold learned: me_discussion_choose_seer draws as"
@@ -26,9 +27,9 @@ NOTE_GAP = "                        SizedBox(height: _underNote(low)),\n"
 
 NOTE = "frontend/lib/design_system/primitives/sealed_note.dart"
 NOTE_AT = (
-    "                        Center(\n"
-    "                          child: _note(me, pressed: _held, low: low),\n"
-    "                        ),\n"
+    "                          Center(\n"
+    "                            child: _note(me, pressed: _held, low: low),\n"
+    "                          ),\n"
 )
 
 
@@ -57,6 +58,9 @@ def _tag_leak(
         tests=(test,),
     )
 
+
+FIRST_TAP = f"{SEALED_TEST}::me_discussion_choose_{{}}: the first tap on My night shows it, taught or not"
+TAP = "    if (_tapped || _putAway) return;\n"
 
 ROLES: tuple[Break, ...] = (
     _talk_leak(
@@ -105,8 +109,9 @@ ROLES: tuple[Break, ...] = (
         ),
         Edit(
             NOTE,
-            "painter: _FlapPainter(fold: fold, face: face)",
-            "painter: _FlapPainter(fold: fold, face: widget.woke ? fold : face)",
+            "                          face: face,\n                          inside: inside,\n",
+            "                          face: widget.woke ? fold : face,\n"
+            "                          inside: inside,\n",
         ),
     ),
     _talk_leak(
@@ -127,11 +132,11 @@ ROLES: tuple[Break, ...] = (
         "                  ),\n",
     ),
     _talk_leak(
-        "talk_tap_stirs_by_night",
-        "a short tap on the note stirs the seal for a player whose night told them something,"
-        " though the hold is learned",
-        "          if (!_learned) setState(() => _stirs++);",
-        "          if (!_learned || widget.me.hasUnseenResults) setState(() => _stirs++);",
+        "talk_tap_opens_by_night",
+        "a tap on the note shows My night only to a player whose night told them something",
+        TAP,
+        TAP.replace(")", " || !widget.me.hasUnseenResults)"),
+        test=FIRST_TAP.format("villager"),
     ),
     _talk_leak(
         "talk_note_selected_by_night",
@@ -178,15 +183,14 @@ ROLES: tuple[Break, ...] = (
         "talk_screen_tinted_by_night",
         "the talk is tinted red around its view for a player whose night told them something:"
         " outside the part a comparison once watched",
-        "    final me = widget.game.me;\n    return TalkView(",
-        "    final me = widget.game.me;\n"
+        "    return TalkView(\n      me: me,\n      tap: tap,",
         "    return ColoredBox(\n"
         "      color: me.hasUnseenResults ? const Color(0xffff0000) : const Color(0x00000000),\n"
-        "      child: TalkView(",
+        "      child: TalkView(\n      me: me,\n      tap: tap,",
         Edit(
             TALK,
-            "      onTryAgain: () => unawaited(_notifier.retry(OutboxLane.ready)),\n    );\n",
-            "      onTryAgain: () => unawaited(_notifier.retry(OutboxLane.ready)),\n    ));\n",
+            "      onMyNightSeen: () => unawaited(_notifier.acknowledgeNightResults()),\n    );\n",
+            "      onMyNightSeen: () => unawaited(_notifier.acknowledgeNightResults()),\n    ));\n",
         ),
     ),
     _tag_leak(
@@ -209,11 +213,11 @@ ROLES: tuple[Break, ...] = (
     ),
     _talk_leak(
         "talk_untaught_tap_by_night",
-        "before the hold is learned, a short tap stirs the seal only for a player whose night"
-        " told them nothing",
-        "          if (!_learned) setState(() => _stirs++);",
-        "          if (!_learned && !widget.me.hasUnseenResults) setState(() => _stirs++);",
-        test=SEER_UNTAUGHT,
+        "before My night was ever opened, a tap on the note shows it only to a player whose"
+        " night told them nothing",
+        TAP,
+        TAP.replace(")", " || !_learned && widget.me.hasUnseenResults)"),
+        test=FIRST_TAP.format("seer"),
     ),
     _talk_leak(
         "talk_nudges_late_by_night",
@@ -298,7 +302,7 @@ ROLES: tuple[Break, ...] = (
         " a phone that wrote its role would pass",
         edits=(
             Edit(
-                SEALED_TEST,
+                SEALED_RUN,
                 "    'their seat': Volatile(\n",
                 "    'their card': Volatile(\n"
                 "      'the card they were dealt',\n"
@@ -307,7 +311,7 @@ ROLES: tuple[Break, ...] = (
                 "    'their seat': Volatile(\n",
             ),
             Edit(
-                SEALED_TEST,
+                SEALED_RUN,
                 "import 'package:midnight_village/design_system/layout/space.dart';\n",
                 "import 'package:midnight_village/design_system/layout/space.dart';\n"
                 "import 'package:midnight_village/design_system/models/role.dart';\n",
@@ -321,7 +325,7 @@ ROLES: tuple[Break, ...] = (
         " the recorded roles, as the first sealed-talk test did and missed three leaks",
         edits=(
             Edit(
-                SEALED_TEST,
+                SEALED_RUN,
                 "final _talks = recordedRoles('me_discussion_');\n",
                 "final _talks = recordedRoles('me_discussion_');\n\n"
                 "String _seen(WidgetTester tester) {\n"

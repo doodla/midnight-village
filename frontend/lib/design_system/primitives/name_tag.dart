@@ -4,6 +4,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
 import '../copy/copy.dart';
+import '../layout/set_words.dart';
 import '../layout/space.dart';
 import '../skin/art_set.dart';
 import '../skin/dress.dart';
@@ -14,6 +15,7 @@ import 'paper_mark.dart';
 import 'paper_piece.dart';
 import 'you_seal.dart';
 import 'you_tag.dart';
+import 'retained_art.dart';
 
 /// Where a player is in a stage the table waits on (04, 08, 09).
 enum TagState {
@@ -42,7 +44,7 @@ enum TagState {
 /// of tags in its room by giving them all one smaller size (`TagPlan`), never
 /// by cutting a name. It is not a button. Plain (no paper), it is the sigil,
 /// the name and the sign.
-class NameTag extends StatelessWidget {
+class NameTag extends RetainedArt {
   const NameTag({
     super.key,
     required this.name,
@@ -126,16 +128,12 @@ class NameTag extends StatelessWidget {
   static TextStyle _at(TextStyle role, double size) =>
       role.copyWith(fontSize: size);
 
-  static double _across(String text, TextStyle style) {
-    final painter = TextPainter(
-      text: TextSpan(text: text, style: style),
-      textDirection: TextDirection.ltr,
-      maxLines: 1,
-    )..layout();
-    final width = painter.width;
-    painter.dispose();
-    return width;
-  }
+  static double _across(String text, TextStyle style) => SetWords.line(
+    text,
+    style,
+    direction: TextDirection.ltr,
+    scaler: TextScaler.noScaling,
+  ).width;
 
   /// What is said after the name: that it is yours, and where its player is.
   String? get _spoken {
@@ -148,7 +146,15 @@ class NameTag extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
+  bool sameDrawing(NameTag previous) =>
+      previous.name == name &&
+      previous.token == token &&
+      previous.state == state &&
+      previous.you == you &&
+      previous.size == size;
+
+  @override
+  Widget draw(BuildContext context) {
     final skin = context.skin;
     final paper = context.dress.isPaper;
     final gone = state == TagState.gone;

@@ -23,7 +23,7 @@ import '../../../helpers/truncated_text.dart';
 
 // The one line over the foot about this phone's own card, drawn
 // (`EndOwnLine`; docs/specs/frontend/end-board.md, section 3a). On every
-// recorded game, for every seat: end_own_line_sweep_test.dart.
+// recorded game, for every seat: end_own_line_sweep_run.dart.
 
 void main() {
   setUpAll(loadAppFonts);

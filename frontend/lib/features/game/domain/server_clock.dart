@@ -2,17 +2,20 @@
 /// with (`LiveGameNotifier.untilServer`).
 ///
 /// Everything the phone hears says only that the server's clock had reached
-/// some moment by the time it arrived: an answer's `Date` header (whole
-/// seconds, stamped before the answer left, and on the live host often many
-/// seconds old: owner, 28 November 2026, "The timer is fucked. Keeps jumping
-/// around"), or a view's `stage_started_at` (the stage had opened before any
-/// view of it was built). Each is a floor, never the time itself. So the
-/// clock keeps the highest floor heard, as an offset from the phone's own
-/// clock: an answer that knows less (an older stamp, a slower trip) never
-/// moves it back, and one that knows more only moves it forward. The phone's
-/// clock gives only the time since (it keeps counting while the phone
-/// sleeps); its own reading counts only while no `Date` was ever readable (a
-/// browser not shown the header), as one more floor.
+/// some moment by the time it arrived: an answer's stamp (`Server-Now`, to
+/// the tenth, taken as the request arrived, or `Date`, whole seconds and on
+/// the live host often many seconds old: `serverTimeOf`), or a view's
+/// `stage_started_at` (the stage had opened before any view of it was built).
+/// Each is a floor, never the time itself. So the clock keeps the highest
+/// floor heard, as an offset from the phone's own clock: an answer that knows
+/// less (an older stamp, a slower trip) never moves it back, and one that
+/// knows more only moves it forward. The phone's clock gives only the time
+/// since (it keeps counting while the phone sleeps); its own reading counts
+/// only once an answer came with no readable stamp and none has had one (a
+/// browser not shown the headers), as one more floor. A view's
+/// `stage_started_at` alone tells the time only to a phone that was there as
+/// the stage opened, and nothing says whether this one was: until an answer
+/// came ([answered]) the time left is not known, and none is drawn.
 ///
 /// The phone's clock can be set while the app is open (automatic time sync,
 /// a hand in the settings). So beside it runs a stopwatch, which only counts:
@@ -38,8 +41,14 @@ class ServerClock {
   /// The phone's own reading as a floor, moved by its clock's steps.
   Duration _own = Duration.zero;
 
-  /// An answer's `Date` was read: the phone's own reading no longer counts.
+  /// An answer's stamp was read: the phone's own reading no longer counts.
   bool _stamped = false;
+
+  /// An answer came with no readable stamp: the phone's own reading counts.
+  bool _unstamped = false;
+
+  /// Whether any answer came yet: until then only views were heard.
+  bool get answered => _stamped || _unstamped;
 
   DateTime? _lastPhone;
   Duration? _lastStopwatch;
@@ -67,27 +76,33 @@ class ServerClock {
     return phone;
   }
 
-  /// An answer's `Date` header ([stamp]) or a view's `stage_started_at`: the
-  /// server's clock had reached it by now. True when the clock moved by more
-  /// than [by] (the clocks on screen read again).
+  /// An answer's [stamp] (null: none readable) or a view's
+  /// `stage_started_at`: the server's clock had reached it by now. True when
+  /// the clocks on screen are to read again: the clock moved by more than
+  /// [by], or this is the first answer, whether it moved the clock or not.
   bool heard(
     DateTime? atLeast, {
     bool stamp = false,
     Duration by = Duration.zero,
   }) {
-    if (atLeast == null) return false;
+    if (atLeast == null && !stamp) return false;
     final phone = _read();
     final before = _effective;
-    final offset = atLeast.difference(phone);
-    if (_offset == null || offset > _offset!) _offset = offset;
-    if (stamp) _stamped = true;
+    final first = stamp && !answered;
+    if (atLeast != null) {
+      final offset = atLeast.difference(phone);
+      if (_offset == null || offset > _offset!) _offset = offset;
+    }
+    if (stamp && atLeast != null) _stamped = true;
+    if (stamp && atLeast == null) _unstamped = true;
     final after = _effective;
-    return after != before && (before == null || (after! - before).abs() > by);
+    return first ||
+        after != before && (before == null || (after! - before).abs() > by);
   }
 
   Duration? get _effective {
     final offset = _offset;
-    if (_stamped) return offset;
+    if (_stamped || !_unstamped) return offset;
     if (offset == null || offset < _own) return _own;
     return offset;
   }

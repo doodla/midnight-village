@@ -86,8 +86,10 @@ class LocalStepsNotifier extends _$LocalStepsNotifier {
   void openDeck(MyTable table) =>
       state = StepRecord(deckAt: _deckKey(table), storyAt: state.storyAt);
 
-  /// 03 closes (Use this deck, or back).
-  void closeDeck() => state = StepRecord(storyAt: state.storyAt);
+  /// 03 closes (Use this deck, back, or another player is the host now).
+  void closeDeck() {
+    if (state.deckAt != null) state = StepRecord(storyAt: state.storyAt);
+  }
 
   /// What happened of [gameId] at table [lobbyCode] opens, or closes (at
   /// its end, or stepped back from): closed, a table that has moved on

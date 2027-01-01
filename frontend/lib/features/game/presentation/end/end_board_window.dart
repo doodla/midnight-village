@@ -5,7 +5,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../design_system/layout/space.dart';
 
 import '../../../../design_system/copy/copy.dart';
-import '../../../../design_system/primitives/board_pieces.dart';
 import '../../../../design_system/primitives/end_lantern.dart';
 import '../../../../design_system/primitives/one_light.dart';
 import '../../../../design_system/primitives/paper_scrap.dart';
@@ -16,6 +15,7 @@ import '../../domain/end_board_metrics.dart';
 import '../../domain/end_night_view.dart';
 import '../../domain/end_reveal.dart';
 import 'end_cards.dart';
+import 'end_light.dart';
 import 'end_night.dart';
 import 'end_night_links.dart';
 import 'end_reveal.dart';
@@ -174,11 +174,6 @@ class _EndBoardWindowState extends State<EndBoardWindow> {
       plan.boardWidth,
       plan.boardHeight,
     );
-    Widget light(List<Rect> pools) => BoardLight(
-      size: Size(plan.boardWidth, plan.boardHeight),
-      light: plan.light,
-      pools: pools,
-    );
     // The board's content: the roof's height of air above the frame, for the
     // lantern's hook and the eave.
     const origin = Offset(_side, EndMetrics.roof);
@@ -200,7 +195,7 @@ class _EndBoardWindowState extends State<EndBoardWindow> {
             child: NightHides(
               child: Stack(
                 clipBehavior: Clip.none,
-                children: _settled(plan, driver, frame, origin, light),
+                children: _settled(plan, driver, frame, origin),
               ),
             ),
           ),
@@ -260,7 +255,6 @@ class _EndBoardWindowState extends State<EndBoardWindow> {
     EndRevealDriver? driver,
     Rect frame,
     Offset origin,
-    Widget Function(List<Rect> pools) light,
   ) {
     Widget still(Widget piece) => RepaintBoundary(child: piece);
     return [
@@ -276,13 +270,7 @@ class _EndBoardWindowState extends State<EndBoardWindow> {
         top: EndMetrics.roof,
         width: plan.boardWidth,
         height: plan.boardHeight,
-        child: driver == null
-            ? light([for (final c in plan.pool) c.rect])
-            : revealPool(
-                driver,
-                light(const []),
-                light([for (final c in plan.pool) c.rect]),
-              ),
+        child: EndLight(plan: plan),
       ),
       Positioned(
         left: plan.lantern.left + _side,

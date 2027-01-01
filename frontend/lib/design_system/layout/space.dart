@@ -56,6 +56,10 @@ abstract final class Sizes {
   /// The least room for 02's code beside its QR code; with less, they stack.
   static const joinCodeBeside = 100.0;
 
+  /// 02's setup panel: the least width its chip, talk, sound switch and Edit
+  /// share one line in, at normal text; narrower, the talk has its own line.
+  static const setupLine = 210.0;
+
   /// Players at a table still about getting the others in (02 large).
   static const nearlyEmptyTable = 2;
 
@@ -160,6 +164,22 @@ abstract final class Motion {
   /// card's data, and a touch ends it.
   static const nightfall = Duration(milliseconds: _nightfall);
   static const _nightfall = 2200;
+
+  /// The friends' windows on the hill, one after another in seat order: going
+  /// dark over [windowsDark] of the [nightfall], alight again over
+  /// [windowsLight] of the [dawn], in the dark, before
+  /// [dayBreaks]; each turning for [windowTurns].
+  static const windowsDark = Interval(250 / _nightfall, 1250 / _nightfall);
+  static const windowsLight = Interval(300 / _dawn, 750 / _dawn);
+  static const windowTurns = Duration(milliseconds: 120);
+
+  /// The friends' houses, dark by now, going out as 04's waiting frame stands
+  /// up with its own village, so two villages never stand at once: a stretch
+  /// of the [nightfall] from [nightStand].
+  static const housesGo = Interval(
+    _nightFrom / _nightfall,
+    (_nightFrom + 120) / _nightfall,
+  );
 
   /// The nightfall's sky, each a stretch of [nightfall]: the table's last
   /// light drains down behind the roofs ([lightEbbs]) as the sky deepens to
@@ -276,6 +296,25 @@ abstract final class Motion {
   static const _endGround = 1600;
   static const endGroundFor = Duration(milliseconds: _voteEnds - _endGround);
 
+  /// Play again (the end board to the table): the friends' windows light on
+  /// the hill in the table's evening, one after another ([windowsHome],
+  /// each in [windowComesHome]), as the board goes flat; the table's button
+  /// stands up once the last one is all but flat ([homeFoot]); the table stands up in front of them ([homeStand], each
+  /// part over [homeStands]) as its ground comes in, and both rest at the end;
+  /// the hill's houses go behind them ([homesGo]). A touch ends it.
+  static const playAgain = Duration(milliseconds: _playAgain);
+  static const _playAgain = 600;
+  static const windowsHome = Interval(165 / _playAgain, 310 / _playAgain);
+  static const windowComesHome = Duration(milliseconds: 60);
+  static const homesGo = Interval(400 / _playAgain, 480 / _playAgain);
+  static const homeFoot = Duration(milliseconds: 180);
+  static const homeFootFor = Duration(milliseconds: 60);
+  static const _homeStand = 360;
+  static const homeStand = Duration(milliseconds: _homeStand);
+  static const homeWithin = Duration(milliseconds: 40);
+  static const homeStands = Duration(milliseconds: 200);
+  static const homeGroundFor = Duration(milliseconds: _playAgain - _homeStand);
+
   /// A part of a screen folding down flat where it stands ([fall]), each
   /// [foldStagger] after the one above it; or standing up where it will
   /// sit ([stand]), the parts that stand together within [standWithin].
@@ -289,6 +328,11 @@ abstract final class Motion {
   /// the new ones come in as long after.
   static const reshape = Duration(milliseconds: 100);
   static const wordsTurn = Duration(milliseconds: 40);
+
+  /// How long a new screen's foot takes no press (`FootGuard`): a hand on its
+  /// way to the last screen's button needs this long to see it has gone.
+  /// Nothing waits for it.
+  static const footWakes = Duration(milliseconds: 500);
 
   /// The talk's board stands from here as one piece over [boardStand], in
   /// front of the resting sun; its cards stand on it from [dawnCards], its
@@ -351,6 +395,14 @@ abstract final class Motion {
   /// window's glow; and the curve that breathes it, slow at both ends.
   static const ambient = Duration(seconds: 4);
   static const breathe = Curves.easeInOutSine;
+
+  /// The village that lies on its side while the phone does, each a stretch
+  /// of [ambient]: gone from where it stood ([villageGoes]) it lies on its
+  /// side ([villageLies]) and turns up ([villageTurns]), to rest standing for
+  /// [restLeast] or more.
+  static const villageGoes = Interval(0, 0.06);
+  static const villageLies = Interval(0.06, 0.12);
+  static const villageTurns = Interval(0.25, 0.55, curve: arc);
 
   /// How long something that idles rests, still, between one burst and the
   /// next (`Ambient`): a length in this range, the same on every phone. A

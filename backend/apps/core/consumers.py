@@ -9,9 +9,13 @@ from typing import Any
 
 from django.conf import settings
 
+from autobahn.exception import Disconnected
 from channels.consumer import get_handler_name
 from channels.db import database_sync_to_async
-from channels.generic.websocket import AsyncJsonWebsocketConsumer
+from channels.exceptions import StopConsumer
+from channels.generic.websocket import (
+    AsyncJsonWebsocketConsumer,
+)
 
 from . import frames
 from .channel_layer import hurry
@@ -37,7 +41,7 @@ class TolerantJsonWebsocketConsumer(AsyncJsonWebsocketConsumer):
     handlers still dispatch as usual.
 
     A frame the phone sent (``websocket.receive``) is handled inside
-    ``frames.received``: any database write it makes is refused (principle 7).
+    ``frames.received``: only an authenticated action view may write.
 
     However the connection ends (the phone leaves, an error, a cancelled task),
     ``tidy_steps`` run, once: Channels calls ``disconnect`` only for a phone that
@@ -55,8 +59,17 @@ class TolerantJsonWebsocketConsumer(AsyncJsonWebsocketConsumer):
         return []
 
     async def __call__(self, scope, receive, send):
+        async def to_phone(message):
+            # A group event can win dispatch just after the peer closed, before
+            # websocket.disconnect. Daphne raises Disconnected, ASGI 2.4 uses
+            # OSError. Only translate failures of the actual transport send.
+            try:
+                await send(message)
+            except (Disconnected, OSError) as error:
+                raise StopConsumer from error
+
         try:
-            return await super().__call__(scope, receive, send)
+            return await super().__call__(scope, receive, to_phone)
         except asyncio.CancelledError:
             hurry()
             raise
@@ -103,6 +116,11 @@ class TolerantJsonWebsocketConsumer(AsyncJsonWebsocketConsumer):
             self._heartbeat_task.cancel()
             with contextlib.suppress(asyncio.CancelledError):
                 await self._heartbeat_task
+
+    async def receive(self, text_data=None, bytes_data=None, **kwargs):
+        """Any frame from a phone gets the one answer ``receive_json`` gives: it is not
+        read, so one that is not JSON, or not text, is no error and closes nothing."""
+        await self.receive_json(None)
 
     async def dispatch(self, message):
         if getattr(self, get_handler_name(message), None) is None:

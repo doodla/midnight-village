@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/primitives/clock_banner.dart';
 import 'package:midnight_village/design_system/skin/dress.dart';
+import 'package:midnight_village/design_system/primitives/paper_mark.dart';
 import 'package:midnight_village/design_system/primitives/player_row.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/design_system/primitives/screen_frame.dart';
@@ -204,7 +205,12 @@ void main() {
     );
     final me = GameMe.fromJson(ten);
 
-    Future<void> pump(WidgetTester tester, Size phone, double scale) async {
+    Future<void> pump(
+      WidgetTester tester,
+      Size phone,
+      double scale, {
+      VoteChoice? pick,
+    }) async {
       tester.view.physicalSize = phone;
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
@@ -220,6 +226,7 @@ void main() {
             child: _Learned(
               child: VoteView(
                 me: me,
+                pick: pick ?? me.myVote?.choice,
                 clock: Countdown.held(72),
                 onPick: (_) {},
                 onLock: (_) {},
@@ -248,6 +255,7 @@ void main() {
           child: _Learned(
             child: VoteView(
               me: three,
+              pick: null,
               clock: Countdown.held(72),
               onPick: (_) {},
               onLock: (_) {},
@@ -285,6 +293,35 @@ void main() {
       await pump(tester, const Size(320, 568), 2);
       expect(find.byType(FadingScroll), findsOneWidget);
       expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('the mark on a picked slip is whole where the rows scroll, '
+        'whichever slip it is', (tester) async {
+      final choices = [
+        for (final seat in VoteView.votable(me)) VoteChoice.player(seat.id),
+        VoteChoice.noOne,
+      ];
+      for (final pick in choices) {
+        await pump(tester, const Size(360, 640), 1, pick: pick);
+        expect(find.byType(FadingScroll), findsOneWidget);
+        await tester.ensureVisible(find.byType(PaperMark));
+        await tester.pumpAndSettle();
+        final mark = tester.renderObject<RenderBox>(find.byType(PaperMark));
+        final drawn = mark.localToGlobal(Offset.zero) & mark.size;
+        for (RenderObject at = mark; at.parent != null; at = at.parent!) {
+          final cut = at.parent!.describeApproximatePaintClip(at);
+          if (cut == null) continue;
+          final seen = MatrixUtils.transformRect(
+            at.parent!.getTransformTo(null),
+            cut,
+          ).inflate(0.01);
+          expect(
+            seen.expandToInclude(drawn),
+            seen,
+            reason: '${at.parent.runtimeType} cuts the mark of $pick',
+          );
+        }
+      }
     });
   });
 }

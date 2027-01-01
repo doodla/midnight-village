@@ -1,9 +1,12 @@
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
 
 import '../models/role.dart';
+import 'art_resize_stub.dart'
+    if (dart.library.js_interop) 'art_resize_web.dart';
 import 'card_back.dart';
 import 'end_art.dart';
 import 'werewolf_portrait.dart';
@@ -58,6 +61,9 @@ enum Scene {
   const Scene(this.fileName);
 
   final String fileName;
+
+  /// Under the feet of the one before the door, as shares of [streetDoor].
+  static const doorstep = Offset(506 / 768, 846 / 1024);
 }
 
 /// The dawn's own pieces (`SkyStage`), each at its size in pixels; the rest of
@@ -96,6 +102,18 @@ enum HousePiece {
 
   /// The lit glasses.
   static const lights = [light1, light2, light3, light4, light5];
+}
+
+/// The far street of the sky's stage (`SkyStage`): the hill the friends'
+/// houses stand on, and the roofs it is seen over. Two pixels a point there.
+enum FarPiece {
+  hill('hill', Size(780, 240)),
+  roofs('roofs', Size(780, 812));
+
+  const FarPiece(this.file, this.pixels);
+
+  final String file;
+  final Size pixels;
 }
 
 /// The two header pictures that are drawn in layers, each cut of paper laid
@@ -287,6 +305,15 @@ class ArtImage {
   final Size pixels;
   final Alignment focus;
 
+  /// The focus that cuts a low [window] of this picture round [middle], a
+  /// share of its height; a window that shows its whole height has none.
+  Alignment focusRound(double middle, Size window) {
+    final seen = pixels.aspectRatio / window.aspectRatio;
+    if (!(seen < 1)) return Alignment.center;
+    final from = (middle - seen / 2).clamp(0.0, 1 - seen);
+    return Alignment(0, 2 * from / (1 - seen) - 1);
+  }
+
   /// How many halvings below the full size a picture may be decoded at.
   static const _steps = 2;
 
@@ -319,12 +346,13 @@ class ArtImage {
 
   /// The image to draw for a [box] of logical pixels at [devicePixelRatio].
   /// The asset bundle comes from the image configuration (the widget tree's
-  /// `DefaultAssetBundle`).
-  ImageProvider decodedFor(Size box, double devicePixelRatio) => ResizeImage(
-    AssetImage(path),
-    width: decodeWidth(box, devicePixelRatio),
-    allowUpscaling: false,
-  );
+  /// `DefaultAssetBundle`). A skin names exact files and chooses its own
+  /// decode widths. Resolving a variant here would put a manifest request
+  /// ahead of the opening pictures and repeat that lookup on every screen.
+  ImageProvider decodedFor(Size box, double devicePixelRatio) {
+    final width = decodeWidth(box, devicePixelRatio);
+    return _DecodedOnce(artAsset(path, width), width);
+  }
 
   @override
   bool operator ==(Object other) =>
@@ -335,6 +363,28 @@ class ArtImage {
 
   @override
   int get hashCode => Object.hash(path, pixels, focus);
+}
+
+/// [ResizeImage] asks for a picture's own size before it says the [width]; the
+/// web's engine decodes the whole picture to answer, throws that away and
+/// decodes it again (`instantiateImageCodecWithSize`). Our widths are known,
+/// so the file is opened with the width at once.
+class _DecodedOnce extends ResizeImage {
+  const _DecodedOnce(super.imageProvider, int width)
+    : super(width: width, allowUpscaling: false);
+
+  @override
+  ImageStreamCompleter loadImage(
+    ResizeImageKey key,
+    ImageDecoderCallback decode,
+  ) => super.loadImage(
+    key,
+    (buffer, {getTargetSize}) => ui.instantiateImageCodecFromBuffer(
+      buffer,
+      targetWidth: width,
+      allowUpscaling: false,
+    ),
+  );
 }
 
 /// All the pictures of a skin, in one folder laid out as
@@ -430,6 +480,12 @@ class ArtSet {
   ArtImage token(TokenId token) =>
       ArtImage('$folder/tokens/${token.name}.webp', pixels: tokenPixels);
 
+  /// Every emblem somebody at a table can have: the people's, and with
+  /// [practice] the practice players' too.
+  List<ArtImage> emblems({required bool practice}) => [
+    for (final id in practice ? TokenId.values : TokenId.people) token(id),
+  ];
+
   ArtImage scene(Scene scene) => ArtImage(
     '$folder/scenes/${scene.fileName}.webp',
     pixels: scenePixels[scene]!,
@@ -465,6 +521,10 @@ class ArtSet {
 
   /// A piece of the friends' street (`village/`).
   ArtImage house(HousePiece piece) =>
+      ArtImage('$folder/village/${piece.file}.webp', pixels: piece.pixels);
+
+  /// A piece of the far street (`village/`).
+  ArtImage far(FarPiece piece) =>
       ArtImage('$folder/village/${piece.file}.webp', pixels: piece.pixels);
 
   /// [token]'s emblem alone, one dark shape: the sign in a friend's window.

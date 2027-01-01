@@ -27,13 +27,40 @@ void main() {
     expect(backend.fetches, isEmpty);
   });
 
-  test('nothing is opened before the first gesture; the cues are fetched '
-      'ahead, not decoded', () {
+  test('nothing is opened before the first gesture; the cues and the theme '
+      'wanted are fetched ahead, not decoded', () {
     final backend = FakeAudioBackend();
     started(backend).$1.theme(ThemeVariant.table);
     expect(backend.opens, 0);
-    expect(backend.fetches, [knockFile]);
+    expect(backend.fetches, [knockFile, tableFile]);
     expect(backend.decodes, isEmpty);
+  });
+
+  test('where the browser says the page was touched, no touch opens the '
+      'output: the quiet after it does; one still held runs on the next '
+      'touch', () {
+    fakeAsync((async) {
+      final backend = FakeAudioBackend()..activated = false;
+      final (engine, _) = started(backend);
+      engine
+        ..theme(ThemeVariant.table)
+        ..quiet();
+      expect(engine.settled, isFalse);
+      backend.touch();
+      async.flushMicrotasks();
+      expect(backend.opens, 0, reason: 'no tap pays for it');
+      expect(backend.decodes, isEmpty);
+      engine.quiet();
+      async.flushMicrotasks();
+      expect(engine.settled, isTrue);
+      expect(backend.opens, 1);
+      expect(backend.state, AudioState.suspended);
+      backend.touch();
+      async.flushMicrotasks();
+      expect(backend.opens, 1);
+      expect(backend.state, AudioState.running);
+      expect(engine.playing, ThemeVariant.table);
+    });
   });
 
   test('a cue before the unlock is dropped; the theme asked for before it '
@@ -321,8 +348,8 @@ void main() {
   });
 
   group('mute and volume', () {
-    test('muted from the start opens and decodes nothing; unmuted, the next '
-        'touch opens it and the wanted theme and the cues come', () {
+    test('muted from the start opens and decodes nothing; unmuted by a tap, '
+        'the wanted theme and the cues come at once', () {
       fakeAsync((async) {
         final backend = FakeAudioBackend();
         final (engine, _) = started(backend, muted: true);
@@ -336,14 +363,31 @@ void main() {
         expect(backend.fired, isEmpty);
 
         engine.setMuted(false);
-        async.flushMicrotasks();
-        expect(backend.opens, 0, reason: 'outside a gesture');
         backend.touch();
         async.flushMicrotasks();
         expect(backend.masterGain, 1);
         expect(engine.playing, ThemeVariant.night);
         engine.play(knock);
         expect(backend.fired, [knockFile]);
+      });
+    });
+
+    test('an output that closed is opened again on the next touch, on a '
+        'browser that says the page has been touched', () {
+      fakeAsync((async) {
+        final backend = FakeAudioBackend()..activated = true;
+        final (engine, _) = started(backend);
+        engine.theme(ThemeVariant.night);
+        async.flushMicrotasks();
+        backend.touch();
+        async.flushMicrotasks();
+        expect(backend.opens, 1);
+        backend.close();
+        async.flushMicrotasks();
+        backend.touch();
+        async.flushMicrotasks();
+        expect(backend.opens, 2);
+        expect(engine.playing, ThemeVariant.night);
       });
     });
 
