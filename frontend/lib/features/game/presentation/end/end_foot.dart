@@ -209,6 +209,7 @@ class EndFootBand extends StatelessWidget {
     ].where((label) => wide(label) <= room).firstOrNull;
     final under = foot.whatHappened && beside == null;
     final slip = _slip();
+    final taller = foot.host ? 0.0 : _taller(context);
     final paired =
         under &&
         slip != null &&
@@ -231,7 +232,7 @@ class EndFootBand extends StatelessWidget {
         ),
         if (under) ...[
           // Clear of the turned scrap's corners.
-          const SizedBox(height: Space.md),
+          SizedBox(height: Space.md - taller),
           EndRead.foot.part(
             Row(
               children: [
@@ -244,18 +245,18 @@ class EndFootBand extends StatelessWidget {
             ),
           ),
         ],
+        SizedBox(height: between - (under ? 0 : taller)),
         if (slip != null && !paired) ...[
-          SizedBox(height: between),
           EndRead.foot.part(slip),
+          SizedBox(height: between),
         ],
-        SizedBox(height: between - (foot.host ? 0 : _taller(context))),
         EndRead.foot.part(foot.host ? _hostRow() : _guestRow()),
       ],
     );
   }
 
   /// How much taller a guest's Play again is than the host's, because it can
-  /// lie down: out of the air over it, so the board has the same room.
+  /// lie down: out of the air under the cards, so the board has the same room.
   static double _taller(BuildContext context) {
     const size = ButtonSize.large;
     final words = SetWords.of(
