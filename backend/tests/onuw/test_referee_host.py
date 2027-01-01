@@ -60,7 +60,8 @@ def older(value, dt):
 
 
 def raw(cls, name):
-    return cls.__dict__[name].func
+    made = cls.__dict__[name]
+    return getattr(made, "func", made)
 
 
 class Loud(logging.Handler):
