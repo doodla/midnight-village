@@ -29,6 +29,7 @@ import re
 import subprocess
 import sys
 from collections import defaultdict
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -298,28 +299,30 @@ def others_in(files: set[str]) -> dict[str, list[str]]:
         capture_output=True,
         text=True,
     ).stdout.strip()
-    found = {}
-    for ref in refs:
-        if ref in ("origin/HEAD", f"origin/{mine}") or ref.startswith(
-            ("origin/live-",)
-        ):
-            continue
-        changed = subprocess.run(
-            [
-                "git",
-                "-C",
-                str(ROOT),
-                "diff",
-                "--name-only",
-                f"{base_ref(ROOT, ref)}...{ref}",
-            ],
-            capture_output=True,
-            text=True,
-        ).stdout.split()
-        both = sorted(files & set(changed))
-        if both:
-            found[ref.removeprefix("origin/")] = both
-    return found
+
+    def changed(base: str, ref: str) -> set[str]:
+        names = ["diff", "--name-only", f"{base}...{ref}"]
+        command = ["git", "-C", str(ROOT), *names]
+        done = subprocess.run(command, capture_output=True, text=True)
+        return set(done.stdout.split())
+
+    def touched(ref: str) -> list[str]:
+        """Against main first: which branch a branch was cut from takes six times as
+        long to find, and only one that touches the files needs it."""
+        if not files & changed(MAIN, ref):
+            return []
+        return sorted(files & changed(base_ref(ROOT, ref), ref))
+
+    # a release/ branch only joins others that are in the list themselves
+    skip = ("origin/live-", "origin/release/")
+    refs = [
+        ref
+        for ref in refs
+        if ref not in ("origin/HEAD", f"origin/{mine}") and not ref.startswith(skip)
+    ]
+    with ThreadPoolExecutor() as pool:
+        both = zip(refs, pool.map(touched, refs), strict=True)
+        return {ref.removeprefix("origin/"): hits for ref, hits in both if hits}
 
 
 # What each list a screen's brief makes from code may cost, in tokens: the budget
