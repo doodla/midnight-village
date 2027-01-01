@@ -65,7 +65,8 @@ async def phone(chromium, name, args, folder):
     )
     ctx = await browser.new_context(
         viewport={"width": args.width, "height": args.height},
-        device_scale_factor=1,
+        device_scale_factor=args.dpr,
+        reduced_motion="reduce" if args.calm else None,
         is_mobile=True,
         has_touch=True,
         user_agent=UA,
@@ -508,6 +509,8 @@ async def main():
     a.add_argument("--js", action="store_true")
     a.add_argument("--width", type=int, default=411)
     a.add_argument("--height", type=int, default=915)
+    a.add_argument("--dpr", type=float, default=1, help="a phone has 1.5 to 3.5")
+    a.add_argument("--calm", action="store_true", help="less movement asked for")
     a.add_argument("--text", type=float, default=1, help="the phone's text size")
     a.add_argument("--api", default="http://127.0.0.1:8011")
     a.add_argument("--app", default="http://127.0.0.1:8012")
