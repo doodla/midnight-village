@@ -35,7 +35,12 @@ const _becameTold = [
   RoleId.werewolf,
   RoleId.mason,
 ];
-const _asleep = 'nothing to do tonight: the board waits for the day';
+const _tooSoon =
+    'the Doppelganger still looks: the night has told nobody yet who is with '
+    'them, so nobody is asked';
+const _asleep =
+    'their card shows, or was looked at: nothing more to do tonight, the board '
+    'waits for the day';
 
 /// Screen 06's states (one file per screen, so two screens' work never
 /// meets in one file). In the gallery's order within the screen.
@@ -55,7 +60,11 @@ final _pages06 = <ScreenEntry>[
   }),
   ..._rebuilt('06-night-board', '06-night-action.png', {
     '': pumpNightBoard,
-    '-sleeper': const _NoMain(_asleep, pumpNightSleeper),
+    '-not-yet': const _NoMain(_tooSoon, pumpNightNotYet),
+    '-sleeper': pumpNightSleeper,
+    '-sleeper-x1.6': const _AtText(1.6, pumpNightSleeper),
+    '-sleeper-held': const _NoMain(_asleep, pumpNightSleeperHeld),
+    '-sleeper-looked': const _NoMain(_asleep, pumpNightSleeperLooked),
     '-picked': pumpNightPicked,
     '-sending': _NoMain(
       _onItsWay,
@@ -78,21 +87,21 @@ final _pages06 = <ScreenEntry>[
     '-follow-up': (tester) => pumpBecame(tester, RoleId.seer),
     for (final role in _becameAsleep)
       '-became-${role.name}': _NoMain(
-        _asleep,
+        _tooSoon,
         (tester) => pumpBecame(tester, role),
       ),
     '-became-drunk': (tester) => pumpBecame(tester, RoleId.drunk),
     for (final some in ['one', 'none'])
       '-became-minion-$some': _NoMain(
-        _asleep,
+        _tooSoon,
         (tester) => pumpBecameMinion(tester, 'doppelganger-minion-$some'),
       ),
     '-became-werewolf-timed-out': _NoMain(
-      _asleep,
+      _tooSoon,
       (tester) => pumpBecameTimedOut(tester, RoleId.werewolf),
     ),
     '-became-minion-10-long': _NoMain(
-      _asleep,
+      _tooSoon,
       (tester) => pumpBecameTenLong(tester, RoleId.minion),
     ),
     for (final role in _becameTold)
@@ -106,15 +115,6 @@ final _pages06 = <ScreenEntry>[
     ),
     '-chosen-seen': const _NoMain(_done, pumpNightChosenSeen),
     '-robber-chosen-seen': const _NoMain(_done, pumpNightRobberChosenSeen),
-    '-robber-kept-at-dawn': const _KeptAtDawn(pumpNightRobberKeptAtDawn),
-    '-robber-kept-at-dawn-x1.6': const _KeptAtDawn(
-      pumpNightRobberKeptAtDawn,
-      scale: 1.6,
-    ),
-    '-robber-kept-at-dawn-still': const _KeptAtDawn(
-      pumpNightRobberKeptAtDawnStill,
-    ),
-    '-drunk-kept-at-dawn': const _KeptAtDawn(pumpNightDrunkKeptAtDawn),
     '-lone-werewolf-held': (tester) =>
         pumpNightTeamHeld(tester, 'me_choose_prompt_werewolf_lone'),
     '-lone-werewolf-held-x1.6': _AtText(
@@ -195,6 +195,7 @@ final _pages06 = <ScreenEntry>[
     '-moment-left': pumpMomentLeft,
     '-moment-left-one-of-two': pumpMomentLeftOneOfTwo,
     '-moment-left-picked': pumpMomentLeftPicked,
+    '-moment-left-sleeper': pumpMomentLeftSleeper,
     '-moment-left-10-long': pumpMomentLeftTenLong,
     '-moment-left-10-long-x2': const _AtText(2, pumpMomentLeftTenLong),
   }),

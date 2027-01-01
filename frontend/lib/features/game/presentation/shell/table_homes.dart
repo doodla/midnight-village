@@ -18,8 +18,13 @@ class TableHomes {
   /// The game [_homes] is of; null while it is the lobby's, for the next one.
   String? _game;
 
+  /// The last game's list, from its end to the next deal: the friends who come
+  /// home at play again ([Motion.playAgain]). Every phone has it; the lobby's
+  /// own list some phones have by then and some have not.
+  List<HouseLight>? _last;
+
   /// At 02 and 03 the list they show, followed without building the shell
-  /// again as it changes; from the talk on everyone but who has left
+  /// again as it changes, and [_last] over it after a game; from the talk on everyone but who has left
   /// ([StageProgress.gone]). Through the night the lobby's last word stays:
   /// the night says nothing of anyone. A game this phone comes to without the
   /// lobby starts with everybody home.
@@ -29,6 +34,7 @@ class TableHomes {
       final day = progress != null && progress.stage != ProgressStage.look;
       final known = _game == null || _game == gameId;
       _game = gameId;
+      _last = null;
       if (!day && known && _homes.length == seats.length) return _homes;
       return _homes = [
         for (final seat in seats)
@@ -38,14 +44,18 @@ class TableHomes {
       ];
     }
     if (shown?.screen case AppScreen.table || AppScreen.deck) {
+      if (_game != null) {
+        // The next nightfall has none of the last game's friends.
+        _last = _homes;
+        _homes = const [];
+        _game = null;
+      }
       final code = ref.watch(myTableProvider.select((t) => t.value?.lobbyCode));
-      if (code == null) return _homes;
+      if (code == null) return _last ?? _homes;
       final lobby = lobbyProvider(code);
       ref.listen(lobby, (_, now) => _homes = _seated(now.value) ?? _homes);
-      // Not read yet: what is kept from the lobby stays, a game's list goes.
-      _homes =
-          _seated(ref.read(lobby).value) ?? (_game == null ? _homes : const []);
-      _game = null;
+      _homes = _seated(ref.read(lobby).value) ?? _homes;
+      return _last ?? _homes;
     }
     return _homes;
   }

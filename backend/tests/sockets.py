@@ -8,15 +8,12 @@ reads a socket itself says in ``test_sockets_are_read_past_the_beat.py`` why it 
 
 from __future__ import annotations
 
-from collections.abc import Generator
 from datetime import timedelta
 from typing import Any
 from unittest.mock import patch
 
-from django.db import connection, connections
+from django.db import connection
 
-import pytest
-from asgiref.sync import SyncToAsync
 from channels.db import database_sync_to_async
 from channels.layers import InMemoryChannelLayer, get_channel_layer
 from channels.testing import WebsocketCommunicator
@@ -25,15 +22,6 @@ from rest_framework_simplejwt.tokens import AccessToken
 # Imported as the tests load, not as one dials: it sets the logging up anew, which would
 # take ``caplog`` out of the first test that dials.
 from config.asgi import application
-
-
-@pytest.fixture
-def no_session_left() -> Generator[None]:
-    """Closes the database session a test socket's work leaves on its thread, which
-    would keep the run's database in use as it is dropped: while a communicator sends
-    or waits, channels' test client turns off the closing the live server does."""
-    yield
-    SyncToAsync.single_thread_executor.submit(connections.close_all).result()
 
 
 async def heard(communicator: Any, timeout: float = 2) -> dict[str, Any]:
@@ -107,7 +95,8 @@ def opening_view(game_id: Any, user: Any, at: str = "none") -> dict[str, Any] | 
     consumer.game_id, consumer.user_id = game_id, user.id
     consumer.scope = {"user": user, "query_string": f"at={at}".encode()}
     consumer._beat_token = beat.token(game_id)
-    return consumer._view_at_opening()
+    read = consumer._view_at_opening()
+    return None if read is None else read.body
 
 
 class Trips:
@@ -118,17 +107,31 @@ class Trips:
         self.layer: list[str] = []
 
     async def __aenter__(self) -> Trips:
-        self._patches = [
+        from apps.onuw.consumers import GameConsumer
+
+        # Django records queries on the connection of the thread doing the
+        # work. Opening a game now also uses a dedicated presence worker.
+        register = GameConsumer._register_presence
+
+        def counted(consumer: GameConsumer) -> Any:
+            self._watch()
+            try:
+                return register(consumer)
+            finally:
+                self.queries.extend(self._watched())
+
+        self._patches: list[Any] = [
             patch.object(InMemoryChannelLayer, name, self._counted(name))
             for name in ("group_add", "group_send", "send")
         ]
+        self._patches.append(patch.object(GameConsumer, "_register_presence", counted))
         for one in self._patches:
             one.start()
         await database_sync_to_async(self._watch)()
         return self
 
     async def __aexit__(self, *_: Any) -> None:
-        self.queries = await database_sync_to_async(self._watched)()
+        self.queries.extend(await database_sync_to_async(self._watched)())
         for one in self._patches:
             one.stop()
 

@@ -112,7 +112,7 @@ The Seer does **not** move any cards — peek only.
 - Option B: the current roles of two chosen center cards
 
 **Special rules:**
-- The Seer's action is **optional** — they may choose not to peek (no action by the close = skip)
+- The Seer's action is **optional** — they may choose not to peek (no complete choice tapped by the close = skip)
 - The Seer acts at the **start** of Wave 3, before Robber, Troublemaker, and Drunk. This means the Seer sees the pre-swap state (before any Wave 3 swaps)
 - The Seer cannot peek their own card
 - Peeking center cards reveals what is NOT in play (or what might be swapped in later by the Drunk)
@@ -141,7 +141,7 @@ The targeted player does not know they were robbed.
 - The role of the card they just took (their new role)
 
 **Special rules:**
-- The Robber's action is **optional** — they may choose not to swap (no action by the close = skip)
+- The Robber's action is **optional** — they may choose not to swap (no complete choice tapped by the close = skip)
 - After swapping, the Robber's team changes to match their new card. If they rob a Werewolf, they are now on the Werewolf team
 - The Robber does **not** perform the night action of their new role
 - The robbed player now holds the Robber card but doesn't know it
@@ -195,7 +195,7 @@ If the Troublemaker swapped a known Werewolf with a Villager, the former Werewol
 
 **Special rules:**
 - The Drunk's action is **mandatory** — they must swap with a center card.
-  A Drunk who runs out of time, or whose phone has dropped past the grace period, is swapped by the server with a center card picked from the game seed and
+  A Drunk who has tapped no center card by the close, phone dropped or not, is swapped by the server with a center card picked from the game seed and
   logged as made by the server. They are told nothing different, and no "skip" is offered
 - The Drunk acts **last** in Wave 3 (after Seer, Robber, and Troublemaker)
 - The Drunk's original card goes to the center
@@ -338,7 +338,7 @@ The Doppelganger's physical card stays as "Doppelganger" in front of them. The c
 
 **Special rules:**
 - Always acts first (Wave 1)
-- The look is **mandatory**: out of time, gone past grace, or picking no other player, she is given a seeded look by the server
+- The look is **mandatory**: with no other player tapped when the window closes, or confirming none, she is given a seeded look by the server
   (`night-phase.md`); a follow-up then times out as its role does
 - Team changes immediately upon copying
 - For wave-3 copied roles (Seer, Robber, Troublemaker, Drunk): the Doppelganger performs the action **immediately** during the Doppelganger phase, before any other role wakes

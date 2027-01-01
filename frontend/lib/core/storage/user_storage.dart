@@ -52,6 +52,14 @@ class UserStorage {
   /// Checks if valid user data is stored.
   Future<bool> get hasUser async => await getUser() != null;
 
+  /// Writes the new name of the account saved here, if that is still [id]:
+  /// another tab may have saved another player since. Only the name: a write
+  /// that fails leaves the account as it was.
+  Future<void> correctName(String name, {required int id}) async {
+    if (await _storage.read(key: _userIdKey) != '$id') return;
+    await _storage.write(key: _displayNameKey, value: name);
+  }
+
   /// Saves user data with rollback on partial failure.
   ///
   /// Throws [ArgumentError] if id is not positive or displayName is empty.

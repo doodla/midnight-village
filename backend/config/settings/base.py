@@ -34,6 +34,10 @@ INSTALLED_APPS = [
 ]
 
 MIDDLEWARE = [
+    # When the request arrived, in a header (apps/core/server_now.py). First, so no work
+    # comes before it and every answer made below carries it. CORS works from the second
+    # place: this one answers nothing itself, and CORS names the header by its setting.
+    "apps.core.server_now.ServerNowMiddleware",
     "corsheaders.middleware.CorsMiddleware",
     # What the answer cost the server, in its own header (apps/core/server_timing.py).
     # After CORS: a preflight is answered there and costs nothing to time.
@@ -50,11 +54,11 @@ MIDDLEWARE = [
 ]
 
 # A web app may read only the response headers CORS exposes: the app reads the
-# server's clock from `Date` (to draw a stage's time against `deadline` and
-# `stage_started_at`), and the field recorder reads `Server-Timing`
-# (apps/core/server_timing.py), so a round trip splits into the network and the
-# server. The allowed origins stay per environment.
-CORS_EXPOSE_HEADERS = ["Date", "Server-Timing"]
+# server's clock (to draw a stage's time against `deadline` and `stage_started_at`)
+# from `Server-Now` (apps/core/server_now.py) and `Date`, whichever is later, so both
+# stay; the field recorder reads `Server-Timing` (apps/core/server_timing.py), so a round
+# trip splits into the network and the server. The allowed origins stay per environment.
+CORS_EXPOSE_HEADERS = ["Date", "Server-Now", "Server-Timing"]
 
 ROOT_URLCONF = "config.urls"
 
@@ -223,6 +227,10 @@ ONUW_TIMER_QUEUE_TOPIC = "onuw-timers"
 # Vercel Cron sends "Authorization: Bearer $CRON_SECRET"). Empty = the endpoint
 # refuses everything.
 ONUW_CRON_SECRET = os.environ.get("CRON_SECRET", "")
+
+# Set to 0 to stop advertising and accepting game actions over new sockets.
+# HTTP works independently on every build.
+ONUW_SOCKET_ACTIONS = os.environ.get("ONUW_SOCKET_ACTIONS", "1") == "1"
 
 # Presence: a socket row is "fresh" while its heartbeat is newer than the stale
 # timeout; consumers refresh it every heartbeat interval (apps/core/presence.py).

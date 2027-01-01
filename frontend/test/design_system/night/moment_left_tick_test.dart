@@ -19,7 +19,9 @@ import '../../helpers/still_screen.dart';
 // The second the night's clock reaches 0, its title turns to the line for
 // those who still owe a choice, and the board under it is not touched.
 
-const _line = 'A moment left. Choose a card.';
+const _line = 'A moment left. Choose cards.';
+const _one = 'A moment left. Choose a card.';
+const _two = 'A moment left. Choose 2 cards.';
 
 void main() {
   testWidgets('the clock reaching 0 turns the title by itself: the number, '
@@ -78,6 +80,48 @@ void main() {
     expect(find.text(_line), findsOneWidget);
   });
 
+  testWidgets('while the server\'s time is not known the turn keeps its own '
+      'title; told that it is past the deadline, the line comes at once', (
+    tester,
+  ) async {
+    final me = recordedMe('me_choose_prompt_seer');
+    final prompt = ChoosePrompt.fromMe(me);
+    final moved = ValueNotifier(0);
+    addTearDown(moved.dispose);
+    Duration? left;
+    await pumpSkinned(
+      tester,
+      ProviderScope(
+        overrides: learnedOverrides(Cue.values.toSet()),
+        child: NightBoard(
+          seats: NightSeat.seatsOf(me),
+          selfId: me['player_id'] as int,
+          prompt: prompt,
+          face: NightReport.fromMe(me).you(prompt),
+          countdown: Countdown.to(
+            DateTime.parse(me['deadline'] as String),
+            until: (_) => left,
+            moved: moved,
+          ),
+          extraSeconds: 10,
+          onChoose: (_, _) async => ChooseAnswer.taken,
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 300));
+    final banner = tester.getRect(find.byType(ClockBanner));
+    expect(find.text(prompt.kind.title), findsOneWidget);
+    expect(find.text(_line), findsNothing);
+    expect(find.textContaining(RegExp(r'\d s$')), findsNothing);
+
+    left = Duration.zero;
+    moved.value++;
+    await tester.pump();
+    expect(find.text('0 s'), findsOneWidget);
+    expect(find.text(_line), findsOneWidget);
+    expect(tester.getRect(find.byType(ClockBanner)), banner);
+  });
+
   for (final (size, scale) in [
     (const Size(360, 560), 2.0),
     (const Size(360, 560), 1.0),
@@ -127,7 +171,12 @@ void main() {
         expect(ended, running, reason: role);
 
         final banner = tester.getRect(find.byType(ClockBanner));
-        for (final words in [_line, '0 s']) {
+        final line = switch (role) {
+          'troublemaker' => _two,
+          'seer' => _line,
+          _ => _one,
+        };
+        for (final words in [line, '0 s']) {
           final shown = find.descendant(
             of: find.byType(ClockBanner),
             matching: find.text(words),

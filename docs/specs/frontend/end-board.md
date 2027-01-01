@@ -11,7 +11,7 @@ A notice board in the village square at dawn, lit by one lantern. A banner says 
 every player's card is pinned on it, the winners bigger and in the light. The owner: small scraps,
 with air between the scraps, the center cards and the plaque. Its foot: your own card's line (3a), then "Leave" and
 "Play again" on every phone, no "Edit deck" (that is the table's, 02). The host's Play again takes the table back at
-once; a guest's marks them as wanting another game.
+once, home over the hill (`TableChanges.playAgain`); a guest's marks them as wanting another game.
 
 ## 1. Rules that hold everywhere
 
@@ -38,6 +38,10 @@ once; a guest's marks them as wanting another game.
 
 - The banner is red when the Werewolf team wins, or the Tanner without the village; bone otherwise, whoever you are
   (never red because this player lost).
+- A tie is said as the reason they hang: "A tie hangs Dev." when No one had as many votes as the most voted, "A tie
+  hangs Cleo and Dev." whenever the vote hangs two or more. Not with a Hunter's shot. Where the
+  tie takes a line more, "You lose." shortens first, then it says "Dev hanged.": a name, and the votes a lower board
+  would hide, matter more than the reason; a count comes last (`endBannerOf`, `EndBanner.drawn`).
 - A Doppelganger's card shows the role she copied, its strip "Doppelganger".
 - Vote tags hang **under the hanged cards only; when nobody is hanged, under every card**. A vote for no one hangs
   under the No one card. Tags whose names are short share a line (`TagPack`), at every table size; a long one has

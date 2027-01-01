@@ -363,7 +363,8 @@
                 1,
                 2
               ]
-            }
+            },
+            "picks": []
           },
           "roles_in_game": [
             {
@@ -1792,7 +1793,7 @@
           "lengths": {
             "night_wave_seconds": 30,
             "night_min_window_seconds": 8,
-            "night_doppelganger_window_seconds": 10,
+            "night_doppelganger_window_seconds": 20,
             "night_extra_seconds": 10,
             "discussion_seconds": 300,
             "voting_seconds": 120,
@@ -2195,7 +2196,8 @@
                 1,
                 2
               ]
-            }
+            },
+            "picks": []
           },
           "roles_in_game": [
             {
@@ -3848,7 +3850,8 @@
                 1,
                 2
               ]
-            }
+            },
+            "picks": []
           },
           "roles_in_game": [
             {
@@ -5494,7 +5497,8 @@
                 1,
                 2
               ]
-            }
+            },
+            "picks": []
           },
           "roles_in_game": [
             {
@@ -7102,7 +7106,8 @@
                 1,
                 2
               ]
-            }
+            },
+            "picks": []
           },
           "roles_in_game": [
             {
@@ -8681,7 +8686,8 @@
                 1,
                 2
               ]
-            }
+            },
+            "picks": []
           },
           "roles_in_game": [
             {

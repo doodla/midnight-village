@@ -93,14 +93,18 @@ void main() {
         final board = _board(phone);
         if (!board.prompt.sleeps) continue;
         await board.pump(tester);
-        final before = _card(tester, NightCopy.you);
+        // Their own card shows itself instead (own_card_look_test.dart).
+        final other = tester
+            .widgetList<FaceDownCard>(find.byType(FaceDownCard))
+            .firstWhere((c) => c.semanticLabel != NightCopy.you);
+        final before = _card(tester, other.semanticLabel!);
         final layout = _layout(tester);
-        await pressLikeAFinger(tester, you);
+        await pressLikeAFinger(tester, find.byWidget(other));
         // The bob starts on the frame after the tap's, its first tick time 0.
         await tester.pump();
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 60));
-        expect(_card(tester, NightCopy.you).top, lessThan(before.top));
+        expect(_card(tester, other.semanticLabel!).top, lessThan(before.top));
         await tester.pump(const Duration(seconds: 1));
         expect(_layout(tester), layout, reason: phone);
       }

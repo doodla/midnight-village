@@ -1,5 +1,12 @@
 import 'dart:js_interop';
 
+import 'package:web/web.dart' as web;
+
+/// The engine can emit `flutter-first-frame` for a frame with no rendering
+/// at all. Leave the launch mark behind the view until a picture has
+/// actually been rasterized. It never covers the app or takes a tap.
+void webFirstPicture() => web.document.getElementById('launch')?.remove();
+
 @JS('mvStarted')
 external JSFunction? get _started;
 

@@ -42,26 +42,37 @@ class UprightSign extends StatelessWidget {
                 horizontal: Space.md,
                 vertical: Space.xs,
               ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const AspectRatio(aspectRatio: 1, child: TurningVillage()),
-                  const SizedBox(width: Space.xs),
-                  Flexible(
-                    child: Semantics(
-                      container: true,
-                      liveRegion: true,
-                      child: FitWords(
-                        '${CommonCopy.upright}',
-                        maxLines: 1,
-                        floor: ReadingFloor.act,
-                        style: context.skin.typography.headline.copyWith(
-                          color: context.ground.text,
+              child: LayoutBuilder(
+                builder: (context, room) => Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    // On a nearly square screen keep at least half the
+                    // row for the words. Elsewhere the sheet stays as
+                    // tall as the safe area, as before.
+                    SizedBox.square(
+                      dimension: math.min(
+                        room.maxHeight,
+                        (room.maxWidth - Space.xs) / 2,
+                      ),
+                      child: const TurningVillage(),
+                    ),
+                    const SizedBox(width: Space.xs),
+                    Flexible(
+                      child: Semantics(
+                        container: true,
+                        liveRegion: true,
+                        child: FitWords(
+                          '${CommonCopy.upright}',
+                          maxLines: 1,
+                          floor: ReadingFloor.act,
+                          style: context.skin.typography.headline.copyWith(
+                            color: context.ground.text,
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),

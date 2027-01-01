@@ -351,6 +351,24 @@ void main() {
         expect(_face, findsNothing);
       });
 
+      for (final slid in [false, true]) {
+        testWidgets('the card leaves the screen under a finger '
+            '${slid ? 'slid off it' : 'just down'}, which lifts after: '
+            'nothing breaks', (tester) async {
+          await tester.pumpWidget(_Harness().build(inPlace: true));
+          final finger = await _press(tester);
+          await tester.pump(const Duration(milliseconds: 40));
+          if (slid) {
+            await finger.moveBy(const Offset(0, 60));
+            await tester.pump();
+          }
+          await tester.pumpWidget(const SizedBox());
+          await finger.up();
+          await tester.pump();
+          expect(tester.takeException(), isNull);
+        });
+      }
+
       testWidgets('taken off the screen in a late face\'s last moment: '
           'nothing is left to run', (tester) async {
         final h = _Harness();

@@ -129,8 +129,8 @@ const bannedKept = <String>{
   RoleCopy.copiedInsomniacMorning,
 };
 
-/// Rule 9: the one question.
-const onlyQuestion = 'Who dies today?';
+/// Rule 9: the one question, answered at its own tap.
+const questions = ['Who dies today?'];
 
 /// The role cards' lines that ask, each by a decision in the spec (24 December
 /// 2026): the case a player is in, named as she would ask it.
@@ -172,9 +172,9 @@ List<String> lineViolations(
       '"$s" is a sentence of ${wordCount(s)} words (at most $sentenceMax)',
   if (line.contains('!')) '"$line" has a "!"',
   if (line.contains('?') &&
-      line != onlyQuestion &&
+      !questions.contains(line) &&
       !questionKept.contains(line))
-    '"$line" asks a question; the only one is "$onlyQuestion"',
+    '"$line" asks a question; the only one is $questions',
   for (final phrase in banned)
     if (_contains(line, phrase) && !bannedKept.contains(line))
       '"$line" uses the banned "$phrase"',

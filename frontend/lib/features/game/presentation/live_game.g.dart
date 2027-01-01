@@ -113,7 +113,7 @@ final class LiveGameNotifierProvider
   }
 }
 
-String _$liveGameNotifierHash() => r'7d9a9e253983cc35f16bb9efec55046873311c17';
+String _$liveGameNotifierHash() => r'6d3291053257f3dfbaa488bf70c77cd623a088e7';
 
 /// A game for the shell's screens, keyed by game id. The game id comes from
 /// `/me/table/` (`tableScreenProvider`), so a new deal replaces this game.

@@ -31,11 +31,11 @@ enum ThemeVariant {
   /// The talk's first moments: the tune's light comes back, then it leaves.
   dawn,
 
-  /// The talk and the vote (08, 09).
-  vote,
+  /// The last seconds of a talk with a clock.
+  heart,
 
-  /// The count and the results (10, 11).
-  reveal,
+  /// The vote (09), and the end board until its first card is turned.
+  vote,
 }
 
 /// One sound in the bundle, as one or more encodings of the same audio, in
@@ -59,7 +59,14 @@ final class SoundFile {
 /// One way to play a file: what is let through, how loud, and how it comes
 /// and goes.
 final class Tone {
-  const Tone({this.lowPass, this.level = 1, this.turn, this.leave});
+  const Tone({
+    this.lowPass,
+    this.level = 1,
+    this.turn,
+    this.leave,
+    this.pulse,
+    this.tremble,
+  });
 
   /// The file as it is.
   static const open = Tone();
@@ -70,10 +77,51 @@ final class Tone {
   /// Its loudness beside the file's own (1).
   final double level;
 
-  /// How long the variant before it takes to become this one, and how long
-  /// this one takes to go when no stage asks for a theme; null: the engine's.
+  /// How long this one takes to come (over the variant before it, or from
+  /// silence) and to go when no stage asks for a theme; null: the engine's.
   final Duration? turn;
   final Duration? leave;
+
+  /// The beat it is heard through, once from its start; null: it just sounds.
+  final Pulse? pulse;
+
+  /// How many times a second it trembles, as a bow does; null: it is steady.
+  final double? tremble;
+}
+
+/// A heart that quickens and grows: over [length] the beat closes up from
+/// [slow] seconds to [quickest] of that, each one a strong stroke and a weak.
+final class Pulse {
+  const Pulse({
+    required this.length,
+    required this.slow,
+    required this.quickest,
+  });
+
+  final Duration length;
+  final double slow;
+  final double quickest;
+
+  /// When each stroke lands (seconds from now) and how strong (to 1), for one
+  /// who joins the beat [into] seconds after its start.
+  Iterable<({double at, double strength})> strokes({double into = 0}) sync* {
+    for (final (:at, :strength) in _all) {
+      if (at >= into) yield (at: at - into, strength: strength);
+    }
+  }
+
+  Iterable<({double at, double strength})> get _all sync* {
+    final end = length.inMicroseconds / Duration.microsecondsPerSecond;
+    var at = 0.0;
+    while (at < end) {
+      final gone = at / end;
+      final beat = slow * (1 - (1 - quickest) * gone);
+      final strength = 0.5 + 0.5 * gone;
+      yield (at: at, strength: strength);
+      yield (at: at + beat * 0.3, strength: strength * 0.6);
+      at += beat;
+    }
+  }
 }
 
 /// The stretch of a file that repeats. From the WAV master's loop points in

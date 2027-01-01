@@ -219,11 +219,17 @@ class _EndScreenState extends ConsumerState<EndScreen> {
   void _tryAgain() {
     if (_markLost case final lost? when _pending.failure == null) {
       unawaited(_mark(lost));
-    } else if (_act == EndAct.playAgain && _newGame) {
-      _toTable();
     } else {
       unawaited(_pending.retry());
     }
+  }
+
+  /// What the foot says was not sent. With a [newGame] a mark or a Play again
+  /// has nothing left to try, and its word goes; a Leave's stays.
+  RequestFailure? _failure({required bool newGame}) {
+    final failure = _pending.failure;
+    if (newGame && (failure == null || _act == EndAct.playAgain)) return null;
+    return failure ?? (_markLost == null ? null : RequestFailure.notSent);
   }
 
   void _story({required bool open}) {
@@ -259,8 +265,11 @@ class _EndScreenState extends ConsumerState<EndScreen> {
         .take(widget.gameId);
     final busy = _pending.busy ? _act : null;
     final marks = game.marksFor(me.playerId);
-    final markFailed = _markLost != null && _pending.failure == null;
-    final table = ref.watch(myTableProvider.select((t) => t.value));
+    final newGame = ref.watch(
+      myTableProvider.select(
+        (t) => t.value?.waitsAfter(widget.gameId) ?? false,
+      ),
+    );
     return EndBoardView(
       outcome: outcome,
       viewerId: me.playerId,
@@ -272,10 +281,10 @@ class _EndScreenState extends ConsumerState<EndScreen> {
       stepTaught: ref.watch(learnedCuesProvider).contains(Cue.endStep),
       onStepTaught: () =>
           unawaited(ref.read(learnedCuesProvider.notifier).learn(Cue.endStep)),
-      newGame: table?.waitsAfter(widget.gameId) ?? false,
+      newGame: newGame,
       onStory: (open) => _story(open: open),
       busy: busy,
-      failure: markFailed ? RequestFailure.notSent : _pending.failure,
+      failure: _failure(newGame: newGame),
       onTryAgain: _tryAgain,
       onPlayAgain: _playAgain,
       onLeave: () => _run(EndAct.leave),

@@ -1,3 +1,7 @@
+import 'dart:io';
+import 'dart:ui' show BoxHeightStyle;
+
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
@@ -7,6 +11,7 @@ import 'package:midnight_village/features/lobby/presentation/notes_line.dart';
 
 import '../../../../test_screens/table_fixtures.dart';
 import '../../../helpers/finger.dart';
+import '../../../helpers/lib_scan.dart';
 import '../../../helpers/mock_http_client.dart';
 import '../../../helpers/table_setup.dart';
 
@@ -50,6 +55,26 @@ void main() {
     });
   }
 
+  test('every first page that asks for a name is one checked for the line', () {
+    // 01 (home and a table's link): above. A scanned link's page, before the
+    // app: launcher_resources_test.dart. A new one says it too: check it there.
+    final asks = [
+      for (final file in libFiles())
+        if (!file.path.contains('/copy/') &&
+            file.text.contains('JoinCopy.nameHint'))
+          file.path,
+      for (final file in Directory('web').listSync())
+        if (file is File &&
+            file.path.endsWith('.html') &&
+            file.readAsStringSync().contains(JoinCopy.nameHint))
+          file.path,
+    ];
+    expect(asks, [
+      'lib/features/lobby/presentation/name_field.dart',
+      'web/index.html',
+    ]);
+  });
+
   void phone(WidgetTester tester, Size size) {
     tester.view
       ..devicePixelRatio = 1
@@ -59,6 +84,18 @@ void main() {
 
   double top(WidgetTester tester, String words) =>
       tester.getTopLeft(find.text(words)).dy;
+
+  /// Where the rows of [words] are drawn: their box may be taller.
+  Rect rows(WidgetTester tester, String words) {
+    final text = tester.renderObject<RenderParagraph>(find.text(words));
+    return text
+        .getBoxesForSelection(
+          TextSelection(baseOffset: 0, extentOffset: words.length),
+          boxHeightStyle: BoxHeightStyle.max,
+        )
+        .map((row) => row.toRect().shift(text.localToGlobal(Offset.zero)))
+        .reduce((a, b) => a.expandToInclude(b));
+  }
 
   testWidgets('Back closes the slip and stays on 01', (tester) async {
     await pumpJoinFresh(tester);
@@ -104,6 +141,77 @@ void main() {
       await setup.settle(tester);
       expect(find.text(JoinCopy.lastWon), findsOneWidget);
       expect(top(tester, JoinCopy.startTable), before);
+    });
+  }
+
+  // Beside "Get the app" the numbers' column is so narrow that larger text
+  // breaks their words into rows.
+  for (final (width, scale) in [
+    (320.0, 2.0),
+    (360.0, 1.6),
+    (360.0, 1.85),
+    (375.0, 1.0),
+    (375.0, 1.5),
+    (375.0, 1.775),
+    (375.0, 1.9),
+    (375.0, 1.95),
+    (384.0, 1.55),
+    (384.0, 2.0),
+    (393.0, 1.75),
+  ]) {
+    testWidgets('beside "Get the app" at ${width.round()} wide, text $scale, '
+        'nothing on 01 moves when either number lands, and there is no gap '
+        'between the two', (tester) async {
+      phone(tester, Size(width, 812));
+      for (final (won, count) in [(true, 400), (false, 23), (true, 7)]) {
+        for (final onlineFirst in [true, false]) {
+          late HeldReplies online, last;
+          await tester.pumpWidget(const SizedBox());
+          final setup = await TableSetup.pump(
+            tester,
+            signedInAs: 'Ben',
+            lastWon: won,
+            online: count,
+            textScale: scale,
+            androidWeb: true,
+            timesOut: false,
+            before: (s) {
+              online = s.http.hold(method: 'GET', path: '/stats/online/');
+              last = s.http.hold(method: 'GET', path: '/onuw/me/recent-games/');
+            },
+          );
+          final reason = '$count at tables, won $won, count first $onlineFirst';
+          final countLine = JoinCopy.online.fill({'n': count});
+          final lastLine = won ? JoinCopy.lastWon : JoinCopy.lastLost;
+          List<double> places(String landed) => [
+            for (final words in [
+              JoinCopy.startTable,
+              JoinCopy.getApp,
+              NotesCopy.line,
+              landed,
+            ])
+              top(tester, words),
+          ];
+          final before = places(NotesCopy.line).take(3);
+          final (first, second) = onlineFirst ? (online, last) : (last, online);
+          first.releaseAll();
+          await setup.settle(tester);
+          final one = places(onlineFirst ? countLine : lastLine);
+          expect(one.take(3), before, reason: reason);
+          second.releaseAll();
+          await setup.settle(tester);
+          expect(
+            places(onlineFirst ? countLine : lastLine),
+            one,
+            reason: reason,
+          );
+          expect(
+            rows(tester, lastLine).top,
+            closeTo(rows(tester, countLine).bottom, 0.5),
+            reason: reason,
+          );
+        }
+      }
     });
   }
 

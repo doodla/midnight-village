@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../copy/copy.dart';
 import '../feel/press.dart';
 import '../feel/press_paint.dart';
 import '../layout/space.dart';
@@ -22,7 +23,7 @@ import 'you_tag.dart';
 
 /// [PlayerRow]'s sizes: the mocks' rows, shrunk to the one name size (16,
 /// `type.name`; the owner's type choice of 23 November 2026). A row that is
-/// tapped (the vote's) is never under 48 tall.
+/// tapped is never under 48 tall, [PlayerRow.around] counted in.
 enum PlayerRowSize {
   /// At the table (S02): 38 tall, a 26 token (or the [PlayerNameSize] above
   /// it for the name).
@@ -120,6 +121,12 @@ class PlayerNameSize extends InheritedWidget {
 /// - [away]: a dropped member, the token dimmed, with no words (S02).
 /// - [dimmed]: the vote once locked, where every row dims the same and none
 ///   shows the pick (S09).
+/// - [around]: room round the paper that takes the finger too, for a row
+///   whose paper is under a finger's 48.
+/// - [action]: what a tap does, where it is not a pick: said before the name,
+///   and the row is then never "selected".
+/// - [paperId]: what the paper's torn edge and tilt hang on (the name, unless
+///   given), for a row whose name can change while it is seen.
 class PlayerRow extends StatefulWidget {
   const PlayerRow({
     super.key,
@@ -134,6 +141,9 @@ class PlayerRow extends StatefulWidget {
     this.stretch = 0,
     this.onTap,
     this.size = PlayerRowSize.compact,
+    this.around = EdgeInsets.zero,
+    this.action,
+    this.paperId,
   });
 
   /// How far a finger presses a row down.
@@ -155,6 +165,9 @@ class PlayerRow extends StatefulWidget {
   final double stretch;
   final VoidCallback? onTap;
   final PlayerRowSize size;
+  final EdgeInsets around;
+  final Words? action;
+  final Object? paperId;
 
   @override
   State<PlayerRow> createState() => _PlayerRowState();
@@ -357,15 +370,17 @@ class _PlayerRowState extends State<PlayerRow> {
       ),
     );
     // Dressed up: torn paper set down a hair off square (the same every build,
-    // from its name and token), pinned to the table; the words stay level.
-    final seed = (token, name);
+    // from its token and [PlayerRow.paperId]), pinned to the table; the words
+    // stay level.
+    final paper = widget.paperId ?? name;
+    final seed = (token, paper);
     Widget dressedPaper(Animation<double> press) => AnimatedContainer(
       key: ValueKey(red),
       duration: duration,
       curve: Motion.curve,
       transform: Matrix4.translationValues(0, -lift, 0),
       child: TiltedPaper(
-        angle: skin.tilt.angle(Tilt.seededRow('${token?.name}:$name')),
+        angle: skin.tilt.angle(Tilt.seededRow('${token?.name}:$paper')),
         duration: duration,
         decoration: deckledPaper(
           context,
@@ -433,7 +448,8 @@ class _PlayerRowState extends State<PlayerRow> {
     return Semantics(
       enabled: dimmed ? false : null,
       button: tappable ? true : null,
-      selected: tappable ? picked : null,
+      selected: tappable && widget.action == null ? picked : null,
+      label: tappable ? widget.action : null,
       // The press answers the frame the finger lands, not when the tap is
       // recognised; sliding off cancels it with the tap.
       child: Pressable(
@@ -449,7 +465,7 @@ class _PlayerRowState extends State<PlayerRow> {
             borderRadius: radius,
             highlightColor: Colors.transparent,
             splashColor: Colors.transparent,
-            child: shown(press),
+            child: Padding(padding: widget.around, child: shown(press)),
           ),
         ),
       ),

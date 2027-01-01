@@ -23,10 +23,15 @@ class FakeCodeScanner implements CodeScanner {
   final ValueNotifier<LightState> _light;
 
   /// The camera is live (its view is on screen and it was not stopped).
-  var started = false;
+  final _running = ValueNotifier(false);
+  bool get started => _running.value;
+  set started(bool value) => _running.value = value;
   var stopped = false;
   var disposed = false;
   var lightToggles = 0;
+
+  @override
+  ValueListenable<bool> get running => _running;
 
   ValueChanged<String>? _onText;
 
@@ -75,6 +80,7 @@ class FakeCodeScanner implements CodeScanner {
   void dispose() {
     disposed = true;
     started = false;
+    _running.dispose();
     _light.dispose();
   }
 }
