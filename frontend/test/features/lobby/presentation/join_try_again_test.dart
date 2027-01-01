@@ -17,6 +17,7 @@ import '../../../helpers/said.dart';
 import '../../../helpers/table_setup.dart';
 
 const _guest = '/auth/guest/';
+const _history = '/onuw/me/recent-games/';
 const _ann = 900;
 
 Map<String, dynamic> _account(String name, int id, {String? access}) {
@@ -129,6 +130,66 @@ void _expectAnnKept(TableSetup setup) => expect(setup.saved, {
 });
 
 void main() {
+  testWidgets('a table link never asks for either hidden home number', (
+    tester,
+  ) async {
+    final setup = await _open(tester, way: _Way.link, lastWon: true);
+    expect(find.byType(JoinView), findsOneWidget);
+    expect(setup.count('GET', '/me/table/'), greaterThan(0));
+    expect(setup.count('GET', '/stats/online/'), 0);
+    expect(setup.count('GET', _history), 0);
+    await setup.close(tester);
+  });
+
+  for (final way in [_Way.start, _Way.join]) {
+    testWidgets('first ${way.name}: no history while waiting for a seat or '
+        'fading to the table', (tester) async {
+      final setup = await _open(tester, account: null);
+      _up(setup, way);
+      final seat = setup.http.hold(method: 'POST', path: way.path);
+      await _typeName(tester, 'Bob');
+      await _go(tester, setup, way);
+      expect(seat.length, 1);
+      await tester.pump(const Duration(seconds: 3));
+      expect(setup.count('GET', _history), 0);
+      seat.releaseAll();
+      await setup.settle(tester);
+      expect(find.byType(JoinView), findsNothing);
+      expect(setup.count('GET', _history), 0);
+      await setup.close(tester);
+    });
+  }
+
+  testWidgets('a seat failure shows signed-in home and reads history', (
+    tester,
+  ) async {
+    final setup = await _open(tester, account: null);
+    setup.http
+      ..answer('POST', _guest, _account('Bob', 12), status: 201)
+      ..answer('POST', '/lobbies/', 'Server Error', status: 503);
+    await _typeName(tester, 'Bob');
+    await _go(tester, setup, _Way.start);
+    expect(said(BannerCopy.notSent), findsOneWidget);
+    expect(setup.count('GET', _history), 1);
+    await setup.close(tester);
+  });
+
+  testWidgets('the same account keeps its history while starting', (
+    tester,
+  ) async {
+    final setup = await _open(tester, lastWon: true);
+    setup.http.answer('POST', '/lobbies/', 'Server Error', status: 503);
+    final seat = setup.http.hold(method: 'POST', path: '/lobbies/');
+    await _go(tester, setup, _Way.start);
+    expect(seat.length, 1);
+    expect(tester.widget<JoinView>(find.byType(JoinView)).lastWon, isTrue);
+    seat.releaseAll();
+    await setup.settle(tester);
+    expect(said(BannerCopy.notSent), findsOneWidget);
+    expect(setup.count('GET', _history), 1);
+    await setup.close(tester);
+  });
+
   group('a saved account, another name typed, the server out of reach', () {
     for (final way in _Way.values) {
       testWidgets('${way.name}: "Try again" sends the same name each time, '

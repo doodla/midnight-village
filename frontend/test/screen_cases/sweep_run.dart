@@ -117,7 +117,6 @@ void runSweep(int shard, {int parts = sweepShards}) {
             'loosening a rule for everything.',
       );
     });
-    if (restNotYet.containsKey(entry.id) && !_all) continue;
     testWidgets('${entry.id} at rest', (tester) async {
       tester.view.devicePixelRatio = 1;
       tester.view.physicalSize = sweepSizes.last;
@@ -126,7 +125,11 @@ void runSweep(int shard, {int parts = sweepShards}) {
       for (var i = 0; i < (entry.frames ?? 10); i++) {
         await tester.pump(const Duration(milliseconds: 100));
       }
-      final rest = await watchAtRest(tester);
+      final rest = await watchAtRest(
+        tester,
+        offlineLobby:
+            entry.id == '02-table-offline' || entry.id == '03-deck-offline',
+      );
       final problems = [...rest.problems, ...await clockTickProblems(tester)];
       if (_all) {
         // ignore: avoid_print

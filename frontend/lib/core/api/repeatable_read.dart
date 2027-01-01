@@ -24,7 +24,19 @@ class RepeatableRead<T> {
 
   Duration get outFor => _now().difference(_askedAt);
 
+  Timer? _retry;
+
+  void start(Duration healthyRead) {
+    ask();
+    _retry = Timer(healthyRead, ask);
+  }
+
+  void stopRetry() => _retry?.cancel();
+
   void ask() {
+    // An earlier reconnect consumes the one automatic retry too.
+    stopRetry();
+    if (_answer.isCompleted) return;
     _askedAt = _now();
     final asking = ++_asked;
     _send(asking).then(

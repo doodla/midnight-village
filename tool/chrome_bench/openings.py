@@ -43,6 +43,7 @@ import time
 import urllib.request
 
 import opening_times as times
+import opening_vitals
 from playwright.async_api import async_playwright
 from start import (
     DPR,
@@ -90,7 +91,7 @@ ROWS = (
 class Visit(Open):
     """One visit: `Open`, with the file server's network and the main thread's clock."""
 
-    SCRIPTS = (PROBE, OWING)
+    SCRIPTS = (PROBE, OWING, opening_vitals.OBSERVER)
 
     def __init__(self, ctx, args):
         super().__init__(ctx, args)
@@ -179,6 +180,7 @@ async def visit(p, args, profile, log, path, name):
     args.path = path
     opened = Visit(ctx, args)
     page, got = await opened.run()
+    vitals = await page.evaluate(opening_vitals.READ)
     if args.out and opened.shots:
         with open(f"{os.path.splitext(args.out)[0]}-{name}.jpg", "wb") as f:
             f.write(opened.shots[-1][1])
@@ -205,6 +207,7 @@ async def visit(p, args, profile, log, path, name):
     long = times.long_tasks(got["longtasks"], screen)
     return {
         "visit": name,
+        "vitals": vitals,
         "screen": screen,
         "busy": times.busy_ms(opened.looks, screen),
         "busy_first_frame": times.busy_ms(opened.looks, got["first_frame"]),
@@ -243,6 +246,14 @@ def table(visits):
     """Every row's median (lowest to highest), a column a kind of visit."""
     lines = ["| | " + " | ".join(visits) + " |", "|---" * (len(visits) + 1) + "|"]
     for said, key in ROWS:
+        if key == "screen":
+            for label, metric, value in (
+                ("Opening LCP, ms", "lcp", "ms"),
+                ("  LCP source", "lcp", "source"),
+                ("Opening CLS", "cls", "score"),
+            ):
+                cells = [opening_vitals.cell(r, metric, value) for r in visits.values()]
+                lines.append(f"| {label} | " + " | ".join(cells) + " |")
         cells = []
         for runs in visits.values():
             got = spread([one[key] for one in runs])
@@ -286,6 +297,11 @@ def main():
         f"\nCPU {args.cpu:g}x, network {args.net}, {args.runs} runs: median (range)\n"
     )
     print(table(visits))
+    print(
+        "\nOpening LCP and CLS cover eligible HTML through the settled screen. "
+        "Fractions show measured visits. Flutter can still be drawing inside its "
+        "canvas. Check the form separately. Field p75 requires real visits."
+    )
     if args.out:
         with open(args.out, "w") as f:
             json.dump({"cpu": args.cpu, "net": args.net, "visits": visits}, f, indent=1)

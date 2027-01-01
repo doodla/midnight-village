@@ -567,7 +567,7 @@ void main() {
         expect(_phase(tester), ButtonPhase.ready);
         expect(_row(tester, sheet.cleo.name).picked, isTrue);
         expect(_row(tester, sheet.cleo.name).sealed, isFalse);
-        expect(s.posts('/vote/'), 1, reason: 'the vote waits for the pick');
+        expect(s.posts('/vote/'), 2, reason: 'no wait for a pick reply');
 
         replies.release();
         await s.settle(tester);

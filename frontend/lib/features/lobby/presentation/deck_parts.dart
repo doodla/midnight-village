@@ -8,16 +8,16 @@ part of 'deck_screen.dart';
 typedef _PlayersRead = ({
   int? seats,
   int present,
-  (int, int) range,
-  bool open,
+  bool canLower,
+  bool canRaise,
   ({int count, int most})? practice,
   bool canSwitch,
   bool canPractise,
 });
 
 /// How many players the game is for: a stepper over the server's range
-/// ([range]: never below who is here, never above what the table holds);
-/// below 3, "Any" (an open table), while [open] (the deck is automatic) and
+/// (never below who is here, never above what the table holds);
+/// below 3, "Any" (an open table), while the deck is automatic and
 /// no more than 3 are here; under the name who is here, of the number once
 /// one is set (never a row of its own: the cards under it must not move).
 /// A hold on the name switches practice players on or off ([onPracticeSwitch]); while on
@@ -27,20 +27,33 @@ class _Players extends StatelessWidget {
   const _Players({
     required this.seats,
     required this.present,
-    required this.range,
-    required this.open,
-    required this.onSeats,
+    required this.onLower,
+    required this.onHigher,
     this.practice,
     this.onPracticeSwitch,
-    this.onPractice,
+    this.onPracticeStep,
   });
+
+  // No step and a step to "Any" are different. The latter sets seats to null.
+  static ({int? seats})? nextSeats(LobbyState lobby, {required bool higher}) {
+    final seats = lobby.table.seats;
+    final (least, most) = DeckViewState._seatsRange(lobby);
+    if (higher) {
+      if (seats == null) return (seats: least);
+      return seats < most ? (seats: seats + 1) : null;
+    }
+    if (seats == null) return null;
+    if (seats > least) return (seats: seats - 1);
+    // "Any" never quietly drops a deck of the host's own.
+    if (lobby.table.autoDeck && least <= minSeats) return (seats: null);
+    return null;
+  }
 
   static _PlayersRead read(DeckViewState page) => (
     seats: page.lobby.table.seats,
     present: page.lobby.seatedCount,
-    range: DeckViewState._seatsRange(page.lobby),
-    // "Any" never quietly drops a deck of the host's own.
-    open: page.lobby.table.autoDeck,
+    canLower: nextSeats(page.lobby, higher: false) != null,
+    canRaise: nextSeats(page.lobby, higher: true) != null,
     practice: page.lobby.practiceOn
         ? (count: page.lobby.practiceCount, most: page.lobby.practiceLimit)
         : null,
@@ -50,21 +63,19 @@ class _Players extends StatelessWidget {
 
   final int? seats;
   final int present;
-  final (int, int) range;
-  final bool open;
-  final ValueChanged<int?> onSeats;
+  final VoidCallback? onLower;
+  final VoidCallback? onHigher;
   final ({int count, int most})? practice;
   final VoidCallback? onPracticeSwitch;
-  final ValueChanged<int>? onPractice;
+  final void Function({required bool higher})? onPracticeStep;
 
   @override
   Widget build(BuildContext context) {
     final skin = context.skin;
     final ground = context.ground;
     final seats = this.seats;
-    final (least, most) = range;
     final practice = this.practice;
-    final onPractice = this.onPractice;
+    final onPracticeStep = this.onPracticeStep;
     return OutlinePanel(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -82,17 +93,8 @@ class _Players extends StatelessWidget {
               widest: DeckCopy.any,
               lowerLabel: SpokenCopy.lower,
               higherLabel: SpokenCopy.higher,
-              onLower: switch (seats) {
-                null => null,
-                _ when seats > least => () => onSeats(seats - 1),
-                _ when open && least <= minSeats => () => onSeats(null),
-                _ => null,
-              },
-              onHigher: switch (seats) {
-                null => () => onSeats(least),
-                _ when seats < most => () => onSeats(seats + 1),
-                _ => null,
-              },
+              onLower: onLower,
+              onHigher: onHigher,
             ),
           ),
           if (practice != null)
@@ -105,11 +107,12 @@ class _Players extends StatelessWidget {
                 lowerLabel: SpokenCopy.lower,
                 higherLabel: SpokenCopy.higher,
                 small: true,
-                onLower: practice.count > 0 && onPractice != null
-                    ? () => onPractice(practice.count - 1)
+                onLower: practice.count > 0 && onPracticeStep != null
+                    ? () => onPracticeStep(higher: false)
                     : null,
-                onHigher: practice.count < practice.most && onPractice != null
-                    ? () => onPractice(practice.count + 1)
+                onHigher:
+                    practice.count < practice.most && onPracticeStep != null
+                    ? () => onPracticeStep(higher: true)
                     : null,
               ),
             ),
@@ -245,7 +248,9 @@ class DeckCount extends StatelessWidget {
   }
 }
 
-typedef _LengthRow = ({Length length, int seconds, (int, int) range});
+// Row membership and ranges determine the shared layout. A change to one
+// value affects only that row, like a change to one count in the card grid.
+typedef _LengthRow = ({Length length, (int, int) range});
 
 /// Every length the server has, each a row: its name and a stepper over its
 /// value, within the range the server takes now, in [Length] order; the
@@ -257,20 +262,20 @@ typedef _LengthRow = ({Length length, int seconds, (int, int) range});
 /// every name beside its stepper, or every name over it. A server that
 /// sends no lengths: none.
 class _Lengths extends StatelessWidget {
-  const _Lengths({required this.rows, required this.onLength});
+  const _Lengths({required this.rows, required this.onStep});
 
   static List<_LengthRow> read(DeckViewState page) {
     final lobby = page.lobby;
     return [
       for (final length in Length.values)
         if (length != Length.doppelganger || page._doppelganger)
-          if (lobby.secondsOf(length) case final seconds?)
-            (length: length, seconds: seconds, range: lobby.rangeOf(length)),
+          if (lobby.secondsOf(length) != null)
+            (length: length, range: lobby.rangeOf(length)),
     ];
   }
 
   final List<_LengthRow> rows;
-  final void Function(Length length, int seconds) onLength;
+  final void Function(Length length, {required bool higher}) onStep;
 
   /// The widest text a length shows anywhere in its range (by characters:
   /// the steps from [least] to [most]).
@@ -288,35 +293,41 @@ class _Lengths extends StatelessWidget {
   Widget build(BuildContext context) {
     final skin = context.skin;
     final ground = context.ground;
-    if (this.rows.isEmpty) return const SizedBox.shrink();
-    final style = skin.typography.action;
+    if (rows.isEmpty) return const SizedBox.shrink();
+    final style = skin.typography.action.copyWith(color: ground.text);
     double width(String text) => SetWords.of(context, text, style).width;
 
     var widest = '';
-    for (final (:length, seconds: _, range: (least, most)) in this.rows) {
+    for (final (:length, range: (least, most)) in rows) {
       final own = _widest(length, least, most);
       if (width(own) > width(widest)) widest = own;
     }
-    final rows = [
-      for (final row in this.rows) _row(row, widest, style, ground.text),
-    ];
+    final stepperWidth = ValueStepper.widthFor(context, widest, style);
     return OutlinePanel(
       child: LayoutBuilder(
         builder: (context, room) {
           final beside = rows.every(
-            (row) => row.fitsBeside(context, room.maxWidth),
+            (row) => LabelledStepper.roomFor(
+              context,
+              room.maxWidth,
+              label: lengthLabel(row.length),
+              style: style,
+              stepperWidth: stepperWidth,
+            ),
           );
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: Space.sm,
             children: [
               for (final row in rows)
-                LabelledStepper(
-                  label: row.label,
-                  caption: row.caption,
-                  style: row.style,
-                  stepper: row.stepper,
-                  beside: beside,
+                Builder(
+                  key: ValueKey(row.length),
+                  builder: (context) {
+                    final seconds = _PageScope.secondsOf(context, row.length);
+                    return seconds == null
+                        ? const SizedBox.shrink()
+                        : _row(row, seconds, widest, style, beside);
+                  },
                 ),
             ],
           );
@@ -327,27 +338,25 @@ class _Lengths extends StatelessWidget {
 
   LabelledStepper _row(
     _LengthRow row,
+    int seconds,
     String widest,
-    TextStyle type,
-    Color ink,
+    TextStyle style,
+    bool beside,
   ) {
-    final (:length, :seconds, range: (least, most)) = row;
+    final (:length, range: (least, most)) = row;
     return LabelledStepper(
       label: lengthLabel(length),
       caption: lengthCaption(length),
-      style: type.copyWith(color: ink),
+      style: style,
+      beside: beside,
       stepper: ValueStepper(
         value: lengthText(seconds, length),
         widest: widest,
         lowerLabel: SpokenCopy.lower,
         higherLabel: SpokenCopy.higher,
         small: true,
-        onLower: seconds > least
-            ? () => onLength(length, Length.down(seconds, least))
-            : null,
-        onHigher: seconds < most
-            ? () => onLength(length, Length.up(seconds, most))
-            : null,
+        onLower: seconds > least ? () => onStep(length, higher: false) : null,
+        onHigher: seconds < most ? () => onStep(length, higher: true) : null,
       ),
     );
   }
@@ -408,36 +417,51 @@ class _Grid extends StatelessWidget {
     builder: (context, room) {
       final name = _widestName(context);
       final columns = room.maxWidth >= 3 * name + 2 * _gap ? 3 : 2;
-      return GridView.count(
-        crossAxisCount: columns,
-        shrinkWrap: true,
-        physics: const NeverScrollableScrollPhysics(),
-        mainAxisSpacing: Space.mdPlus,
-        crossAxisSpacing: _gap,
-        childAspectRatio: RoleCard.gridCellAspect,
+      // The page already scrolls and every role is laid out. Keep a
+      // boundary per card without a second viewport or keep-alive layer.
+      final width = (room.maxWidth - (columns - 1) * _gap) / columns;
+      return Column(
+        spacing: Space.mdPlus,
         children: [
-          for (final role in deckOrder)
-            _Part(
-              read: (page) => page.lobby.tableCards[role] ?? 0,
-              build: (context, count) => RoleCard(
-                role: role,
-                count: count,
-                lit: count > 0,
-                onTap: () => onAdd(role),
-                // From this widget's own context: under the page's frame, so
-                // the sheet is lit and dressed as the page is.
-                onLongPress: () => unawaited(
-                  showRoleSheet(context, role, deck: _deckNow(context)),
-                ),
-                onRemove: () => onRemove(role),
-                removeLabel: SpokenCopy.takeOut.fill({
-                  'role': role.displayName,
-                }),
-              ),
+          for (var start = 0; start < deckOrder.length; start += columns)
+            Row(
+              spacing: _gap,
+              children: [
+                for (
+                  var i = start;
+                  i < start + columns && i < deckOrder.length;
+                  i++
+                )
+                  SizedBox(
+                    // A reflow must never hand an active press to another role.
+                    key: ValueKey(deckOrder[i]),
+                    width: width,
+                    height: width / RoleCard.gridCellAspect,
+                    child: IndexedSemantics(
+                      index: i,
+                      child: RepaintBoundary(child: _cell(deckOrder[i])),
+                    ),
+                  ),
+              ],
             ),
         ],
       );
     },
+  );
+
+  Widget _cell(RoleId role) => _Part(
+    read: (page) => page._displayCards[role] ?? 0,
+    build: (context, count) => RoleCard(
+      role: role,
+      count: count,
+      lit: count > 0,
+      onTap: () => onAdd(role),
+      // Open the sheet under the frame so it shares the page's skin.
+      onLongPress: () =>
+          unawaited(showRoleSheet(context, role, deck: _deckNow(context))),
+      onRemove: () => onRemove(role),
+      removeLabel: SpokenCopy.takeOut.fill({'role': role.displayName}),
+    ),
   );
 }
 

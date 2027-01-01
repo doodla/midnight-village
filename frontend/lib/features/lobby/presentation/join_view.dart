@@ -305,16 +305,13 @@ class _JoinViewState extends State<JoinView> {
       open: _codeOpen && link == null && !_scanShown,
       onBack: () => _open(false),
       child: _scanShown && make != null
-          ? BackHandler(
+          ? ScanView(
+              makeScanner: make,
+              code: widget.scanned,
+              onCode: _scanned,
               onBack: widget.onScanClose ?? () {},
-              child: ScanView(
-                makeScanner: make,
-                code: widget.scanned,
-                onCode: _scanned,
-                onBack: widget.onScanClose ?? () {},
-                onType: _typeInstead,
-                joining: busy == JoinWay.join,
-              ),
+              onType: _typeInstead,
+              joining: busy == JoinWay.join,
             )
           : ScreenFrame(
               ground: GroundKind.night,

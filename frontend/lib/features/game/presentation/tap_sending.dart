@@ -1,7 +1,9 @@
+import '../../../core/healing/healing.dart';
 import '../../../core/perf/perf.dart';
 import '../../../core/requests/resending.dart';
 import '../data/stage_requests.dart';
 import 'outbox.dart';
+import 'socket_actions.dart';
 
 /// One tap in a game being sent until the server has it ([Resending]). The
 /// same for every lane of the [Outbox]. The copies are one request: the
@@ -16,6 +18,7 @@ class TapSending extends Resending<StageReply, TapOutcome> {
     required super.onLost,
     required super.onStuck,
     TapSending? before,
+    this.socket,
     this.unanswered = const [],
   }) : super(counted: _countedOf(request, before));
 
@@ -95,6 +98,34 @@ class TapSending extends Resending<StageReply, TapOutcome> {
   /// Its stage or turn is over, a newer tap took its place, or the game is
   /// left: it is not sent again. What is still out says how it ended.
   void drop(DeclineReason reason) => dropWith(Declined(reason));
+
+  // A vote can hang for 20 seconds on the web with no event to wake it.
+  // Copies keep the stage and tap time, so a late one cannot move a newer vote.
+  @override
+  bool get retryOnSilence => request is VoteRequest || socket != null;
+
+  // Give a lock priority over a tentative pick. A missing pick may be
+  // superseded by the player's confirmation before we need to replay it.
+  @override
+  Duration get firstWait {
+    if (request case VoteRequest(:final lock) when socket != null) {
+      final limit = lock
+          ? HealTiming.voteLockFallback
+          : HealTiming.votePickFallback;
+      if (limit < super.firstWait) return limit;
+    }
+    return super.firstWait;
+  }
+
+  /// The first sending alone may use the game socket. The outbox owns
+  /// fallback and timing, so a queued tap still takes precedence.
+  final SocketActions? socket;
+
+  @override
+  bool get fallbackOnFailure => socket != null;
+
+  @override
+  void ended() => socket?.cancel(id);
 
   @override
   bool isAnswer(StageReply reply) => reply.answer != ChooseAnswer.notSent;

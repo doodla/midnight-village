@@ -90,6 +90,19 @@ abstract class Resending<R, O> {
   @protected
   bool get onlyWhenHeard => false;
 
+  /// Can the first unanswered sending be repeated without a reconnect?
+  @protected
+  bool get retryOnSilence => false;
+
+  /// A short first wait can race a silent socket against HTTP without
+  /// shortening the window for subsequent HTTP retries.
+  @protected
+  Duration get firstWait => _timing.doubtAfter;
+
+  /// A failed first sending over a different transport can switch at once.
+  @protected
+  bool get fallbackOnFailure => false;
+
   /// The phone itself says it is on no network: the player is told sooner. It
   /// goes again all the same.
   @protected
@@ -212,7 +225,7 @@ abstract class Resending<R, O> {
     _onSign = onSign;
     _young = _newestOut = true;
     _out++;
-    _youngTimer = Timer(_timing.doubtAfter, _aged);
+    _youngTimer = Timer(_sent == 0 ? firstWait : _timing.doubtAfter, _aged);
     unawaited(_answerTo(++_sent));
   }
 
@@ -248,6 +261,10 @@ abstract class Resending<R, O> {
     if (_ended) return;
     final reached = wasReached(reply);
     final again = !_last && goesAgain(reply);
+    if (again && _sent == 1 && fallbackOnFailure) {
+      _send(onSign: false);
+      return;
+    }
     final lineWasUp = _onSign || (reached && _failures > 0);
     _reached = reached;
     if (again) {
@@ -262,7 +279,12 @@ abstract class Resending<R, O> {
 
   void _aged() {
     _young = false;
-    if (_owed) {
+    if (retryOnSilence && !offline) {
+      // A queued vote replaces this one, even if a socket event also
+      // asked for a retry. Only the first attempt gets a timer-only retry.
+      _onStuck();
+      if (!isLast && (_owed || _sent == 1)) _send(onSign: _owed);
+    } else if (_owed) {
       _send(onSign: true);
     } else {
       _onStuck();
