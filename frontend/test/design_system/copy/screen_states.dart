@@ -813,6 +813,41 @@ final screens = <String, Screen>{
       ],
     },
   ),
+  // /speed, by its address alone (lib/features/speed/).
+  'Speed run': (
+    states: {
+      'start': [
+        headline(SpeedCopy.title),
+        text(SpeedCopy.lede),
+        button(SpeedCopy.start),
+      ],
+      for (final why in [SpeedCopy.hidden, SpeedCopy.turned, SpeedCopy.stuck])
+        'broken off ($why)': [
+          headline(why),
+          text(SpeedCopy.lede),
+          button(SpeedCopy.start),
+        ],
+      for (final warm in [
+        SpeedCopy.gameNew,
+        SpeedCopy.gameKept,
+        SpeedCopy.notFirst,
+      ])
+        'result ($warm)': [
+          headline(SpeedCopy.smooth),
+          text(SpeedCopy.worst),
+          text(warm),
+          text(SpeedCopy.pictures),
+          text(SpeedCopy.first),
+          text(SpeedCopy.second),
+          text(SpeedCopy.deal),
+          text(SpeedCopy.card),
+          text(SpeedCopy.nightfall),
+          text(SpeedCopy.dawn),
+          button(SpeedCopy.copyResult),
+          button(SpeedCopy.again),
+        ],
+    },
+  ),
   'Held sideways': (
     states: {
       'over any screen': [headline(CommonCopy.upright)],
