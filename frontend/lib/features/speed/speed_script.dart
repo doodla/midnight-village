@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
@@ -56,7 +55,7 @@ class SpeedHalt implements Exception {
   final Moment? moment;
 
   @override
-  String toString() => '$words $where';
+  String toString() => '$words $where ${moment?.name ?? ''}';
 }
 
 /// Plays the recorded game once on the real app: the finger, the rest of the
@@ -142,7 +141,8 @@ class SpeedScript {
     await _moment(
       Moment.drag,
       () => hand.stroke(
-        (part) => deck + Offset(0, _far / 2 * math.cos(part * 4 * math.pi)),
+        (part) =>
+            deck + Offset(0, _far * ((part * 2 % 1 - 0.5).abs() * 2 - 0.5)),
         const Duration(seconds: 3),
       ),
     );
