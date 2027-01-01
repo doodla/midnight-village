@@ -51,9 +51,8 @@ void main() {
           at.cardBack.path,
           at.skin.art.token(me.token!).path,
         }, reason: 'the back of 04 (`cardBack`) and the token, nothing else');
-        // Among a team it was told, the team's word says the role.
         final page = harness.face.pages.first;
-        final name = page.name ?? page.told!.label;
+        final name = page.name!;
         final secrets = {
           name,
           if (page.portrait case RoleFacePortrait(:final role))

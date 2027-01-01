@@ -42,13 +42,16 @@ NAMED = re.compile(r"`([A-Z]\w*Copy)(?:\.(\w+))?`")
 NO_QUOTES = {"first-time-play.md": "## 3."}
 QUOTED = re.compile(r'"([^"\n]+)"|“([^”\n]+)”')
 GAP = re.compile(r"\{\w+\}")
+# A part a role's card says only when the role it names is in the game (`RoleLine`).
+NAMED_ROLE = re.compile(r"\[\w+:([^|\]]*)(?:\|[^\]]*)?\]")
 # What a gap is filled with on the page, so a template reads as a sentence.
 EXAMPLES = {"n": "5", "d": "2", "name": "Cleo", "role": "Seer", "a": "Ana", "b": "Ben"}
 
 
 def unquote(match: re.Match) -> str:
     text = match.group(1) if match.group(1) is not None else match.group(2)
-    return text.replace("\\'", "'").replace('\\"', '"').replace("\\n", " / ")
+    text = text.replace("\\'", "'").replace('\\"', '"').replace("\\n", " / ")
+    return NAMED_ROLE.sub(r"\1", text)
 
 
 def parse(path: Path) -> list[dict]:

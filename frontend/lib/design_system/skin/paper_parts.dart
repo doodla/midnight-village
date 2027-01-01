@@ -41,8 +41,12 @@ class PaperParts {
     this.lockedDark = 0.72,
     this.lockedLift = 0.35,
     this.lockedShadow = 0.5,
+    this.down = const (0.9, 0.6),
+    this.downAgain = const (0.87, 0.45),
+    this.downLit = 0.5,
+    this.downInk = const Color(0xFF000000),
     this.villageTag = const Color(0xFF203660),
-    this.tannerTag = const Color(0xFF523714),
+    this.neutralTag = const Color(0xFF4A463D),
     this.werewolfTag = const Color(0xFF6E1D18),
     this.onTeamTag = const Color(0xFFE9E2D0),
     this.againStamp = const Color(0xFF24492F),
@@ -215,11 +219,24 @@ class PaperParts {
   final double lockedLift;
   final double lockedShadow;
 
+  /// Amber paper that stays pressed down (04's and 08's Ready), and under a
+  /// finger once more: how much of its light is left, on the paper and under
+  /// its top edge. The words on it are in [downInk], up and down, so no word
+  /// changes colour; no darker than keeps them at 7:1.
+  final (double, double) down;
+  final (double, double) downAgain;
+
+  /// Under the keyboard's focus: how far that paper is lit toward the
+  /// ground's bone. Pale, it is neither the one down nor the amber one up.
+  final double downLit;
+  final Color downInk;
+
   /// A team's tag, the same on every surface and ground (a tag is paper of
   /// its own colour, never the ground's): the Village's slate blue, the
-  /// Tanner's umber, the Werewolf team's red; words in [onTeamTag].
+  /// Werewolf team's red, and for a role on neither ("Alone", "Copies") a
+  /// stone of no team; words in [onTeamTag], 7:1 or more.
   final Color villageTag;
-  final Color tannerTag;
+  final Color neutralTag;
   final Color werewolfTag;
   final Color onTeamTag;
 

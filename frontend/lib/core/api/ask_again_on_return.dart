@@ -7,6 +7,7 @@ import 'authenticated_client.dart';
 /// Each time the app comes back, the reads [client] has waited too long for
 /// are asked again ([AuthenticatedClient.askAgain]). Held for [ref]'s life.
 AuthenticatedClient askAgainOnReturn(Ref ref, AuthenticatedClient client) {
+  ref.onDispose(client.close);
   onReturn(ref, client.askAgain);
   return client;
 }

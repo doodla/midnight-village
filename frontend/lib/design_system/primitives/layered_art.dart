@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 
 import '../skin/art_set.dart';
 import '../skin/skin.dart';
+import 'asked_again.dart';
 
 /// Where a [LayeredScene]'s canvas lies in the box it is drawn in: the canvas
 /// scaled to cover the box and kept around the scene's focus, exactly as a
@@ -205,14 +206,20 @@ class LayeredArt extends StatelessWidget {
 
             Widget placed(SceneLayer layer) {
               final rect = geometry.rect(layer.anchor, layer.size);
+              final picture = art.layer(id, layer);
               return Positioned.fromRect(
                 rect: rect,
-                child: Image(
-                  image: art.layer(id, layer).decodedFor(rect.size, ratio),
-                  fit: BoxFit.fill,
-                  gaplessPlayback: true,
-                  excludeFromSemantics: true,
-                  opacity: fades[layer.file],
+                child: AskedAgain(
+                  picture.path,
+                  builder: (key, lost) => Image(
+                    key: key,
+                    image: picture.decodedFor(rect.size, ratio),
+                    fit: BoxFit.fill,
+                    gaplessPlayback: true,
+                    excludeFromSemantics: true,
+                    opacity: fades[layer.file],
+                    errorBuilder: lost,
+                  ),
                 ),
               );
             }

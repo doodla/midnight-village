@@ -1,8 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 
+import '../feel/motion_transform.dart';
 import '../layout/space.dart';
 import '../skin/art_set.dart';
 import '../skin/skin.dart';
+import 'asked_again.dart';
 
 /// The parts of the candle, the keys tests find them by.
 enum ClockCandlePart { slot, wax, flame }
@@ -94,35 +98,61 @@ class ClockCandle extends StatefulWidget {
   }
 }
 
-class _ClockCandleState extends State<ClockCandle> {
-  /// The share last drawn: where the candle stands, mid-glide or at rest.
-  double? _shown;
+class _ClockCandleState extends State<ClockCandle>
+    with SingleTickerProviderStateMixin {
+  double get _end => widget.share.clamp(0.0, 1.0);
+  late final _shown = AnimationController(vsync: this, value: _end);
+  // Both pictures survive every tick. They can still retry independently
+  // or ask for the right size when the skin or pixel ratio changes.
+  late final _candle = _Candle(level: _shown.view);
 
   @override
-  Widget build(BuildContext context) {
-    final skin = context.skin;
-    final end = widget.share.clamp(0.0, 1.0);
-    final seen = MediaQuery.devicePixelRatioOf(context);
-    final small =
-        ClockCandle.movedBy(skin, _shown ?? end, end) * seen <
-        ClockCandle.glideFromPixels;
-    return TweenAnimationBuilder<double>(
-      tween: Tween(end: end),
-      duration: Motion.within(context, small ? Duration.zero : Motion.settle),
-      curve: Motion.curve,
-      builder: (context, share, _) {
-        _shown = share;
-        return _Candle(share: share);
-      },
-    );
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context) && _shown.isAnimating) {
+      _shown.value = _end;
+    }
   }
+
+  @override
+  void didUpdateWidget(ClockCandle oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (_end == oldWidget.share.clamp(0.0, 1.0)) return;
+    // A second step can arrive mid-glide. Measure from what is drawn now.
+    final pixels =
+        ClockCandle.movedBy(context.skin, _shown.value, _end) *
+        MediaQuery.devicePixelRatioOf(context);
+    final duration = Motion.within(context, Motion.settle);
+    if (pixels < ClockCandle.glideFromPixels || duration == Duration.zero) {
+      _shown.value = _end;
+    } else {
+      unawaited(
+        _shown.animateTo(_end, duration: duration, curve: Motion.curve),
+      );
+    }
+  }
+
+  @override
+  void dispose() {
+    _shown.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => _candle;
 }
 
-/// The candle at [share], its flame standing on the wick.
+/// The wick and wax travel together. Their layout stays fixed even while
+/// the candle is gliding. Only the drop and the flame's scale change.
 class _Candle extends StatelessWidget {
-  const _Candle({required this.share});
+  const _Candle({required this.level});
 
-  final double share;
+  final Animation<double> level;
+
+  static Matrix4 _flame(double share) {
+    final scale = ClockCandle.flameScale(share);
+    return Matrix4.diagonal3Values(scale, scale, 1);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -130,83 +160,79 @@ class _Candle extends StatelessWidget {
     final cut = skin.art.candleCut;
     final size = ClockCandle.sizeOf(skin);
     final scale = size.height / cut.view.height;
-    final drop =
-        (1 - ClockCandle.waxScale(share)) * (cut.stickBottom - cut.stickTop);
     Offset at(Offset canvas) => (canvas - cut.view.topLeft) * scale;
-    final wax = at(cut.wax.at + Offset(0, drop));
-    final base = at(cut.wick + Offset(0, drop));
+    final wax = at(cut.wax.at);
+    final base = at(cut.wick);
     final flameSize = cut.flame.size * scale;
+    Matrix4 drop(double share) => Matrix4.translationValues(
+      0,
+      (1 - ClockCandle.waxScale(share)) *
+          (cut.stickBottom - cut.stickTop) *
+          scale,
+      0,
+    );
     return ExcludeSemantics(
       child: SizedBox.fromSize(
         size: size,
-        child: Stack(
-          clipBehavior: Clip.none,
-          children: [
-            Positioned.fill(
-              child: ClipRect(
-                clipper: _AboveRow(at(Offset(0, cut.stickBottom)).dy),
-                child: Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    Positioned(
-                      left: wax.dx,
-                      top: wax.dy,
-                      child: _cut(
-                        context,
-                        cut.wax,
-                        scale,
-                        key: const ValueKey(ClockCandlePart.wax),
-                      ),
-                    ),
-                  ],
+        child: ClipRect(
+          clipper: _AboveRow(at(Offset(0, cut.stickBottom)).dy),
+          child: MotionTransform(
+            animation: level,
+            matrix: drop,
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Positioned(
+                  left: wax.dx,
+                  top: wax.dy,
+                  child: _cut(
+                    context,
+                    cut.wax,
+                    scale,
+                    key: const ValueKey(ClockCandlePart.wax),
+                  ),
                 ),
-              ),
+                Positioned(
+                  left: base.dx - flameSize.width / 2,
+                  top: base.dy - flameSize.height,
+                  child: MotionTransform(
+                    key: const ValueKey(ClockCandlePart.flame),
+                    animation: level,
+                    matrix: _flame,
+                    alignment: Alignment.bottomCenter,
+                    child: _cut(context, cut.flame, scale),
+                  ),
+                ),
+              ],
             ),
-            Positioned(
-              left: base.dx - flameSize.width / 2,
-              top: base.dy - flameSize.height,
-              child: _Flame(share: share),
-            ),
-          ],
+          ),
         ),
       ),
     );
   }
 }
 
-/// The flame, shrunk about its foot for [share].
-class _Flame extends StatelessWidget {
-  const _Flame({required this.share});
-
-  final double share;
-
-  @override
-  Widget build(BuildContext context) {
-    final skin = context.skin;
-    final cut = skin.art.candleCut;
-    final scale = skin.parts.clockCandle / cut.view.height;
-    return Transform.scale(
-      key: const ValueKey(ClockCandlePart.flame),
-      scale: ClockCandle.flameScale(share),
-      alignment: Alignment.bottomCenter,
-      child: _cut(context, cut.flame, scale),
-    );
-  }
-}
-
 /// One cut of the candle at [scale].
-Widget _cut(BuildContext context, CandleCut c, double scale, {Key? key}) =>
-    Image(
+Widget _cut(BuildContext context, CandleCut c, double scale, {Key? key}) {
+  final picture = context.skin.art.candleSprite(c);
+  final box = c.size * scale;
+  final image = picture.decodedFor(box, MediaQuery.devicePixelRatioOf(context));
+  return AskedAgain(
+    key: key,
+    picture.path,
+    builder: (key, lost) => Image(
       key: key,
-      image: context.skin.art
-          .candleSprite(c)
-          .decodedFor(c.size * scale, MediaQuery.devicePixelRatioOf(context)),
-      width: c.size.width * scale,
-      height: c.size.height * scale,
+      image: image,
+      width: box.width,
+      height: box.height,
       fit: BoxFit.fill,
       gaplessPlayback: true,
       excludeFromSemantics: true,
-    );
+      errorBuilder: (context, error, stack) =>
+          SizedBox.fromSize(size: box, child: lost(context, error, stack)),
+    ),
+  );
+}
 
 /// The picture above [bottom] only: the stick burns down into its foot,
 /// never below it.

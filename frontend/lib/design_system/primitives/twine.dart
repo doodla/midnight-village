@@ -246,7 +246,8 @@ class TwinePainter extends CustomPainter {
     final unit = along / length;
     final normal = Offset(-unit.dy, unit.dx) * (headSize / 2);
     final base = tip - unit * headSize;
-    path.addPolygon([tip, base + normal, base - normal], true);
+    // Wound as the thread is, or the two would cut each other out.
+    path.addPolygon([tip, base - normal, base + normal], true);
   }
 
   @override

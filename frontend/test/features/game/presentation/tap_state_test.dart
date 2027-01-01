@@ -45,14 +45,17 @@ void main() {
     expect(setup.game.tapOf(OutboxLane.vote), TapState.none);
   });
 
-  test('a vote given behind its pick: sending, and settledMe holds neither '
-      'until each has its answer', () async {
+  test('a vote overtakes its pick and settles when the lock lands', () async {
     final setup = await phone('me_voting_unpicked');
-    final cleo = setup.game.server.seats.last.id;
-    setup.answerPost('/vote/', 'game/vote_picked');
+    final cleo = setup.game.server.seats
+        .firstWhere((seat) => seat.name == 'Cleo')
+        .id;
+    setup.answerPost('/vote/', 'game/vote_repicked');
     final posts = hold(setup, 'vote');
     final pick = setup.notifier.pickVote(cleo);
-    await setup.notifier.lockVote(cleo);
+    await setup.settle();
+    setup.answerPost('/vote/', 'game/vote_locked');
+    final lock = setup.notifier.lockVote(cleo);
     expect(setup.game.tapOf(OutboxLane.vote), TapState.sending);
     expect(setup.game.me.myVote, MyVote.local(cleo, locked: true));
     expect(setup.game.settledMe.myVote, setup.game.server.myVote);
@@ -63,6 +66,8 @@ void main() {
     expect(setup.game.tapOf(OutboxLane.vote), TapState.sending);
     expect(setup.game.settledMe.myVote?.locked ?? false, isFalse);
     posts.releaseAll();
+    await lock;
+    expect(setup.game.settledMe.myVote?.locked, isTrue);
     await setup.settle();
   });
 

@@ -566,6 +566,16 @@ void main() {
             middle.dy > view.height) {
           continue;
         }
+        // Nor scrolled out of its page's own window (03's cards at the edge of
+        // the foot): a finger scrolls to it.
+        var shown = true;
+        for (RenderObject? up = box.parent; up != null; up = up.parent) {
+          if (up is RenderAbstractViewport && up is RenderBox) {
+            final window = up as RenderBox;
+            shown &= window.size.contains(window.globalToLocal(middle));
+          }
+        }
+        if (!shown) continue;
         // What a finger can hit is the box AND the hit test: the centre must
         // answer to it.
         final centre = box.localToGlobal(box.size.center(Offset.zero));

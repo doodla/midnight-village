@@ -57,6 +57,7 @@ expect_route "backend frontend"         .gitignore
 R="$TMP/repo"
 mkdir -p "$R/backend" "$R/frontend/lib" "$R/docs" "$R/contract_samples" "$R/tool" "$R/.claude"
 cp -r "$HOOKS" "$R/.claude/hooks"
+cp "$REPO/tool/commit_msg.py" "$R/tool/commit_msg.py"
 printf '#!/bin/sh\nexit 0\n' > "$R/tool/check_instruction_links.sh"; chmod +x "$R/tool/check_instruction_links.sh"
 cp "$REPO/tool/check_file_sizes.py" "$R/tool/check_file_sizes.py"
 cp "$REPO/tool/change_base.py" "$R/tool/change_base.py"
@@ -157,14 +158,14 @@ commit_ok -m "docs: only" || fail "a docs-only commit was blocked"
 [ ! -s "$TMP/runner.log" ] || fail "a docs-only commit ran the guardrail tests"
 # a tool change runs every guardrail test side by side, stopped before the gate's own limit
 echo 'echo hi' > "$R/tool/x.sh"; (cd "$R" && git add tool/x.sh)
-commit_ok -m "fix: a tool" || fail "a tool commit whose checks pass was blocked"
+commit_ok -m "fix: add a tool" || fail "a tool commit whose checks pass was blocked"
 [ "$(cat "$TMP/runner.log" 2>/dev/null)" = "--within 4" ] || fail "the gate did not run the guardrail runner within its limit: '$(cat "$TMP/runner.log" 2>/dev/null)'"
 grep -q 'test-guardrails' "$TMP/just.log" && fail "the commit gate ran the guardrail tests one file after another"
 grep -qx "repo check" "$TMP/just.log" && fail "a shell tool change ran the Python checks"
 # a Python tool change runs ruff, ty and astral_only (the root check) too
 : > "$TMP/just.log"
 echo 'print("hi")' > "$R/tool/x.py"; (cd "$R" && git add tool/x.py)
-commit_ok -m "fix: a python tool" || fail "a Python tool commit whose checks pass was blocked"
+commit_ok -m "fix: add a python tool" || fail "a Python tool commit whose checks pass was blocked"
 grep -qx "repo check" "$TMP/just.log" || fail "a Python tool change did not run the root check (ruff, ty, astral_only)"
 
 # ---- a join with main owes only what differs from both sides ----
@@ -247,11 +248,11 @@ cp "$TMP/gate.sh" "$R/.claude/hooks/lib/gate.sh"
 # ---- commit subjects ----
 expect_msg() {  # expect_msg <0|1> <message>
   printf '%s\n' "$2" > "$TMP/msg"
-  uv run --quiet --no-project "$HOOKS/lib/commit_msg.py" "$TMP/msg" >/dev/null
+  uv run --quiet --no-project "$HOOKS/../../tool/commit_msg.py" "$TMP/msg" >/dev/null
   [ "$?" = "$1" ] || fail "subject [$2]: want exit $1"
 }
 expect_msg 0 "docs(dev): status only"
-expect_msg 0 "fix: no scope"
+expect_msg 0 "fix: drop the scope"
 expect_msg 0 $'# a git comment\n\nchore(claude): after comments\n\nbody "quoted"'
 expect_msg 0 "Merge branch 'ccr-2435dc07-33z3jn' into x"
 expect_msg 0 'Revert "feat(x): y"'
@@ -259,6 +260,36 @@ expect_msg 1 "update stuff"
 expect_msg 1 "feature(x): wrong type"
 expect_msg 1 "fix(x):missing space"
 expect_msg 1 ""
+expect_msg 0 "perf(tools): cache screenshots between commits"
+expect_msg 0 "ci: run the Android build once a day"
+expect_msg 0 "fix(auth): isolate sign-ins between browser tabs"
+expect_msg 1 "fix(auth): a sign-in is one player's in each tab"
+expect_msg 1 "fix(feel): No tap lands on the next screen"
+expect_msg 1 "fix(core): the server's answer to an odd request"
+S65="fix(x): $(printf 'y%.0s' {1..57})"  # 65 characters
+expect_msg 0 "$S65"
+expect_msg 1 "${S65}y"
+expect_msg 0 "$S65 (#1234)"  # GitHub's number is not counted
+expect_msg 0 "Merge remote-tracking branch 'origin/claude/a-very-long-branch-name-indeed' into claude/another-one"
+expect_msg 0 'Revert "fix(auth): the old title of a change that was far longer than sixty-five characters"'
+expect_msg 0 'Reapply "fix(x): add y"'
+expect_msg 1 'fix(x): "the" server answers'
+expect_msg 0 "fixup! fix(auth): the old title of a change that was far longer than sixty-five characters"
+expect_title() {  # expect_title <0|1> <event> [title]: the pull request's title, on GitHub
+  (unset PR_TITLE; [ $# -lt 3 ] || export PR_TITLE="$3"
+    GITHUB_EVENT_NAME="$2" uv run --quiet --no-project "$HOOKS/../../tool/commit_msg.py" --title >/dev/null)
+  [ "$?" = "$1" ] || fail "title [${3-not given}] on [$2]: want exit $1"
+}
+expect_title 0 pull_request "fix(core): reject malformed requests instead of crashing"
+expect_title 1 pull_request "fix(core): an odd request gets a clear no, never a server error"
+expect_title 1 pull_request "Merge a story of the tab into another one"  # git's own subjects are no titles
+expect_title 1 pull_request "fixup! fix(x): add y"
+expect_title 0 pull_request 'Revert "fix(auth): the old title of a change that was far longer than sixty-five characters"'
+expect_title 0 pull_request 'Reapply "fix(x): add y"'
+expect_title 1 pull_request ""
+expect_title 1 pull_request  # a step that lost its env must not pass
+expect_title 0 push
+expect_title 0 ""
 
 # ---- the Bash guard ----
 guard() {  # guard <0|2> <command> [timeout] [background]

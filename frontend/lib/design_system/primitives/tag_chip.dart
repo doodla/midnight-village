@@ -35,7 +35,7 @@ class TagChip extends StatelessWidget {
 
   /// A team's tag: dressed up it is paper of the team's own colour, the same
   /// on every surface and ground (the Werewolf team's red, the Village's blue,
-  /// the Tanner's umber, from the skin's parts); plain, the colours it had
+  /// a neutral stone for a role on neither, from the skin's parts); plain, the colours it had
   /// (danger for the Werewolf team, the ground's ink for the rest).
   const TagChip.team(
     this.text, {
@@ -75,7 +75,7 @@ class TagChip extends StatelessWidget {
     final (fill, ink) = switch (teamPaper) {
       TeamId.werewolf => (parts.werewolfTag, parts.onTeamTag),
       TeamId.village => (parts.villageTag, parts.onTeamTag),
-      TeamId.independent => (parts.tannerTag, parts.onTeamTag),
+      TeamId.independent => (parts.neutralTag, parts.onTeamTag),
       null => switch (tone) {
         TagTone.plain => (ground.text, ground.ground),
         TagTone.danger => (ground.danger, ground.onDanger),

@@ -1,4 +1,7 @@
+import 'dart:ui' as ui;
+
 import 'package:flutter/gestures.dart' show kDoubleTapTimeout;
+import 'package:flutter/scheduler.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:midnight_village/design_system/feel/double_press.dart';
@@ -113,6 +116,70 @@ class _Table {
   Future<void> press(Offset at) => pressAtLikeAFinger(tester, at);
 }
 
+/// The phone's own clock now, as it stamps a frame and a finger.
+Future<Duration> _now(WidgetTester tester) async {
+  tester.binding.scheduleFrame();
+  await tester.pump();
+  return SchedulerBinding.instance.currentSystemFrameTimeStamp;
+}
+
+/// A quick tap that landed on [at] when the phone's clock said [landed], heard
+/// by the app only now: a phone busy drawing hands its fingers over late.
+Future<void> _finger(
+  WidgetTester tester,
+  Offset at, {
+  required Duration landed,
+}) async {
+  final binding = tester.binding;
+  final before = binding.shouldPropagateDevicePointerEvents;
+  binding.shouldPropagateDevicePointerEvents = true;
+  final on = at * tester.view.devicePixelRatio;
+  void hands(ui.PointerChange change, int ms) =>
+      binding.platformDispatcher.onPointerDataPacket!(
+        ui.PointerDataPacket(
+          data: [
+            ui.PointerData(
+              viewId: tester.view.viewId,
+              device: 9,
+              pointerIdentifier: 9,
+              change: change,
+              buttons: change == ui.PointerChange.down ? 1 : 0,
+              timeStamp: landed + _ms * ms,
+              physicalX: on.dx,
+              physicalY: on.dy,
+            ),
+          ],
+        ),
+      );
+  hands(ui.PointerChange.add, 0);
+  hands(ui.PointerChange.down, 0);
+  await tester.pump(_ms * 16);
+  hands(ui.PointerChange.up, 16);
+  hands(ui.PointerChange.remove, 16);
+  await tester.pump(_ms * 16);
+  binding.shouldPropagateDevicePointerEvents = before;
+}
+
+/// A change on a phone that has heard a finger before (nowhere near a
+/// button), its clock [behind] the one that draws.
+Future<_Table> _played(
+  WidgetTester tester, {
+  bool still = false,
+  Duration behind = Duration.zero,
+}) async {
+  final table = _Table(tester, change: TableChanges.dawn, still: still);
+  await table.show('last');
+  await _finger(
+    tester,
+    const Offset(100, 100),
+    landed: await _now(tester) - behind,
+  );
+  table.presses.clear();
+  await tester.pump(const Duration(seconds: 3));
+  await table.show('next');
+  return table;
+}
+
 Future<_Table> _changed(
   WidgetTester tester, {
   PhaseChange change = TableChanges.dawn,
@@ -206,6 +273,131 @@ void main() {
     await tester.pump(_ms * 300);
     await table.press(tester.getCenter(table.button));
     expect(table.presses, isEmpty);
+  });
+
+  for (final still in [false, true]) {
+    final how = still ? ', reduce motion' : '';
+    for (final (landed, heard) in [(0, 510), (300, 700), (450, 1500)]) {
+      testWidgets('a finger that landed $landed ms after the change and is '
+          'heard at $heard is let go$how', (tester) async {
+        final table = await _played(tester, still: still);
+        await tester.pump(_ms * landed);
+        final at = await _now(tester);
+        await tester.pump(_ms * (heard - landed));
+        final button = tester.getCenter(table.button);
+        await _finger(tester, button, landed: at);
+        expect(table.presses, isEmpty);
+        await _finger(tester, button, landed: await _now(tester));
+        expect(table.presses, ['next'], reason: 'the next one is theirs');
+      });
+    }
+
+    for (final (stuck, heard) in [(50, 600), (3800, 1600)]) {
+      testWidgets('one that landed $stuck ms before the change and is heard '
+          '$heard after it is let go$how', (tester) async {
+        final table = _Table(tester, change: TableChanges.dawn, still: still);
+        await table.show('last');
+        const nowhere = Offset(100, 100);
+        await _finger(tester, nowhere, landed: await _now(tester));
+        await tester.pump(const Duration(seconds: 3));
+        final at = await _now(tester);
+        await tester.pump(_ms * stuck);
+        await table.show('next');
+        table.presses.clear();
+        await tester.pump(_ms * heard);
+        await _finger(tester, tester.getCenter(table.button), landed: at);
+        expect(table.presses, isEmpty);
+      });
+    }
+
+    testWidgets('one that landed after the half second is heard, however '
+        'late$how', (tester) async {
+      final table = await _played(tester, still: still);
+      await tester.pump(_ms * 520);
+      final at = await _now(tester);
+      await tester.pump(_ms * 700);
+      await _finger(tester, tester.getCenter(table.button), landed: at);
+      expect(table.presses, ['next']);
+    });
+
+    testWidgets('the half second starts when the phone has the first frame '
+        'on the glass$how', (tester) async {
+      final table = await _played(tester, still: still);
+      await tester.pump(_ms * 300);
+      tester.binding.platformDispatcher.onReportTimings!([
+        ui.FrameTiming(
+          vsyncStart: 0,
+          buildStart: 0,
+          buildFinish: 10000,
+          rasterStart: 10000,
+          rasterFinish: 310000,
+          rasterFinishWallTime: 310000,
+          frameNumber: tester.binding.platformDispatcher.frameData.frameNumber,
+        ),
+      ]);
+      final button = tester.getCenter(table.button);
+      await tester.pump(_ms * 300);
+      await _finger(tester, button, landed: await _now(tester));
+      expect(table.presses, isEmpty);
+      await tester.pump(_ms * 200);
+      await _finger(tester, button, landed: await _now(tester));
+      expect(table.presses, ['next']);
+    });
+  }
+
+  testWidgets('fingers stamped by a clock that runs behind are not late', (
+    tester,
+  ) async {
+    const behind = Duration(seconds: 2);
+    final table = await _played(tester, behind: behind);
+    await tester.pump(_ms * 520);
+    await _finger(
+      tester,
+      tester.getCenter(table.button),
+      landed: await _now(tester) - behind,
+    );
+    expect(table.presses, ['next']);
+  });
+
+  testWidgets('fingers whose clock stood still while the phone slept are not '
+      'late', (tester) async {
+    const slept = Duration(seconds: 5);
+    final table = _Table(tester, change: TableChanges.dawn);
+    await table.show('last');
+    const nowhere = Offset(100, 100);
+    await _finger(tester, nowhere, landed: await _now(tester));
+    for (final state in [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ]) {
+      tester.binding.handleAppLifecycleStateChanged(state);
+    }
+    await tester.pump(slept);
+    await _finger(tester, nowhere, landed: await _now(tester) - slept);
+    await table.show('next');
+    table.presses.clear();
+    await tester.pump(_ms * 520);
+    await _finger(
+      tester,
+      tester.getCenter(table.button),
+      landed: await _now(tester) - slept,
+    );
+    expect(table.presses, ['next']);
+  });
+
+  testWidgets('a clock gone wrong never holds the button for good', (
+    tester,
+  ) async {
+    final table = await _played(tester);
+    await tester.pump(const Duration(seconds: 10));
+    await _finger(
+      tester,
+      tester.getCenter(table.button),
+      landed: Duration.zero,
+    );
+    expect(table.presses, ['next']);
   });
 
   testWidgets('after a screen with no button the next one\'s answers at '

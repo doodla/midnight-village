@@ -22,7 +22,8 @@ part 'parted_screen_parts.dart';
 /// [Beat.reshape]s and its twin on the other screen ([pair]) are drawn in
 /// one outline, from the leaving one's to the arriving one's, the arriving
 /// one fading in over the leaving one, which is gone once it is there. A
-/// touch lands where things rest.
+/// touch lands where things rest. A part can be new as it paints: its data
+/// landed since the clock's last tick, in a box laid out on its own.
 class PartedScreen extends StatefulWidget {
   const PartedScreen({
     super.key,
@@ -156,11 +157,27 @@ class RenderPartedScreen extends RenderProxyBox {
   /// What was drawn at the last review: painted again when it changes.
   _Parts? _drawn;
 
+  /// The parts as looked up for a new mark's paint, once a review.
+  _Parts? _painted;
+
   /// The marks drawn apart at the last review.
   var _marksApart = <RenderPartMark>{};
 
-  bool _apart(RenderPartMark mark) =>
-      _marksApart.contains(mark) && _placed(mark);
+  /// Asked as [mark] paints. One new since the last review is looked up now:
+  /// moving, [paint] draws it where it is; gone, it is left out.
+  bool _apart(RenderPartMark mark) {
+    if (!_placed(mark)) return false;
+    if (_marksApart.contains(mark)) return true;
+    if (!_active || (_drawn?.parts.any((part) => part.mark == mark) ?? false)) {
+      return false;
+    }
+    final now = (_painted ??= _parts()).parts
+        .where((part) => part.mark == mark)
+        .firstOrNull;
+    if (now == null || _rests(now)) return false;
+    _marksApart = {..._marksApart, mark};
+    return true;
+  }
 
   static bool _placed(RenderPartMark mark) =>
       mark.attached && mark.hasSize && mark.child != null;
@@ -214,14 +231,20 @@ class RenderPartedScreen extends RenderProxyBox {
     }
     final placed = <(RenderPartMark, Matrix4, Rect, double, int)>[];
     final holders = <RenderPartMark, RenderPartMark>{};
+    // One traversal of the shared branches, fresh for each review. A
+    // transform, a scroll or an opacity can change without a layout.
+    final paths = _Paths(this);
     for (final mark in _roll.marks) {
       if (!_placed(mark)) continue;
-      if (_place(mark) case (
+      if (paths.place(mark) case (
         final transform,
         final alpha,
         final depth,
         final holder,
       )) {
+        if (holder != null && change.onPaper(mark.name, leaving: _leaving)) {
+          continue;
+        }
         final rect = MatrixUtils.transformRect(
           transform,
           Offset.zero & mark.size,
@@ -329,61 +352,6 @@ class RenderPartedScreen extends RenderProxyBox {
     return (place, _leaving ? e : 1 - e);
   }
 
-  /// How [mark] is drawn from this box: the transform to its place, the
-  /// share of ink what it sits in leaves it, how many parts it sits in
-  /// (each moves on its own, drawn over the part it sits in) and the
-  /// innermost of them. Null when it is not drawn on its own: under a mask
-  /// or a clip that cuts it, or not shown at all.
-  (Matrix4, double, int, RenderPartMark?)? _place(RenderPartMark mark) {
-    final transform = Matrix4.identity();
-    var alpha = 1.0;
-    var depth = 0;
-    RenderPartMark? holder;
-    RenderObject child = mark;
-    while (child != this) {
-      final parent = child.parent;
-      if (parent == null) return null;
-      switch (parent) {
-        case RenderPartMark() when _roll.holds(parent):
-          depth++;
-          holder ??= parent;
-        case RenderShaderMask():
-        case RenderOffstage(offstage: true):
-          return null;
-        case RenderIndexedStack(:final index):
-          var i = 0;
-          for (
-            var at = parent.firstChild;
-            at != child;
-            at = parent.childAfter(at!)
-          ) {
-            i++;
-          }
-          if (i != index) return null;
-        case RenderOpacity(:final opacity):
-          alpha *= opacity;
-        case RenderAnimatedOpacity(:final opacity):
-          alpha *= opacity.value;
-      }
-      final clip = parent.describeApproximatePaintClip(child);
-      final step = Matrix4.identity();
-      parent.applyPaintTransform(child, step);
-      transform.setFrom(step.multiplied(transform));
-      if (clip != null) {
-        final rect = MatrixUtils.transformRect(
-          transform,
-          Offset.zero & mark.size,
-        );
-        final room = clip.inflate(0.5);
-        if (!room.contains(rect.topLeft) || !room.contains(rect.bottomRight)) {
-          return null;
-        }
-      }
-      child = parent;
-    }
-    return (transform, alpha, depth, holder);
-  }
-
   PartLook _look(PartRun? run, double t, {required bool ground}) {
     if (run == null) return PartLook.up;
     final p = run.at(t);
@@ -409,6 +377,7 @@ class RenderPartedScreen extends RenderProxyBox {
   /// Paints again while a part moves, and when what is drawn changes. From
   /// the clock and from layout, never from paint.
   void _review() {
+    _painted = null;
     if (!attached) return;
     if (!_active) {
       _apartNow(const {});
@@ -524,13 +493,15 @@ class RenderPartedScreen extends RenderProxyBox {
       return;
     }
     context.paintChild(child, offset);
+    // With what [_apart] found new as the screen painted.
+    final now = _painted ?? drawn;
     final kept = <RenderPartMark>{};
-    final deepest = drawn.parts.fold(
+    final deepest = now.parts.fold(
       0,
       (most, part) => math.max(most, part.depth),
     );
     for (var depth = 0; depth <= deepest; depth++) {
-      for (final part in drawn.parts.where(
+      for (final part in now.parts.where(
         (part) => part.depth == depth && _marksApart.contains(part.mark),
       )) {
         if (_paintPart(context, offset, part, _layers)) kept.add(part.mark);

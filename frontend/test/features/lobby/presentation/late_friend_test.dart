@@ -6,6 +6,7 @@ import 'package:midnight_village/features/lobby/presentation/door_screen.dart';
 import 'package:midnight_village/features/lobby/presentation/join_screen.dart';
 
 import '../../../helpers/contract/contract_samples.dart';
+import '../../../helpers/contract/server_json.dart' show serverJoined;
 import '../../../helpers/fake_wakelock_service.dart';
 import '../../../helpers/finger.dart';
 import '../../../helpers/mock_http_client.dart';
@@ -81,6 +82,12 @@ Future<TableSetup> _ben(
   expect(find.byType(DoorScreen), findsOneWidget);
   return s;
 }
+
+/// What each Leave said it was for.
+List<Object?> _left(TableSetup s) => [
+  for (final r in s.http.requests)
+    if (r.method == 'POST' && r.path == _leave) r.data,
+];
 
 int _joins(TableSetup s) => s.count('POST', _join);
 int _reads(TableSetup s) => s.count('GET', _table);
@@ -295,7 +302,7 @@ void main() {
   ) async {
     final s = await _ben(tester);
     _playing(s, status: 'waiting');
-    s.http.answer('POST', _join, ContractSamples.map('http/lobby/joined'));
+    s.http.answer('POST', _join, serverJoined(v2Lobby('detail_auto_deck_5')));
     _leaves(s);
     final held = s.http.hold(method: 'POST', path: _join);
     await _wait(tester, const Duration(seconds: 6));
@@ -304,7 +311,9 @@ void main() {
     await s.settle(tester);
     held.releaseAll();
     await s.settle(tester);
-    expect(s.count('POST', _leave), 1);
+    expect(_left(s), [
+      {'joined_at': '2024-03-07T21:25:38Z'},
+    ], reason: 'the stay the knock took, dealt or not');
     expect(find.byType(JoinView), findsOneWidget);
     await s.close(tester);
   });
@@ -403,7 +412,7 @@ void main() {
     await s.settle(tester);
     held.releaseAll();
     await s.settle(tester);
-    expect(s.count('POST', _leave), 1);
+    expect(_left(s), [<String, Object?>{}], reason: 'no answer named the stay');
     expect(find.byType(JoinView), findsOneWidget);
     await s.close(tester);
   });

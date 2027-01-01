@@ -1,0 +1,257 @@
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:midnight_village/design_system/art_memory.dart';
+import 'package:midnight_village/design_system/feel/press_paint.dart';
+import 'package:midnight_village/design_system/primitives/deckle.dart';
+import 'package:midnight_village/design_system/primitives/paper_surface.dart';
+import 'package:midnight_village/design_system/primitives/torn_paper.dart';
+import 'package:midnight_village/design_system/skin/elevation.dart';
+
+const _box = Size(166, 58);
+const _at = Offset(25.375, 11.125);
+final _paper = TornPaper(
+  color: const Color(0xffd1bc93),
+  shape: const DeckleBorder(
+    seed: 503,
+    grain: true,
+    side: BorderSide(width: 1.3),
+  ),
+  shadows: PaperShadow.of(const Offset(-3, 7), const Color(0xff1d1322)),
+);
+
+ui.Picture _frame(
+  BoxPainter painter, {
+  double ratio = 2,
+  Size size = _box,
+  Offset at = _at,
+}) {
+  final recorder = ui.PictureRecorder();
+  final canvas = Canvas(recorder)..scale(ratio);
+  painter.paint(
+    canvas,
+    at,
+    ImageConfiguration(size: size, devicePixelRatio: ratio),
+  );
+  return recorder.endRecording();
+}
+
+Future<Uint8List> _capture(ui.Picture picture) async {
+  try {
+    final image = await picture.toImage(610, 280);
+    try {
+      final data = await image.toByteData();
+      return data!.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
+    } finally {
+      image.dispose();
+    }
+  } finally {
+    picture.dispose();
+  }
+}
+
+void main() {
+  final normally = PaperSurface.enabled;
+  final originalEdge = DeckleBorder.whole;
+  setUp(() {
+    DeckleBorder.forget();
+    DeckleBorder.whole = true;
+    PaperSurface.enabled = true;
+  });
+  tearDown(() {
+    DeckleBorder.forget();
+    DeckleBorder.whole = originalEdge;
+    PaperSurface.enabled = normally;
+    expect(PaperSurface.pixels, 0, reason: 'outlived its mounted decoration');
+  });
+
+  test('no hard clip joins across web paper at fractional offsets', () {
+    for (final round in [false, true]) {
+      final shape = DeckleBorder(
+        seed: round ? 2 : 16,
+        round: round,
+        depth: round ? 1.6 : 2.8,
+        side: const BorderSide(width: 1.8),
+        grain: true,
+      );
+      final bounds = round
+          ? const Rect.fromLTWH(73.25, 155.5, 32.5, 32.5)
+          : const Rect.fromLTWH(36.5, 663.2, 324.25, 44.75);
+      expect(shape.partPaths(bounds), hasLength(1));
+    }
+  });
+
+  test('one size per painter, until movement or memory pressure', () {
+    final box = _paper.createBoxPainter();
+    addTearDown(box.dispose);
+    _frame(box).dispose();
+    final first = PaperSurface.pixels;
+    expect(first, greaterThan(0));
+    _frame(box).dispose();
+    expect(PaperSurface.pixels, first);
+    _frame(box, ratio: 3).dispose();
+    final larger = PaperSurface.pixels;
+    expect(larger, inInclusiveRange(2 * first, 3 * first));
+    _frame(box, at: Offset.zero).dispose();
+    expect(PaperSurface.pixels, 0);
+    _frame(box, at: Offset.zero).dispose();
+    expect(PaperSurface.pixels, greaterThan(0));
+    ArtMemory().didHaveMemoryPressure();
+    expect(PaperSurface.pixels, 0);
+    _frame(box, at: Offset.zero).dispose();
+    expect(PaperSurface.pixels, 0, reason: 'do not refill under pressure');
+  });
+
+  testWidgets('a settled press returns only its pressed pixels', (
+    tester,
+  ) async {
+    final press = AnimationController(vsync: const TestVSync());
+    addTearDown(press.dispose);
+    await tester.pumpWidget(
+      Center(
+        child: PressDecoration(
+          press: press,
+          rest: _paper,
+          down: const TornPaper(
+            color: Color(0xffbc935a),
+            shape: DeckleBorder(seed: 503, grain: true),
+          ),
+          child: SizedBox.fromSize(size: _box),
+        ),
+      ),
+    );
+    final rest = PaperSurface.pixels;
+    expect(rest, greaterThan(0));
+    final created = ui.Image.onCreate;
+    final images = <ui.Image>[];
+    ui.Image.onCreate = (image) {
+      created?.call(image);
+      images.add(image);
+    };
+    addTearDown(() {
+      ui.Image.onCreate = created;
+    });
+
+    Future<void> paint(double value) async {
+      press.value = value;
+      await tester.pump();
+    }
+
+    await paint(1);
+    final both = PaperSurface.pixels;
+    final drawn = TornPaper.drawnCount;
+    expect(both, greaterThan(rest));
+    await paint(0.5);
+    press.value = 0; // Pressed again before a resting frame.
+    await paint(1);
+    expect(images.single.debugDisposed, isFalse);
+    await paint(0);
+    expect(images.single.debugDisposed, isTrue);
+    expect(PaperSurface.pixels, rest);
+
+    await paint(1);
+    expect(PaperSurface.pixels, both);
+    expect(TornPaper.drawnCount, drawn, reason: 'both drawings were kept');
+    await paint(0);
+    expect(PaperSurface.pixels, rest);
+    ArtMemory().didHaveMemoryPressure();
+    await paint(1);
+    expect(PaperSurface.pixels, 0, reason: 'the idle plan was invalidated');
+    await tester.pumpWidget(const SizedBox.shrink());
+    expect(TornPaper.kept, isEmpty);
+  });
+
+  test('all mounted screens share the same pixel budget', () {
+    const large = Size(600, 600);
+    final sheets = List.generate(4, (_) => _paper.createBoxPainter());
+    for (final sheet in sheets) {
+      _frame(sheet, size: large).dispose();
+    }
+    final used = PaperSurface.pixels;
+    expect(used, greaterThan(0));
+    expect(used, lessThanOrEqualTo(3 * 1024 * 1024));
+    for (final sheet in sheets) {
+      sheet.dispose();
+    }
+    expect(PaperSurface.pixels, 0);
+    final oversize = _paper.createBoxPainter();
+    addTearDown(oversize.dispose);
+    _frame(oversize, size: const Size(2200, 10)).dispose();
+    expect(PaperSurface.pixels, 0);
+  });
+
+  test('paper can use room left by the outgoing screen on its next paint', () {
+    const large = Size(700, 700);
+    final leaving = _paper.createBoxPainter();
+    final arriving = _paper.createBoxPainter();
+    final waiting = _paper.createBoxPainter();
+    addTearDown(arriving.dispose);
+    addTearDown(waiting.dispose);
+    _frame(leaving, size: large).dispose();
+    final one = PaperSurface.pixels;
+    expect(one, greaterThan(3 * 1024 * 1024 ~/ 2));
+    _frame(arriving, size: large).dispose();
+    expect(PaperSurface.pixels, one, reason: 'no room for two');
+    leaving.dispose();
+    expect(PaperSurface.pixels, 0);
+    final drawings = TornPaper.drawnCount;
+    _frame(arriving, size: large).dispose();
+    expect(PaperSurface.pixels, one);
+    expect(TornPaper.drawnCount, drawings, reason: 'reuse the recorded paths');
+    _frame(waiting, size: large).dispose();
+    ArtMemory().didHaveMemoryPressure();
+    _frame(waiting, size: large).dispose();
+    expect(PaperSurface.pixels, 0, reason: 'pressure cancels pending images');
+  });
+
+  test('a soft shadow is always painted directly', () {
+    final box = const TornPaper(
+      color: Color(0xffaa9922),
+      shape: DeckleBorder(seed: 3),
+      shadows: [BoxShadow(blurRadius: 6)],
+    ).createBoxPainter();
+    addTearDown(box.dispose);
+    _frame(box).dispose();
+    expect(PaperSurface.pixels, 0);
+  });
+
+  test(
+    'fractional placement retains grain, ink and the outermost shadow',
+    () async {
+      for (final ratio in [
+        1.0,
+        1.1,
+        1.25,
+        1.5,
+        1.75,
+        2.0,
+        2.25,
+        2.5,
+        2.625,
+        2.75,
+        3.0,
+      ]) {
+        final sheet = _paper.createBoxPainter();
+        final pixels = await _capture(_frame(sheet, ratio: ratio));
+        expect(PaperSurface.pixels, greaterThan(0));
+        ArtMemory().didHaveMemoryPressure();
+        final vector = await _capture(_frame(sheet, ratio: ratio));
+        sheet.dispose();
+        expect(vector.any((c) => c != 0), isTrue);
+        var changed = 0;
+        var max = 0;
+        for (var i = 0; i < vector.length; i++) {
+          final delta = (pixels[i] - vector[i]).abs();
+          if (delta > 0) changed++;
+          if (delta > max) max = delta;
+        }
+        // The additional device-space translation can round the coverage
+        // of a few antialiased edge pixels differently.
+        expect(changed, lessThanOrEqualTo(32), reason: 'at $ratio');
+        expect(max, lessThanOrEqualTo(5), reason: 'at $ratio');
+      }
+    },
+  );
+}

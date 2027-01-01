@@ -29,10 +29,9 @@ from apps.core.models import Lobby, LobbyMember, User
 from apps.onuw.models import Game
 from tests.onuw.test_lobby_rev_writers import Tables
 from tests.onuw.test_play_again import Table
-from tests.sockets import (  # noqa: F401  (no_session_left: a fixture, named below)
+from tests.sockets import (
     dialled,
     heard,
-    no_session_left,
     signed,
     up_to_the_beat,
 )
@@ -161,7 +160,6 @@ class TestANewName:
 
 
 @pytest.mark.django_db(transaction=True)
-@pytest.mark.usefixtures("no_session_left")
 async def test_every_phone_at_the_table_is_told() -> None:
     in_db = database_sync_to_async
     table = await in_db(Table)(players=4)
