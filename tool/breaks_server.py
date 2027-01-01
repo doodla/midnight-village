@@ -63,8 +63,8 @@ SERVER: tuple[Break, ...] = (
             ),
             Edit(
                 VOTING,
-                "PlayerRole.objects.select_for_update().get(",
-                "PlayerRole.objects.get(",
+                "voters = PlayerRole.objects.select_for_update()",
+                "voters = PlayerRole.objects.all()",
                 within="submit_vote",
             ),
         ),

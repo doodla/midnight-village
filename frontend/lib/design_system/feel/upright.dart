@@ -130,22 +130,23 @@ class _UprightState extends State<Upright> with WidgetsBindingObserver {
     return Stack(
       fit: StackFit.expand,
       children: [
-        Offstage(
-          offstage: _sideways,
-          child: ExcludeFocus(
-            excluding: _sideways,
-            child: OverflowBox(
-              alignment: Alignment.topLeft,
-              minWidth: size?.width,
-              maxWidth: size?.width,
-              minHeight: size?.height,
-              maxHeight: size?.height,
-              child: MediaQuery(
-                data: under,
-                child: NotificationListener<NavigationNotification>(
-                  onNotification: _heard,
-                  child: widget.child,
-                ),
+        // Keep the game offstage and unfocused as before. The scanner
+        // can also see that it is covered and release the camera.
+        Visibility(
+          visible: !_sideways,
+          maintainState: true,
+          maintainAnimation: true,
+          child: OverflowBox(
+            alignment: Alignment.topLeft,
+            minWidth: size?.width,
+            maxWidth: size?.width,
+            minHeight: size?.height,
+            maxHeight: size?.height,
+            child: MediaQuery(
+              data: under,
+              child: NotificationListener<NavigationNotification>(
+                onNotification: _heard,
+                child: widget.child,
               ),
             ),
           ),

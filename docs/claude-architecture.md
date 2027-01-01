@@ -30,7 +30,7 @@ privacy cases (`backend/tests/README.md`).
 and privacy jobs. Marked ready, it runs them all, and so does each push from then on. GitHub counts a
 skipped required check as passed, so a job a draft leaves out has another name there
 (`tool/github_checks.py`, `NOT_ON_A_DRAFT`), and "Backend Checks" and "Widget Tests" are red: "draft: full round not
-run". A push in the same second as "ready", or an old draft's run started again (it stays a draft's), leaves
+run". A push in the same second as "ready", or an old draft's run started again, leaves
 a ready pull request red with no full round: back to draft and ready again. `test_drafts.py` holds this,
 and that no step's check is left out or its red forgiven.
 
@@ -95,6 +95,17 @@ Dart off PATH, so a guardrail test that needs them fails here too; a test that n
 The release tools' tests judge from a clone that holds only what a real one would (`release_repo.py`), so a missing fetch fails.
 The live watch's test reads the real `tool/deployed_check.py`, so a failure it words differently is still named, with each word `tool/deployed_deep.py` may add.
 Each step's line in the log ends with its seconds; what the watch is handed does not carry them.
+
+**Phone replays.** `test_phone_page.py`, `test_phone_waits.py`, `test_phone_report.py` and
+`test_phone_bar.py` cover guests, gaps and targets. `test_phone_link.py` covers API delay,
+`test_phone_runtime.py` browser errors, `test_held_content.py` holds and covers,
+`test_deck_scroll.py` drags, `test_tap_numbers.py` retries. `test_openings.py`,
+`test_chrome_bench.py` and `test_lab_vitals.py` check startup and presentation.
+`test_phone_field_samples.py` checks that the recorder probe stays local and counts retries once.
+`test_phone_field_ratio.py` and `test_speed_runs.py` check comparisons. See [Chrome](dev/chrome-performance.md).
+
+**A hold behind a switch.** `test_tap_hold_parts.py` wants every hold in the app touched by `just tap-hold`, also one that only a build
+with a switch on shows: its part in `tool/tap_hold/parts.py` names the switch, and `tool/tap_hold/run.sh` plays a second game on such a build. It releases nothing.
 
 **Who runs a background job.** Ask `holder` in `tool/job_run.py`, never the lock file: a run writes its name just
 after it takes the lock, and `holder` waits for it.

@@ -65,8 +65,8 @@ through the remote `send_message` tool. No other cloud sessions.
 
 **The order.** Push once, when you think it is done; open the pull request as a draft; `just handover <file>`
 (fast checks and pictures). The review starts when its file says "#N is a draft: read it". Once it is
-read and played, mend it in one push and mark it ready: GitHub then runs the full round, and its green
-on that commit is the answer.
+read and played, mend it in one push and mark it ready: the full round's green
+on that commit decides.
 
 **The queue.** Every heavy recipe waits for a slot of `tool/heavy.py` (its docstring).
 

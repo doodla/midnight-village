@@ -75,6 +75,7 @@ class _TextActionState extends State<TextAction> {
       excludeSemantics: true,
       child: Pressable(
         enabled: widget.onPressed != null,
+        contactEnabled: !busy,
         builder: (context, press, _) => GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: busy ? null : widget.onPressed,

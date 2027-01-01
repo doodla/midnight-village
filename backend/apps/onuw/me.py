@@ -7,7 +7,7 @@ what they are shown, is decided here for both.
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, NamedTuple
 
 from django.core.exceptions import ValidationError
 
@@ -25,8 +25,22 @@ class NotAPlayerError(Exception):
     """This user has no seat in the game."""
 
 
+class MyRead(NamedTuple):
+    """A player's own view and what it was built from: ``game`` and all its rows in
+    seat order, ``user`` loaded."""
+
+    body: dict[str, Any]
+    game: Game
+    player_roles: list[PlayerRole]
+
+
 def read_me(game_id: Any, user: Any) -> dict[str, Any]:
-    """``user``'s own view of ``game_id``: the body of ``GET /me/``. Raises
+    """The body of ``GET /me/`` (``read``)."""
+    return read(game_id, user).body
+
+
+def read(game_id: Any, user: Any) -> MyRead:
+    """``user``'s own view of ``game_id``, and the rows it shows. Raises
     ``NoSuchGameError`` or ``NotAPlayerError``.
 
     On a socket that is opening, the player was just marked as here (``game_presence.
@@ -53,4 +67,5 @@ def read_me(game_id: Any, user: Any) -> dict[str, Any]:
         player_role.refresh_from_db()
         all_player_roles = reread
 
-    return me_body(game, player_role, all_player_roles)
+    body = me_body(game, player_role, all_player_roles)
+    return MyRead(body, game, all_player_roles)

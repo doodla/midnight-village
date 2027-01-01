@@ -15,5 +15,5 @@ You build one backend or tool piece for Midnight Village.
 3. Run `just piece-check` while you work.
 4. Run the `no-comments` skill (`.claude/skills/no-comments/SKILL.md`). Push once, when you think it is done; open the pull
    request as a draft; `just handover <file>` (fast checks and pictures); reply in the shape your brief ends with.
-   Once it is read and played, mend it in one push and mark it ready: GitHub then runs the full round, and its
-   green on that commit is the answer.
+   Once it is read and played, mend it in one push and mark it ready: the full round's
+   green on that commit decides.
