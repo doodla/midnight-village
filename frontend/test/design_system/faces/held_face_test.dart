@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -5,14 +7,17 @@ import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/faces/face_content.dart';
 import 'package:midnight_village/design_system/faces/held_face.dart';
 import 'package:midnight_village/design_system/faces/night_report.dart';
+import 'package:midnight_village/design_system/faces/role_steps.dart';
 import 'package:midnight_village/design_system/layout/space.dart';
 import 'package:midnight_village/design_system/models/role.dart';
 import 'package:midnight_village/design_system/night/choose_prompt.dart';
-import 'package:midnight_village/design_system/primitives/board_pieces.dart';
+import 'package:midnight_village/design_system/faces/step_pictures.dart';
 import 'package:midnight_village/design_system/primitives/face_down_card.dart';
 import 'package:midnight_village/design_system/skin/dress.dart';
 import 'package:midnight_village/design_system/skin/skin_id.dart';
+import 'package:midnight_village/design_system/skin/werewolf_portrait.dart';
 
+import '../../helpers/component_sheet.dart' show holdDown;
 import '../../helpers/pump_skinned.dart';
 import '../../helpers/screen_sweep.dart'
     show sizeLabel, sweepScales, sweepSizes;
@@ -20,41 +25,26 @@ import '../../helpers/sheet/sheet_data.dart';
 import '../../helpers/shell_setup.dart';
 import '../../helpers/truncated_text.dart';
 
-// A face is the role card (S04). On 04 it fills the face-down card's frame,
-// on every phone and text size the frame is measured on the real screen:
-// the portrait keeps at least [HeldFace.minPortraitShare] of the card's
-// width (a face, whole), the words step down to the compact type before the
-// card is set smaller, and nothing is cut. Drawn over a screen, a face is as
-// tall as its words and portrait need: no empty lower half.
+// A face is the role card (S04). On 04 it fills the face-down card's frame, and
+// comes down over the button and the tags where they leave that frame low. On
+// every phone and text size it is measured held, on the real screen: the
+// portrait is a whole face, the type steps down before the card is set
+// smaller, and nothing is cut. Drawn over a screen, a role's card is one height
+// for every role; any other face is as tall as its words and portrait need.
 
-/// The face's own FittedBox (the name's line has another), and how much it
-/// sets its content smaller: 1 when it fits.
-double _scale(WidgetTester tester) {
-  final face = find
-      .descendant(of: find.byType(HeldFace), matching: find.byType(FittedBox))
-      .first;
-  final fitted = tester.renderObject<RenderBox>(face);
-  final content = tester.renderObject<RenderBox>(
-    find.descendant(of: face, matching: find.byType(SizedBox)).first,
-  );
-  return fitted.size.height / content.size.height;
-}
+Finder _inFace(Finder what) =>
+    find.descendant(of: find.byType(HeldFace), matching: what);
 
-/// The portrait's height over the card's inner width.
-double _portraitShare(WidgetTester tester) {
-  final portrait = find
-      .descendant(of: find.byType(HeldFace), matching: find.byType(ClipRRect))
-      .first;
-  final content = find
-      .descendant(of: find.byType(HeldFace), matching: find.byType(FittedBox))
-      .first;
-  return tester.getSize(portrait).height /
-      tester
-          .renderObject<RenderBox>(
-            find.descendant(of: content, matching: find.byType(SizedBox)).first,
-          )
-          .size
-          .width;
+/// How much smaller than it is laid out [drawn] is drawn: 1 when it fits.
+double _setAt(WidgetTester tester, Finder drawn) =>
+    tester.getRect(drawn).height /
+    tester.renderObject<RenderBox>(drawn).size.height;
+
+/// The size [text] is read at, on the phone.
+double _readAt(WidgetTester tester, Finder text) {
+  final paragraph = tester.renderObject<RenderParagraph>(text);
+  return paragraph.textScaler.scale(paragraph.text.style!.fontSize!) *
+      _setAt(tester, text);
 }
 
 /// The smallest of the card's lines (its body type, not the name or the
@@ -62,25 +52,27 @@ double _portraitShare(WidgetTester tester) {
 double _linesDrawnAt(WidgetTester tester) {
   final type = SkinId.fallback.skin.typography;
   final body = {type.body.fontSize, type.bodyLarge.fontSize};
-  final sizes = [
-    for (final element
-        in find
-            .descendant(
-              of: find.byType(HeldFace),
-              matching: find.byType(RichText),
-            )
-            .evaluate())
-      if ((element.widget as RichText).text.style?.fontSize case final size?
-          when body.contains(size))
-        (element.widget as RichText).textScaler.scale(size),
-  ];
-  return sizes.reduce((a, b) => a < b ? a : b) * _scale(tester);
+  return [
+    for (final element in _inFace(find.byType(RichText)).evaluate())
+      if (body.contains((element.widget as RichText).text.style?.fontSize))
+        _readAt(tester, find.byElementPredicate((one) => one == element)),
+  ].reduce(math.min);
 }
 
-/// 04's face-down card on a [size] phone at [textScale], as the real screen
-/// lays it out: the smaller of the look before Ready and after it with Esme
-/// ready too (the tags in the button's place); they are the same size, and
-/// the face is checked in the smaller should they part.
+/// The player's own card on a role's card, its art whole: where it is drawn.
+Rect _portrait(WidgetTester tester) => tester.getRect(
+  find
+      .descendant(
+        of: _inFace(find.byType(StepCard)).first,
+        matching: find.byType(ClipRRect),
+      )
+      .first,
+);
+
+/// 04's held face on a [size] phone at [textScale], as the real screen lays it
+/// out, whole on the phone: the smaller of the look before Ready and after it
+/// with Esme ready too (the tags in the button's place); they are the same
+/// size, and the face is checked in the smaller should they part.
 Future<Size> _frameOf(
   WidgetTester tester,
   Size size, {
@@ -95,11 +87,19 @@ Future<Size> _frameOf(
   ]) {
     final shell = await ShellSetup.pump(tester, me, textScale: textScale);
     await shell.settle(tester);
-    frames.add(tester.getSize(find.byType(FaceDownCard)));
+    final held = await holdDown(tester, find.byType(FaceDownCard));
+    final face = tester.getRect(find.byType(HeldFace));
+    expect((Offset.zero & size).intersect(face), face);
+    frames.add(face.size);
+    await held.up();
+    await shell.settle(tester);
     await shell.close(tester);
   }
   return frames.reduce((a, b) => a.height <= b.height ? a : b);
 }
+
+/// The least a role's own art is drawn at, across, on any phone.
+const _leastArt = 56.0;
 
 void main() {
   // Every phone and text size checked: the face whole, nothing cut. Where
@@ -143,46 +143,55 @@ void main() {
         await tester.pump();
         expect(tester.getSize(find.byType(HeldFace)), frame);
         expect(
-          _portraitShare(tester),
-          greaterThanOrEqualTo(HeldFace.minPortraitShare - 0.01),
-          reason: '${role.name}: never a strip',
+          _portrait(tester).width,
+          greaterThanOrEqualTo(_leastArt),
+          reason: '${role.name}: a face large enough to tell',
         );
         expect(truncatedText(tester), isEmpty, reason: role.name);
         expect(
           _linesDrawnAt(tester),
-          greaterThanOrEqualTo(floor ? ReadingFloor.act : 10),
+          greaterThanOrEqualTo((floor ? ReadingFloor.act : 10) - 0.01),
           reason: role.name,
         );
       }
     });
   }
 
-  testWidgets('drawn over a screen it is as tall as its words and a portrait '
-      'of its own shape, no taller; with less room the portrait gives way', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(390, 844);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-    final face = Viewer.seer.you;
-    Future<Size> pumpIn(double room) async {
-      await pumpSkinned(
-        tester,
-        ConstrainedBox(
-          constraints: BoxConstraints(maxWidth: 342, maxHeight: room),
-          child: HeldFace(content: face, page: 0),
-        ),
-      );
-      await tester.pump();
-      return tester.getSize(find.byType(HeldFace));
-    }
+  testWidgets(
+    'drawn over a screen, a result is as tall as its words and a '
+    'portrait of its own shape, no taller; with less room the portrait gives way',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final face = FaceContent([
+        NightReport.fromMe(
+          recordedMe('me_discussion_choose_seer'),
+        ).myNight.pages.first,
+      ]);
+      Future<Size> pumpIn(double room) async {
+        await pumpSkinned(
+          tester,
+          ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: 342, maxHeight: room),
+            child: HeldFace(content: face, page: 0),
+          ),
+        );
+        await tester.pump();
+        return tester.getSize(find.byType(HeldFace));
+      }
 
-    final roomy = await pumpIn(800);
-    expect(roomy.height, lessThan(800), reason: 'no empty lower half');
-    final tight = await pumpIn(roomy.height - 100);
-    expect(tight.height, roomy.height - 100);
-    expect(_scale(tester), 1, reason: 'the portrait gave way, not the words');
-  });
+      final roomy = await pumpIn(800);
+      expect(roomy.height, lessThan(800), reason: 'no empty lower half');
+      final tight = await pumpIn(roomy.height - 100);
+      expect(tight.height, roomy.height - 100);
+      expect(
+        _setAt(tester, _inFace(find.byType(RichText)).first),
+        moreOrLessEquals(1),
+        reason: 'the portrait gave way, not the words',
+      );
+    },
+  );
 
   testWidgets('a role\'s art is never cropped: its window takes the art\'s '
       'own shape, whatever room the card has', (tester) async {
@@ -210,37 +219,38 @@ void main() {
           ),
         );
         await tester.pump();
-        final window = tester.getSize(
-          find
-              .descendant(
-                of: find.byType(HeldFace),
-                matching: find.byType(ClipRRect),
-              )
-              .first,
-        );
-        expect(
-          window.width / window.height,
-          moreOrLessEquals(art, epsilon: 0.01),
-          reason: '${role.name} in $room',
-        );
+        for (final card in _inFace(find.byType(StepCard)).evaluate()) {
+          if ((card.widget as StepCard).role == null) continue;
+          final window = tester.getSize(
+            find
+                .descendant(
+                  of: find.byElementPredicate((one) => one == card),
+                  matching: find.byType(ClipRRect),
+                )
+                .first,
+          );
+          expect(
+            window.width / window.height,
+            moreOrLessEquals(art, epsilon: 0.01),
+            reason: '${role.name} in $room',
+          );
+        }
       }
     }
   });
 
-  testWidgets('04\'s art is as large as the room allows: on a tall phone it is '
-      'close to the card\'s inner width, centred, never cropped', (
-    tester,
-  ) async {
+  testWidgets('04\'s art is as large as the room allows: on a tall phone the '
+      'player\'s own card is much of the width', (tester) async {
     addTearDown(tester.view.reset);
     for (final (phone, least) in const [
-      (Size(412, 915), 0.8),
-      (Size(390, 844), 0.7),
-      (Size(360, 780), 0.55),
-      (Size(360, 640), 0.34),
+      (Size(412, 915), 0.42),
+      (Size(390, 844), 0.42),
+      (Size(360, 780), 0.35),
+      (Size(360, 640), 0.27),
     ]) {
       final frame = await _frameOf(tester, phone);
       final inner = frame.width - HeldFace.padding.horizontal;
-      for (final role in [RoleId.werewolf, RoleId.minion]) {
+      for (final role in RoleId.values) {
         await pumpSkinned(
           tester,
           Center(
@@ -255,55 +265,41 @@ void main() {
           ),
         );
         await tester.pump();
-        final art = find
-            .descendant(
-              of: find.byType(HeldFace),
-              matching: find.byType(ClipRRect),
-            )
-            .first;
-        final window = tester.getRect(art);
-        final card = tester.getRect(find.byType(HeldFace));
         expect(
-          window.width,
-          greaterThanOrEqualTo(inner * least),
+          tester.getSize(_inFace(find.byType(StepCard)).first).width,
+          greaterThanOrEqualTo(inner * least - 0.01),
           reason: '${role.name} on $phone',
-        );
-        expect(
-          window.left - card.left,
-          moreOrLessEquals(card.right - window.right, epsilon: 0.5),
-          reason: 'the paper beside the art is equal on both sides',
         );
       }
     }
   });
 
-  group('a role told its team (#341): the end board\'s cards', () {
-    FaceContent faceOf(String name, {Map<String, String> rename = const {}}) {
-      final me = recordedMe(name);
-      for (final result in (me['night_results'] as List).cast<Map>()) {
-        final info = result['revealed_info'] as Map;
-        if (info['teammate_names'] case final List told) {
-          info['teammate_names'] = [
-            for (final n in told.cast<String>()) rename[n] ?? n,
-          ];
-        }
-      }
+  group('a role told its team (#341): a card each beside its own', () {
+    FaceContent faceOf(
+      String name, {
+      Map<String, String> rename = const {},
+      List<String> Function(List<String> told)? team,
+    }) {
+      final me = teamTold(
+        recordedMe(name),
+        (told) => [for (final n in (team?.call(told) ?? told)) rename[n] ?? n],
+      );
       return NightReport.fromMe(me).you(ChoosePrompt.fromMe(me));
     }
 
-    FaceContent nobodyOf(String name) {
-      final me = recordedMe(name);
-      for (final result in (me['night_results'] as List).cast<Map>()) {
-        (result['revealed_info'] as Map)['teammate_names'] = <String>[];
-      }
-      return NightReport.fromMe(me).you(ChoosePrompt.fromMe(me));
-    }
+    FaceContent nobodyOf(String name) => faceOf(name, team: (_) => const []);
+
+    /// The partners pictured on [face]'s card.
+    List<CardPiece> partnersOf(FaceContent face) =>
+        face.pages.single.steps!.act.whereType<CardPiece>().toList();
 
     Future<double> heightOf(
       WidgetTester tester,
       FaceContent face, {
       Size screen = const Size(412, 915),
       double text = 1,
+      double room = 0.8,
+      WerewolfPortrait? wolf,
     }) async {
       await pumpSkinned(
         tester,
@@ -317,9 +313,12 @@ void main() {
             child: ConstrainedBox(
               constraints: BoxConstraints(
                 maxWidth: HeldFace.widthFor(screen.width),
-                maxHeight: screen.height * 0.8,
+                maxHeight: screen.height * room,
               ),
-              child: HeldFace(content: face, page: 0),
+              child: WerewolfPortraitScope(
+                portrait: wolf,
+                child: HeldFace(content: face, page: 0),
+              ),
             ),
           ),
         ),
@@ -328,84 +327,141 @@ void main() {
       return tester.getSize(find.byType(HeldFace)).height;
     }
 
-    Finder cards() => find.descendant(
-      of: find.byType(HeldFace),
-      matching: find.byType(BoardCard),
-    );
+    /// The cards of the partners [face] names, in order.
+    List<Element> cardsDrawn(FaceContent face) {
+      final partners = partnersOf(face);
+      return [
+        for (final element in _inFace(find.byType(StepPicture)).evaluate())
+          if (partners.any(
+            (one) => identical(one, (element.widget as StepPicture).piece),
+          ))
+            element,
+      ];
+    }
+
+    Finder inFace(String text) => _inFace(find.text(text));
 
     const teams = [
       'me_choose_prompt_werewolf_pack',
       'me_choose_prompt_minion',
       'me_choose_prompt_mason',
-      'me_choose_doppelganger_minion_followup',
     ];
 
-    /// The teams told at the moment the Insomniac's face is held: game 8's
-    /// window 1, whose outlines are held against hers.
-    final sameMoment = teams.where(
-      (name) => name.startsWith('me_choose_prompt'),
-    );
+    /// Every face a team told at waking gives: each role as recorded, with
+    /// the Doppelganger on its team too, and with nobody there (a Werewolf
+    /// with nobody is the lone one, by her own prompt).
+    Map<String, FaceContent> everyTeam({
+      Map<String, String> rename = const {},
+    }) => {
+      for (final name in teams) ...{
+        name: faceOf(name, rename: rename),
+        '$name, the Doppelganger too': faceOf(
+          name,
+          rename: rename,
+          team: withDoppelganger,
+        ),
+        if (name != 'me_choose_prompt_werewolf_pack')
+          '$name, nobody': nobodyOf(name),
+      },
+      'me_choose_prompt_werewolf_lone': faceOf(
+        'me_choose_prompt_werewolf_lone',
+      ),
+    };
 
-    testWidgets('one card per teammate, the end board\'s own, with their name '
-        'and the team\'s role; the role\'s own name small under them; as tall '
-        'as a sleeper\'s face, within a line', (tester) async {
+    testWidgets('one card for each partner, all alike, the role\'s art whole, '
+        'to the right of the player\'s own', (tester) async {
       tester.view.physicalSize = const Size(412, 915);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
-      final type = SkinId.fallback.skin.typography;
-      final sleeper = await heightOf(
-        tester,
-        faceOf('me_choose_prompt_insomniac'),
-      );
-      for (final name in teams) {
-        final face = faceOf(name);
-        final page = face.pages.first;
-        final team = page.told!;
-        final height = await heightOf(tester, face);
-        final drawn = [
-          for (final element in cards().evaluate()) element.widget as BoardCard,
-        ];
-        expect(
-          [for (final card in drawn) card.name],
-          team.names,
-          reason: '$name: one card per teammate, in the server\'s order',
-        );
-        for (final card in drawn) {
-          expect(card.role, team.role, reason: name);
-          expect(card.strip, team.role.displayName, reason: name);
-          expect(card.picture, isNull, reason: '$name: the role\'s portrait');
+      for (final MapEntry(key: name, value: face) in everyTeam().entries) {
+        final partners = partnersOf(face);
+        await heightOf(tester, face);
+        final drawn = cardsDrawn(face);
+        expect(drawn, hasLength(partners.length), reason: name);
+        final own = _inFace(find.byType(StepCard)).first;
+        expect(tester.widget<StepCard>(own).label, NightCopy.you);
+        for (final (i, element) in drawn.indexed) {
+          final card = find.byElementPredicate((one) => one == element);
+          expect(
+            find.descendant(of: card, matching: find.text(partners[i].label)),
+            findsOneWidget,
+            reason: name,
+          );
+          expect(partners[i].role, partners.first.role, reason: name);
+          expect(
+            tester.getTopLeft(card).dx,
+            greaterThan(tester.getTopRight(own).dx),
+            reason: name,
+          );
+          expect(
+            tester.getSize(card).height,
+            tester
+                .getSize(find.byElementPredicate((one) => one == drawn.first))
+                .height,
+            reason: name,
+          );
         }
-        Finder inFace(String text) => find.descendant(
-          of: find.byType(HeldFace),
-          matching: find.text(text),
-        );
-        expect(inFace(team.label), findsOneWidget, reason: name);
-        final own = inFace(page.name!).evaluate().where(
-          (e) => find
-              .ancestor(
-                of: find.byWidget(e.widget),
-                matching: find.byType(BoardCard),
-              )
-              .evaluate()
-              .isEmpty,
-        );
-        expect(
-          own,
-          hasLength(1),
-          reason: '$name: the role named once, its own',
-        );
-        expect(
-          (own.single.widget as Text).style?.fontSize,
-          lessThan(type.heroRole.fontSize!),
-          reason: '$name: the role is known; the team leads',
-        );
         expect(truncatedText(tester), isEmpty, reason: name);
-        if (!sameMoment.contains(name)) continue;
-        expect(
-          (height - sleeper).abs(),
-          lessThanOrEqualTo(type.body.fontSize! * type.body.height! + Space.sm),
-          reason: '$name: the face\'s outline tells no role',
-        );
+      }
+    });
+
+    testWidgets('one height for every role, told a team or not, whatever the '
+        'names: a neighbour learns nothing from it', (tester) async {
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final faces = {
+        for (final role in RoleId.values) role.name: FaceContent.roleText(role),
+        ...everyTeam(),
+        for (final MapEntry(:key, :value) in everyTeam(
+          rename: longNames,
+        ).entries)
+          '$key, long names': value,
+      };
+      for (final screen in const [
+        Size(360, 560),
+        Size(375, 553),
+        ...sweepSizes,
+      ]) {
+        tester.view.physicalSize = screen;
+        for (final text in sweepScales) {
+          // 0.6: what the board leaves under its title on a short phone.
+          for (final room in [0.8, 0.6]) {
+            final heights = <String, double>{};
+            for (final MapEntry(key: name, value: face) in faces.entries) {
+              heights[name] = await heightOf(
+                tester,
+                face,
+                screen: screen,
+                text: text,
+                room: room,
+              );
+            }
+            expect(
+              heights.values.toSet(),
+              hasLength(1),
+              reason: '${sizeLabel(screen)} x$text in $room: $heights',
+            );
+          }
+        }
+      }
+    });
+
+    testWidgets('a screen reader hears the team and who is in it, before the '
+        'words that say what they are', (tester) async {
+      const heard = {
+        'me_choose_prompt_werewolf_pack':
+            'Tonight. Werewolves: You, Ida. The other Werewolf.',
+        'me_choose_prompt_mason': 'Tonight. Masons: You, Fin. The other Mason.',
+        'me_choose_prompt_mason, nobody': 'Tonight. Only you. The other card',
+        'me_choose_prompt_minion':
+            "Tonight. Werewolves: Cleo, Ida. They don't see you.",
+        'me_choose_prompt_minion, nobody': 'Tonight. No Werewolves. You win',
+        'me_choose_prompt_werewolf_lone':
+            'Tonight. Only you. You may look at 1',
+      };
+      final faces = everyTeam();
+      for (final MapEntry(key: name, value: words) in heard.entries) {
+        expect(faces[name]!.pages.single.spoken, contains(words), reason: name);
       }
     });
 
@@ -427,46 +483,42 @@ void main() {
             'Ida': 'Sam',
           },
         );
-        final team = face.pages.first.told!;
-        if (team.names.length > 1) pairs++;
+        final partners = partnersOf(face);
+        if (partners.length > 1) pairs++;
         await heightOf(tester, face);
-        final drawn = cards().evaluate().length;
         expect(
-          drawn,
-          team.names.length,
-          reason:
-              '$name: a team of ${team.names.length} names drew $drawn cards: '
-              'a name is not a key. Fix: lay the cards out from team.names as '
-              'a list (held_face_team.dart)',
+          inFace('Sam'),
+          findsNWidgets(partners.length),
+          reason: '$name: a name is not a key; lay the cards out as a list',
         );
       }
       expect(pairs, greaterThan(0), reason: 'a team of two shares a name');
     });
 
-    testWidgets('nobody to show: no card, "Only you" or "No one" in their '
-        'place', (tester) async {
+    testWidgets('nobody else: the words that say so are read once; only a lone '
+        'Werewolf has the three center cards', (tester) async {
       tester.view.physicalSize = const Size(412, 915);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
-      for (final (face, word) in [
-        (faceOf('me_choose_prompt_werewolf_lone'), NightCopy.onlyYou),
-        (nobodyOf('me_choose_prompt_mason'), NightCopy.onlyYou),
-        (nobodyOf('me_choose_prompt_minion'), NightCopy.noOne),
+      for (final (name, word, center) in [
+        ('me_choose_prompt_werewolf_lone', NightCopy.onlyYou, 3),
+        ('me_choose_prompt_mason, nobody', NightCopy.onlyYou, 0),
+        ('me_choose_prompt_minion, nobody', NightCopy.noWerewolves, 0),
       ]) {
+        final face = everyTeam()[name]!;
         await heightOf(tester, face);
-        expect(cards(), findsNothing, reason: word);
-        expect(
-          find.descendant(of: find.byType(HeldFace), matching: find.text(word)),
-          findsOneWidget,
-        );
-        expect(
-          find.descendant(
-            of: find.byType(HeldFace),
-            matching: find.text(face.pages.first.told!.label),
-          ),
-          findsOneWidget,
-        );
-        expect(truncatedText(tester), isEmpty, reason: word);
+        expect(partnersOf(face), isEmpty, reason: name);
+        expect(inFace(word), findsOneWidget, reason: name);
+        final three = [
+          for (final element in _inFace(find.byType(StepCard)).evaluate())
+            if ((element.widget as StepCard) case StepCard(
+              role: null,
+              label: null,
+            ))
+              element,
+        ];
+        expect(three, hasLength(center), reason: name);
+        expect(truncatedText(tester), isEmpty, reason: name);
       }
     });
 
@@ -479,49 +531,38 @@ void main() {
         'Ida': 'Bartholomew Longname',
         'Fin': 'Wilhelmina Thornbury',
         'Esme': 'Constantina Bellweth',
+        'Ana': 'Alexandrina Hallward',
       };
       for (final screen in sweepSizes) {
         tester.view.physicalSize = screen;
         for (final text in sweepScales) {
-          for (final name in teams) {
-            final face = faceOf(name, rename: long);
+          for (final MapEntry(key: name, value: face) in everyTeam(
+            rename: long,
+          ).entries) {
             await heightOf(tester, face, screen: screen, text: text);
             final at = '$name at ${sizeLabel(screen)} x$text';
             expect(truncatedText(tester), isEmpty, reason: at);
-            final team = face.pages.first.told!;
-            expect(cards(), findsNWidgets(team.names.length), reason: at);
-            for (final teammate in team.names) {
+            for (final CardPiece(label: teammate) in partnersOf(face)) {
+              final words = _inFace(find.text(teammate));
+              expect(words, findsOneWidget, reason: '$at: $teammate whole');
               final drawn = find.descendant(
-                of: cards(),
-                matching: find.text(teammate),
+                of: words,
+                matching: find.byType(RichText),
               );
-              expect(drawn, findsOneWidget, reason: '$at: $teammate whole');
-              final paragraph = tester.renderObject<RenderParagraph>(drawn);
-              final size = paragraph.text.style!.fontSize!;
               expect(
-                paragraph.textScaler.scale(size),
+                _readAt(tester, drawn),
                 greaterThanOrEqualTo(ReadingFloor.act - 0.01),
                 reason: '$at: $teammate read at the floor',
               );
-              final card = tester.getSize(
-                find.ancestor(of: drawn, matching: find.byType(BoardCard)),
+              final card = tester.getRect(
+                find.ancestor(of: words, matching: find.byType(StepCard)),
               );
-              final whole = TextPainter(
-                text: paragraph.text,
-                textDirection: TextDirection.ltr,
-                textScaler: paragraph.textScaler,
-              )..layout();
+              final name = tester.getRect(drawn);
               expect(
-                whole.width,
-                lessThanOrEqualTo(paragraph.constraints.maxWidth + 0.5),
-                reason: '$at: $teammate fits its line',
-              );
-              expect(
-                paragraph.constraints.maxWidth,
-                lessThanOrEqualTo(card.width),
+                card.contains(name.topLeft) && card.contains(name.bottomRight),
+                isTrue,
                 reason: '$at: $teammate inside its card',
               );
-              whole.dispose();
             }
           }
         }

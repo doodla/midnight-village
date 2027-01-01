@@ -12,7 +12,6 @@ import 'package:midnight_village/design_system/primitives/paper_card.dart';
 import 'package:midnight_village/design_system/primitives/player_row.dart';
 import 'package:midnight_village/design_system/primitives/player_token.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
-import 'package:midnight_village/design_system/primitives/progress_pips.dart';
 import 'package:midnight_village/design_system/primitives/screen_frame.dart';
 import 'package:midnight_village/design_system/primitives/secondary_button.dart';
 import 'package:midnight_village/design_system/primitives/tag_chip.dart';
@@ -88,7 +87,11 @@ class ButtonsPage extends StatelessWidget {
         reason: SpokenCopy.working,
       ),
       PrimaryButton.locked(label: CardCopy.readyLocked, onLockedTap: () {}),
-      const PrimaryButton.done(label: CommonCopy.readyDone),
+      PrimaryButton.done(
+        label: CardCopy.ready,
+        detail: CommonCopy.progress.fill({'d': '1', 'n': '5'}),
+        stays: true,
+      ),
       const Note('Secondary: rest, off, paper'),
       Row(
         spacing: Space.smPlus,
@@ -106,7 +109,7 @@ class ButtonsPage extends StatelessWidget {
         ],
       ),
       const Note('Paper, tags, chips, counts'),
-      const PaperCard(child: Text(RoleCopy.shared)),
+      const PaperCard(child: Text(RoleCopy.maySwap)),
       Wrap(
         spacing: Space.sm,
         runSpacing: Space.sm,
@@ -167,11 +170,6 @@ class PlayersPage extends StatelessWidget {
         size: PlayerRowSize.large,
         dimmed: true,
         onTap: () {},
-      ),
-      ProgressPips(
-        done: 2,
-        total: 5,
-        label: CommonCopy.progress.fill({'d': 2, 'n': 5}),
       ),
     ],
   );

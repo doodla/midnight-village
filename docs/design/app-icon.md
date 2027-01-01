@@ -11,11 +11,8 @@ full moon, the gable under it and its lit lantern. Its dark tones are pressed to
 the night ground so the bone moon reads first at 48 px, and the amber window is the
 one warm point. Nothing is drawn by hand: every pixel is the original art, cropped,
 toned within the palette and masked.
-
-Tried and not shipped (still made by `just app-icon <dir>` for review):
-
-- **The lantern token** (`docs/design/art/tokens/lantern.jpg`): reads well, but it is one of the
-  ten seat tokens, so the app would look like a player's badge.
+The lantern token was tried and not shipped: it is a seat token, so the app would look
+like a player's badge.
 
 ## The files
 
@@ -32,6 +29,8 @@ Tried and not shipped (still made by `just app-icon <dir>` for review):
 | `values/styles.xml`, `values-v31/styles.xml`, `drawable/launch_background.xml`, `drawable/splash_icon.xml` | The launch: the night ground and the mark, before Android 12 (a window background) and from 12 (the splash screen API), the same size and place, so nothing jumps; then the night ground until Flutter's first frame. No `values-night`: one look whatever the phone's dark mode. |
 | `frontend/web/favicon.png`, `web/icons/Icon-{192,512}.png`, `Icon-maskable-*.png`, `apple-touch-icon.png` | The browser tab, the installed web app (maskable: the safe circle is the inner 80%) and iOS's home screen. |
 | `frontend/web/icons/launch-mark.webp`, `frontend/web/index.html`, `web/flutter_bootstrap.js` | The page before Flutter paints: the night ground and the mark; removed on Flutter's first frame. |
+| `frontend/web/icons/name-door.webp` | The picture of the name page before the app: `frontend/assets/skins/shadow_paper/scenes/street_door.webp` at 525x700, quality 40, since it loads ahead of the app. |
+| `frontend/web/icons/name-title.woff2`, `name-text.woff2` | Its letters: Gloock-Regular and Figtree-Bold from `frontend/assets/fonts/`, cut with `pyftsubset <ttf> --unicodes=U+20-7E --layout-features=kern,liga --flavor=woff2`. |
 
 The names: the launcher label, the manifest's `name` and `short_name`, the page
 `<title>` and the task switcher (`MaterialApp.title`) are all "Midnight Village"

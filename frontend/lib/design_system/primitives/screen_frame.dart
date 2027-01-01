@@ -22,61 +22,6 @@ import 'screen_lantern.dart';
 
 part 'screen_frame_layout.dart';
 
-/// How a picture sits across the top of a screen, from the mocks. All three
-/// grow by the status bar's height, so on a phone with a notch the picture
-/// still reaches the top and the body still starts below the bar.
-enum TopArtLayout {
-  /// A scene (S01 Join, S05 the village sleeps): 330 tall, the body from 282,
-  /// fading from 160.
-  scene(height: 330, bodyTop: 282, fadeFrom: 160),
-
-  /// A strip (S02 the table): 180 tall, the body from 118, fading from 80.
-  banner(height: 180, bodyTop: 118, fadeFrom: 80),
-
-  /// A backdrop behind the whole top of the screen (S04 your card): 520 tall,
-  /// the body from 52, fading from 300.
-  backdrop(height: 520, bodyTop: 52, fadeFrom: 300, edge: 322),
-
-  /// A scene placed by the page alone (S01 Join and the opening wait): the
-  /// whole picture at the page's width, its foot [artFoot] above the body's
-  /// foot, so 01's title stands in its grass (the owner's pick, 29 November
-  /// 2026), and its top off the page where that leaves no room. It never
-  /// moves with the body's height or the keyboard; the body sits at the
-  /// page's foot (by its held shape, `HeldBox`, where it has one) and
-  /// scrolls over it when it cannot fit.
-  fill(height: 330, bodyTop: 230, fadeFrom: 160, artFoot: 295),
-
-  /// A quiet strip behind a title (S06 the night board): 170 tall, the body
-  /// from the top margin (where a screen with no picture starts it), the
-  /// picture under a veil of the ground so the title is the loudest thing,
-  /// fading from 100.
-  strip(height: 170, bodyTop: Space.screenTop, fadeFrom: 100, veil: 0.5);
-
-  const TopArtLayout({
-    required this.height,
-    required this.bodyTop,
-    required this.fadeFrom,
-    this.veil = 0,
-    this.artFoot = 0,
-    this.edge = 0,
-  });
-
-  final double height;
-  final double bodyTop;
-  final double fadeFrom;
-
-  /// [fill]: how far above the body's foot the picture's foot stands.
-  final double artFoot;
-
-  /// How much of the ground lies over the whole picture (0 none), for a
-  /// picture that must stay behind what is written on it.
-  final double veil;
-
-  /// Where the picture's lower edge stands, below the body's top (0: it has
-  /// none): a lantern hung there hangs from it (`LanternEdge`).
-  final double edge;
-}
-
 /// Marks everything built under a [ScreenFrame]: the context a sheet or a
 /// dialog is opened from must be under one (`showSkinSheet` asserts it), for
 /// that is where the screen's dress, ground and light are declared. A State's
@@ -117,17 +62,23 @@ class ScreenFrame extends StatelessWidget {
     this.topSceneFrom,
     this.topArtExtra = 0,
     this.topArtLayout = TopArtLayout.scene,
+    this.topStands = false,
+    this.onArt,
+    this.artFoot,
     this.topSlot,
     this.actionGap = Space.mdPlus,
     this.fitsHeight = false,
     this.minBodyHeight,
     this.foot,
-    this.backdrop,
     this.dress,
     this.mood,
     this.moodLight = MoodLight.standard,
     this.bleed = false,
     this.actionsFollow = false,
+    this.footAir = 0,
+    this.actionsUnderKeyboard = false,
+    this.bodyOver = false,
+    this.tightMargins = false,
   }) : assert(
          topScene == null || topArt == null,
          'A screen has a top picture or a layered one, not both.',
@@ -168,6 +119,36 @@ class ScreenFrame extends StatelessWidget {
   final double topArtExtra;
   final TopArtLayout topArtLayout;
 
+  /// The top picture stands behind the whole screen, [standingHeight] tall,
+  /// and is the screen's [ScreenPart.body]: what the foot holds never moves
+  /// it (04's village, the same on its wait).
+  final bool topStands;
+
+  /// How tall a picture that [topStands] is on a [screen] whose top [safeTop]
+  /// is under the system's bar.
+  static double standingHeight(Size screen, double safeTop) => math.max(
+    0,
+    math.min(
+      TopArtLayout.backdrop.height + safeTop,
+      screen.height - standingFoot,
+    ),
+  );
+
+  /// The room a picture that [topStands] leaves at the screen's foot. Less, and
+  /// ten players at 360 x 560 see the lit window cut off above 04's button;
+  /// more, and 04's wait there loses its village.
+  static const standingFoot = 220.0;
+
+  /// With [TopArtLayout.fill]: what lies on the picture, its top centred on
+  /// a spot of it (a share of the picture's width and height), kept inside
+  /// the page's gutters. It stays with the picture.
+  final (Offset, Widget)? onArt;
+
+  /// With [TopArtLayout.fill]: how far above the body's foot the picture's
+  /// foot stands, where the body is lower than 01's form
+  /// ([TopArtLayout.artFoot], which is 01's).
+  final double? artFoot;
+
   /// A full-width part above the body (`ClockBanner`), under the status
   /// bar; it lays out its own safe-area inset. With a top picture, the
   /// picture lies behind it and the body starts under it.
@@ -191,10 +172,6 @@ class ScreenFrame extends StatelessWidget {
   /// so where the slot and the body scroll together the button on it stays
   /// on the screen (08 and 09's cobbles, `SquareFoot`).
   final Widget? foot;
-
-  /// Drawn on the ground behind everything, never taking a touch (the
-  /// scanner's faint village, `FaintArt`).
-  final Widget? backdrop;
 
   /// How the screen is dressed: [Dress.plain] (the look the game has today)
   /// or [Dress.paper] (torn, grained, pinned paper in a mood of light). The
@@ -222,6 +199,27 @@ class ScreenFrame extends StatelessWidget {
   /// "Get the app": quiet lines that must never take the room a button
   /// needs on a short phone or above the keyboard).
   final bool actionsFollow;
+
+  /// The air the last of the [actions] brings under its own words (a line
+  /// with a 48 px reach): with [actionsFollow] it counts as part of the
+  /// margin at the foot, so the reach costs the page no height and the
+  /// picture stands where it did.
+  final double footAir;
+
+  /// With [actionsFollow]: the keyboard comes up over the [actions], which
+  /// are reached by scrolling, and moves the body only when it reaches it.
+  final bool actionsUnderKeyboard;
+
+  /// Between the foot of a body that [fitsHeight] and the [actions].
+  static const overActions = Space.md + Space.xs;
+
+  /// A short, fixed layout (04). Keep the horizontal gutters and safe
+  /// areas, but spend less height on the gaps around the body and foot.
+  final bool tightMargins;
+
+  /// The body is painted over the [actions], where a part of it comes down
+  /// that far (04's card while it is held).
+  final bool bodyOver;
 
   @override
   Widget build(BuildContext context) => DressScope(
@@ -261,23 +259,29 @@ class ScreenFrame extends StatelessWidget {
     final padded = bleed
         ? EdgeInsets.zero
         : const EdgeInsets.symmetric(horizontal: Space.gutter);
-    final under = bleed ? 0.0 : underSlot;
+    final under = bleed
+        ? 0.0
+        : tightMargins
+        ? Space.xxs
+        : underSlot;
     // With no actions (which keep clear of the navigation bar themselves),
     // the body's end stays above it: the screen runs under the bars.
-    final bottom = bleed
+    final bottom = bleed || tightMargins
         ? 0.0
         : actions.isEmpty
         ? Space.screenBottom + MediaQuery.paddingOf(context).bottom
         : Space.md;
     final Widget top;
+    Widget? standing;
     if (art != null && topArtLayout == TopArtLayout.fill) {
       final follow = actionsFollow && actions.isNotEmpty;
       final foot = follow
-          ? Space.screenBottom + MediaQuery.paddingOf(context).bottom
+          ? Space.screenBottom - footAir + MediaQuery.paddingOf(context).bottom
           : bottom;
       // Read above the frame's own scaffold, which takes the keyboard off
       // the height it gives the body: the page is the screen without it.
       final keyboard = MediaQuery.viewInsetsOf(context).bottom;
+      final under = follow && actionsUnderKeyboard;
       return _frame(
         context,
         colors,
@@ -288,14 +292,20 @@ class ScreenFrame extends StatelessWidget {
               _FillArt(
                 art: art,
                 width: box.maxWidth,
-                foot: box.maxHeight + keyboard - foot,
+                foot: box.maxHeight + keyboard - foot - (follow ? footAir : 0),
                 fadeTo: _fade(context, colors),
+                on: onArt,
+                above: artFoot ?? TopArtLayout.fill.artFoot,
               ),
               _ScrollBody(
                 fadeTo: _fade(context, colors),
                 bottom: foot,
+                // The body stands on the margin: the fade keeps to it.
+                fade: under ? Space.screenBottom : _ScrollBody.fadeMost,
                 child: _AtFoot(
                   minHeight: box.maxHeight - foot,
+                  rest: under ? box.maxHeight + keyboard - foot : null,
+                  bodyMost: box.maxHeight - foot - footAir,
                   top: safeTop,
                   children: [
                     // With lines following it, the body keeps clear of the
@@ -305,7 +315,11 @@ class ScreenFrame extends StatelessWidget {
                           box.maxHeight -
                           safeTop -
                           foot -
-                          (follow ? _ScrollBody.fade : 0),
+                          (under
+                              ? footAir
+                              : follow
+                              ? _ScrollBody.fadeMost
+                              : 0),
                       keyboard: keyboard > 0,
                       child: Padding(padding: padded, child: body),
                     ),
@@ -313,7 +327,7 @@ class ScreenFrame extends StatelessWidget {
                       Padding(
                         padding: const EdgeInsets.fromLTRB(
                           Space.gutter,
-                          Space.md + Space.xs,
+                          overActions,
                           Space.gutter,
                           0,
                         ),
@@ -329,34 +343,31 @@ class ScreenFrame extends StatelessWidget {
     }
     if (art != null || scene != null) {
       final layout = topArtLayout;
+      final picture = SizedBox(
+        height: topStands
+            ? standingHeight(MediaQuery.sizeOf(context), safeTop)
+            : layout.height + topArtExtra + safeTop,
+        width: double.infinity,
+        child: _TopArt(
+          picture: art != null
+              ? ArtPicture(art)
+              : LayeredArt(
+                  scene!,
+                  from: topSceneFrom,
+                  led: layout == TopArtLayout.backdrop,
+                ),
+          fadeTo: _fade(context, colors),
+          fadeFrom:
+              (layout.fadeFrom + topArtExtra + safeTop) /
+              (layout.height + topArtExtra + safeTop),
+          veil: layout.veil,
+        ),
+      );
+      if (topStands) standing = picture;
       top = Stack(
+        clipBehavior: bodyOver ? Clip.none : Clip.hardEdge,
         children: [
-          SizedBox(
-            height: layout.height + topArtExtra + safeTop,
-            width: double.infinity,
-            child: _TopArt(
-              picture: art != null
-                  ? ArtPicture(art)
-                  : LayeredArt(
-                      scene!,
-                      from: topSceneFrom,
-                      led: layout == TopArtLayout.backdrop,
-                    ),
-              fadeTo: _fade(context, colors),
-              fadeFrom:
-                  (layout.fadeFrom + topArtExtra + safeTop) /
-                  (layout.height + topArtExtra + safeTop),
-              veil: layout.veil,
-            ),
-          ),
-          if (layout.edge > 0)
-            Positioned(
-              left: 0,
-              right: 0,
-              top: 0,
-              height: layout.bodyTop + layout.edge + safeTop,
-              child: const LanternEdge(child: SizedBox.expand()),
-            ),
+          if (!topStands) picture,
           if (slot == null)
             Padding(
               padding: padded.copyWith(top: layout.bodyTop + safeTop),
@@ -434,6 +445,7 @@ class ScreenFrame extends StatelessWidget {
               bottom: bottom,
               child: LanternEdge(child: top),
             ),
+      standing: standing,
     );
   }
 
@@ -474,17 +486,61 @@ class ScreenFrame extends StatelessWidget {
     ],
   );
 
-  /// The screen around [main] (what goes above the pinned actions).
-  Widget _frame(BuildContext context, Ground colors, Widget main) {
+  /// The screen around [main] (what goes above the pinned actions), over the
+  /// [standing] picture.
+  Widget _frame(
+    BuildContext context,
+    Ground colors,
+    Widget main, {
+    Widget? standing,
+  }) {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: systemBarsOver(colors),
-      child: _scaffold(context, colors, main),
+      child: _scaffold(context, colors, main, standing),
     );
   }
 
-  Widget _scaffold(BuildContext context, Ground colors, Widget main) {
+  Widget _scaffold(
+    BuildContext context,
+    Ground colors,
+    Widget main,
+    Widget? standing,
+  ) {
     final light = _moodKind(context);
     final ink = ChangeScope.maybeOf(context)?.ground;
+    final parts = [
+      // A lost sign among the actions hangs from the foot of what
+      // the body shows, or where the body is cut off when it runs on.
+      Expanded(
+        child: standing != null
+            ? LanternEdge(child: main)
+            : ChangePart(
+                name: ScreenPart.body,
+                child: LanternEdge(child: main),
+              ),
+      ),
+      if (actions.isNotEmpty &&
+          !(actionsFollow && topArtLayout == TopArtLayout.fill))
+        SafeArea(
+          top: false,
+          child: Padding(
+            padding: tightMargins
+                ? const EdgeInsets.fromLTRB(
+                    Space.gutter,
+                    Space.xs,
+                    Space.gutter,
+                    Space.sm,
+                  )
+                : const EdgeInsets.fromLTRB(
+                    Space.gutter,
+                    Space.xs,
+                    Space.gutter,
+                    Space.screenBottom,
+                  ),
+            child: ChangePart(name: ScreenPart.foot, child: _actions),
+          ),
+        ),
+    ];
     final stack = ScreenLantern(
       child: Stack(
         fit: StackFit.expand,
@@ -500,11 +556,12 @@ class ScreenFrame extends StatelessWidget {
             )
           else if (ink != null)
             CustomPaint(painter: GroundPaint(colors.ground, ink)),
-          if (backdrop case final backdrop?)
-            Center(
+          if (standing != null)
+            Align(
+              alignment: Alignment.topCenter,
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: maxWidth),
-                child: IgnorePointer(child: backdrop),
+                child: ChangePart(name: ScreenPart.body, child: standing),
               ),
             ),
           Center(
@@ -514,33 +571,11 @@ class ScreenFrame extends StatelessWidget {
               // by itself (above).
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  // A lost sign among the actions hangs from the foot of what
-                  // the body shows, or where the body is cut off when it runs on.
-                  Expanded(
-                    child: ChangePart(
-                      name: ScreenPart.body,
-                      child: LanternEdge(child: main),
-                    ),
-                  ),
-                  if (actions.isNotEmpty &&
-                      !(actionsFollow && topArtLayout == TopArtLayout.fill))
-                    SafeArea(
-                      top: false,
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(
-                          Space.gutter,
-                          Space.xs,
-                          Space.gutter,
-                          Space.screenBottom,
-                        ),
-                        child: ChangePart(
-                          name: ScreenPart.foot,
-                          child: _actions,
-                        ),
-                      ),
-                    ),
-                ],
+                // What is painted last lies on top.
+                verticalDirection: bodyOver
+                    ? VerticalDirection.up
+                    : VerticalDirection.down,
+                children: bodyOver ? parts.reversed.toList() : parts,
               ),
             ),
           ),

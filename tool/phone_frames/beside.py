@@ -50,7 +50,10 @@ CLOCK = (
     f" {CLOCK_PAD} px around it, on either side's still. The second a still is caught"
     " at is the camera's."
 )
-# Measured: two plays of one commit, tables seeded (29 Nov 2026), what differs alone.
+# Measured: two plays of one commit, tables seeded (29 Nov 2026), what differs alone; on
+# the JavaScript build. On the WebAssembly one, the default now, one play of an unchanged
+# app (24 Dec 2026) had 8 bursts over NOISE_LEVEL, the worst about 39%: one play is no new
+# level, so it stays, and a burst over it may be noise.
 NOISE = (
     "Two plays of one commit (measured at `four` and `owners`, every table seeded: the"
     " same code, QR, badges and card backs): no still differs. Bursts differ in which"
@@ -58,7 +61,9 @@ NOISE = (
     " (up to 22% as 02's backdrop fades in for a guest, 17% of the end board's reveal,"
     " 7% of its steps), a running clock's digits (0.2 to 0.4%), and a burst's frame"
     " count moves by one to three. A still that differs, or a burst frame drawn"
-    " nowhere in main's beyond that, is this change's."
+    " nowhere in main's beyond that, is this change's. These are the JavaScript build's"
+    " numbers, not measured again on the WebAssembly build played now: one play of an"
+    " unchanged app had bursts up to about 39%, so look before calling a burst a fault."
 )
 
 

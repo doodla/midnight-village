@@ -19,7 +19,13 @@ class SilentBackend implements AudioBackend {
   AudioState get state => AudioState.running;
 
   @override
+  bool? get activated => null;
+
+  @override
   double get now => 0;
+
+  @override
+  double get wallClock => 0;
 
   @override
   double get baseLatency => 0;
@@ -50,6 +56,16 @@ class SilentBackend implements AudioBackend {
   void fire(Clip clip) {}
 
   @override
+  Shot shoot(
+    Clip clip, {
+    required double gain,
+    required void Function() ended,
+  }) => Shot(clip);
+
+  @override
+  void cut(Shot shot, double seconds) {}
+
+  @override
   Voice loop(
     Clip clip,
     ThemeVariant variant, {
@@ -57,6 +73,8 @@ class SilentBackend implements AudioBackend {
     required double offset,
     required double fadeIn,
     LoopPoints? points,
+    Tone tone = Tone.open,
+    double into = 0,
   }) => Voice(clip, variant);
 
   @override
@@ -65,6 +83,7 @@ class SilentBackend implements AudioBackend {
     double seconds, {
     double? at,
     void Function()? ended,
+    bool falls = false,
   }) => ended?.call();
 
   @override

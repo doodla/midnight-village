@@ -16,6 +16,7 @@ the phone stays out of the way unless it is needed.
 - 3 to 10 players, about 10 minutes a game.
 - Guests only. No accounts.
 - Version 1 is for phones held upright, including a phone's browser. On a wider screen the phone layout is shown centered. Tablet and landscape layouts are later.
+  A phone held sideways shows one screen over the whole app, "Turn your phone"; upright again, the player is where they were.
 
 ## 2. The look
 
@@ -48,7 +49,7 @@ Rules for the look:
 
 ### Role art
 
-All 12 role pictures are generated from one style reference (`docs/design/README.md`, "How the art was made"), then
+All 12 role pictures are generated from one style reference (`docs/design/art/roles/PROVENANCE.md`), then
 one illustrator tidies the set so they look like one hand made them.
 
 ## 3. Rules every screen follows
@@ -67,7 +68,7 @@ one illustrator tidies the set so they look like one hand made them.
 - **Voting.** Pick a player, then tap "Lock in". Votes are revealed when everyone has locked in. The timer is only a backstop.
 - **"My night" box.** One identical press-and-hold box for every player during the talk.
   It shows your dealt card, what you saw, and who your teammates were.
-  A player who had no action sees "You slept." Progress is plain pips, with no tokens (`first-time-play.md`).
+  A player who had no action sees "You slept." Progress is a count and the names still to go (`first-time-play.md`, copy rule 8).
 - **Play again.** The host taps it and everyone still connected returns to the lobby with the same players and the same deck. Anyone else taps "Leave".
 - **The Doppelganger is in version 1.** It needs its own versions of screen 6 and of the "My night" pages for each role it can copy, and its result must say what it became.
 - **Home screen extras.** Online count and recent games are in version 1. Photo avatars are last.
@@ -94,7 +95,7 @@ one illustrator tidies the set so they look like one hand made them.
 1. **Doppelganger window**, only if that card is in the deck.
    The Doppelganger looks at a player, copies the role, and if that role acts (Seer, Robber, Troublemaker, Drunk) does the action straight away.
    This window always lasts the same time, whatever she does and even if the card is in the center, so its length gives nothing away.
-   If she has not looked when it closes, the server makes her look (a seeded pick).
+   If she has tapped nobody when it closes, the server makes her look (a seeded pick).
 2. **Shared window.** Everyone with a choice chooses at once, from the same board (`first-time-play.md`).
    - When the window closes the server works through the choices in the official order: team views, Seer, Robber, Troublemaker, Drunk.
    - Each player is shown their result (Werewolves, Minion and Masons their team, a lone Werewolf the center card they
@@ -117,13 +118,16 @@ The Daybreak expansion is not covered. Some of its roles put something on the ta
 - Wait the table's grace (`disconnect_grace_seconds`) before treating a player as gone.
 - Never pause the talk. It happens at the table, not on the phones.
 - At night and during the vote, the game waits for a missing player only up to that grace period.
+  The talk's Ready works the same: its own clock is untouched, and once everyone still waited for is ready, it ends. A phone
+  that never opened the game counts as missing from the deal; one that was at the table as the cards went round, only
+  once a dead line would have shown (40 s later), like a phone that drops in the game.
 - The host can carry on without a player who has left.
 - If the host's phone drops for a minute, the host role passes to the next player who is connected, and goes back to the original host the moment they rejoin.
   It works in a game and at the table between games.
 
 ## 7. Sound
 
-- **No narrator voice in version 1.** The narrator's lines appear as text.
+- **No narrator in version 1**, neither a voice nor lines on the screen.
 - The design keeps one narrator slot so a single voice can be added later. When it is, it plays from the host's phone only and its lines contain no player names.
 - No sound effect or vibration may reveal who acted (rule 3).
 

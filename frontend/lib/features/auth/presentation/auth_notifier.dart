@@ -8,6 +8,7 @@ import '../../../core/api/api_exception.dart';
 import '../../../core/api/ask_again_on_return.dart';
 import '../../../core/api/auth_interceptor.dart';
 import '../../../core/api/authenticated_client.dart';
+import '../../../core/api/sign_in_renewal.dart';
 import '../../../core/config/env.dart';
 import '../../../core/healing/healing.dart';
 import '../../../core/logging/app_logger.dart';
@@ -60,13 +61,22 @@ AuthRepository authRepository(Ref ref) => AuthRepository(
 /// Uses [AuthInterceptor] to add bearer tokens to every request and handle
 /// 401 responses by refreshing the access token. On refresh failure, the
 /// interceptor signals auth failure by invalidating [authProvider], which
-/// resets auth state to unauthenticated.
+/// resets auth state to unauthenticated. The sign-in is renewed ahead of its
+/// end too ([SignInRenewal]), also when the phone wakes near or past it.
 @Riverpod(keepAlive: true)
 AuthenticatedClient authenticatedClient(Ref ref) {
+  final renewal = SignInRenewal(
+    tokenStorage: ref.watch(tokenStorageProvider),
+    client: ref.watch(apiClientProvider),
+    now: ref.watch(clockProvider),
+  );
+  ref.onDispose(renewal.dispose);
+  onReturn(ref, renewal.look);
   final interceptor = AuthInterceptor(
     tokenStorage: ref.watch(tokenStorageProvider),
     unauthenticatedClient: ref.watch(apiClientProvider),
     onAuthFailure: () => ref.invalidate(authProvider),
+    renewal: renewal,
   );
   return askAgainOnReturn(
     ref,
@@ -94,8 +104,13 @@ class AuthNotifier extends _$AuthNotifier {
   /// Each build's restore; an older one (before an invalidate) stops.
   int _restores = 0;
 
+  /// Who was signed in when a new name was asked for and failed
+  /// ([AuthError]): their account is still this device's own.
+  User? _kept;
+
   @override
   AuthState build() {
+    _kept = null;
     unawaited(_restore(++_restores));
     return const AuthState.initial();
   }
@@ -132,23 +147,40 @@ class AuthNotifier extends _$AuthNotifier {
   /// Never while the saved account is still being read back (nothing to do:
   /// the state stays as it is), and never over a saved account the server
   /// has not refused unless the player is signed in with it
-  /// ([AuthRepository.createGuest]); a saved account found then is read
-  /// back instead.
+  /// ([AuthRepository.createGuest]), or was when a new name failed: that name
+  /// may be tried again, and their own takes that account back. Any other
+  /// saved account found then is read back instead.
   ///
-  /// True when the request was sent (it may have failed: [AuthError]); false
+  /// True when the request was sent (it may have failed: [AuthError]) or the
+  /// account they had is taken back; false
   /// when nothing was sent at all, so there is nothing to call "Not sent.".
   Future<bool> createGuest(Door door, {String? displayName}) async {
     final before = state;
     if (before is AuthInitial || before is AuthLoading) return false;
+    final repository = ref.read(authRepositoryProvider);
+    final mine = switch (before) {
+      AuthAuthenticated(:final user) => user,
+      _ => _kept,
+    };
+    // Another tab may have signed in as someone else since the failure.
+    final replacing =
+        before is AuthAuthenticated || (mine != null && repository.holds(mine));
     state = const AuthState.loading();
 
     try {
-      final repository = ref.read(authRepositoryProvider);
+      if (replacing &&
+          mine?.displayName == displayName &&
+          await repository.hasAccount) {
+        state = AuthState.authenticated(mine!);
+        return true;
+      }
+      _kept = mine;
       final user = await repository.createGuest(
         door,
         displayName: displayName,
-        replacing: before is AuthAuthenticated,
+        replacing: replacing,
       );
+      _kept = null;
       state = AuthState.authenticated(user);
     } on SavedAccountExists {
       logger.w('A saved account is here: reading it back, no new one');
@@ -179,6 +211,22 @@ class AuthNotifier extends _$AuthNotifier {
       );
     }
     return true;
+  }
+
+  /// The server has given player [id] the name [name]: theirs from now on,
+  /// while they are still the one signed in. What the server says stands even
+  /// if this device cannot save it.
+  Future<void> renamed(int id, String name) async {
+    final now = state;
+    if (now is! AuthAuthenticated || now.user.id != id) return;
+    if (now.user.displayName == name) return;
+    final user = User(id: id, displayName: name);
+    state = AuthState.authenticated(user);
+    try {
+      await ref.read(authRepositoryProvider).renamed(user);
+    } catch (e, stack) {
+      logger.w('The new name is not saved here', error: e, stackTrace: stack);
+    }
   }
 
   /// DEBUG-ONLY perspective switch: adopts [user]'s session directly from a

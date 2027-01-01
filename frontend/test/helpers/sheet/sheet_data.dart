@@ -103,6 +103,32 @@ Map<String, dynamic> tableOf(
   return me;
 }
 
+/// A recorded `/me/` with the team its night told changed to [names] of the
+/// recorded ones (the server names the others only, in seat order).
+Map<String, dynamic> teamTold(
+  Map<String, dynamic> me,
+  List<String> Function(List<String> told) names,
+) {
+  for (final result in (me['night_results'] as List).cast<Map>()) {
+    final info = result['revealed_info'] as Map;
+    if (info['teammate_names'] case final List told) {
+      info['teammate_names'] = names(told.cast<String>());
+    }
+  }
+  return me;
+}
+
+/// Game 8's Doppelganger, first in seat order: once she copies a Werewolf or
+/// a Mason, that role's team and the Minion are told her name too (the
+/// server's rule), the largest teams there are.
+final doppelganger = nineSeats.first;
+
+/// [told] with the [doppelganger] among them.
+List<String> withDoppelganger(List<String> told) => [
+  doppelganger.name,
+  ...told,
+];
+
 /// [me] with only [names] (display names at its table) still pending, in
 /// seat order, and everyone else done.
 Map<String, dynamic> pendingOnly(Map<String, dynamic> me, Set<String> names) {

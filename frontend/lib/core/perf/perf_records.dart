@@ -2,6 +2,11 @@
 // own clock (ms since it opened), kinds and paths. Never a name, a role, a
 // card, a vote or anything a server answer says.
 
+import 'perf.dart';
+
+/// A point in the frame's callbacks. Only the times leave the recorder.
+typedef RecordedFrame = ({int number, double at});
+
 /// One touch on something that takes a tap, from the finger to the screen
 /// that answered it.
 class TapRecord {
@@ -34,11 +39,14 @@ class TapRecord {
   double? downFrameAt;
   double? upFrameAt;
 
-  /// The time inside each of those frames (its callbacks), by which its
-  /// own `FrameTiming` is found; not reported.
-  double? downFrameMark;
-  double? upFrameMark;
-  double? shownMark;
+  /// Which frame to wait for at each step.
+  RecordedFrame? downFrameMark;
+  RecordedFrame? upFrameMark;
+  RecordedFrame? shownMark;
+
+  /// A new touch or the start of recording can precede the engine's
+  /// timing batch. A later timing can still refine these estimates.
+  var provisional = false;
 
   /// The request the tap caused (the first it made), if any.
   HttpRecord? request;
@@ -127,6 +135,13 @@ class HttpRecord {
   double? doneAt;
   int? status;
 
+  /// The app itself gave it up (cancelled): no failure.
+  var dropped = false;
+
+  /// It ended and no answer came.
+  bool get unanswered => doneAt != null && status == null && !dropped;
+  bool get serverFailed => (status ?? 0) >= 500;
+
   /// The browser's own record of the request (Resource Timing): when it
   /// went out and when the whole answer was in, before the app's code could
   /// run for it (a busy page runs it later: [sat]).
@@ -167,6 +182,21 @@ class HttpRecord {
   double? get sat => _gap(netEnd, arrivedAt ?? doneAt);
 }
 
+/// The taps that got no usable answer, and those of them that landed later,
+/// counted by kind.
+class LostTaps {
+  final lost = <PlayerTap, int>{};
+  final landed = <PlayerTap, int>{};
+
+  void add(Map<PlayerTap, int> to, PlayerTap kind) =>
+      to[kind] = (to[kind] ?? 0) + 1;
+
+  void clear() {
+    lost.clear();
+    landed.clear();
+  }
+}
+
 /// A socket message (its kind only) or a change of the socket's state.
 class SocketRecord {
   SocketRecord(this.socket, this.what, this.at, {this.state = false});
@@ -202,8 +232,33 @@ class ScreenRecord {
   final double causeAt;
   double? firstFrameAt;
   double? contentAt;
-  double? firstMark;
-  double? contentMark;
+  RecordedFrame? _first;
+  RecordedFrame? _content;
+
+  /// Wait only for the first scene and the first scene without a spinner.
+  void observe(RecordedFrame mark, {required bool ready}) {
+    if (firstFrameAt == null) {
+      _first = mark;
+      firstFrameAt = mark.at;
+    }
+    if (ready && contentAt == null) {
+      _content = mark;
+      contentAt = mark.at;
+    }
+  }
+
+  /// Once matched, never look up the mark again. An old mark would drift
+  /// forward as its actual frame drops out of the recorder's timing window.
+  void refine(double? Function(RecordedFrame?) finish) {
+    if (finish(_first) case final at?) {
+      firstFrameAt = at;
+      _first = null;
+    }
+    if (finish(_content) case final at?) {
+      contentAt = at;
+      _content = null;
+    }
+  }
 
   double? get toFirstFrame => _gap(causeAt, firstFrameAt);
   double? get toContent => _gap(causeAt, contentAt);
@@ -285,12 +340,14 @@ const apiWords = {
   'current-game',
   'debug-fire-timer',
   'debug-state',
+  'diary',
   'end-discussion',
   'games',
   'guest',
   'health',
   'internal',
   'join',
+  'knock',
   'leave',
   'lobbies',
   'logout',
@@ -305,6 +362,7 @@ const apiWords = {
   'ready',
   'recent-games',
   'refresh',
+  'rename',
   'report',
   'results',
   'reveal-votes',

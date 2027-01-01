@@ -28,6 +28,29 @@ import 'contract/contract_shape.dart';
 Map<String, dynamic> recordedResults(String name) =>
     _checked(ContractSamples.map('http/game/$name'));
 
+/// Every recorded results body that tells its night, by name.
+Map<String, Map<String, dynamic>> toldResults() => {
+  for (final info in ContractSamples.index)
+    if (info.name.startsWith('http/game/results') && info.status == 200)
+      if (recordedResults(info.name.substring('http/game/'.length))
+          case final body when body['night_timeline'] != null)
+        info.name.substring('http/game/'.length): body,
+};
+
+/// The cards the server says lay before player [id] of [results]: as dealt,
+/// then each time another one did. Read off the recorded positions alone.
+List<String> servedCardsOf(Map<String, dynamic> results, int id) {
+  final timeline = results['night_timeline'] as Map;
+  String at(Object? positions) =>
+      ((positions! as Map)['players'] as Map)['$id'] as String;
+  final cards = [at(timeline['dealt'])];
+  for (final step in (timeline['steps'] as List).cast<Map>()) {
+    final now = at(step['positions_after']);
+    if (now != cards.last) cards.add(now);
+  }
+  return cards;
+}
+
 /// The recorded results [name] changed by [edit] into a body no recorded game
 /// has: off the contract, and the caller says so ([offContract] must be true).
 Map<String, dynamic> offContractResults(
@@ -42,6 +65,28 @@ Map<String, dynamic> offContractResults(
   edit(results);
   return results;
 }
+
+/// `results_no_one_ties` with three votes on Dev and three for no one, Dev
+/// called [hanged].
+Map<String, dynamic> threeAllWithNoOne({
+  String hanged = 'Dev',
+}) => offContractResults(
+  'results_no_one_ties',
+  offContract: true,
+  edit: (results) {
+    final players = (results['players'] as List).cast<Map<String, dynamic>>();
+    final dev = players.firstWhere((p) => p['display_name'] == 'Dev');
+    for (final p in players) {
+      final onDev = const {'Ben', 'Cleo', 'Esme'}.contains(p['display_name']);
+      p['vote_target_id'] = onDev ? dev['player_id'] : null;
+      p['voted_no_one'] = !onDev;
+    }
+    dev['display_name'] = hanged;
+    for (final p in results['eliminated_players'] as List) {
+      (p as Map)['display_name'] = hanged;
+    }
+  },
+);
 
 /// [results] parsed as the app parses it.
 GameOutcome outcomeOf(Map<String, dynamic> results) =>

@@ -293,7 +293,8 @@ nightStepOf(
 /// What a step's kind says as a link.
 LinkKind linkKindOf(StoryKind kind) => switch (kind) {
   StoryKind.team => LinkKind.team,
-  StoryKind.copy || StoryKind.look => LinkKind.look,
+  // A step that moved nothing ties no thread: its kind is never drawn.
+  StoryKind.copy || StoryKind.look || StoryKind.still => LinkKind.look,
   StoryKind.take => LinkKind.take,
   StoryKind.swap => LinkKind.swap,
 };

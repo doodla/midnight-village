@@ -127,6 +127,8 @@ const _kinds = {
 Future<Size> _pixels(String path) async {
   final bytes = await rootBundle.load(path);
   final codec = await ui.instantiateImageCodec(bytes.buffer.asUint8List());
+  // The web worker decodes exactly one frame of a skin picture.
+  expect(codec.frameCount, 1, reason: path);
   final frame = await codec.getNextFrame();
   final size = Size(
     frame.image.width.toDouble(),
@@ -269,7 +271,6 @@ void main() {
           shape.rowLeadRoundness,
           shape.tokenRoundness,
           shape.badgeRoundness,
-          shape.pipRoundness,
           shape.archRoundness,
           shape.pressKeep,
         ]) {
@@ -527,6 +528,29 @@ void main() {
         }
         final bundled = assets
             .where((path) => path.startsWith('${art.folder}/dawn/'))
+            .toSet();
+        expect(bundled, declared, reason: 'a piece nothing declares');
+      });
+
+      test('every house, its light and every sign is in the bundle at its '
+          'declared size, and no other file is', () async {
+        final art = skin.art;
+        final declared = <String>{};
+        for (final picture in [
+          for (final piece in HousePiece.values) art.house(piece),
+          for (final piece in FarPiece.values) art.far(piece),
+          for (final token in TokenId.values) art.sign(token),
+        ]) {
+          declared.add(picture.path);
+          expect(assets, contains(picture.path));
+          expect(
+            await _pixels(picture.path),
+            picture.pixels,
+            reason: picture.path,
+          );
+        }
+        final bundled = assets
+            .where((path) => path.startsWith('${art.folder}/village/'))
             .toSet();
         expect(bundled, declared, reason: 'a piece nothing declares');
       });

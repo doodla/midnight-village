@@ -10,6 +10,10 @@ sealed class ApiException implements Exception {
 /// Network connectivity error.
 class NetworkException extends ApiException {
   const NetworkException(this.message);
+
+  /// Nothing has answered yet, and nothing has failed either.
+  static const unanswered = NetworkException('No answer');
+
   final String message;
 
   @override

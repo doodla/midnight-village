@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/models/role.dart';
+import 'package:midnight_village/design_system/feel/sounds.dart';
 import 'package:midnight_village/design_system/primitives/busy_glow.dart';
 import 'package:midnight_village/design_system/primitives/clock_banner.dart';
 import 'package:midnight_village/design_system/primitives/coiled_rope.dart';
@@ -24,7 +25,6 @@ import 'package:midnight_village/design_system/primitives/paper_seal.dart';
 import 'package:midnight_village/design_system/primitives/player_row.dart';
 import 'package:midnight_village/design_system/primitives/player_token.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
-import 'package:midnight_village/design_system/primitives/progress_pips.dart';
 import 'package:midnight_village/design_system/primitives/qr_picture.dart';
 import 'package:midnight_village/design_system/primitives/role_card.dart';
 import 'package:midnight_village/design_system/primitives/role_sheet_body.dart';
@@ -33,6 +33,8 @@ import 'package:midnight_village/design_system/primitives/scrap_label.dart';
 import 'package:midnight_village/design_system/primitives/secondary_button.dart';
 import 'package:midnight_village/design_system/primitives/sheet_scaffold.dart';
 import 'package:midnight_village/design_system/primitives/skin_field.dart';
+import 'package:midnight_village/design_system/primitives/sound_board.dart';
+import 'package:midnight_village/design_system/primitives/sound_switch.dart';
 import 'package:midnight_village/design_system/primitives/tag_chip.dart';
 import 'package:midnight_village/design_system/primitives/text_action.dart';
 import 'package:midnight_village/design_system/primitives/text_backing.dart';
@@ -42,6 +44,8 @@ import 'package:midnight_village/design_system/primitives/viewfinder.dart';
 import 'package:midnight_village/design_system/primitives/waiting_sign.dart';
 import 'package:midnight_village/design_system/skin/dress_style.dart';
 import 'package:midnight_village/design_system/skin/skin.dart';
+import 'package:midnight_village/design_system/skin/art_set.dart';
+import 'package:midnight_village/design_system/village/friend_house.dart';
 import 'package:midnight_village/design_system/teach/hold_cue.dart';
 import 'package:midnight_village/design_system/faces/held_face.dart';
 
@@ -156,6 +160,33 @@ final List<PartSample> partsCatalogue = [
         onPressed: state == PartState.locked ? null : () {},
       ),
     ),
+  for (final on in [true, false])
+    PartSample(
+      'SoundSwitch',
+      on ? PartState.picked : PartState.rest,
+      (c) => SoundSwitch(on: on, onTap: () {}),
+    ),
+  for (final open in [true, false])
+    PartSample(
+      'SoundHorn',
+      open ? PartState.picked : PartState.rest,
+      (c) => SizedBox(
+        width: 60,
+        height: 72,
+        child: SoundHorn(open: open, onTap: () {}),
+      ),
+    ),
+  PartSample(
+    'SoundKey',
+    PartState.rest,
+    (c) => ColoredBox(
+      color: c.skin.night.ground,
+      child: SizedBox(
+        width: 90,
+        child: SoundKey(sound: Sounds.catalogue.board.keys.first),
+      ),
+    ),
+  ),
   for (final state in [PartState.rest, PartState.picked, PartState.locked])
     PartSample(
       'GlyphButton',
@@ -263,14 +294,6 @@ final List<PartSample> partsCatalogue = [
       ],
     ),
   ),
-  PartSample(
-    'ProgressPips',
-    PartState.rest,
-    (c) => const SizedBox(
-      width: 220,
-      child: ProgressPips(done: 2, total: 5, label: '2 of 5 ready'),
-    ),
-  ),
   PartSample('ScrapLabel', PartState.rest, (c) => const ScrapLabel('Edit')),
   // ---- Rows, slips, cards
   for (final state in [PartState.rest, PartState.picked, PartState.pressed])
@@ -289,6 +312,15 @@ final List<PartSample> partsCatalogue = [
       ),
     ),
   PartSample('PlayerToken', PartState.rest, (c) => const PlayerToken(null)),
+  for (final (state, light) in [
+    (PartState.rest, HouseLight.lit),
+    (PartState.locked, HouseLight.dimmed),
+  ])
+    PartSample(
+      'FriendHouse',
+      state,
+      (c) => FriendHouse(width: 72, light: light, sign: TokenId.hare),
+    ),
   for (final state in [PartState.rest, PartState.locked])
     PartSample(
       'RoleCard',
@@ -373,7 +405,10 @@ final List<PartSample> partsCatalogue = [
   PartSample(
     'RoleSheetBody',
     PartState.rest,
-    (c) => const SizedBox(width: 280, child: RoleSheetBody(RoleId.seer)),
+    (c) => const SizedBox(
+      width: 280,
+      child: RoleSheetBody(RoleId.seer, inGame: null),
+    ),
   ),
   PartSample(
     'PeekBox',

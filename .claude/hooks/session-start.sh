@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # SessionStart hook (and tool/setup_env.sh): turns the commit gate on, starts
 # Postgres when it is installed and down (it is down after every container restart),
-# and clears the build output of finished worktrees (tool/tidy.py).
+# says which hand-over died with the machine (tool/handover_died.py), and clears the
+# build output of finished worktrees (tool/tidy.py).
 # Points git at the tracked hooks (`core.hooksPath` = .claude/hooks/git, shared by
 # every worktree of the clone) when it points anywhere else, and makes the hook
 # files executable. Warns, one line each, when the checkout is behind the branch it is
@@ -39,6 +40,10 @@ want=".claude/hooks/git"
   fi
   if command -v pg_isready >/dev/null && command -v service >/dev/null && ! pg_isready -q; then
     service postgresql start >/dev/null || true
+  fi
+  # A hand-over that died with the machine: its file says so, and a line here how to go on.
+  if [ -x "$root/tool/handover_died.py" ]; then
+    (cd "$root" && timeout 5 tool/handover_died.py)
   fi
   # Worktrees gone quiet (no source change for hours, no process in them) lose their build
   # output, about a gigabyte each: in the background, so the session does not wait for it.

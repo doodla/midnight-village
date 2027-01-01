@@ -15,7 +15,8 @@ What the viewer is told: every answer to a request it makes (status, headers, bo
 every frame its lobby and game sockets send. Those are the viewer's REAL consumers
 (``LobbyConsumer``, ``GameConsumer``): their own ``connect`` (the groups it joins, what it
 sends at once, the first beat), every group message the layer carries to a group they
-joined, through their own handlers, and one heartbeat at each stage. They run in the
+joined, through their own handlers, one heartbeat at each stage, and there the view a
+phone coming back is sent (``sockets.come_back``). They run in the
 test's own thread and database connection (``ViewerSocket``), so they see the test's
 transaction. At each stage, an answer from every route of the urlconf: GET, and each write
 its view takes (while voting, every write), each in a savepoint undone after; so the
@@ -42,7 +43,7 @@ from apps.onuw.consumers import GameConsumer
 from apps.onuw.models import Game, PlayerRole
 from tests.contract.recorder import Recording, Table, recording
 from tests.privacy.plan import Place, Plan, reads
-from tests.privacy.sockets import ViewerSocket
+from tests.privacy.sockets import ViewerSocket, come_back
 
 ME = "/onuw/games/{game_id}/me/"
 ACTION = "/onuw/games/{game_id}/action/"
@@ -50,6 +51,7 @@ ADVANCE = "/onuw/games/{game_id}/advance-wave/"
 READY = "/onuw/games/{game_id}/ready/"
 VOTE = "/onuw/games/{game_id}/vote/"
 SEEN = "/onuw/games/{game_id}/night-results/seen/"
+RENAME = "/lobbies/{code}/rename/"
 # Server-Timing's only noise: the measured times of the connection and of the whole answer
 TIMING_NOISE = re.compile(r"\b(connect|total);dur=[0-9.]+")
 # Requests a game refuses whoever sends them, at any stage: bodies of the wrong type,
@@ -57,6 +59,7 @@ TIMING_NOISE = re.compile(r"\b(connect|total);dur=[0-9.]+")
 REFUSED = (
     (ACTION, {"action_type": "choose", "picks": "x"}),
     (ACTION, {"action_type": "choose", "picks": [{"player_id": "x"}]}),
+    (ACTION, {"action_type": "pick", "picks": "x", "asked": 9}),
     (VOTE, {"target_player_id": "x", "lock": False}),
     (READY, {"ready": "x"}),
 )
@@ -103,7 +106,7 @@ def script_check(ok: object, why: str) -> None:
 
 
 def route_of(path: str) -> str:
-    """The urlconf's pattern that answers an app path (``api/lobbies/<str:code>/``)."""
+    """The urlconf's pattern that answers an app path (``api/lobbies/<code:code>/``)."""
     return resolve("/api" + path).route
 
 
@@ -220,12 +223,15 @@ class ViewerTable(Table):
             pass
 
     def sweep(self, *, every_method: bool = False) -> None:
-        """A beat of each of the viewer's sockets, then the viewer asks every route,
-        and sends it each write its view takes (``every_method``: every write); a write
-        is undone after it is answered. So the host's own routes (advance the wave, end
+        """A beat of each of the viewer's sockets, each opened again as after a dead line
+        (``come_back``), then the viewer asks every route, and sends it each write its
+        view takes (``every_method``: every write); a write is undone after it is
+        answered. So the host's own routes (advance the wave, end
         the talk) answer the host at the stage they work in. At every stage the viewer
-        also marks its night results seen, the one write a phone sends at any stage."""
+        also sends the two writes answered at any stage: its own name again, and its
+        night results seen."""
         self.beat()
+        come_back(self)
         ids = [self.pid(n) for n in self.players]
         host = self.viewer == next(iter(self.players))
         for path in routes(self.code, self.game_id, [self.pid(self.viewer), *ids]):
@@ -235,6 +241,7 @@ class ViewerTable(Table):
             takes = [m for m in methods_of(path) if m != "GET"]
             for method in WRITES if every_method else takes:
                 self.undone(method, path, {})
+        self.undone("POST", RENAME, {"display_name": self.viewer})
         if self.game_id:
             self.undone("POST", SEEN, {"seen": 1})
             self.refused()
@@ -296,13 +303,15 @@ def _picks(t: ViewerTable, plan: Plan, seat: int, prompt: dict[str, Any]) -> lis
 
 
 def _act(t: ViewerTable, plan: Plan, seat: int) -> None:
-    """The seat answers each choice its prompt offers; a sleeper sends nothing."""
+    """The seat answers each choice its prompt offers, its cards tapped first and then
+    confirmed, as a phone does; a sleeper sends nothing."""
     who = plan.names[seat]
-    for _ in range(4):
+    for asked in range(1, 5):
         prompt = (t.call("GET", who, ME) or {}).get("action_prompt")
         if not prompt or prompt.get("chooses_left", 0) <= 0:
             return
         body = {"action_type": "choose", "picks": _picks(t, plan, seat, prompt)}
+        t.call("POST", who, ACTION, {**body, "action_type": "pick", "asked": asked})
         t.call("POST", who, ACTION, body)
         if seat == plan.viewer:
             t.chose = body

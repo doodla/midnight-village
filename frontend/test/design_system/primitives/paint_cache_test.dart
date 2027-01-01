@@ -106,6 +106,46 @@ void main() {
     expect(DeckleBorder.tornCount, torn, reason: 'a deckled edge was recut');
   });
 
+  for (final entry in paperScreens.entries) {
+    testWidgets('torn paper painted again where it lies draws no path again: '
+        '${entry.key}', (tester) async {
+      await entry.value(tester);
+      var pieces = 0;
+      final again = <String>[];
+      for (final e in tester.allElements) {
+        final decoration = switch (e.widget) {
+          DecoratedBox(:final decoration) => decoration,
+          PressDecoration(:final rest) => rest,
+          _ => null,
+        };
+        if (decoration case ShapeDecoration(shape: DeckleBorder())) {
+          pieces++;
+          final size = (e.renderObject! as RenderBox).size;
+          final painter = decoration.createBoxPainter(() {});
+          addTearDown(painter.dispose);
+          int paths() {
+            final canvas = TestRecordingCanvas();
+            painter.paint(
+              canvas,
+              const Offset(3, 5),
+              ImageConfiguration(size: size),
+            );
+            return canvas.invocations
+                .where((i) => i.invocation.memberName == #drawPath)
+                .length;
+          }
+
+          paths();
+          if (paths() case final drawn when drawn > 0) {
+            again.add('${e.widget.runtimeType} $size: $drawn paths');
+          }
+        }
+      }
+      expect(pieces, greaterThan(0), reason: 'a paper screen has torn paper');
+      expect(again, isEmpty, reason: '$pieces pieces\n${again.join('\n')}');
+    });
+  }
+
   testWidgets('the check sees a screen that repaints everything', (
     tester,
   ) async {

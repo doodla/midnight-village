@@ -1,0 +1,57 @@
+name: Set up the Android build's tools
+description: >-
+  Java, and what the Android build downloads (Gradle's plugins and libraries, the NDK and
+  CMake: gigabytes from other people's servers) kept between runs in GitHub's store of saved
+  files, keyed on what decides their versions. A busy store is asked twice: without its files
+  everything is downloaded afresh, and one refused download held a release back (#505).
+
+runs:
+  using: composite
+  steps:
+    - name: Java and Gradle's downloads
+      id: java
+      uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880  # v6.3.0
+      with:
+        distribution: "temurin"
+        java-version: "17"
+        cache: gradle
+
+    - name: Gradle's downloads, asked again
+      if: steps.java.outputs.cache-hit != 'true'
+      uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880  # v6.3.0
+      with:
+        distribution: "temurin"
+        java-version: "17"
+        cache: gradle
+
+    # The runner's own NDKs and CMakes (three of each, not the ones the build asks for) are
+    # moved away: kept with ours they made the saved files 2.7 GB, and belong to root, so
+    # they could never be put back.
+    - name: Only our NDK and CMake
+      id: sdk
+      shell: bash
+      run: |
+        for tool in ndk cmake; do
+          if [ -d "$ANDROID_HOME/$tool" ]; then
+            sudo mv "$ANDROID_HOME/$tool" "$(dirname "$ANDROID_HOME")/runners-own-$tool"
+          fi
+        done
+        echo "home=$ANDROID_HOME" >> "$GITHUB_OUTPUT"
+
+    - name: The NDK and CMake
+      id: ndk
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+      with:
+        path: |
+          ${{ steps.sdk.outputs.home }}/ndk
+          ${{ steps.sdk.outputs.home }}/cmake
+        key: android-ndk-ours-${{ runner.os }}-${{ hashFiles('frontend/pubspec.yaml', 'frontend/android/**/*.kts', 'frontend/android/gradle/wrapper/gradle-wrapper.properties') }}
+
+    - name: The NDK and CMake, asked again
+      if: steps.ndk.outputs.cache-hit != 'true'
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+      with:
+        path: |
+          ${{ steps.sdk.outputs.home }}/ndk
+          ${{ steps.sdk.outputs.home }}/cmake
+        key: android-ndk-ours-${{ runner.os }}-${{ hashFiles('frontend/pubspec.yaml', 'frontend/android/**/*.kts', 'frontend/android/gradle/wrapper/gradle-wrapper.properties') }}

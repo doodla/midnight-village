@@ -6,6 +6,13 @@ final _pages09 = <ScreenEntry>[
   ..._rebuilt('09-vote', null, {
     '-waiting': const _NoMain(_waits, pumpVoteWaiting),
     '-not-sent': pumpVoteNotSent,
+    '-sending': _NoMain(
+      _onItsWay,
+      (tester) => pumpVoteTapped(tester, Sent.onItsWay),
+    ),
+    '-vote-not-sent': (tester) => pumpVoteTapped(tester, Sent.lost),
+    '-10-long-vote-not-sent': (tester) =>
+        pumpVoteTapped(tester, Sent.lost, ten: true),
     '-offline': const _NoMain(_waits, pumpVoteOffline),
     '-10-long-offline': const _NoMain(_waits, pumpVoteTenLongOffline),
     '-waiting-socket-down': const _NoMain(_waits, pumpVoteWaitingSocketDown),

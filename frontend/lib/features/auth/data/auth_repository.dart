@@ -1,8 +1,9 @@
-import 'dart:convert';
+import 'dart:async';
 
 import '../../../core/requests/player_request.dart';
 import '../../../core/api/api_exception.dart';
 import '../../../core/logging/app_logger.dart';
+import '../../../core/storage/token_claims.dart';
 import '../../../core/storage/token_storage.dart';
 import '../../../core/storage/user_storage.dart';
 import '../domain/user.dart';
@@ -16,27 +17,6 @@ class SavedAccountExists implements Exception {
 
   @override
   String toString() => 'SavedAccountExists';
-}
-
-/// When the access token [jwt] stops working, as the server wrote it in the
-/// token (its `exp`); null when the token cannot be read (then it is used
-/// as it is, and a refusal is renewed by `AuthInterceptor`).
-DateTime? accessTokenExpiry(String jwt) {
-  final parts = jwt.split('.');
-  if (parts.length != 3) return null;
-  try {
-    final payload = json.decode(
-      utf8.decode(base64Url.decode(base64Url.normalize(parts[1]))),
-    );
-    final exp = payload is Map ? payload['exp'] : null;
-    if (exp is! num) return null;
-    return DateTime.fromMillisecondsSinceEpoch(
-      (exp * 1000).round(),
-      isUtc: true,
-    );
-  } on FormatException {
-    return null;
-  }
 }
 
 /// Repository coordinating auth service and token storage.
@@ -73,37 +53,104 @@ class AuthRepository {
   ///   them and is thrown: the account is there, it could not be asked
   ///   about yet, and the caller asks again. A failure to reach the server
   ///   is never "no account".
-  Future<User?> tryRestoreSession() async {
+  ///
+  /// Always one player's, whole: another tab saves a new name one part after
+  /// another, so parts of two players are looked at again
+  /// ([_lookAgain]) before they are believed.
+  Future<User?> tryRestoreSession() => _restore(_looks, {});
+
+  /// How often, and after how long each, a saved account in parts is read
+  /// again: a save takes some milliseconds.
+  static const _looks = 5;
+  static const _lookAgain = Duration(milliseconds: 60);
+
+  /// By the tokens this tab holds, or by [saved], another tab's: held here only
+  /// once they are known to be one player's.
+  ///
+  /// An older try's late answer (the player asked for another meanwhile) changes
+  /// nothing once this tab holds another player ([SameSignIn.isStill]).
+  ///
+  /// [asked] are the refresh tokens this try has asked the server about: none
+  /// is asked about twice, so it ends whatever storage holds or keeps.
+  Future<User?> _restore(
+    int looks,
+    Set<String> asked, [
+    HeldTokens? saved,
+  ]) async {
+    String? renewing;
     try {
-      final hasTokens = await _tokenStorage.hasTokens;
+      if (saved == null &&
+          _tokenStorage.held == (access: null, refresh: null)) {
+        return await _restore(looks, asked, await _tokenStorage.saved);
+      }
+      final hasTokens = saved?.isWhole ?? await _tokenStorage.hasTokens;
       if (!hasTokens) {
         logger.d('No tokens found');
         return null;
       }
 
-      final refreshToken = await _tokenStorage.refreshToken;
+      final refreshToken = saved?.refresh ?? await _tokenStorage.refreshToken;
       if (refreshToken == null) {
         logger.w('Refresh token unexpectedly null after hasTokens check');
         return null;
       }
 
-      final user = await _userStorage.getUser();
+      var user = await _userStorage.getUser();
+      if (user == null && looks > 0) {
+        await Future<void>.delayed(_lookAgain);
+        return await _restore(looks - 1, asked, saved);
+      }
       if (user == null) {
         logger.w('User data missing or invalid, clearing session');
         await _cleanupSession();
         return null;
       }
 
-      final access = await _tokenStorage.accessToken;
+      final access = saved?.access ?? await _tokenStorage.accessToken;
+      final owner = tokenOwner(refreshToken);
+      final accessOwner = access == null ? null : tokenOwner(access);
+      final accessIsTheirs =
+          owner == null || accessOwner == null || accessOwner == owner;
+      final id = owner == null ? null : int.tryParse(owner);
+      if (!accessIsTheirs || (id != null && id != user.id)) {
+        if (looks > 0) {
+          await Future<void>.delayed(_lookAgain);
+          return await _restore(looks - 1, asked, await _tokenStorage.saved);
+        }
+        // Left so by an interrupted save: the sign-in is the account (its seat
+        // is the server's); only the name kept beside it was another's.
+        logger.w('Saved account in parts: following its sign-in');
+        user = User(id: id ?? user.id, displayName: user.displayName);
+        unawaited(
+          _userStorage
+              .correctId(user.id)
+              .catchError(
+                (Object e) => logger.w('Whose account it is is not saved: $e'),
+              ),
+        );
+      }
+
+      if (asked.contains(refreshToken)) {
+        logger.w('The saved sign-in is one already asked about: let go of');
+        return null;
+      }
+      if (saved != null) _tokenStorage.follow(saved);
+
       final expiry = access == null ? null : accessTokenExpiry(access);
       if (access != null &&
+          accessIsTheirs &&
           (expiry == null || _now().add(renewBefore).isBefore(expiry))) {
         logger.i('Session restored from storage: userId=${user.id}');
         return user;
       }
 
       logger.d('Access token expired, renewing...');
+      renewing = refreshToken;
+      asked.add(refreshToken);
       final tokens = await _authService.refreshToken(refreshToken);
+      if (!await _tokenStorage.isStill(refreshToken)) {
+        return await _restore(_looks, asked);
+      }
       await _tokenStorage.saveTokens(
         accessToken: tokens.access,
         refreshToken: tokens.refresh,
@@ -113,8 +160,10 @@ class AuthRepository {
     } on UnauthorizedException catch (e) {
       // The server refused the saved tokens: the account is gone.
       logger.w('Session refused: $e');
-      await _cleanupSession();
-      return null;
+      if (renewing != null && !await _tokenStorage.isStill(renewing)) {
+        return await _restore(_looks, asked);
+      }
+      return await _cleanupSession() ? null : await _restore(_looks, asked);
     } on ApiException catch (e) {
       // No usable answer: the account is kept, and asked about again.
       logger.w('Session not restored yet: $e');
@@ -138,6 +187,19 @@ class AuthRepository {
       return null;
     }
   }
+
+  /// Whether the tokens held here are [user]'s: once this tab's sign-in is
+  /// gone, it holds the one another tab saved. By the token's own word
+  /// (`user_id`), from memory: a tap's request waits for no storage. A token
+  /// that cannot be read is taken as theirs.
+  bool holds(User user) {
+    final access = _tokenStorage.held?.access;
+    final owner = access == null ? null : tokenOwner(access);
+    return owner == null || owner == '${user.id}';
+  }
+
+  /// Whether this device holds a complete pair of tokens.
+  Future<bool> get hasAccount => _tokenStorage.hasTokens;
 
   /// Creates a guest account and stores tokens.
   ///
@@ -183,6 +245,10 @@ class AuthRepository {
     return response.user;
   }
 
+  /// The server has given [user] a new name: kept for the next start.
+  Future<void> renamed(User user) =>
+      _userStorage.correctName(user.displayName, id: user.id);
+
   /// Clears stored tokens and user data (logout).
   ///
   /// Throws if cleanup fails - caller should handle appropriately.
@@ -191,8 +257,24 @@ class AuthRepository {
     logger.i('Logged out');
   }
 
-  /// Internal helper to clean up session data.
-  Future<void> _cleanupSession() async {
+  /// Clears this tab's account, and the saved one when it is the same: false
+  /// when another tab has saved another player's, which stays. One that cannot
+  /// be read is cleared too: it would keep every new name out.
+  Future<bool> _cleanupSession() async {
+    final mine = _tokenStorage.held?.owner;
+    if (mine != null) {
+      User? saved;
+      try {
+        saved = await _userStorage.getUser();
+      } catch (e) {
+        logger.w('The saved player cannot be read: $e');
+      }
+      if (saved != null && '${saved.id}' != mine) {
+        await _tokenStorage.deleteTokens();
+        return false;
+      }
+    }
     await Future.wait([_tokenStorage.deleteTokens(), _userStorage.clear()]);
+    return true;
   }
 }

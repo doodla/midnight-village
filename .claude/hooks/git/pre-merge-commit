@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # git pre-merge-commit hook: a merge that git commits by itself is checked like
-# any commit, on everything it changes relative to the current branch. (A merge
+# any commit; a join with main, on what differs from both sides (gate_own_paths). (A merge
 # with conflicts is finished with `git commit`, which runs pre-commit; a
 # fast-forward makes no commit and runs nothing.)
-exec "$(dirname "${BASH_SOURCE[0]}")/pre-commit" "$@"
+GATE_MERGING=1 exec "$(dirname "${BASH_SOURCE[0]}")/pre-commit" "$@"

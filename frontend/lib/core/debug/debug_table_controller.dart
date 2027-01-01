@@ -191,16 +191,17 @@ class DebugTableController {
   /// Switches the VISIBLE perspective to [player]: adopts their session (no
   /// refresh) and invalidates the four game providers so exactly one live WS
   /// remains — the prior player's socket is disposed, [player]'s attaches.
+  /// Also before adopting: a tap the prior player's game is still sending
+  /// would leave with [player]'s token.
   Future<void> switchTo(DebugPlayer player) async {
+    final gameId = _table?.gameId;
+    if (gameId != null) _invalidateGameProviders(gameId);
     await _adoptSession(
       player.user,
       accessToken: player.accessToken,
       refreshToken: player.refreshToken,
     );
-    final gameId = _table?.gameId;
-    if (gameId != null) {
-      _invalidateGameProviders(gameId);
-    }
+    if (gameId != null) _invalidateGameProviders(gameId);
   }
 
   /// A stage-scoped request (`ready`, `action` with a `choose`, `vote`, and

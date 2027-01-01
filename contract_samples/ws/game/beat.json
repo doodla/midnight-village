@@ -1,6 +1,6 @@
 {
   "type": "beat",
-  "every": 15.0,
+  "every": 5.0,
   "phase": "voting",
   "window": 0,
   "moved_on": false

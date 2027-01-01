@@ -196,7 +196,7 @@ Choose(cs, tap) ==
             /\ conts' = cs \cup {[k |-> "send", id |-> ids + 1, b |-> TRUE, done |-> FALSE]}
             /\ UNCHANGED <<fq, fc, again>>
 
-\* the player picks cards and taps Choose: "Chosen" at once
+\* the player picks cards and taps Choose: the button is down at once, "Chosen" with the answer
 TapChoose ==
   /\ loaded /\ bKey \in Keys /\ bSent = "none" /\ taps < MaxTaps
   /\ taps' = taps + 1 /\ intent' = [intent EXCEPT ![bKey] = taps + 1]
@@ -204,7 +204,7 @@ TapChoose ==
   /\ Choose(NotCurrent(conts), taps + 1)
   /\ UNCHANGED <<server, reps, inst, loaded, snap, fv, retryArmed, ev, faults, restarts>>
 
-\* "Not sent." -> "Try again" (the board calls onChoose again with its picks)
+\* the button says "Try again" and is tapped (the board calls onChoose again with its picks)
 TapTryAgain ==
   /\ loaded /\ bKey \in Keys /\ bFailed /\ bSent # "none"
   /\ bFailed' = FALSE /\ UNCHANGED <<bKey, bSent, taps, intent>>
@@ -315,12 +315,12 @@ StoredIsLatestTap == \A s \in stored : <<s.w, s.turn>> \in Keys => intent[<<s.w,
 
 \* while window 1 is open after her look, her board does not stay at "Chosen":
 \* it is armed (the follow-up; or the look again after a restart, whose resend
-\* arms the follow-up), or she is told "Not sent"
+\* arms the follow-up), or the button says "Try again"
 FollowUpArmed ==
   (ROLE = "dopp" /\ COPY \in {"Robber", "Minion"}) =>
     ((sv = 1 /\ cnt[1] = 1) ~> (sv # 1 \/ cnt[1] = 2 \/ bFailed \/
                                  (loaded /\ bKey \in Keys /\ bSent = "none")))
-\* "Chosen" from a tap is never shown for good while the server has nothing for it
+\* a tapped board never stays down or at "Chosen" for good while the server has nothing for it
 ChosenNotForever ==
   \A k \in Keys :
     (loaded /\ bKey = k /\ bSent = "tap" /\ sv = k[1] /\ cnt[k[1]] <= k[2])

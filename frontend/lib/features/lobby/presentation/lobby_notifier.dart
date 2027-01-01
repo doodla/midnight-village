@@ -4,12 +4,12 @@ import 'dart:convert';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../../core/api/api_exception.dart';
-import '../../../core/config/env.dart';
 import '../../../core/healing/healing.dart';
+import '../../../core/healing/read_on_return.dart';
 import '../../../core/host/host_change.dart';
 import '../../../core/logging/app_logger.dart';
 import '../../../core/requests/player_request.dart';
-import '../../../core/websocket/pause_while_hidden.dart';
+import '../../../core/websocket/open_socket.dart';
 import '../../../core/websocket/reconnecting_websocket.dart';
 import '../../../core/websocket/socket_health.dart';
 import '../../../core/websocket/websocket_channel.dart';
@@ -18,16 +18,23 @@ import '../../../design_system/primitives/pending.dart' show RequestRefused;
 import '../../../features/auth/domain/auth_state.dart';
 import '../../../features/auth/presentation/auth_notifier.dart';
 import '../../game/domain/game_me.dart' show GamePhase;
+import '../../game/presentation/table_screen.dart' show localStepsProvider;
 import '../data/lobby_service.dart';
 import '../domain/lobby_state.dart';
+import '../domain/same_deal.dart';
 import '../domain/settings_lane.dart';
 import '../domain/where_am_i.dart';
+import 'deal_heard.dart';
 import 'deal_refusal.dart';
+import 'own_name.dart';
+import 'table_sendings.dart';
 import 'where_am_i_provider.dart';
 
 part 'lobby_notifier.g.dart';
 part 'lobby_taps.dart';
+part 'lobby_off_table.dart';
 part 'lobby_seat.dart';
+part 'lobby_seed.dart';
 
 /// A leave the server refused, with the words to show ([why]): never "Not
 /// sent.", which is only for a leave that did not reach the server.
@@ -44,32 +51,6 @@ LobbyService lobbyService(Ref ref) {
   return LobbyService(client: ref.watch(authenticatedClientProvider));
 }
 
-/// The lobby the server just answered a start or a join with, so the
-/// table's first read uses it instead of asking again (one slot: the table
-/// this phone just sat down at). [settled]: nobody else can have changed it
-/// since (a table just opened: only its host knows the code); otherwise it
-/// is read once more as soon as its socket is up, for anything said before
-/// the socket listened.
-class LobbySeed {
-  ({LobbyState lobby, bool settled})? _seed;
-
-  void put(LobbyState lobby, {required bool settled}) =>
-      _seed = (lobby: lobby, settled: settled);
-
-  /// The seed for table [code], once.
-  ({LobbyState lobby, bool settled})? take(String code) {
-    final seed = _seed;
-    if (seed == null || seed.lobby.code != code) return null;
-    _seed = null;
-    return seed;
-  }
-
-  void clear() => _seed = null;
-}
-
-@Riverpod(keepAlive: true)
-LobbySeed lobbySeed(Ref ref) => LobbySeed();
-
 /// Factory for creating WebSocket connections to a lobby.
 ///
 /// This provider exists to decouple WebSocket creation from the notifier,
@@ -85,14 +66,17 @@ typedef LobbyWebSocketFactory =
 @riverpod
 LobbyWebSocketFactory lobbyWebSocketFactory(Ref ref) {
   final tokenStorage = ref.watch(tokenStorageProvider);
-  return (String lobbyCode) {
-    final url = '${Env.wsBaseUrl}/ws/lobby/$lobbyCode/';
-    final ws = ReconnectingWebSocket(url: url, tokenStorage: tokenStorage);
-    pauseWhileHidden(ws);
-    unawaited(ws.connect());
-    return ws;
-  };
+  final open = ref.watch(socketOpenerProvider);
+  // Whoever holds a lobby waits for a deal: a game this phone is in already
+  // is told again as news it has ([LobbyNotifier._alreadyIn]).
+  return (lobbyCode) =>
+      open(tokenStorage, SocketPath.lobby(lobbyCode), at: () => 'waiting');
 }
+
+/// The table and deck show the last lobby or a waiting lantern. An automatic
+/// retry can change the error or loading state while both stay the same.
+(LobbyState?, bool) lobbyReading(AsyncValue<LobbyState> read) =>
+    (read.value, read.value == null && read.hasError);
 
 /// Manages lobby state for a given lobby code.
 ///
@@ -115,7 +99,8 @@ LobbyWebSocketFactory lobbyWebSocketFactory(Ref ref) {
 /// Its first read heals like every fetch a screen depends on: retried until
 /// it answers ([retryForever]); 02 and 03's lantern is out meanwhile.
 @Riverpod(retry: retryForever)
-class LobbyNotifier extends _$LobbyNotifier with _LobbyTaps, _LobbySeat {
+class LobbyNotifier extends _$LobbyNotifier
+    with _LobbyOffTable, _LobbyTaps, _LobbySeat {
   StreamSubscription<dynamic>? _wsSubscription;
   StreamSubscription<WebSocketConnectionState>? _connectionSubscription;
   Timer? _noticeTimer;
@@ -130,7 +115,8 @@ class LobbyNotifier extends _$LobbyNotifier with _LobbyTaps, _LobbySeat {
   /// True while a lobby fetch (the first load or a refetch) is in flight.
   /// Socket events arriving meanwhile are held and replayed, in order, on top
   /// of the fetched snapshot, so none is lost (the first load has no state to
-  /// apply them to) or overwritten by an older snapshot.
+  /// apply them to) or overwritten by an older snapshot. A `game_started` moves
+  /// the phone at once as well ([_startWhileReading]).
   bool _buffering = false;
   final List<dynamic> _buffered = [];
 
@@ -183,18 +169,17 @@ class LobbyNotifier extends _$LobbyNotifier with _LobbyTaps, _LobbySeat {
     if (_me case final me?) _lane = _lane.hosting(isHost: base.hostId == me);
     state = AsyncData(_lane.over(base));
     _askWhereIfMoved(base);
+    _followHost(base);
   }
 
   /// Whether a lobby the server sent is shown: not older than the newest
   /// shown ([SettingsLane.admit], the server's `rev`).
   bool _admit(LobbyState fresh) {
-    final (lane, shown) = _lane.admit(fresh.rev, table: _tableOf(fresh));
+    final (lane, shown) = _lane.admit(fresh.rev, table: fresh.tableId);
     _lane = lane;
+    if (shown) ref.read(ownNameProvider).shown(fresh);
     return shown;
   }
-
-  /// Which table a lobby is: its code with when it was opened.
-  static Object _tableOf(LobbyState lobby) => (lobby.code, lobby.createdAt);
 
   /// A lobby the server sent (an answer, a `lobby_update`) under the screen,
   /// unless it is older than the newest shown.
@@ -225,6 +210,8 @@ class LobbyNotifier extends _$LobbyNotifier with _LobbyTaps, _LobbySeat {
     // reading the lobby and this phone hearing about it is lost.
     _buffering = true;
     _buffered.clear();
+    _startsHeld.clear();
+    _forgetSeat();
     final seed = ref.read(lobbySeedProvider).take(code);
     _readWhenUp = seed?.settled != true;
     _connectWebSocket(code);
@@ -235,13 +222,17 @@ class LobbyNotifier extends _$LobbyNotifier with _LobbyTaps, _LobbySeat {
     if (seed != null) return _first(seed.lobby);
 
     // Fetch initial lobby state
-    final lobbyState = _first(await service.fetchLobby(code));
+    final read = await readOnReturn(ref, () => service.fetchLobby(code));
+    if (!ref.mounted) return read;
+    final lobbyState = _first(read);
     _askWhereIfMoved(_base ?? lobbyState);
+    _followHost(_base ?? lobbyState);
     return lobbyState;
   }
 
   /// The first lobby: the newest shown, with the events held meanwhile.
   LobbyState _first(LobbyState lobby) {
+    _noteSeat(lobby, read: true);
     _admit(lobby);
     final base = _base = _replayBuffered(lobby);
     return _lane.over(base);
@@ -269,7 +260,7 @@ class LobbyNotifier extends _$LobbyNotifier with _LobbyTaps, _LobbySeat {
       final factory = ref.read(lobbyWebSocketFactoryProvider);
       _webSocket = factory(code);
       _wsSubscription = _webSocket!.stream.listen(
-        _handleWebSocketEvent,
+        _hear,
         onError: (Object error) {
           logger.w('Lobby WebSocket error', error: error);
         },
@@ -305,14 +296,25 @@ class LobbyNotifier extends _$LobbyNotifier with _LobbyTaps, _LobbySeat {
     }
   }
 
+  void _hear(dynamic rawMessage) {
+    _handleWebSocketEvent(rawMessage);
+    if (ref.mounted) ref.read(socketHealthProvider).spoke();
+  }
+
   void _handleWebSocketEvent(dynamic rawMessage) {
-    if (_buffering) {
-      _buffered.add(rawMessage);
-      return;
-    }
+    if (_buffering) _buffered.add(rawMessage);
     try {
       final message = _decoded(rawMessage);
       if (message == null) return;
+      if (_buffering) {
+        switch (message) {
+          case {'type': 'game_started', 'game_id': final String id}:
+            _startWhileReading(id);
+          case {'type': 'lobby_update', 'data': final Map<String, dynamic> now}:
+            _noteSeat(LobbyState.fromJson(now));
+        }
+        return;
+      }
 
       final type = message['type'] as String?;
       if (type == null) {
@@ -374,9 +376,11 @@ class LobbyNotifier extends _$LobbyNotifier with _LobbyTaps, _LobbySeat {
     // on top of it.
     _buffering = true;
     _buffered.clear();
+    _startsHeld.clear();
     try {
       final newState = await ref.read(lobbyServiceProvider).fetchLobby(code);
       if (!ref.mounted) return;
+      _noteSeat(newState, read: true);
       // A read older than the newest lobby shown (it crossed a newer answer
       // or update) is not shown; the events held meanwhile still are.
       final base = _base;
@@ -386,7 +390,10 @@ class LobbyNotifier extends _$LobbyNotifier with _LobbyTaps, _LobbySeat {
       _healTimer?.cancel();
     } on NotFoundException {
       // The table is gone (its last member left).
-      if (ref.mounted) _applyHeld(closed: true);
+      if (ref.mounted) {
+        ref.read(tableSendingsProvider.notifier).tableGone(code);
+        _applyHeld(closed: true);
+      }
     } catch (e, stack) {
       logger.e(
         'Error re-fetching lobby after player change',
@@ -443,7 +450,7 @@ class LobbyNotifier extends _$LobbyNotifier with _LobbyTaps, _LobbySeat {
     // host back.
     final (lane, shown) = _lane.admit(
       message['rev'] as int?,
-      table: _tableOf(current),
+      table: current.tableId,
       lobby: false,
     );
     _lane = lane;
@@ -508,6 +515,8 @@ class LobbyNotifier extends _$LobbyNotifier with _LobbyTaps, _LobbySeat {
     final data = message['data'] as Map<String, dynamic>?;
     if (data == null) return;
     final fresh = LobbyState.fromJson(data);
+    // Held for a read, it was noted as it came.
+    if (_working == null) _noteSeat(fresh);
     _showServer(
       fresh.copyWith(
         startedGameId: current.startedGameId,
@@ -524,14 +533,22 @@ class LobbyNotifier extends _$LobbyNotifier with _LobbyTaps, _LobbySeat {
   /// invalidated by navigation, triggering dispose and WS cleanup.
   void _onGameStarted(Map<String, dynamic> message) {
     final id = message['game_id'] as String?;
-    if (id != null) _applyStartedGame(id);
+    if (id == null) return;
+    if (_working case final read?) {
+      gameId = id;
+      _working = _startReplayed(read, id);
+    } else {
+      _applyStartedGame(id, heard: _inTouch);
+    }
   }
 
   /// Records the started game, flips the table to in-game, and puts this
   /// phone in it ([_seatIn]); a start it is already in changes nothing.
+  /// [heard]: this phone was there for the deal ([DealHeard]).
   @override
-  void _applyStartedGame(String id) {
+  void _applyStartedGame(String id, {required bool heard}) {
     if (_alreadyIn(id)) return;
+    if (heard) ref.read(dealHeardProvider).add(id);
     gameId = id;
     final current = _current;
     if (current != null) {
@@ -555,6 +572,7 @@ class LobbyNotifier extends _$LobbyNotifier with _LobbyTaps, _LobbySeat {
   }
 
   /// This phone's player (null: not signed in).
+  @override
   int? get _me => switch (ref.read(authProvider)) {
     AuthAuthenticated(:final user) => user.id,
     _ => null,

@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/core/router/back_policy.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
+import 'package:midnight_village/design_system/feel/upright_sign.dart';
 import 'package:midnight_village/design_system/layout/space.dart';
 import 'package:midnight_village/design_system/models/role.dart';
 import 'package:midnight_village/design_system/primitives/deck_pile.dart';
@@ -306,6 +307,125 @@ void main() {
       await _back(tester);
       expect(find.widgetWithText(TextField, JoinCopy.codeHint), findsNothing);
       expect(platform.left, isFalse);
+      await setup.close(tester);
+    });
+  });
+
+  group('held sideways: Back does nothing to the app under the cover, and '
+      'works as before once upright', () {
+    Future<void> turn(WidgetTester tester, {required bool sideways}) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = sideways
+          ? const Size(750, 331)
+          : const Size(390, 844);
+      addTearDown(tester.view.reset);
+      await _settled(tester);
+      expect(
+        find.byType(UprightSign),
+        sideways ? findsOneWidget : findsNothing,
+      );
+    }
+
+    /// Back under the cover. The village moves on, so the app never settles.
+    Future<void> covered(WidgetTester tester) async {
+      await _press(tester);
+      await tester.pump();
+      await tester.pump(Motion.ambient);
+    }
+
+    for (final web in [false, true]) {
+      final whose = web ? 'the browser\'s' : 'the phone\'s';
+
+      testWidgets('$whose, 02 as a guest: no question; upright it asks, and '
+          'the question outlives a Back under the cover', (tester) async {
+        BackPolicy.web = web;
+        addTearDown(() => BackPolicy.web = false);
+        final platform = _Platform.listen(tester);
+        final setup = await TableSetup.pump(
+          tester,
+          lobby: v2Lobby('detail_auto_deck_5'),
+          viewer: 'Ben',
+          upright: true,
+        );
+        final asked = find.text(TableCopy.stay, skipOffstage: false);
+        await turn(tester, sideways: true);
+        await covered(tester);
+        expect(asked, findsNothing);
+        await turn(tester, sideways: false);
+        await _back(tester);
+        expect(asked, findsOneWidget);
+        await turn(tester, sideways: true);
+        await covered(tester);
+        expect(asked, findsOneWidget);
+        await turn(tester, sideways: false);
+        await _back(tester);
+        expect(asked, findsNothing);
+        expect(_screen(tester), AppScreen.table);
+        expect(platform.left, isFalse);
+        await setup.close(tester);
+      });
+
+      testWidgets('$whose, 01: it does not leave; upright it does', (
+        tester,
+      ) async {
+        var steppedOff = 0;
+        final leave = BackPolicy.leaveWeb;
+        BackPolicy.web = web;
+        BackPolicy.leaveWeb = () => steppedOff++;
+        addTearDown(() {
+          BackPolicy.web = false;
+          BackPolicy.leaveWeb = leave;
+        });
+        final platform = _Platform.listen(tester);
+        final setup = await TableSetup.pump(tester, upright: true);
+        final before = platform.appTakesBack;
+        await turn(tester, sideways: true);
+        expect(platform.appTakesBack, isTrue, reason: 'Android asks the app');
+        await covered(tester);
+        expect(platform.left, isFalse);
+        expect(steppedOff, 0);
+        await turn(tester, sideways: false);
+        expect(platform.appTakesBack, before);
+        await _back(tester);
+        expect(web ? steppedOff == 1 : platform.left, isTrue);
+        await setup.close(tester);
+      });
+    }
+
+    testWidgets('opened sideways on 01: Back stays; upright it leaves', (
+      tester,
+    ) async {
+      final platform = _Platform.listen(tester);
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(750, 331);
+      final setup = await TableSetup.pump(tester, upright: true, settle: false);
+      await tester.pump(Motion.ambient);
+      expect(platform.appTakesBack, isTrue);
+      await covered(tester);
+      expect(platform.left, isFalse);
+      await turn(tester, sideways: false);
+      expect(platform.appTakesBack, isFalse);
+      await _back(tester);
+      expect(platform.left, isTrue);
+      await setup.close(tester);
+    });
+
+    testWidgets('the code field opened just before the turn leaves Android '
+        'asking the app under the cover and after it', (tester) async {
+      final platform = _Platform.listen(tester);
+      final setup = await TableSetup.pump(
+        tester,
+        signedInAs: 'Ana',
+        upright: true,
+      );
+      expect(platform.appTakesBack, isFalse);
+      await _tap(tester, find.text(JoinCopy.joinTable));
+      await turn(tester, sideways: true);
+      expect(platform.appTakesBack, isTrue);
+      await turn(tester, sideways: false);
+      expect(platform.appTakesBack, isTrue, reason: 'the code field is open');
+      await _back(tester);
+      expect(platform.appTakesBack, isFalse);
       await setup.close(tester);
     });
   });

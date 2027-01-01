@@ -7,7 +7,7 @@ Tests: `backend/tests/README.md`.
 
 ## Where the code is
 
-The game service is split by what each part is about. The first eight are layers: a part
+The game service is split by what each part is about. The first nine are layers: a part
 imports only the ones before it (`backend/tests/onuw/test_module_directions.py`).
 
 | Module | What it holds |
@@ -15,21 +15,28 @@ imports only the ones before it (`backend/tests/onuw/test_module_directions.py`)
 | `basics.py` | the table's lengths and their defaults, the after-commit helpers, the engine's view of a game |
 | `turns.py` | whose turn it is in a window: the acting role, how often a phone has chosen, whether a choose is still owed |
 | `readiness.py` | who is here, who is gone, who is done; when a stage may move on |
-| `night_window.py` | one window of the night: who acts, timeouts, resolving, storing, the look stage, the move to the talk |
+| `look_stage.py` | the look stage: its length, clock and start |
+| `night_window.py` | one window of the night: who acts, timeouts, resolving, storing, the move to the talk |
 | `night_flow.py` | the night's loop: when a window opens and when it closes |
 | `voting.py` | the talk and the vote, "ready", revealing the votes |
 | `game_presence.py` | phones coming and going during a game, the grace period |
 | `services.py` | the top: the timer jobs (registered from it by name), the game's presence check and the lobby's current game |
+| `knock.py` | a knock on the phone of the only one the talk or the vote still waits for |
 | `night_results.py` | what a player is shown of the night afterwards |
 | `recovery.py` | rebuilding timers that were lost |
 | `repair.py`, `beat.py` | the lazy repair (a lost practice move, lost timers, the sweep), run by `GET /me/` and by the socket's heartbeat; the heartbeat's one statement (row, election, the table's token) |
+| `me.py` | one player's own read, every step of `GET /me/` (who may, the repair, the body): for the endpoint, and for a socket that opens behind the table |
+| `results.py` | the results of a finished game, and who may read them (`refusal`): one answer for the endpoint and for a socket that opens behind the end |
 | `own_view.py`, `groups.py` | each player's own view as a stage opens; the socket group names (the table's, a player's own) |
-| `choose_night.py`, `settled.py` | the night's requests (a choice, the prompt); early results |
+| `choose_night.py`, `settled.py` | the night's requests (a tapped card, a choice, the prompt); early results |
+| `night_picks.py` | cards tapped and not confirmed: how picks are read and kept, and counted at the close |
 | `views.py` | HTTP: dealing a game, a player's own page (`GET /me/`), the timer sweep |
-| `views_play.py` | HTTP: what a player sends during a game (night choice, vote, ready, ...) |
+| `socket_actions.py` | Game command allowlist, POST dispatch and private replies |
+| `views_play.py` | HTTP: what a player sends during a game (night choice, vote, ready, a knock, ...) |
 | `views_read.py` | HTTP: pages that only read (players, current and recent games, results) |
 | `view_helpers.py` | what the views share: the common refusals, reading the stage a request names |
-| `consumers.py`, `serializers.py` | sockets, payloads |
+| `consumers.py`, `serializers.py` | sockets (one whose phone says it is behind, `at`, is sent its own view as it opens, and at the end the results after it), payloads |
+| `protocol.py` | which stage a tap is aimed at (the token it echoes); which of two stages is later |
 
 The engine (`engine/`) is pure Python with no Django; `backend/apps/onuw/engine/choose.py` reads a `choose`,
 `backend/apps/onuw/engine/timeline.py` builds the end board's night, `backend/apps/onuw/engine/decks.py` the automatic decks,
@@ -43,12 +50,32 @@ The engine (`engine/`) is pure Python with no Django; `backend/apps/onuw/engine/
   it; the held card decides who wins.
 - **Window 1 lasts exactly `night_doppelganger_window_seconds`** whatever she does (one timer,
   never rescheduled), so its length says nothing about her. Window 2 closes when every present
-  phone with a choice has chosen, never sooner than `night_min_window_seconds`, so the close
-  time cannot say who had a choice. Every other stage ends when everyone present has done their
-  part; nothing adds a wait to the table's settings.
+  phone with a choice has chosen, never sooner than `night_min_window_seconds`, never later than
+  `night_extra_seconds` after its shown deadline. Every other stage ends when everyone present
+  is done, or at its deadline. The real end is `basics.stage_ends_at`, and only that (a lost
+  timer, once mended, gives phones 15 s to return).
+- **"Gone" starts at the last sign of a phone, and the first one is the deal.** The deal stamps
+  every person as away (`readiness.deal_stamp`); opening the game's socket clears it. Someone who
+  has not opened the game is gone like a dropped phone: after
+  `disconnect_grace_seconds` if their phone had no fresh socket at the deal, on the lobby or any of its
+  games (one timer for
+  them all, `<game>:grace:deal`), else after `ONUW_PRESENCE_STALE_SECONDS` more
+  (`<game>:grace:deal-here`): a line that went quiet just before the deal is noticed no sooner.
+  Until then nothing treats them differently. A phone with no socket yet that reads `GET /me/`, taps Ready
+  or votes is here for now (`readiness.note_life`): its stamp moves to `ONUW_PRESENCE_STALE_SECONDS` plus one beat
+  ahead (written at most once a beat), and its grace period starts there; `PlayerRole.asked["read"]` holds that
+  stamp, which tells it from a drop. A night choice is no such sign: only some cards have one, and the
+  table is told who is gone. Nor, in window 1, is a read while that stamp still runs: only the Doppelganger's phone
+  reads after its choice. So a tool whose players open no socket sets the grace period to 0. The
+  lobby's socket is asked at the deal only: every phone closes it when the game starts.
+- **A tapped card counts at the close, and nobody can tell before it.** `night_picks.count_at_close` is the
+  one reader of a stored pick, and writes every row whoever tapped. A pick sets no `has_acted`, sends
+  nothing, logs nothing and is no sign of life. One stored for an earlier `chosen` is never read: a build
+  without picks takes a choose and leaves the pick in the row.
 - **Nothing per player goes on the game's group.** A window opens with one group event; each
   player's own view goes on their own group only (`own_view.py`, `groups.py`). A vote pick sends
-  no event; a lock sends the count and who is still pending (`progress`), never whom anyone chose.
+  no event (from a player who was gone, the count: they are back); a lock sends the count and who is
+  still pending (`progress`), never whom anyone chose.
 - **Every caller does the same work.** A refusal never depends on the role, and
   `choose_night.submit_choose` runs the same steps for every role (the Doppelganger's look
   resolving in her request is the one difference: an accepted tell, contract section 10). The
@@ -62,6 +89,10 @@ The engine (`engine/`) is pure Python with no Django; `backend/apps/onuw/engine/
   `voting_deadline`, core's `grace_expired`, `presence_check`, `host_handover`): a job queued by
   the previous build runs here. A new job is scheduled only when its setting is on (the `card_look`
   timer only when `card_look_seconds > 0`), so an old instance never gets one it cannot run.
+- **A talk every phone had left waits for those behind.** Coming back asks again whether the stage can
+  end. In the talk, if it can, everyone still gone who had opened the game, by socket or by reading, gets one
+  more grace period first (`game_presence._count_for_one_back`): the first phone back may be ready with friends
+  seconds behind it. The host's handover still counts from when they left (`readiness.left_at`).
 - **A finished grace period is dealt with once.** After its timer has fired and the count was
   sent, `PlayerRole.asked["gone"]` holds that drop's `disconnected_at`, and `ensure_timers` plans
   no timer for it again; a firing that was lost, failed or could not send leaves no such note and
@@ -77,12 +108,4 @@ The engine (`engine/`) is pure Python with no Django; `backend/apps/onuw/engine/
 
 ## Debug affordances (DEBUG only)
 
-For the integration harness there are `DEBUG`-gated affordances (all 403 in production, each with a rejection test):
-a forced-assignment / seed override on game start (`GameStartView`), a `debug-state` full-state oracle
-(its `connected` is real socket presence; `pending_timers` lists the armed timers), and a `debug-fire-timer` hook
-(`wave:1` / `wave:2` close that night window now; `current` ignores grace timers) — see `backend/apps/onuw/debug.py` + `debug_views.py`.
-Game timers are per-game settings, so the harness and `backend/tools/game_driver.py` set `night_min_window_seconds`, `night_doppelganger_window_seconds`
-(and the other timers) to 0 for speed. Boot the harness backend with `just harness-serve`
-(`config.settings.harness`: `DEBUG=True`, throwaway DB `midnight_village_harness`, `127.0.0.1:$HARNESS_PORT` or a free port it prints).
-`backend/tools/game_driver.py` is a CLI that drives a whole ONUW game through these.
-Full docs: `docs/dev/debug-harness/`.
+`debug.py` and `debug_views.py`, all 403 in production, each with a rejection test. Full docs: `docs/dev/debug-harness/`.

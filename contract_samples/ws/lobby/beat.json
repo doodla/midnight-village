@@ -1,5 +1,5 @@
 {
   "type": "beat",
-  "every": 15.0,
+  "every": 5.0,
   "rev": 9
 }

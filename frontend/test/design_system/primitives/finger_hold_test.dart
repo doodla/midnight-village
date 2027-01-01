@@ -32,8 +32,6 @@ class _Part {
 
 const _hold = Duration(milliseconds: 300);
 
-const _frame = Duration(milliseconds: 16);
-
 /// A finger down (10 s by its own clock) on a page then kept busy past the
 /// hold: the hold's timer runs 100 ms late, then the first frame after it.
 Future<TestPointer> _blockedPast(WidgetTester tester) async {
@@ -47,6 +45,15 @@ Future<TestPointer> _blockedPast(WidgetTester tester) async {
   );
   await tester.pump(Duration.zero);
   return finger;
+}
+
+/// The page busy for half a second (a slow phone's frame) while a hold
+/// listens for a lift, then its late timer.
+Future<void> _blockWhileListening(WidgetTester tester) async {
+  (tester.binding as AutomatedTestWidgetsFlutterBinding).elapseBlocking(
+    const Duration(milliseconds: 500),
+  );
+  await tester.pump(Duration.zero);
 }
 
 /// A finger down at [downAt] and up at [upAt] by its own clock, handled by
@@ -133,42 +140,73 @@ void main() {
     });
 
     testWidgets('on a page blocked across the hold a lift Chrome hands over '
-        'up to four frames after the block still makes a quick touch a tap', (
+        'once the page is free still makes a quick touch a tap', (
       tester,
     ) async {
-      // Measured in Chrome (`just tap-hold`, the busy rows): the lift reaches
-      // the page after at most three frames began after the block; one more
-      // for headroom.
       final part = _Part();
       await tester.pumpWidget(part.build());
       final finger = await _blockedPast(tester);
-      for (var i = 1; i < FingerTimedLongPress.liftFrames; i++) {
-        await tester.pump(_frame);
-      }
-      expect(part.taps, isEmpty, reason: 'the timer has run, four frames too');
+      await tester.pump(
+        FingerTimedLongPress.quiet - const Duration(milliseconds: 1),
+      );
+      expect(part.taps, isEmpty, reason: 'the timer has run, a lift may come');
       await tester.sendEventToBinding(
         finger.up(timeStamp: const Duration(seconds: 10, milliseconds: 80)),
       );
-      await tester.pump(_frame);
+      await tester.pump(const Duration(seconds: 1));
 
       expect(part.taps, ['tap']);
     });
 
     testWidgets('on a page blocked across the hold a finger still down holds '
-        'four frames after the timer, never more', (tester) async {
+        'once the page has been free a moment, whatever frames it draws', (
+      tester,
+    ) async {
       final part = _Part();
       await tester.pumpWidget(part.build());
       final finger = await _blockedPast(tester);
-      for (var i = 0; i < FingerTimedLongPress.liftFrames; i++) {
-        expect(part.taps, isEmpty, reason: 'frame $i waits for a lift');
-        await tester.pump(_frame);
-      }
+      expect(part.taps, isEmpty);
+      // One frame of a slow phone, not four of them.
+      await tester.pump(FingerTimedLongPress.quiet);
       expect(part.taps, ['hold']);
       await tester.sendEventToBinding(
         finger.up(timeStamp: const Duration(seconds: 11)),
       );
       await tester.pump();
       expect(part.taps, ['hold'], reason: 'once');
+    });
+
+    testWidgets('a page blocked again while it listens listens again: a lift '
+        'kept back through every block still makes a tap', (tester) async {
+      final part = _Part();
+      await tester.pumpWidget(part.build());
+      final finger = await _blockedPast(tester);
+      for (var i = 1; i < FingerTimedLongPress.liftFrames; i++) {
+        await _blockWhileListening(tester);
+        expect(part.taps, isEmpty, reason: 'blocked again, $i');
+      }
+      await tester.sendEventToBinding(
+        finger.up(timeStamp: const Duration(seconds: 10, milliseconds: 80)),
+      );
+      await tester.pump(const Duration(seconds: 1));
+
+      expect(part.taps, ['tap']);
+    });
+
+    testWidgets('a page that is never free holds after four blocks, never '
+        'more', (tester) async {
+      final part = _Part();
+      await tester.pumpWidget(part.build());
+      final finger = await _blockedPast(tester);
+      for (var i = 0; i < FingerTimedLongPress.liftFrames; i++) {
+        expect(part.taps, isEmpty, reason: 'block $i');
+        await _blockWhileListening(tester);
+      }
+      expect(part.taps, ['hold']);
+      await tester.sendEventToBinding(
+        finger.up(timeStamp: const Duration(seconds: 13)),
+      );
+      await tester.pump();
     });
 
     testWidgets('on a page blocked across the hold a lift stamped past it is '

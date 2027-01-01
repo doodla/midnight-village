@@ -17,6 +17,7 @@ runs: `--again` runs every step.
   (`piece-check-passed.json`), so no commit carries it.
 """
 
+import contextlib
 import hashlib
 import json
 import os
@@ -163,8 +164,12 @@ class Kept:
 
 
 def after_job(steps: list[dict]) -> None:
-    """Records the steps a job ran (tool/jobs.py) that carry `kept_as`, once it ended."""
+    """Records, once, each step a job ran (tool/jobs.py) that ended and carries `kept_as`:
+    before the job's state says so, or a rerun in between would run it again. What cannot
+    be recorded runs again: it never stops the job."""
     for step in steps:
-        token = step.get("kept_as")
-        if token and step.get("status") in ("passed", "FAILED"):
-            Kept(Path(token["root"])).after(token, step["status"] == "passed")
+        if "kept_as" in step and step.get("status") in ("passed", "FAILED"):
+            token = step["kept_as"]
+            with contextlib.suppress(OSError):
+                Kept(Path(token["root"])).after(token, step["status"] == "passed")
+            del step["kept_as"]

@@ -37,6 +37,9 @@ import sys
 from collections import defaultdict
 from typing import Any
 
+import compositor
+import phases
+
 PARTIAL = ".partial"  # beside a trace Chrome cut short
 SCRIPT = "running the app's code"
 COMPILE = "compiling code"
@@ -345,6 +348,8 @@ class Trace:
         opened = defaultdict(list)
         self.marks = []  # (name, ts, pid, tid)
         chunks = defaultdict(list)
+        frames = defaultdict(list)
+        self.worker_urls = {}
         for e in events:
             ph = e.get("ph")
             key = (e.get("pid"), e.get("tid"))
@@ -367,6 +372,13 @@ class Trace:
                 self.marks.append((e["name"], e["ts"], e.get("pid"), e.get("tid")))
             elif ph == "P" and e["name"] in ("Profile", "ProfileChunk"):
                 chunks[(e["pid"], e["id"])].append(e)
+            elif e.get("name") in compositor.EVENTS:
+                frames[e["pid"]].append(e)
+            elif e.get("name") == "TracingSessionIdForWorker":
+                info = e.get("args", {}).get("data", {})
+                worker = (e["pid"], info.get("workerThreadId", e["tid"]))
+                self.worker_urls[worker] = info.get("url") or ""
+        self.compositors = {pid: compositor.Track(es) for pid, es in frames.items()}
         self.procs, self.names = procs, names
         # Chrome said its buffer filled (capture.py leaves this file beside the trace):
         # the trace stops early, and nothing after its last event is known.
@@ -383,11 +395,13 @@ class Trace:
         self._profiles(chunks)
 
     def _profiles(self, chunks):
-        """samples[(pid, tid)] = sorted (ts, label) where label names the function."""
-        self.samples = defaultdict(list)
+        """samples[(pid, tid)] = sorted (ts, label) where label names the function;
+        stacks[(pid, tid)] = sorted (ts, the phases its whole stack is in: phases.py)."""
+        self.samples, self.stacks = defaultdict(list), defaultdict(list)
         for (pid, _), evs in chunks.items():
             evs.sort(key=lambda e: e["ts"])
-            nodes, tid, now = {}, None, None
+            nodes, within, tid, now = {}, {}, None, None
+            none = frozenset()
             for e in evs:
                 data = e["args"]["data"]
                 if e["name"] == "Profile":
@@ -395,7 +409,10 @@ class Trace:
                     tid = e["tid"]
                     continue
                 for n in (data.get("cpuProfile") or {}).get("nodes", []):
-                    nodes[n["id"]] = self._label(n["callFrame"])
+                    label = nodes[n["id"]] = self._label(n["callFrame"])
+                    within[n["id"]] = within.get(n.get("parent"), none) | phases.of(
+                        label
+                    )
                 ids = (data.get("cpuProfile") or {}).get("samples", [])
                 deltas = data.get("timeDeltas", [])
                 if now is None:
@@ -403,8 +420,11 @@ class Trace:
                 for node, dt in zip(ids, deltas, strict=False):
                     now += dt
                     self.samples[(pid, tid)].append((now, nodes.get(node, "?")))
+                    self.stacks[(pid, tid)].append((now, within.get(node, none)))
         for v in self.samples.values():
             v.sort()
+        for v in self.stacks.values():
+            v.sort(key=lambda s: s[0])
 
     def _label(self, frame):
         fn, url = frame.get("functionName") or "", frame.get("url") or ""

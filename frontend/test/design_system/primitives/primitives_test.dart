@@ -7,7 +7,6 @@ import 'package:midnight_village/design_system/layout/space.dart';
 import 'package:midnight_village/design_system/primitives/player_row.dart';
 import 'package:midnight_village/design_system/primitives/busy_glow.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
-import 'package:midnight_village/design_system/primitives/progress_pips.dart';
 import 'package:midnight_village/design_system/primitives/screen_frame.dart';
 import 'package:midnight_village/design_system/primitives/secondary_button.dart';
 import 'package:midnight_village/design_system/primitives/sheet_scaffold.dart';
@@ -254,16 +253,6 @@ void main() {
       ),
     );
     expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('ProgressPips reads out its words, not its dots', (tester) async {
-    final semantics = tester.ensureSemantics();
-    await pumpSkinned(
-      tester,
-      const ProgressPips(done: 3, total: 5, label: '3 of 5 ready'),
-    );
-    expect(find.bySemanticsLabel('3 of 5 ready'), findsOneWidget);
-    semantics.dispose();
   });
 
   group('ClockBanner', () {

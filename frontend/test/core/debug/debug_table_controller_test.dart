@@ -48,6 +48,7 @@ void main() {
   // Records the args passed to the injected callbacks.
   final adopted = <(User, String, String)>[];
   final invalidatedGameIds = <String>[];
+  var invalidatedBeforeAdopting = <String>[];
 
   late DebugTableController controller;
 
@@ -60,6 +61,7 @@ void main() {
       adoptSession:
           (user, {required accessToken, required refreshToken}) async {
             adopted.add((user, accessToken, refreshToken));
+            invalidatedBeforeAdopting = [...invalidatedGameIds];
           },
       invalidateGameProviders: invalidatedGameIds.add,
     );
@@ -322,7 +324,8 @@ void main() {
   });
 
   group('switchTo', () {
-    test('adopts the session and invalidates the game providers', () async {
+    test('drops the game before it adopts the session, so no tap of the '
+        'player before leaves with the new token, and attaches after', () async {
       stubGuests({'Alice': 1, 'Bob': 2});
       _stubLobbyFlow(client, code: 'XY', gameId: 'g9');
 
@@ -341,8 +344,8 @@ void main() {
       expect(user.id, 2);
       expect(access, 'access-2');
       expect(refresh, 'refresh-2');
-      // The four game providers were invalidated (one call per gameId).
-      expect(invalidatedGameIds, ['g9']);
+      expect(invalidatedBeforeAdopting, ['g9']);
+      expect(invalidatedGameIds, ['g9', 'g9']);
     });
   });
 

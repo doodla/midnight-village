@@ -5,7 +5,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../design_system/layout/space.dart';
 
 import '../../../../design_system/copy/copy.dart';
-import '../../../../design_system/primitives/board_pieces.dart';
 import '../../../../design_system/primitives/end_lantern.dart';
 import '../../../../design_system/primitives/one_light.dart';
 import '../../../../design_system/primitives/paper_scrap.dart';
@@ -16,6 +15,7 @@ import '../../domain/end_board_metrics.dart';
 import '../../domain/end_night_view.dart';
 import '../../domain/end_reveal.dart';
 import 'end_cards.dart';
+import 'end_light.dart';
 import 'end_night.dart';
 import 'end_night_links.dart';
 import 'end_reveal.dart';
@@ -60,7 +60,7 @@ class _EndBoardWindowState extends State<EndBoardWindow> {
     super.didUpdateWidget(old);
     // The plan made again: once laid out, the night's step is brought into
     // view where the new plan has it (the plan's own room is laid out first).
-    if (_shown != null) {
+    if (_shown != null && !identical(old.plan, widget.plan)) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _aim(glide: false);
       });
@@ -136,10 +136,13 @@ class _EndBoardWindowState extends State<EndBoardWindow> {
     if (!widget.plan.scrolls || !c.hasClients) return;
     final position = c.position;
     final plan = widget.plan.atNight;
+    final players = nightPlayersOf(plan, night);
+    // A step about no player's card (a role in the middle) moves nothing.
+    if (players.isEmpty && !night.opening) return;
     final to = nightStandOf(
       plan,
       night.current,
-      nightPlayersOf(plan, night),
+      players,
       deal: night.opening,
     ).scroll.clamp(position.minScrollExtent, position.maxScrollExtent);
     final aim = (shown, to);
@@ -171,11 +174,6 @@ class _EndBoardWindowState extends State<EndBoardWindow> {
       plan.boardWidth,
       plan.boardHeight,
     );
-    Widget light(List<Rect> pools) => BoardLight(
-      size: Size(plan.boardWidth, plan.boardHeight),
-      light: plan.light,
-      pools: pools,
-    );
     // The board's content: the roof's height of air above the frame, for the
     // lantern's hook and the eave.
     const origin = Offset(_side, EndMetrics.roof);
@@ -197,7 +195,7 @@ class _EndBoardWindowState extends State<EndBoardWindow> {
             child: NightHides(
               child: Stack(
                 clipBehavior: Clip.none,
-                children: _settled(plan, driver, frame, origin, light),
+                children: _settled(plan, driver, frame, origin),
               ),
             ),
           ),
@@ -229,16 +227,23 @@ class _EndBoardWindowState extends State<EndBoardWindow> {
     );
     if (night == null) return window;
     // At night a tap is the next step (or finishes the one playing), a swipe
-    // to the left the next and to the right the one before.
-    return GestureDetector(
-      behavior: HitTestBehavior.translucent,
-      excludeFromSemantics: true,
-      onTap: night.next,
-      onHorizontalDragEnd: (d) {
-        final v = d.primaryVelocity ?? 0;
-        if (v < 0) night.next();
-        if (v > 0) night.back();
-      },
+    // to the left the next and to the right the one before. By day the board
+    // takes neither.
+    return ListenableBuilder(
+      listenable: night,
+      builder: (context, child) => GestureDetector(
+        behavior: HitTestBehavior.translucent,
+        excludeFromSemantics: true,
+        onTap: night.on ? night.next : null,
+        onHorizontalDragEnd: !night.on
+            ? null
+            : (d) {
+                final v = d.primaryVelocity ?? 0;
+                if (v < 0) night.next();
+                if (v > 0) night.back();
+              },
+        child: child,
+      ),
       child: window,
     );
   }
@@ -250,7 +255,6 @@ class _EndBoardWindowState extends State<EndBoardWindow> {
     EndRevealDriver? driver,
     Rect frame,
     Offset origin,
-    Widget Function(List<Rect> pools) light,
   ) {
     Widget still(Widget piece) => RepaintBoundary(child: piece);
     return [
@@ -266,13 +270,7 @@ class _EndBoardWindowState extends State<EndBoardWindow> {
         top: EndMetrics.roof,
         width: plan.boardWidth,
         height: plan.boardHeight,
-        child: driver == null
-            ? light([for (final c in plan.pool) c.rect])
-            : revealPool(
-                driver,
-                light(const []),
-                light([for (final c in plan.pool) c.rect]),
-              ),
+        child: EndLight(plan: plan),
       ),
       Positioned(
         left: plan.lantern.left + _side,

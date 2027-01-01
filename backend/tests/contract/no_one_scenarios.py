@@ -1,8 +1,8 @@
 """Votes for no one: a pick of no one not yet given, then two games where
 "No one" has the most votes (outright, then tied with a player).
 
-One six-player table, recorded after every other table (``record_all`` calls
-it last), so no earlier sample's ids, codes or clocks move.
+One six-player table, recorded after every table before it in ``record_all``, so
+no earlier sample's ids, codes or clocks move.
 """
 
 from __future__ import annotations

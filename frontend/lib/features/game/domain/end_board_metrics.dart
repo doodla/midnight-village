@@ -138,13 +138,13 @@ abstract final class EndMetrics {
   /// sigil (`VoteTag.apron`).
   static const tagApron = 52.0;
 
-  /// How far a strand of [count] tags, [tag] tall, in [columns], hangs below
-  /// its card's bottom.
-  static double strand(int count, double tag, {int columns = 1}) {
-    if (count == 0) return 0;
-    final rows = (count / columns).ceil();
-    return tagFirst + rows * tag + (rows - 1) * tagGap;
-  }
+  /// How far a strand of [lines] lines of tags, [tag] tall, hangs below its
+  /// card's bottom.
+  static double strand(int lines, double tag) =>
+      lines == 0 ? 0 : tagFirst + lines * tag + (lines - 1) * tagGap;
+
+  /// How far a strand's twine hangs out from the straight line to its tag.
+  static const twineSag = Offset(-10, 0);
 
   // ---- The Hunter's slip (a `PaperSlip`: 40 tall, its words and the pin).
   static const slipHeight = 40.0;
@@ -215,9 +215,22 @@ abstract final class EndMetrics {
   /// scrolled down: enough to read as a card cut, so there is more above.
   static const cutLeast = 14.0;
 
+  /// The least of a hanged player's first vote tag that shows over the foot,
+  /// clear of its lip and shadow, when the votes do not fit: this share of it,
+  /// enough to read as a name tag cut, so there is more below.
+  static const tagShows = 1 / 3;
+
   /// How tall a screen is, from short (0) to the mocks' (1).
   static double tallness(double screenHeight) =>
       ((screenHeight - shortScreen) / (tallScreen - shortScreen)).clamp(0, 1);
+
+  /// Whether a phone is low for its text size: its foot's rows and a hanged
+  /// card with the top of a vote tag would not both stand on it, so the foot
+  /// gives a row back. A phone 640 tall is low at text 1.6 and not at 1.3; one
+  /// 780 tall is not at 1.6.
+  static bool lowPhone(double screenHeight, double textScale) =>
+      screenHeight / textScale < _lowPhone;
+  static const _lowPhone = 470.0;
 
   /// The banner's top: less sky on a short phone, and never above [least]
   /// (under the phone's status bar, its words under the screen's lantern).

@@ -45,11 +45,25 @@ class _HttpMark implements HttpMark {
     },
   );
 
+  /// How it ended for the app: the last answer, not one it was asked again
+  /// after (a 401), and none when the last try got none.
+  int? _ending(Response<Object?>? answer, DioException? failure) =>
+      switch (failure?.type) {
+        DioExceptionType.connectionError ||
+        DioExceptionType.connectionTimeout ||
+        DioExceptionType.sendTimeout ||
+        DioExceptionType.receiveTimeout => null,
+        _ =>
+          answer?.statusCode ?? failure?.response?.statusCode ?? _record.status,
+      };
+
   void _done(Response<Object?>? answer, DioException? failure) {
     _record.doneAt = _recorder.now();
     final options = answer?.requestOptions ?? failure?.requestOptions;
     if (options != null) _name(options);
-    _record.status ??= answer?.statusCode ?? failure?.response?.statusCode;
+    _record
+      ..status = _ending(answer, failure)
+      ..dropped = failure?.type == DioExceptionType.cancel;
     if (_record.serverTotal == null && answer != null) {
       final timing = serverTiming(answer.headers.value('server-timing'));
       _record

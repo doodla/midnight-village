@@ -36,6 +36,17 @@ class NightSeat {
   /// The seat number (join order, from 0).
   final int seat;
   final TokenId? token;
+
+  @override
+  bool operator ==(Object other) =>
+      other is NightSeat &&
+      other.id == id &&
+      other.name == name &&
+      other.seat == seat &&
+      other.token == token;
+
+  @override
+  int get hashCode => Object.hash(id, name, seat, token);
 }
 
 /// One pick on the night board, in the order tapped: another player's card,
@@ -105,29 +116,53 @@ final class SelfPick extends NightPick {
   String toString() => 'SelfPick()';
 }
 
+/// How far this turn's choose has come: all the night board knows of it.
+enum ChooseState {
+  /// Not pressed, or refused: the board can be chosen on.
+  none,
+
+  /// On its way.
+  sending,
+
+  /// No answer came. It is still sent by itself; "Try again" sends it now.
+  lost,
+
+  /// The server has it.
+  landed,
+
+  /// Answered, and not stored ([ChooseAnswer.stale]): what the server has
+  /// instead is being read.
+  notStored,
+}
+
 /// What became of a choose, from the server's answer (or its absence).
 enum ChooseAnswer {
   /// `200`: the server has the picks.
   taken,
 
-  /// A `409` (`wrong_stage`, `already_chosen`): the stage has moved on or
-  /// the server already has this phone's choose. Nothing to retry; the
+  /// `409 already_chosen`: the server already has this turn's choose. The
   /// caller fetches `/me/` again.
+  already,
+
+  /// Any other `409` (`wrong_stage`): what it was for has moved on, and the
+  /// server stored nothing. Nothing to retry; the caller fetches `/me/`
+  /// again.
   stale,
 
-  /// Any other `4xx`: the server took nothing. The board is armed again,
-  /// the picks still lifted.
+  /// Any other `4xx`: the server took nothing.
   refused,
 
   /// No answer (the network failed, or the server did): the picks may not
-  /// have arrived, so the board offers "Try again".
+  /// have arrived.
   notSent;
 
-  /// The answer to a choose that came back with [status].
-  static ChooseAnswer fromStatus(int status) => switch (status) {
-    >= 200 && < 300 => taken,
-    409 => stale,
-    >= 400 && < 500 => refused,
-    _ => notSent,
-  };
+  /// The answer to a choose that came back with [status] and, refused, the
+  /// body's [code].
+  static ChooseAnswer fromStatus(int status, {Object? code}) =>
+      switch (status) {
+        >= 200 && < 300 => taken,
+        409 => code == 'already_chosen' ? already : stale,
+        >= 400 && < 500 => refused,
+        _ => notSent,
+      };
 }

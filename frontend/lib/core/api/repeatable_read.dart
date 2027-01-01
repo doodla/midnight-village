@@ -13,7 +13,8 @@ import 'package:dio/dio.dart';
 class RepeatableRead<T> {
   RepeatableRead(this._send, this._now);
 
-  final Future<Response<T>> Function() _send;
+  /// Sends the read's asking of this number (the first is 1).
+  final Future<Response<T>> Function(int asking) _send;
   final DateTime Function() _now;
   final _answer = Completer<Response<T>>();
   int _asked = 0;
@@ -23,10 +24,22 @@ class RepeatableRead<T> {
 
   Duration get outFor => _now().difference(_askedAt);
 
+  Timer? _retry;
+
+  void start(Duration healthyRead) {
+    ask();
+    _retry = Timer(healthyRead, ask);
+  }
+
+  void stopRetry() => _retry?.cancel();
+
   void ask() {
+    // An earlier reconnect consumes the one automatic retry too.
+    stopRetry();
+    if (_answer.isCompleted) return;
     _askedAt = _now();
     final asking = ++_asked;
-    _send().then(
+    _send(asking).then(
       (response) {
         if (!_answer.isCompleted) _answer.complete(response);
       },

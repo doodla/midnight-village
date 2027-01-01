@@ -34,10 +34,16 @@ INSTALLED_APPS = [
 ]
 
 MIDDLEWARE = [
+    # When the request arrived, in a header (apps/core/server_now.py). First, so no work
+    # comes before it and every answer made below carries it. CORS works from the second
+    # place: this one answers nothing itself, and CORS names the header by its setting.
+    "apps.core.server_now.ServerNowMiddleware",
     "corsheaders.middleware.CorsMiddleware",
     # What the answer cost the server, in its own header (apps/core/server_timing.py).
     # After CORS: a preflight is answered there and costs nothing to time.
     "apps.core.server_timing.ServerTimingMiddleware",
+    # A silent Redis holds a request for a bounded time (apps/core/channel_layer.py).
+    "apps.core.channel_layer.RequestAllowanceMiddleware",
     "django.middleware.security.SecurityMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
@@ -48,11 +54,11 @@ MIDDLEWARE = [
 ]
 
 # A web app may read only the response headers CORS exposes: the app reads the
-# server's clock from `Date` (to draw a stage's time against `deadline` and
-# `stage_started_at`), and the field recorder reads `Server-Timing`
-# (apps/core/server_timing.py), so a round trip splits into the network and the
-# server. The allowed origins stay per environment.
-CORS_EXPOSE_HEADERS = ["Date", "Server-Timing"]
+# server's clock (to draw a stage's time against `deadline` and `stage_started_at`)
+# from `Server-Now` (apps/core/server_now.py) and `Date`, whichever is later, so both
+# stay; the field recorder reads `Server-Timing` (apps/core/server_timing.py), so a round
+# trip splits into the network and the server. The allowed origins stay per environment.
+CORS_EXPOSE_HEADERS = ["Date", "Server-Now", "Server-Timing"]
 
 ROOT_URLCONF = "config.urls"
 
@@ -147,8 +153,9 @@ REST_FRAMEWORK: dict[str, Any] = {
 # JWT Configuration
 SIMPLE_JWT = {
     "ACCESS_TOKEN_LIFETIME": timedelta(minutes=60),
-    "REFRESH_TOKEN_LIFETIME": timedelta(days=7),
-    # Rotated, so the week slides with use; NOT blacklisted after rotation: a
+    # How long a phone may lie unused and still be known: friends meet every few weeks.
+    "REFRESH_TOKEN_LIFETIME": timedelta(days=90),
+    # Rotated, so the 90 days slide with use; NOT blacklisted after rotation: a
     # renewal whose answer was lost (a slow server, two tabs) is sent again with
     # the same token, and a refusal then would sign the player out of their seat.
     # The blacklist app stays installed: an explicit logout still blacklists.
@@ -221,8 +228,14 @@ ONUW_TIMER_QUEUE_TOPIC = "onuw-timers"
 # refuses everything.
 ONUW_CRON_SECRET = os.environ.get("CRON_SECRET", "")
 
+# Set to 0 to stop advertising and accepting game actions over new sockets.
+# HTTP works independently on every build.
+ONUW_SOCKET_ACTIONS = os.environ.get("ONUW_SOCKET_ACTIONS", "1") == "1"
+
 # Presence: a socket row is "fresh" while its heartbeat is newer than the stale
-# timeout; consumers beat every heartbeat interval (apps/onuw/presence.py).
+# timeout; consumers refresh it every heartbeat interval (apps/core/presence.py).
+# A frame goes to the phone oftener than that, so it soon notices a dead line.
+ONUW_PRESENCE_FRAME_SECONDS = 5
 ONUW_PRESENCE_HEARTBEAT_SECONDS = 15
 ONUW_PRESENCE_STALE_SECONDS = 40
 

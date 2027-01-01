@@ -274,5 +274,6 @@ def _record_view(t: StreamTable, stage: str, what: str) -> None:
         "game",
         "own_view",
         about=f"Her own view, on her own group only, sent before the table's "
-        f"event: {what}. The body is her GET /me/.",
+        f"event: {what}. The body is her GET /me/. A socket she opens saying she "
+        "holds an earlier stage (``at``) is sent the same message first.",
     )

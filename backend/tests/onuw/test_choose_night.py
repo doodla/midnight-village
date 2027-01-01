@@ -20,7 +20,7 @@ import pytest
 from rest_framework import status
 
 from apps.core.wire import public_name, wire_time
-from apps.onuw import night_flow, night_window, turns
+from apps.onuw import night_window, turns
 from apps.onuw.models import Game, Phase, PlayerRole
 from tests.onuw.stages import current_stage, outside, staged
 from tests.onuw.test_night_windows import Night
@@ -617,8 +617,7 @@ class TestIdenticalAnswers:
 
     def test_a_choose_in_the_look_stage_is_wrong_stage(self, make_p2) -> None:
         night = make_p2(TEN, card_look_seconds=30)
-        with night.committed():
-            night_flow.begin_night(night.game)
+        night.begin()
         night.refresh()
         assert night.game.current_wave == 0
 

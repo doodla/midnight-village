@@ -1,13 +1,21 @@
+import 'dart:async';
+
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_secure_storage_platform_interface/flutter_secure_storage_platform_interface.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:midnight_village/core/api/api_exception.dart';
 import 'package:midnight_village/core/healing/healing.dart';
+import 'package:midnight_village/core/storage/refused_storage.dart';
 import 'package:midnight_village/core/storage/tab_storage.dart';
 import 'package:midnight_village/core/storage/tab_storage_provider.dart';
+import 'package:midnight_village/core/web/name_page_stub.dart';
 import 'package:midnight_village/features/game/domain/screen_table.dart';
 import 'package:midnight_village/features/game/presentation/new_build_provider.dart';
 import 'package:midnight_village/features/lobby/presentation/join_flow.dart';
+import 'package:midnight_village/features/lobby/presentation/name_page_join.dart';
 import 'package:midnight_village/features/lobby/presentation/scan/scan_session.dart';
+import 'package:midnight_village/features/lobby/presentation/table_sendings.dart';
 
 /// What the app will not reload away on the first screen, and what survives
 /// the reload when it does, with the app's own providers: the clock is the
@@ -21,7 +29,7 @@ class _Tab {
   final reloads = <String>[];
   var live = 'new';
 
-  ProviderContainer open(FakeAsync async) {
+  ProviderContainer open(FakeAsync async, {NamePage? namePage}) {
     final container = ProviderContainer(
       overrides: [
         buildIdProvider.overrideWithValue('old'),
@@ -29,6 +37,7 @@ class _Tab {
         workerRenewalProvider.overrideWithValue(() async => true),
         pageReloadProvider.overrideWithValue(() async => reloads.add(live)),
         tabStorageProvider.overrideWithValue(storage),
+        namePageProvider.overrideWithValue(namePage),
         clockProvider.overrideWithValue(
           () => async.getClock(DateTime(2026, 11, 23)).now(),
         ),
@@ -45,6 +54,14 @@ class _Tab {
   }
 }
 
+class _NamePage implements NamePage {
+  @override
+  Future<String> get name => Completer<String>().future;
+
+  @override
+  Future<void> close() async {}
+}
+
 void main() {
   group('the first screen', () {
     test('nothing typed: the reload goes at once', () {
@@ -54,6 +71,23 @@ void main() {
         container.read(newBuildProvider)!.seen(AppScreen.join);
         tab.settle(async);
         expect(tab.reloads, ['new']);
+      });
+    });
+
+    test('a browser found to keep nothing after the start: no reload, which '
+        'would lose the sign-in', () {
+      final before = FlutterSecureStoragePlatform.instance;
+      addTearDown(() {
+        mindRefusedStorage(refuses: () => false, onWeb: false);
+        FlutterSecureStoragePlatform.instance = before;
+      });
+      fakeAsync((async) {
+        final tab = _Tab();
+        final watch = tab.open(async).read(newBuildProvider)!;
+        mindRefusedStorage(refuses: () => true);
+        watch.seen(AppScreen.join);
+        tab.settle(async);
+        expect(tab.reloads, isEmpty);
       });
     });
 
@@ -102,6 +136,34 @@ void main() {
       });
     }
 
+    test('a Leave with no answer yet, between two sendings: no reload until '
+        'it is over', () {
+      fakeAsync((async) {
+        final tab = _Tab();
+        final container = tab.open(async);
+        final sendings = container.read(tableSendingsProvider.notifier);
+        unawaited(
+          sendings
+              .send<bool>(
+                TableTap.leave,
+                'K7QX4M',
+                (_) => throw const NetworkException('no line'),
+              )
+              .then((_) {}, onError: (_) {}),
+        );
+        tab.settle(async);
+        final watch = container.read(newBuildProvider)!..seen(AppScreen.join);
+        tab.settle(async);
+        expect(tab.reloads, isEmpty);
+        sendings.dropAll();
+        watch
+          ..seen(AppScreen.table)
+          ..seen(AppScreen.join);
+        tab.settle(async);
+        expect(tab.reloads, ['new']);
+      });
+    });
+
     test('the camera scanner open is not closed by a reload', () {
       fakeAsync((async) {
         final tab = _Tab();
@@ -116,6 +178,17 @@ void main() {
         watch.settled();
         tab.settle(async);
         expect(tab.reloads, ['new']);
+      });
+    });
+
+    test('the web page\'s own name field lies over it: no reload under a name '
+        'being typed there', () {
+      fakeAsync((async) {
+        final tab = _Tab();
+        final container = tab.open(async, namePage: _NamePage());
+        container.read(newBuildProvider)!.seen(AppScreen.join);
+        tab.settle(async);
+        expect(tab.reloads, isEmpty);
       });
     });
   });

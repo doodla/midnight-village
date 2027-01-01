@@ -14,10 +14,50 @@ the app `live-app` (`"git": {"deploymentEnabled": ...}` in `backend/vercel.json`
 After every merge to `main`, "Deployed Check" runs `tool/promote_live.py`: it moves a live
 branch to the merged commit only when the files that side ships changed (everything under
 `backend/` or `frontend/` except tests and Markdown), only once every check
-`docs/dev/main-ruleset.json` requires has passed on that commit, the server before the app,
-forward only and never below the rollback floor (`FLOOR` in the script). Each refusal is a red
+`docs/dev/main-ruleset.json` requires has passed on that commit's exact tree ("Without waiting
+twice" below), the server before the app, forward only and never below the rollback floor (`FLOOR` in the script). Each refusal is a red
 run saying why. If the gate itself is broken, "Run workflow" on `main` with `skip_waits` skips
 the two waits.
+
+### Without waiting twice, and groups
+
+Main repeats every check on a merged commit, which takes longer than the merge itself. The
+release does not wait for that when `tool/live_proof.py` proves that every required check already
+succeeded, at the first attempt, on exactly the merged tree: the pull request's own run when it held all of main, or a
+joined branch's (below). Its docstring lists what a proof needs. **Any doubt waits for main's own
+checks, as before**; so do, always, a migration and a change to what checks, builds or releases the
+game (`tool/protected.py`: workflows, justfiles, hooks, libraries, build settings, and every tool that a required
+check or the release runs). A tool none of them runs, such as filming, counts like any other file, and so do
+a backend test set-up (conftest) and the app's `pubspec` files: the description says why those change (`tool/guard_edits.py`).
+
+* **Main skips its own checks for a merge that takes this short way** (`tool/main_round.py`): the same files
+  already passed them, and the run says "Proved by" with the links. Anything that waits runs them in full, to the
+  end unless a newer merge replaces them. So does the first merge a day or 25 changes after the last full round,
+  and every merge while the issue "main is red" is open. A test that fails only sometimes can show after the change
+  is live: that issue then says that these files had passed before.
+* **After a failed live check** only a way back takes it: exactly a tree that was live
+  and passed its live check, not below the floor, no migration in between. About one release in ten has such
+  a check of its own, so a way back mostly waits for main's checks like any other merge.
+* **`just release` is the one way to merge**, for one change too (`tool/release.py`):
+  - `just release --merge 477` merges it. It goes live quickly when its checks ran with all of main in it;
+  - `just release 477 474` joins up to four green pull requests on a branch of their own, which GitHub
+    checks once; `just release --merge 477 474` then merges them in that order, as one deployment. One
+    change that lacks part of main is joined the same way;
+  - tools go together, players' changes go together, never both in one group. A migration goes alone, and
+    so does what the required checks or the release really run (`ALONE` in `tool/protected.py`); a
+    tool that none of them runs, a backend test set-up (conftest) and the app's `pubspec` files ride with players' changes;
+  - when the joined checks are red nothing merges, and `--merge` says who steps out.
+* **Turns:** a merge replaces main's running checks, so a steady stream of merges would leave main never
+  checked and nothing would go live. `just release --merge` refuses while main's own checks
+  go on or are about to begin, or the release job still moves the live branches, and says who is first
+  and how long is left; it waits for the try of the live game only while the last one failed, or after 20 changes without one. A
+  way back after a failed live check does not wait. GitHub's auto-merge, `gh pr merge` and a
+  merge by `gh api` keep no turns: the Bash guard refuses them and names the command to use.
+* **Joined branches left over after a merge** do nothing. Only a person can delete them, on GitHub's branches page.
+* **Always the slow way:** "Deployed Check" takes it by itself; `tool/promote_live.py --no-short-way`
+  is the switch, should the proof itself ever be in doubt.
+
+### The rest
 
 * **Daily cap**: 100 deployments created per day on Hobby, preview or production, per project;
   builds cancelled by an Ignored Build Step still count, which is why this uses
@@ -45,7 +85,8 @@ the two waits.
 | `ALLOWED_HOSTS` | comma-separated. The settings add `VERCEL_URL` and `VERCEL_PROJECT_PRODUCTION_URL` themselves; every other address people use must be listed, or Django answers 400. Set today: `midnight-village-anthelion.vercel.app`, `midnight-village-api.vercel.app`, `midnight-village-git-main-anthelion.vercel.app` and the app's host `midnight-village-app-anthelion.vercel.app` (the socket origin check uses this list). Applies from the next build. |
 | `CORS_ALLOWED_ORIGINS` | comma-separated origins of the app |
 | `CSRF_TRUSTED_ORIGINS` | comma-separated (admin only) |
-| `DB_CONN_MAX_AGE` | optional, default `0` |
+| `DB_CONN_MAX_AGE` | optional, default `0`. A nonzero value disables the instance pool. |
+| `DB_POOL_SIZE` | maximum reusable connections per process, default `16`. Set to `0` to disable. |
 | `DB_SSLMODE` | optional, default `require` |
 | `ONUW_TIMER_QUEUE_TOPIC` | optional, default `onuw-timers` |
 | `CRON_SECRET` | the timer sweep's secret (`Authorization: Bearer ...`); unset = the sweep refuses everything |
@@ -76,6 +117,38 @@ harness endpoints answer 403.
 Not yet seen on the live server: a socket closed at the function's maximum duration mid-game,
 a silent death noticed by the presence check, the longest queue delay (the 3600 s phase limit),
 a cold start after a long idle, many tables at once.
+
+## Game action rollout
+
+Deploy the server first. Verify the opening beat and `actions` offer, then deploy the app.
+For HTTP only, redeploy with `ONUW_SOCKET_ACTIONS=0` (takes effect on reconnect) or build the
+app with `--dart-define=GAME_SOCKET_ACTIONS=false`.
+
+Run required checks, PostgreSQL socket tests and the full harness including `socket_votes_test.dart`
+and `ui_game_test.dart`. Verify HTTP works with socket actions off. Drop a reply and check for
+one successful HTTP replay with the original tap time. Test idle resume, backgrounding and a
+network change during voting on iOS and Android against preview.
+
+### Simultaneous reconnects
+
+Split ten tables across two instances. Disconnect during pick changes, reconnect to the other
+instance while replaying over HTTP, send older picks late and lock together. Measure both the
+HTTP reply and the new socket offer. Require matching votes on every phone and in storage,
+one reveal and result per listener, private replies and confirmation only for committed votes.
+Redis buffers 512 messages per worker across tables and 100 per phone. An “over capacity”
+log means dropped messages and blocks release.
+
+Each process allows six socket actions, four handshake reads and two presence workers.
+A game's registration and cleanup share a worker. Row locks coordinate instances.
+Each ASGI loop permits six concurrent POSTs. Reads and timers share the same database pool,
+which starts empty, checks connections on checkout, waits up to five seconds and shrinks
+after 15 seconds idle. Keep the pooled provider URL and check capacity across overlapping
+deployments. Watch for checkout timeouts.
+
+After rollout, compare picks and locks by device with `just field-report --commit <sha>`.
+`socket` and `http` count initial attempts, `fallback` the first switch to HTTP and `accepted`
+successful socket replies. Counts can span summaries. A newer tap, stage or state can
+supersede a pending reply. Check tallies and lost taps too. No target or identifier is recorded.
 
 ## Request limits
 
@@ -125,7 +198,8 @@ of instances: good enough for its job, and no shared store is needed.
   the worker is ours: Flutter 3.38's, in `frontend/web_worker/`, written into each served build by its
   `fill.cjs` (`vercel_build.sh`, the smoke). Its install differs: it downloads the
   build that phone runs (WebAssembly or JavaScript, noted by the page; both when nothing is noted), a file
-  the phone holds unchanged is not sent again, and it starts from an empty temporary cache. An engine change can start one open with the new
+  the phone holds unchanged is not sent again, and it starts from an empty temporary cache. It keeps a first visit's
+  files whose ETag is the MD5 (Vercel), those still arriving as it takes the page too. An engine change can start one open with the new
   bootstrap and the old cached `main.dart.js`: check it with `just web-smoke` and a slow
   `main.dart.js` before shipping.
 * **Android**: `API_ORIGIN=<server> PUBLIC_ORIGIN=<web app> tool/build_android.sh`
@@ -156,9 +230,13 @@ Android browser only. It is not a required check; a failed build leaves the prev
 ## The check after each merge
 
 "Deployed Check" (`.github/workflows/deployed-check.yml`, `tool/deployed_check.py`; its
-docstring lists the steps) moves the live branches, waits for both builds to serve the merged
-commit, then plays a real Start, Join, deal and restart against the live addresses with no
-account, and every guest leaves at the end.
+docstring lists the steps) moves the live branches. **Once ten changes went in since the last try, it also
+tries the live game** (`tool/live_due.py`; nobody plays yet, so not after every release): it waits for both
+builds to serve the merged commit, then plays a real Start, Join, deal and restart against the live addresses with no
+account, and every guest leaves at the end. Not due, its job "Live game works after the merge" shows as
+skipped and the run says "NOT DUE": nothing reads that as passed. After a failure every release is tried until one
+passes. To look at it now: "Run workflow" on `main` (its pass is not counted, its failure is). **After every release** `tool/live_builds.py` reads on GitHub
+whether Vercel built what each live branch holds, and a failed build is a red run; when Vercel did not say, the live game is tried, due or not.
 **How long it took** (`--timings`, `tool/deployed_timing.py`): every request of this step is timed over a connection kept open,
 and each read is repeated five times and the settings change three.
 The run's summary on GitHub shows a table per kind of request: the caller's time (first, median, worst)
@@ -167,7 +245,11 @@ then how long after the deal and play again were sent the other guests' sockets 
 The same numbers are kept 30 days as the run's `deployed-timings` file, to compare two merges:
 `uv run tool/deployed_timing.py compare <before.json> <after.json>` sets two runs side by side.
 A report only: no number fails the check (the runner's network is noisy; a budget waits for a week of numbers).
+The database and Redis are asked twice, seconds apart, before that step is red (`tool/deployed_deep.py`); red, it
+says why the database failed: `slow` (no connection in time), `slow_query` (connected, no answer in time), `refused` or `error`.
 It leaves five guest accounts per run (`Deploy check A`, `B`, `C`, ...; no table, no game).
+The run also says which changes the release carried, which went in since the last try that passed (the
+suspects when it fails), and the one command that undoes the release.
 When it fails the run is red on `main` with one `ok` or `FAIL` line per step: players may be
 looking at a broken game, so go back (below). By hand:
 `uv run tool/deployed_check.py --api <server origin> --app <app origin>`.
@@ -176,8 +258,8 @@ local server on every pull request.
 
 ### Going back
 
-**The way back is forward:** `just revert-release <PR number or commit>`
-(`tool/revert_release.py`) makes a branch from `main` that undoes the merge and says which side
+**The way back is forward:** `just revert-release <PR number or commit> [<another> ...]`
+(`tool/revert_release.py`) makes one branch from `main` that undoes them (a group: all its numbers) and says which side
 redeploys and what its migrations need; it pushes only with `--push`. Nobody moves a live branch
 back (GitHub and the Bash guard refuse it).
 
@@ -191,14 +273,12 @@ back (GitHub and the Bash guard refuse it).
 
 ## The watch between merges
 
-"Live Watch" (`.github/workflows/live-watch.yml`) runs `tool/deployed_check.py --deep --sockets`
-every 6 hours, moving nothing, so a suspended Neon, Upstash over its commands or a paused Vercel
-is noticed. `--deep` asks `/api/health/?deep=1` (`backend/apps/core/health.py`) to open a fresh
-database connection and Redis client. A red line names the part (`database failed`: Neon;
-`redis failed`: Upstash; no answer: Vercel). Only the Actions tab shows it. Its cost on the free
-plans is small (Neon awake about 7 minutes a run; five guest rows a run). It makes real requests
-through Vercel's routing, which "Web page smoke" cannot (#66 broke the live app that way). It
-does not prove the phone's side of an event, the game socket, queue timers or a night action.
+"Live Watch" (`.github/workflows/live-watch.yml`) runs the check after each merge, moving nothing, only when started
+by hand: on a clock it would wake a server and a database that sleep when nobody plays. It fails twice, 2 minutes
+apart: one issue, "the live game may be down", names the part; still down at the next look, or a part only the owner
+can mend, and the owner is put on it (`tool/live_watch.py`). Failed once: a line on the closed issue "live watch:
+hiccups". Cost: five guest rows and Neon awake about 7 minutes a run. It does not prove the phone's side of an event,
+the game socket, queue timers or a night action.
 
 ## Seeing the live app (observability)
 
@@ -221,26 +301,13 @@ Nobody copies a report by hand: the live app measures itself, and the numbers la
   `frontend/tool/web_smoke/vercel/`). Vercel's host itself still serves, and logs, `/join/<code>` when a phone opens
   a link, like any page. Their intake (`/_vercel/...`) is Vercel's own and is not caught by vercel.json's rewrite;
   the service worker passes it to the network (it is not in the worker's file list). There is no CSP.
-- **The phones' own numbers (our server)**: the app's field recorder runs quietly on the live app (it draws nothing). It
-  sends a summary of a few KB with `navigator.sendBeacon` at each game's end (once the end board has been at rest a
-  second, never as someone taps Play again) and one of the play before the tab is hidden
-  (`frontend/lib/core/perf/field_summary.dart`, `field_beacon.dart`). Per kind of tap up to 16 values of each leg (finger
-  to first frame, request left, answer, applied, shown), frames per screen, screen changes, requests with
-  `Server-Timing`, cold starts, and a few coarse facts of the phone. A build with no commit sends nothing. Measuring can
-  never change what the app does: every hook goes through a guard that drops whatever the recorder throws
-  (`GuardedRecorder`), and `--dart-define=FIELD_QUIET=true` runs the tests and the harness with it on.
-- **What the server keeps** (`backend/apps/observe/`, `POST /api/observe/summary/`): one row per summary, 8 KB at most,
-  limited per address, stamped to the hour, cleared after 30 days or beyond the newest 2,000. Every label is made of
-  the closed lists' words (`vocabulary.py`: the app's screens, controls, socket events, this server's routes with ids
-  as `·`), so no name, role, code or id can be kept; of the phone only "android chrome" and the like, pixel ratio,
-  cores, memory, renderer, `isolated` and `fallback`, and how often it froze or its page died mid-game.
-- **Reading them is the owner's only**: a summary sent mid-game says which screens and controls one phone used, which
-  can tell what it did at night, so `GET /api/observe/report/` answers 404 unless the request carries the server's
-  `FIELD_REPORT_KEY` (an environment variable; unset, the report is closed to everyone and the summaries are kept).
-  With the key on both sides, `FIELD_REPORT_KEY=... just field-report` (`tool/field_report.py`) prints the
-  last summaries merged; its options and parts: `backend/apps/observe/README.md`.
-  `backend/tests/core/test_open_routes.py` checks every route: no 5xx for a hostile body, and nothing a caller sends comes back
-  to anyone without an account.
+- **The phones' own numbers (our server)**. Deploy the server before the web app. A stamped web build records
+  tap, request and frame timings (`frontend/lib/core/perf/`). `GuardedRecorder` isolates failures.
+  Test with `--dart-define=FIELD_QUIET=true`. See `backend/apps/observe/README.md` for delivery, retention and fields.
+- **Owner access only**. Even anonymous screen and control counts could reveal a night action.
+  `GET /api/observe/report/` returns 404 without the server’s `FIELD_REPORT_KEY`. Unset disables reading only.
+  Read aggregates with `FIELD_REPORT_KEY=... just field-report`. `backend/tests/core/test_open_routes.py`
+  checks hostile inputs and anonymous access.
 - **Not free, so not on** (each needs Pro): Speed Insights Plus, Observability Plus, drains, Web Analytics custom
   events. On Hobby, Observability keeps 12 hours with no latency figures and runtime logs keep 1 hour.
 
@@ -263,8 +330,10 @@ The previous build serves while `migrate` runs on the one live database, on ever
   After push 2 a build from before push 1 can neither read nor write that table: raise the rollback floor, `FLOOR` in
   `tool/promote_live.py`, below which the release job puts nothing on a live branch.
 - **The previous build is run against the new schema** on every pull request with a migration: `just previous-build-check`
-  runs main's own tests on a database with this change's migrations. It covers one step back, which is what a deploy
-  does; a rollback further back is a decision, not a check.
+  runs the tests of the build that really serves (`live-server`, which can be several merges behind main) on a database
+  with every migration that waits to go live. It covers one step back, which is what a deploy does; a rollback further
+  back is a decision, not a check.
+- **A migration goes alone:** never in a group, never without main's own checks (the tools refuse).
 - **A migration that moves or fills data gains a case in `backend/tests/test_migrations.py`** (`just test-migrations`, about 5 s):
   old-shape rows seeded through the historical models, migrated forward, asserted, the old code's INSERTs run
   (`backend/tests/old_code.py`: never add columns to them), then back and forward again.

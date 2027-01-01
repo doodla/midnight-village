@@ -39,13 +39,23 @@ LOBBY_CODES = (
     # (pass_scenarios, last) is given K5NW2Y by the generator.
     "L8PX3V",
     # The no-one table's run.table() slot (never a lobby's code). The no-one
-    # table (no_one_scenarios, last) is given L8PX3V by the generator.
+    # table (no_one_scenarios, after it) is given L8PX3V by the generator.
     "M9QZ4B",
+    # The ten-player table's run.table() slot (never a lobby's code). The table
+    # whose cards move (moved_scenarios, after it) is given M9QZ4B by the generator.
+    "N2RA5C",
+    # The renamed player's table's run.table() slot (never a lobby's code). That
+    # table (rename_scenarios, last) is given N2RA5C by the generator, and the
+    # second one of that story P3SB6D.
+    "P3SB6D",
+    # The knock table's run.table() slot (never a lobby's code). The knock table
+    # (knock_scenarios, last) takes its code from the create's answer.
+    "Q4TC7E",
 )
 # Stand-ins for the game ids, in the order the games are dealt.
 GAME_IDS = (
     "7d3f2c1a-5b8e-4c2d-9a6f-1e0b3c4d5e6f",
     "9a1e5c7b-3d2f-4b6a-8c0e-2f4a6b8c0d1e",
-    *(f"00000000-0000-4000-a000-{n:012d}" for n in range(3, 47)),
+    *(f"00000000-0000-4000-a000-{n:012d}" for n in range(3, 49)),
 )
 FORCED_SEED = 424242

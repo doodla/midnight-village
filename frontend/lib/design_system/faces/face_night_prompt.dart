@@ -53,7 +53,7 @@ enum NightPrompt {
     NightCopy.doppelgangerLook,
     NightCopy.doppelgangerTitle,
     go: NightCopy.copyCard,
-    pass: NightCopy.skip,
+    pass: NightCopy.chooseForMe,
   ),
 
   /// A kind this app does not know (the server added one): a plain board

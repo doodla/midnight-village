@@ -35,7 +35,7 @@ from rest_framework import status
 from rest_framework.test import APIClient
 
 from apps.core.models import LobbyMember
-from apps.onuw import night_flow, night_window, turns, voting
+from apps.onuw import night_window, turns, voting
 from apps.onuw.models import Game, Phase, PlayerRole
 from tests.onuw.pending import all_but
 from tests.onuw.stages import outside, staged
@@ -504,8 +504,7 @@ class TestOtherRequestsResent:
 
     def test_a_resent_look_ready_changes_nothing(self, make_p2) -> None:
         night = make_p2(LONE, card_look_seconds=30)
-        with night.committed():
-            night_flow.begin_night(night.game)
+        night.begin()
         body = staged(night, {"ready": True})
         first = send(night, "seer", "onuw:ready", body)
         before = snapshot(night)
@@ -686,8 +685,7 @@ def _all_but_robber_chose(night: Night) -> None:
 
 
 def _look_stage(night: Night) -> None:
-    with night.committed():
-        night_flow.begin_night(night.game)
+    night.begin()
 
 
 def _all_but_villager_looked(night: Night) -> None:

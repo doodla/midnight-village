@@ -37,17 +37,16 @@ hand. It uses only public addresses (no Vercel, database or Redis account):
 
 Every answer must be JSON with the expected status: a page of HTML where JSON
 belongs (what a broken rewrite serves) fails the step that met it.
-
-What this proves that the "Web page smoke" check does not: that check builds
-the page and opens it in a browser against no server; it never makes a request
-through the deployed routing. This one does, against what players are using.
+The "Web page smoke" check never makes a request through the deployed routing.
 
 usage: tool/deployed_check.py --api https://<server> [--app https://<app>]
                               [--commit <sha>] [--wait <seconds>] [--sockets]
                               [--timings <file.json>] [--deep]
-With --deep (the watch between merges) it also asks /api/health/?deep=1.
+With --deep (the watch between merges) it also asks /api/health/?deep=1
+(deployed_deep.py: asked twice before it is red).
 Without --app the app steps are skipped (a local server, the backend's test).
-Exit 0 when everything holds; 1 with one line per failed step.
+Exit 0 when everything holds; 1 with one line per failed step. A step's line ends
+with its seconds.
 """
 
 import argparse
@@ -64,6 +63,7 @@ import by_path
 
 GUEST_NAMES = ("Deploy check A", "Deploy check B")
 TIMEOUT = 30
+PAUSED = ("DEPLOYMENT_PAUSED", "DEPLOYMENT_DISABLED")  # said in a header only
 
 
 class Failed(Exception):
@@ -74,7 +74,9 @@ AGENT = "midnight-village-deployed-check"
 REPEATS = 5  # how many times the latency leg repeats each read
 
 
-def call(method, url, body=None, token=None, origin=None, headers=None):
+def call(
+    method, url, body=None, token=None, origin=None, headers=None, timeout=TIMEOUT
+):
     """(status, headers, bytes) of one request; an HTTP error status is an answer, not an exception."""
     data = json.dumps(body).encode() if body is not None else None
     req = urllib.request.Request(url, data=data, method=method)
@@ -89,9 +91,11 @@ def call(method, url, body=None, token=None, origin=None, headers=None):
     for name, value in (headers or {}).items():
         req.add_header(name, value)
     try:
-        with urllib.request.urlopen(req, timeout=TIMEOUT) as resp:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
             return resp.status, resp.headers, resp.read()
     except urllib.error.HTTPError as e:
+        if (said := e.headers.get("x-vercel-error")) in PAUSED:
+            raise Failed(f"{method} {url}: {said}") from e
         return e.code, e.headers, e.read()
     except (urllib.error.URLError, TimeoutError, OSError) as e:
         raise Failed(f"{method} {url}: no answer ({e})") from e
@@ -184,24 +188,8 @@ def check_health(api):
 
 
 def check_deep(api):
-    """The server reaches its database and its Redis (`/api/health/?deep=1`)."""
-    status, _, raw = call("GET", f"{api}/api/health/?deep=1")
-    try:
-        body = json.loads(raw)
-    except ValueError:
-        body = {}
-    parts = {k: body.get(k) for k in ("database", "redis")}
-    if status == 200 and body.get("status") == "ok" and None not in parts.values():
-        return
-    if status == 200 and None in parts.values():
-        raise Failed(
-            "the server does not answer the deep check (a build from before it?)"
-        )
-    raise Failed(
-        f"the server answered {status}: database {parts['database']}, redis {parts['redis']}."
-        " A failed database: Neon (suspended at the month's limit, or down); a failed"
-        " redis: Upstash (over its monthly commands, or down). Look in their consoles."
-    )
+    """The server reaches its database and its Redis; red when it fails twice."""
+    beside("deployed_deep").check(api, call, Failed)
 
 
 def check_join_link(app, code):
@@ -526,12 +514,14 @@ def run(
         )
     failures = []
     for name, step in steps:
+        began = time.monotonic()
         try:
             step()
-            print(f"ok    {name}")
-        except Failed as e:
-            print(f"FAIL  {name}: {e}")
-            failures.append(f"{name}: {e}")
+            print(f"ok    {name} ({time.monotonic() - began:.1f} s)")
+        except Exception as e:  # noqa: BLE001 (however it breaks, it is this step's failure)
+            said = e if isinstance(e, Failed) else repr(e)
+            print(f"FAIL  {name}: {said} ({time.monotonic() - began:.1f} s)")
+            failures.append(f"{name}: {said}")
             if name == "the merged commit is live":
                 # No deploy arrived (Vercel skipped it, or it failed): the rest
                 # checks the builds that ARE serving, which players are on.

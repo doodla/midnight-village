@@ -3,8 +3,9 @@
 // the talk, on every phone of the sweep at every text size: at rest the rail
 // is drawn exactly where its width costs no pile the portrait the board's
 // whole width draws and pushes no pile the whole width shows out of view
-// (under the board's fade); held, it is drawn, where it stands at rest. The
-// players' names are not in the square (they stand pinned under it).
+// (under the board's fade), and where it is whole over the players' tags (they
+// stand pinned under the deck and outrank it too); held, it is drawn, where
+// it stands at rest.
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -118,9 +119,9 @@ void main() {
           final board = tester.getRect(find.byType(SquareBoard));
           final restRail = railed ? tester.getRect(rails) : null;
           final view = _viewOf(tester);
-          final scaler = MediaQuery.textScalerOf(
-            tester.element(find.byType(SquareBoard)),
-          );
+          final square = tester.element(find.byType(SquareBoard));
+          final scaler = MediaQuery.textScalerOf(square);
+          final least = NightRail.leastHeightOf(square, me.deck);
 
           final finger = await tester.startGesture(
             tester.getCenter(find.byType(SealedNote)),
@@ -171,6 +172,11 @@ void main() {
           final shown = narrow.piles >= whole.piles;
           if (railed) {
             expect(
+              board.height,
+              greaterThanOrEqualTo(least),
+              reason: '$at: the rail at rest is cut by the tags',
+            );
+            expect(
               portraits,
               isTrue,
               reason:
@@ -186,11 +192,12 @@ void main() {
             );
           } else {
             expect(
-              portraits && shown,
+              portraits && shown && board.height >= least,
               isFalse,
               reason:
                   '$at: no rail at rest, though beside it the piles keep '
-                  'their portraits and every pile stays in view',
+                  'their portraits, every pile stays in view and it is whole '
+                  'over the tags',
             );
           }
         }

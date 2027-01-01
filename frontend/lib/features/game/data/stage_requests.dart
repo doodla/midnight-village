@@ -3,15 +3,18 @@ import 'package:flutter/foundation.dart';
 
 import '../../../design_system/night/choose_prompt.dart';
 import '../../../design_system/night/night_pick.dart';
+import '../domain/stage_progress.dart';
 
 export '../../../design_system/night/night_pick.dart' show ChooseAnswer;
 
 /// What became of any stage-scoped request (choose, ready, vote, the host's
-/// advance / end talk / reveal): the same four outcomes as the board's
+/// advance / end talk / reveal): the same outcomes as the board's
 /// [ChooseAnswer], read the same way ([ChooseAnswer.fromStatus]):
 /// - `taken` (2xx);
-/// - `stale` (409: `wrong_stage`, `already_chosen`, `vote_locked`): the
-///   stage moved on or the server already has it; not an error, the caller
+/// - `already` (`409 already_chosen`): the server already has it; the caller
+///   fetches `/me/`;
+/// - `stale` (any other 409: `wrong_stage`, `vote_locked`, `stale_request`):
+///   it came too late and nothing was stored; not an error, the caller
 ///   fetches `/me/`;
 /// - `refused` (any other 4xx): the server took nothing;
 /// - `notSent` (no answer, or a 5xx): it may not have arrived.
@@ -23,19 +26,43 @@ typedef StageAnswer = ChooseAnswer;
 /// The answer to a request that failed with [error].
 StageAnswer stageAnswerOf(DioException error) {
   final status = error.response?.statusCode;
+  final body = error.response?.data;
   return status == null
       ? ChooseAnswer.notSent
-      : ChooseAnswer.fromStatus(status);
+      : ChooseAnswer.fromStatus(
+          status,
+          code: body is Map ? body['code'] : null,
+        );
 }
 
 /// A stage request's answer and, when it was taken, the server's body (a
 /// pick and a ready echo what they stored).
 @immutable
 class StageReply {
-  const StageReply(this.answer, [this.body]);
+  const StageReply(this.answer, {this.body, this.newest, bool? reached})
+    : reached = reached ?? answer != ChooseAnswer.notSent;
+
+  /// A private socket reply has the same status and JSON as the HTTP view.
+  factory StageReply.fromResponse(int status, Map<String, dynamic>? body) {
+    final answer = ChooseAnswer.fromStatus(status, code: body?['code']);
+    final newest = body?['code'] == 'stale_request' ? (body?['newest']) : null;
+    return StageReply(
+      answer,
+      body: answer == ChooseAnswer.taken ? body : null,
+      newest: newest is int ? newest : null,
+      reached: true,
+    );
+  }
 
   final StageAnswer answer;
   final Map<String, dynamic>? body;
+
+  /// The server answered, if only with an error of its own (a 5xx).
+  final bool reached;
+
+  /// `409 stale_request`: the newest tap time (`asked`) the server holds for
+  /// this player, above the one sent (contract, section 9).
+  final int? newest;
 
   /// A taken choose's own part, when the server sends it (contract, section
   /// 5): this phone's `night_results` as `/me/` lists them now (a result
@@ -64,6 +91,21 @@ sealed class StageRequest {
   String? get stage;
 
   Map<String, Object?> toJson();
+}
+
+/// Both transports send the same route suffix and body. Copies keep the
+/// original phone time even when they go over a different transport.
+extension StageCommand on StageRequest {
+  String get socketLabel => 'game socket $kind';
+
+  String get kind => switch (this) {
+    ChooseRequest() => 'action',
+    ReadyRequest() => 'ready',
+    VoteRequest() => 'vote',
+    AckRequest() => 'night-results/seen',
+  };
+
+  Map<String, Object?> body(int? asked) => {...toJson(), 'asked': ?asked};
 }
 
 /// `POST /onuw/games/<id>/action/`: one `choose`,
@@ -138,6 +180,41 @@ final class VoteRequest extends StageRequest {
   /// The player; null for no one.
   final int? targetId;
   final bool lock;
+
+  /// A successful response must describe this exact tap. An omitted
+  /// target is not a vote for no one. Validate progress before the outbox
+  /// stops retrying, so a broken count cannot strand a confirmed tap.
+  bool accepts(Map<String, dynamic>? body, {required bool viaSocket}) {
+    // Older HTTP servers answered a lock with just its status. Negotiated
+    // action sockets have always echoed the exact target.
+    if (!viaSocket &&
+        lock &&
+        body?.length == 1 &&
+        body?['status'] == 'submitted') {
+      return true;
+    }
+    if (body == null ||
+        !body.containsKey('target_player_id') ||
+        body['target_player_id'] != targetId) {
+      return false;
+    }
+    if (!lock) {
+      return body['status'] == 'picked' &&
+          !body.containsKey('locked') &&
+          !body.containsKey('progress');
+    }
+    if (body['status'] != 'submitted' || body['locked'] != true) return false;
+    if (!body.containsKey('progress')) return true;
+    final progress = body['progress'];
+    if (progress is! Map<String, dynamic>) return false;
+    try {
+      return StageProgress.fromJson(progress).stage == ProgressStage.vote;
+    } on FormatException {
+      return false;
+    } on TypeError {
+      return false;
+    }
+  }
 
   @override
   Map<String, Object?> toJson() => {

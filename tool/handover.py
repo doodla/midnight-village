@@ -24,13 +24,17 @@ from facts, not from a summary.
 2. Plans what `just piece-check` runs for this change, and one step more: the reached
    screen states drawn beside main at 412x915 and 360x640 on contact sheets
    (tool/handover_pictures.py: none when the change touched nothing they are drawn from,
-   main's side kept on this machine, several drawn at once). A step piece-check passed
+   both sides kept on this machine by what they are drawn from, several drawn at once). A step piece-check passed
    while everything it can see was as it is now is kept, not run again
    (tool/piece_kept.py). GitHub runs every test on the pull request.
 3. Runs the fast steps (the ones that only read and lint: tool/piece_check.py's
    `is_fast`) now and stops at the first failure, naming the step, its first failing line
    and how to run it alone. They hold the builder at most tool/foreground.py's bound.
-4. Starts the slow steps ONCE for this commit, in the background through the heavy queue
+   Open the pull request first, as a DRAFT: then the slow tests GitHub runs on exactly
+   this commit are waited for, not run here too (tool/handover_github.py: only its
+   success passes, its red fails the hand-over at once; no pull request, no answer, or a
+   change to the checks themselves: they run here). Take it out of draft when READY.
+4. Starts the other slow steps ONCE for this commit, in the background through the heavy queue
    (tool/handover_run.py), and returns at once saying what still runs and where. The file
    is rewritten as each step ends; its first line says READY only when every step passed
    on the commit it names (tool/handover_file.py). A second `just handover` on the same
@@ -43,6 +47,8 @@ background (hand back; a reviewer starts from the file once it says READY, or fr
 `just handover --wait <file>`, which answers within the bound: run it again on exit 3).
 """
 
+import contextlib
+import os
 import subprocess
 import sys
 import time
@@ -54,6 +60,7 @@ import app_tests  # noqa: E402
 import by_path  # noqa: E402
 import foreground  # noqa: E402
 import handover_file  # noqa: E402
+import handover_github  # noqa: E402
 import handover_pictures  # noqa: E402
 import handover_run  # noqa: E402
 import handover_target  # noqa: E402
@@ -135,7 +142,7 @@ def not_ready() -> list[str]:
 
 def guess(what: str, command: list[str], piece) -> int:
     if what == handover_file.PICTURES:
-        return handover_pictures.seconds(command[6:], command[4])
+        return handover_pictures.seconds(command[6:], command[4], command[5])
     return piece.guess(what, command)
 
 
@@ -153,7 +160,8 @@ def every_step(changed, piece, states, base, head) -> list[tuple[str, str, list[
 
 
 def plan_text(state: dict, piece) -> list[str]:
-    todo = [s for s in state["steps"] if s["status"] != PASSED]
+    todo = [s for s in state["steps"] if s["status"] != PASSED and not s.get("github")]
+    asked = [s for s in state["steps"] if s.get("github")]
 
     def cost(part: str) -> str:
         mine = [s for s in todo if s["part"] == part]
@@ -166,14 +174,18 @@ def plan_text(state: dict, piece) -> list[str]:
         f"handover: {state['branch']} at {state['head'][:9]}, {len(state['changed'])} changed"
         f" files, {state['behind']} commits behind {state['onto']}.",
         f"handover: {cost('fast')} now, stopping at the first failure; then {cost('slow')}"
-        f" in the background; {len(state['steps']) - len(todo)} passed already.",
+        f" in the background; {len(asked)} on GitHub;"
+        f" {len(state['steps']) - len(todo) - len(asked)} passed already.",
     ]
     for number, step in enumerate(state["steps"], 1):
         where = "now" if step["part"] == "fast" else "background"
         took = piece.minutes(guess(step["what"], step["command"], piece))
         how = f"{where}, about {took}" if step in todo else "passed already"
+        if step.get("github"):
+            how = f"GitHub's {' and '.join(step['github'])}"
         out.append(f"  {number}. {step['what']}  ({how})")
-    return [*out, *(f"  {line}" for line in state["left_out"])]
+    said = [state["github"]] if state.get("github") else []
+    return [*out, *(f"  {line}" for line in [*said, *state["left_out"]])]
 
 
 def tip_state(argv: list[str], piece) -> tuple[dict, Path]:
@@ -205,6 +217,7 @@ def tip_state(argv: list[str], piece) -> tuple[dict, Path]:
     kept = piece_kept.Kept(ROOT)
     state["steps"] = handover_run.steps_state(steps, piece.is_fast, before, again, kept)
     handover_run.drawn(state, path)
+    state["github"] = handover_github.mark(state)
     if "--plan" not in argv:
         state["found"] = handover_file.facts(changed, base)
     return state, path
@@ -264,6 +277,7 @@ def run(state: dict, path: Path, started: float) -> str | None:
             if step["status"] == WAITING:
                 step["status"] = SKIPPED
         return handover_run.publish(state, path)
+    state["front"] = handover_run.me()
     handover_run.publish(state, path)
     fast = handover_run.fast_part(state, path, started)
     said = handover_run.publish(state, path)
@@ -273,6 +287,28 @@ def run(state: dict, path: Path, started: float) -> str | None:
         return said
     handover_run.start(path)
     return None
+
+
+class Heard:
+    """Standard output that outlives its reader: `just handover ... | head` closes it after
+    a few lines, and the hand-over must still start its background run."""
+
+    def __init__(self, out):
+        self.out = out
+
+    def write(self, text: str) -> int:
+        with contextlib.suppress(BrokenPipeError):
+            self.out.write(text)
+        return len(text)
+
+    def flush(self) -> None:
+        try:
+            self.out.flush()
+        except BrokenPipeError:
+            os.dup2(os.open(os.devnull, os.O_WRONLY), self.out.fileno())
+
+    def __getattr__(self, name: str):
+        return getattr(self.out, name)
 
 
 def main(argv: list[str]) -> int:
@@ -335,4 +371,5 @@ USAGE = f"""usage: just handover <file> [--wait] [--again] [--plan]
 
 
 if __name__ == "__main__":
+    sys.stdout = Heard(sys.stdout)
     sys.exit(main(sys.argv[1:]))

@@ -1,4 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+/// What a socket says of the line: it opened, or something came in on it.
+enum SocketSign { opened, spoke }
 
 /// Which of the app's sockets are up now, by name ([game], [lobby]).
 ///
@@ -18,8 +23,20 @@ class SocketHealth {
   static String lobby(String code) => 'lobby:$code';
 
   /// Socket [name] is [up], or not (down, trying again, closed).
-  void report(String name, {required bool up}) =>
-      up ? _up.add(name) : _up.remove(name);
+  void report(String name, {required bool up}) {
+    if (!up) {
+      _up.remove(name);
+    } else if (_up.add(name)) {
+      _signs.add(SocketSign.opened);
+    }
+  }
+
+  void spoke() => _signs.add(SocketSign.spoke);
+
+  /// The signs that the line is up, for what is waiting to be sent again
+  /// (`TableSendings`).
+  Stream<SocketSign> get signs => _signs.stream;
+  final _signs = StreamController<SocketSign>.broadcast(sync: true);
 
   /// Whether socket [name] is up now.
   bool isUp(String name) => _up.contains(name);

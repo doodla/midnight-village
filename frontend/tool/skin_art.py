@@ -36,7 +36,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from PIL import Image
+from PIL import Image, ImageChops, ImageDraw
 
 ROOT = Path(__file__).resolve().parents[2]
 ART = ROOT / "docs" / "design" / "art"
@@ -176,6 +176,7 @@ END = [
     ("cobbles", "cobbles", 1170),
     ("marks-1", "seal", (90, 90)),
     ("marks-4", "ribbon", (153, 193)),
+    ("horn", "horn", (164, 216)),
 ]
 
 
@@ -219,8 +220,53 @@ def _dawn() -> None:
         print(f"dawn/{name}.webp  size {im.width}x{im.height}")
 
 
+# The friends' houses (docs/design/art/village/, `just village-art`): a wall is
+# drawn at most 118 wide, so a master (its wall 300) is kept as it is. A sign is the
+# token's emblem alone, cut out in one dark paper, drawn at most 48 wide.
+SIGN = 128
+SIGN_INK = (17, 17, 40)
+
+
+def _village() -> None:
+    folder = OUT / "village"
+    folder.mkdir(parents=True, exist_ok=True)
+    pieces = [
+        (src.stem, Image.open(src)) for src in sorted((ART / "village").glob("*.png"))
+    ]
+    for src in sorted((ART / "tokens").glob("*.jpg")):
+        pieces.append((f"sign_{src.stem}", _sign(Image.open(src))))
+    for name, im in pieces:
+        im.save(
+            folder / f"{name}.webp",
+            "WEBP",
+            method=6,
+            quality=LAYER_QUALITY,
+            alpha_quality=100 if not name.startswith("sign_") else 80,
+        )
+        print(f"village/{name}.webp  size {im.width}x{im.height}")
+
+
+def _sign(token: Image.Image) -> Image.Image:
+    """The bone emblem of [token], without its disc and ring, as one dark shape."""
+    light = token.convert("L")
+    ring = Image.new("L", light.size)
+    edge = round(light.width * 0.1)
+    far = light.width - edge
+    ImageDraw.Draw(ring).ellipse((edge, edge, far, far), fill=255)
+    shape = light.point(lambda v: max(0, min(255, round((v - 100) * 5.1))))
+    shape = ImageChops.multiply(shape, ring)
+    shape = shape.crop(shape.getbbox())
+    shape.thumbnail((SIGN - 4, SIGN - 4), Image.LANCZOS)
+    square = Image.new("L", (SIGN, SIGN))
+    square.paste(shape, ((SIGN - shape.width) // 2, (SIGN - shape.height) // 2))
+    sign = Image.new("RGBA", (SIGN, SIGN), (*SIGN_INK, 0))
+    sign.putalpha(square)
+    return sign
+
+
 def main() -> None:
     _layers()
+    _village()
     _end()
     _faces()
     _dawn()

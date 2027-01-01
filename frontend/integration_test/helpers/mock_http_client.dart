@@ -172,13 +172,16 @@ dynamic _copy(dynamic data) => switch (data) {
 class HeldReplies {
   HeldReplies._();
 
-  final List<void Function()> _waiting = [];
+  final List<void Function({bool lost})> _waiting = [];
 
   /// How many requests are waiting.
   int get length => _waiting.length;
 
   /// Answers the waiting request at [index] (0: the oldest).
   void release([int index = 0]) => _waiting.removeAt(index)();
+
+  /// The waiting request at [index] fails with no answer: its line is gone.
+  void lose([int index = 0]) => _waiting.removeAt(index)(lost: true);
 
   /// Answers every waiting request, oldest first.
   void releaseAll() {
@@ -280,11 +283,18 @@ class _MockInterceptor extends Interceptor {
                   true,
                 );
               });
-        held._waiting.add(() {
+        held._waiting.add(({lost = false}) {
           timer?.cancel();
           if (done) return;
           done = true;
-          answer();
+          if (!lost) return answer();
+          handler.reject(
+            DioException.connectionError(
+              requestOptions: options,
+              reason: 'the line is gone',
+            ),
+            true,
+          );
         });
       } else {
         answer();

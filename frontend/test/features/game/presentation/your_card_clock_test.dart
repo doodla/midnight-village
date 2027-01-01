@@ -1,6 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/primitives/clock_banner.dart';
-import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/primitives/face_down_card.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/design_system/teach/learned_store.dart';
@@ -56,8 +55,8 @@ void main() {
     await pressLikeAFinger(tester, find.byType(PrimaryButton).last);
     await s.settle(tester);
     expect(
-      tester.widget<PrimaryButton>(find.byType(PrimaryButton).last).label,
-      CommonCopy.readyDone,
+      tester.widget<PrimaryButton>(find.byType(PrimaryButton).last).phase,
+      ButtonPhase.done,
     );
     expect(_shown(tester), 14, reason: 'after Ready, waiting');
     await s.close(tester);
@@ -68,8 +67,8 @@ void main() {
     final s = await ShellSetup.pump(tester, me, clock: clock);
     await s.settle(tester);
     expect(
-      tester.widget<PrimaryButton>(find.byType(PrimaryButton).last).label,
-      CommonCopy.readyDone,
+      tester.widget<PrimaryButton>(find.byType(PrimaryButton).last).phase,
+      ButtonPhase.done,
     );
     expect(_shown(tester), 14);
     await s.close(tester);

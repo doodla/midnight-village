@@ -1,8 +1,28 @@
+import 'package:flutter/semantics.dart';
 import 'package:flutter/widgets.dart';
 
+import '../../../../design_system/layout/set_words.dart';
 import '../../../../design_system/skin/skin.dart';
 import '../../../../design_system/skin/skin_type.dart';
 import '../../domain/end_board_metrics.dart';
+
+/// The order a screen reader goes through the end board: the banner, then
+/// this phone's own line, though it lies under the board.
+enum EndRead {
+  banner,
+  own,
+  board,
+  foot;
+
+  /// [child] read in this place. Every part of the page says its own: one
+  /// left out would be read before them all.
+  Widget part(Widget child) => Semantics(
+    container: true,
+    explicitChildNodes: true,
+    sortKey: OrdinalSortKey(index.toDouble()),
+    child: child,
+  );
+}
 
 /// The end board's words as this phone sets them: in its type, text size and
 /// direction. Equal for the same three, so a plan keyed on it is made again
@@ -22,20 +42,10 @@ class EndWords {
   final TextDirection direction;
 
   /// How wide [text] is in [style], on one line.
-  double width(TextStyle style, String text) {
-    final p = _set(style, text);
-    final w = p.width;
-    p.dispose();
-    return w;
-  }
+  double width(TextStyle style, String text) => _set(style, text).width;
 
   /// How tall one line of [style] is.
-  double line(TextStyle style) {
-    final p = _set(style, 'Ag');
-    final h = p.height;
-    p.dispose();
-    return h;
-  }
+  double line(TextStyle style) => _set(style, 'Ag').height;
 
   /// The least share [style] may be set at: its own size at the phone's
   /// text size 1 (the reading floor for the tag face), never larger.
@@ -50,12 +60,8 @@ class EndWords {
     EndText.name || EndText.tag || EndText.slip => width(type.name, text),
   };
 
-  TextPainter _set(TextStyle style, String text) => TextPainter(
-    text: TextSpan(text: text, style: style),
-    textDirection: direction,
-    textScaler: scaler,
-    maxLines: 1,
-  )..layout();
+  SetWords _set(TextStyle style, String text) =>
+      SetWords.line(text, style, scaler: scaler, direction: direction);
 
   @override
   bool operator ==(Object other) =>

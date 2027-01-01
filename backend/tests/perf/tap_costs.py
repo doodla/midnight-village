@@ -6,9 +6,8 @@ and ``/me/table/`` as it does, the live server's queue timer backend) at a table
 ``players`` seats, and returns a ``Cost`` for every request, timer firing and game
 socket opening: the database round trips it made (``queries``, with the SQL; each
 atomic block's SAVEPOINT / RELEASE stand for the BEGIN / COMMIT the live server
-sends), the rows it locked
-(``SELECT ... FOR UPDATE``) and how many round trips the lock was then held for
-(``lock_span``), the socket messages it handed to the channel layer (``sends``) and
+sends), the rows it locked (``SELECT ... FOR UPDATE``, ``NO KEY`` or not) and how
+many round trips the lock was then held for (``lock_span``), the socket messages it handed to the channel layer (``sends``) and
 the Redis round trips they cost on the live server before the answer leaves
 (``redis_trips``: two per batch of messages sent together,
 ``apps/core/channel_layer.py``), the timer
@@ -28,6 +27,7 @@ clock, ids and channel layer, real timer rows with no thread.
 
 from __future__ import annotations
 
+import re
 import time
 from collections.abc import Generator
 from contextlib import contextmanager
@@ -57,10 +57,12 @@ ONE_GONE = " (one gone)"
 
 LOBBY = "/lobbies/{code}/"
 ME = "/onuw/games/{game_id}/me/"
+LEAVE = "/lobbies/{code}/leave/"
 MY_TABLE = "/me/table/"
 ACTION = "/onuw/games/{game_id}/action/"
 READY = "/onuw/games/{game_id}/ready/"
 VOTE = "/onuw/games/{game_id}/vote/"
+KNOCK = "/onuw/games/{game_id}/knock/"
 ADVANCE = "/onuw/games/{game_id}/advance-wave/"
 END_TALK = "/onuw/games/{game_id}/end-discussion/"
 REVEAL = "/onuw/games/{game_id}/reveal-votes/"
@@ -95,7 +97,7 @@ class Cost:
 
     @property
     def locks(self) -> int:
-        return sum(1 for q in self.sql if "FOR UPDATE" in q)
+        return sum(1 for q in self.sql if ROW_LOCK.search(q))
 
     @property
     def writes(self) -> int:
@@ -114,12 +116,13 @@ class Cost:
                 depth -= 1
                 if depth == 0 and start is not None:
                     return index - start + 1
-            elif start is None and "FOR UPDATE" in query:
+            elif start is None and ROW_LOCK.search(query):
                 start = index
         return 0 if start is None else len(self.sql) - start
 
 
 WRITES = ("INSERT", "UPDATE", "DELETE")
+ROW_LOCK = re.compile(r"\bFOR (?:NO KEY )?UPDATE\b")
 
 
 def _stage(table: Table) -> str:
@@ -171,7 +174,8 @@ class MeteredTable(Table):
         self._staging = False
         outcome: dict[str, int] = {}
         try:
-            with self._measured(f"{method} {path}", outcome):
+            named = " naming its game" if "after_game" in (body or {}) else ""
+            with self._measured(f"{method} {path}{named}", outcome):
                 status, payload = super().request(method, who, path, body, **kwargs)
                 outcome["status"] = status
         finally:
@@ -330,6 +334,13 @@ def _picks(t: Table, names: list[str], seat: int, role: str) -> list[dict[str, A
     return []
 
 
+def _tap(t: MeteredTable, name: str, picks: list[dict[str, Any]]) -> None:
+    """The cards tapped, not confirmed: a line of its own in the ledger."""
+    tag, t.tag = t.tag, " (pick)"
+    t.call("POST", name, ACTION, {"action_type": "pick", "picks": picks, "asked": 1})
+    t.tag = tag
+
+
 def _deck(players: int) -> dict[str, int]:
     counts: dict[str, int] = {}
     for role in [*DEALT[players], *CENTRE[players]]:
@@ -338,7 +349,8 @@ def _deck(players: int) -> dict[str, int]:
 
 
 def play(run: Recording, players: int) -> list[Cost]:
-    """One game at ``players`` seats, from the guests' sign-in to play again."""
+    """One game at ``players`` seats, from the guests' sign-in to play again,
+    two more on it, and two who leave."""
     names = list(NAMES[:players])
     with metered(run) as t:
         for name in names:
@@ -366,13 +378,14 @@ def play(run: Recording, players: int) -> list[Cost]:
             t.connect(name)
         _reads(t, names)
 
-        # The look stage, then window 2: every phone with a choice chooses.
+        # The look stage, then window 2: every phone with a choice taps, then chooses.
         _everyone(t, names, READY, {"ready": True})
         _reads(t, names)
         t.clock.advance(5)
         for seat, name in enumerate(names):
             if _choose_left(t, name):
                 picks = _picks(t, names, seat, dealt[name])
+                _tap(t, name, picks)
                 t.call("POST", name, ACTION, {"action_type": "choose", "picks": picks})
         t.clock.advance(10)
         key = f"{t.game_id}:wave:2"
@@ -381,8 +394,12 @@ def play(run: Recording, players: int) -> list[Cost]:
         _reads(t, names)
 
         # The talk, then the vote; everyone points at the next seat and locks.
+        # Before the last ready and the last lock, a knock on the one still missing.
+        last = {"player_id": t.pid(names[-1])}
         t.clock.advance(60)
-        _everyone(t, names, READY, {"ready": True})
+        _everyone(t, names[:-1], READY, {"ready": True})
+        t.call("POST", names[0], KNOCK, last)
+        _everyone(t, names[-1:], READY, {"ready": True})
         _reads(t, names)
         t.clock.advance(20)
         for index, name in enumerate(names):
@@ -390,6 +407,8 @@ def play(run: Recording, players: int) -> list[Cost]:
             t.call("POST", name, VOTE, {"target_player_id": target, "lock": False})
         for index, name in enumerate(names):
             target = t.pid(names[(index + 1) % players])
+            if name == names[-1]:
+                t.call("POST", names[0], KNOCK, last)
             t.call("POST", name, VOTE, {"target_player_id": target, "lock": True})
         _reads(t, names)
         for name in names:
@@ -401,6 +420,9 @@ def play(run: Recording, players: int) -> list[Cost]:
         _doppelganger_hand(t, names)
         t.tag = ONE_GONE
         _hand_with_one_gone(t, names)
+        t.tag = ""
+        t.call("POST", names[-1], LEAVE)
+        t.call("POST", names[-2], LEAVE, {"after_game": t.game_id})
         return t.costs
 
 
@@ -418,6 +440,11 @@ def _doppelganger_hand(t: MeteredTable, names: list[str]) -> None:
     t.clock.advance(30)
     dealt = dict(zip(names, roles, strict=True))
     t.start(dealt, centre)
+    # Each phone's first read comes before anyone's socket is open.
+    hand, t.tag = t.tag, " (before the sockets open)"
+    for name in names:
+        t.call("GET", name, ME)
+    t.tag = hand
     for name in names:
         t.connect(name)
     _everyone(t, names, READY, {"ready": True})
@@ -462,7 +489,8 @@ def _hand_with_one_gone(t: MeteredTable, names: list[str]) -> None:
         t.fire(f"{t.game_id}:grace:{t.pid(gone)}")
         _reads(t, here)
 
-    t.call("POST", names[0], "/lobbies/{code}/play-again/")
+    over = {"after_game": t.game_id}
+    t.call("POST", names[0], "/lobbies/{code}/play-again/", over)
     deck = {"deck": "custom", "roles": _deck(players), "discussion_seconds": 240}
     t.call("PATCH", names[0], LOBBY, {"settings": deck})
     t.clock.advance(30)

@@ -20,7 +20,7 @@ from django.utils import timezone
 
 import pytest
 
-from apps.onuw import night_flow, voting
+from apps.onuw import voting
 from apps.onuw.engine.validation import (
     TIMER_SETTING_KEYS,
     length_errors,
@@ -122,8 +122,7 @@ def test_a_game_with_a_dead_phone_still_finishes(make_night, settings, key) -> N
     PlayerRole.objects.filter(game=night.game, user=night.users[DEAD]).update(
         disconnected_at=timezone.now() - timedelta(hours=2)
     )
-    with night.committed():
-        night_flow.begin_night(night.game)
+    night.begin()
     fired = 0
     for _ in range(60):
         game = night.refresh()

@@ -46,6 +46,36 @@ def trace_of(tool, events, **kw):
         return tool.Trace(str(path), **kw)
 
 
+FRAME = "disabled-by-default-devtools.timeline.frame"
+
+
+def report(start, end, state="PRESENTED_ALL", key="0xea", pid=1):
+    event = {
+        "name": "PipelineReporter",
+        "cat": f"cc,benchmark,{FRAME}",
+        "pid": pid,
+        "tid": 7,
+        "id2": {"local": key},
+    }
+    args = {"frame_reporter": {"state": f"STATE_{state}", "layer_tree_host_id": 1}}
+    return [
+        {**event, "ph": "b", "ts": start, "args": args},
+        {**event, "ph": "e", "ts": end},
+    ]
+
+
+def instant(at, name="DroppedFrame", **args):
+    return {
+        "name": name,
+        "ts": at,
+        "cat": FRAME,
+        "pid": 1,
+        "tid": 7,
+        "ph": "I",
+        "args": args,
+    }
+
+
 META = [
     {
         "ph": "M",
@@ -414,6 +444,90 @@ class MomentsTest(unittest.TestCase):
 
     MOMENT = [{"name": "m", "kind": "screen", "t0": 500, "t1": 800}]
 
+    def test_each_display_is_counted_once_at_its_end_in_this_renderer(self):
+        # Page [500, 800) is trace [1_400_000, 1_700_000). Ids are reused,
+        # reports can overlap, and the trace file need not be in time order.
+        events = [
+            *self.EVENTS,
+            *report(1_430_000, 1_500_000, "PRESENTED_PARTIAL"),
+            *report(1_320_000, 1_400_000),
+            *report(1_310_000, 1_400_000, key="0xeb"),
+            *report(1_440_000, 1_500_000, key="0xeb"),
+            *report(1_510_000, 1_600_000, "PRESENTED_PARTIAL"),
+            *report(1_610_000, 1_620_000, "NO_UPDATE_DESIRED"),
+            *report(1_630_000, 1_640_000, "DROPPED"),
+            *report(1_650_000, 1_700_000),
+            *report(1_430_000, 1_460_000, pid=2),
+            instant(1_400_000, hasPartialUpdate=True),
+            instant(1_620_000, hasPartialUpdate=False),
+            instant(1_700_000, hasPartialUpdate=True),
+            {**instant(1_420_000), "pid": 2},
+        ]
+        rows, _ = self.rows(self.MOMENT, events, frames=[[500, 20, 10]])
+        self.assertEqual(
+            rows[0]["compositor"],
+            {
+                "presented_all": 1,
+                "presented_partial": 2,
+                "mixed": 1,
+                "dropped_frame_events": 2,
+                "drops_with_partial_update": 1,
+            },
+        )
+        worst = rows[0]["worst_frame"]["compositor"]
+        self.assertEqual(worst["presented_all"], 1)
+        self.assertEqual(worst["presented_partial"], 0)
+        self.assertEqual(worst["dropped_frame_events"], 1)
+
+    def test_missing_cut_and_ambiguous_compositor_tracks_stay_unknown(self):
+        pair = report(1_450_000, 1_460_000)
+        for extra, cut in [
+            ([], False),
+            (pair[:1], False),
+            (pair[-1:], False),
+            ([*pair, *pair], False),
+            ([*pair, instant(1_450_000, layerTreeId=2)], False),
+            ([*pair, instant(1_450_000)], True),
+        ]:
+            rows, _ = self.rows(self.MOMENT, [*self.EVENTS, *extra], partial=cut)
+            self.assertIsNone(rows[0]["compositor"])
+
+    def test_a_real_zero_requires_the_corresponding_track(self):
+        def counts(*events):
+            rows, _ = self.rows(self.MOMENT, [*self.EVENTS, *events])
+            return rows[0]["compositor"]
+
+        idle = counts(*report(1_450_000, 1_460_000, "NO_UPDATE_DESIRED"))
+        self.assertEqual(idle["presented_all"], 0)
+        self.assertIsNone(idle["dropped_frame_events"])
+        begun = counts(instant(1_450_000, "BeginFrame"))
+        self.assertIsNone(begun["presented_partial"])
+        self.assertEqual(begun["dropped_frame_events"], 0)
+        dropped = counts(instant(1_450_000), *report(1_420_000, 1_430_000, "UNKNOWN"))
+        self.assertEqual(dropped["dropped_frame_events"], 1)
+        self.assertIsNone(dropped["drops_with_partial_update"])
+        self.assertIsNone(dropped["presented_all"])
+
+    def test_the_image_worker_is_reported_separately_from_drawing(self):
+        events = [
+            *self.EVENTS,
+            thread(1, 5, "DedicatedWorker thread"),
+            thread(1, 6, "DedicatedWorker thread"),
+            instant(
+                1_200_000,
+                "TracingSessionIdForWorker",
+                data={"workerThreadId": 5, "url": "https://game/art_resize.js?v=2"},
+            ),
+            x("FunctionCall", 1_400_000, 100_000, tid=5),
+            x("FunctionCall", 1_400_000, 300_000, tid=6),
+        ]
+        rows, _ = self.rows(self.MOMENT, events)
+        self.assertEqual(rows[0]["worker_busy_ms"], 300)
+        self.assertEqual(rows[0]["art_worker_busy_ms"], 100)
+        rows, _ = self.rows(self.MOMENT, events, partial=True)
+        self.assertEqual(rows[0]["worker_busy_ms"], 300)
+        self.assertIsNone(rows[0]["art_worker_busy_ms"])
+
     def test_the_drawing_thread_is_the_pages_dedicated_worker(self):
         events = [
             *self.EVENTS,
@@ -510,7 +624,9 @@ class DrawingTest(unittest.TestCase):
 class CausesMainTest(unittest.TestCase):
     """causes.main on a tiny trace and raw json: its exit code and what it says."""
 
-    def run_main(self, moment, partial, frames=(), extra=()):
+    def run_main(
+        self, moment, partial, frames=(), extra=(), pages=(("pf-clock-a", "m"),)
+    ):
         causes = by_path.load(BENCH / "causes.py")
         events = [
             *META,
@@ -523,12 +639,13 @@ class CausesMainTest(unittest.TestCase):
             "runs": [
                 {
                     "rec": {
-                        "mark": "pf-clock-a",
+                        "mark": mark,
                         "markAt": 100.0,
                         "frames": list(frames),
                     },
-                    "moments": [{"name": "m", "kind": "screen", **m} for m in moments],
+                    "moments": [{"name": name, "kind": "screen", **m} for m in moments],
                 }
+                for mark, name in pages
             ]
         }
         with tempfile.TemporaryDirectory() as d:
@@ -549,6 +666,20 @@ class CausesMainTest(unittest.TestCase):
     INSIDE = {"t0": 500, "t1": 800}
     OUTSIDE = {"t0": 4000, "t1": 5000}
 
+    def test_the_compositor_line_distinguishes_presentations_from_drops(self):
+        events = [
+            *report(1_420_000, 1_460_000),
+            *report(1_430_000, 1_460_000, "PRESENTED_PARTIAL", key="0xeb"),
+            instant(1_430_000, hasPartialUpdate=True),
+        ]
+        _, said = self.run_main(self.INSIDE, partial=False, extra=events)
+        self.assertIn("0 fully presented, 1 partial (including 1 mixed)", said)
+        self.assertIn("1 DroppedFrame", said)
+        self.assertIn("1 with a partial update", said)
+        _, said = self.run_main(self.INSIDE, partial=True, extra=events)
+        self.assertIn("compositor counts unavailable", said)
+        self.assertNotIn("fully presented", said)
+
     def test_a_moment_outside_the_trace_exits_3_and_one_inside_exits_0(self):
         code, said = self.run_main(self.OUTSIDE, partial=True)
         self.assertEqual(code, 3)
@@ -559,6 +690,29 @@ class CausesMainTest(unittest.TestCase):
     def test_one_moment_outside_among_several_still_exits_3(self):
         code, _ = self.run_main([self.INSIDE, self.OUTSIDE], partial=True)
         self.assertEqual(code, 3)
+
+    def test_a_missing_page_cannot_hide_behind_a_traced_leg(self):
+        mark = {**MomentsTest.MARK, "name": "pf-clock-b", "pid": 30}
+        for extra in ([], [mark]):
+            with self.subTest(has_mark=bool(extra)):
+                code, said = self.run_main(
+                    self.INSIDE,
+                    partial=True,
+                    extra=extra,
+                    pages=(("pf-clock-a", "join"), ("pf-clock-b", "host")),
+                )
+                self.assertEqual(code, 3)
+                self.assertIn("screen host", said)
+                self.assertIn("NOT IN THE TRACE (missing page", said)
+                self.assertIn("| join |", said)
+                self.assertNotIn("| host |", said)
+
+    def test_an_unrelated_trace_still_exits_2(self):
+        with contextlib.redirect_stderr(io.StringIO()):
+            code, _ = self.run_main(
+                self.INSIDE, partial=False, pages=(("other", "host"),)
+            )
+        self.assertEqual(code, 2)
 
     def test_a_worst_frame_past_the_trace_is_said_and_exits_3(self):
         code, said = self.run_main(self.INSIDE, partial=True, frames=[[790, 500, 0]])
@@ -594,6 +748,116 @@ class CausesMainTest(unittest.TestCase):
         self.assertIn("Chrome cut this trace short", said)
         _, said = self.run_main(self.INSIDE, partial=False)
         self.assertNotIn("cut this trace short", said)
+
+
+def stacks(*samples, names=None):
+    """A profile of page samples 1 ms apart from page 500 ms on, each the functions on
+    the stack, outermost first; the first name is under the root."""
+    nodes, ids, seen = [{"id": 1, "callFrame": {"functionName": "(root)"}}], [], {}
+    for stack in samples:
+        parent = 1
+        for name in stack:
+            if (parent, name) not in seen:
+                seen[(parent, name)] = len(nodes) + 1
+                frame = {
+                    "codeType": "wasm",
+                    "url": "https://x/main.dart.wasm",
+                    "functionName": (names or {}).get(name, name),
+                }
+                if name.startswith("("):
+                    frame = {"codeType": "other", "functionName": name}
+                nodes.append(
+                    {"id": len(nodes) + 1, "parent": parent, "callFrame": frame}
+                )
+            parent = seen[(parent, name)]
+        ids.append(parent)
+    head = {"ph": "P", "pid": 1, "tid": 1, "id": "0x1"}
+    data = {
+        "cpuProfile": {"nodes": nodes, "samples": ids},
+        "timeDeltas": [1000] * len(ids),
+    }
+    start = {"data": {"startTime": 1_399_000}}
+    return [
+        {**head, "name": "Profile", "ts": 1_399_000, "args": start},
+        {**head, "name": "ProfileChunk", "ts": 1_399_001, "args": {"data": data}},
+    ]
+
+
+class PhasesTest(unittest.TestCase):
+    """phases.py: a phase has the time of everything that ran inside it."""
+
+    BUILD, LAYOUT = "BuildOwner.buildScope", "PipelineOwner.flushLayout"
+    PAINT, TORN = "PipelineOwner.flushPaint", "DeckleParts.paint"
+    TEXT, DECODE = "TextPainter.layout", "createImageBitmap"
+    FRAME = (
+        [(BUILD,)] * 3
+        + [(BUILD, "a"), (LAYOUT,)]
+        + [(LAYOUT, BUILD)] * 2
+        + [(LAYOUT, TEXT), (PAINT,)]
+        + [(PAINT, TORN, "b")] * 2
+        + [(DECODE,), ("(idle)",), ("(idle)",)]
+    )
+
+    def ranked(self, *moments, frame=FRAME, names=None):
+        run = CausesMainTest().run_main
+        _, said = run(list(moments), False, extra=stacks(*frame, names=names))
+        return said
+
+    def test_a_phase_has_all_that_ran_inside_it_and_phases_overlap(self):
+        said = self.ranked({"t0": 500, "t1": 800})
+        line = (
+            "by phase, overlapping: build 6; layout 4; paint 3; torn edges 2;"
+            " text layout 1; picture decoding 1"
+        )
+        self.assertIn(line, said)
+        self.assertIn("| m | 12 | 6 | 4 | 3 | 2 | 1 | 1 |", said)
+        self.assertIn("do not add them up", said)
+        self.assertIn("LayoutBuilder", said)
+
+    def test_a_moment_and_its_worst_frame_have_their_own_part(self):
+        run = CausesMainTest().run_main
+        _, said = run(
+            {"t0": 500, "t1": 800},
+            False,
+            frames=[[508, 3, 3], [505, 1, 1]],
+            extra=stacks(*self.FRAME),
+        )
+        worst = said.split("its worst frame")[1]
+        self.assertIn("build 0; layout 0; paint 3; torn edges 2;", worst)
+
+    def test_a_name_the_trace_never_holds_is_a_dash_never_a_zero(self):
+        # A build without names, or a function renamed: 0 would read as free.
+        said = self.ranked(
+            {"t0": 500, "t1": 800}, names={self.PAINT: "xY", self.TORN: "zZ"}
+        )
+        self.assertIn("| m | 12 | 6 | 4 | - | - | 1 | 1 |", said)
+        self.assertIn("--no-strip-wasm", said)
+
+    def test_a_phase_this_moment_never_ran_is_zero_when_the_trace_knows_it(self):
+        said = self.ranked({"t0": 500, "t1": 503})
+        self.assertIn("| m | 3 | 3 | 0 | 0 | 0 | 0 | 0 |", said)
+        self.assertNotIn("--no-strip-wasm", said)
+
+    def test_a_sample_that_outlasts_the_moment_counts_only_to_its_end(self):
+        phases = by_path.load(BENCH / "phases.py")
+        one = [(0, frozenset({"build"})), (10_000, frozenset())]
+        self.assertEqual(phases.spent(one, 0, 4_000)["build"], 4)
+        self.assertEqual(phases.spent(one, 0, 20_000)["build"], 10)
+
+    def test_the_ranking_is_dearest_first_and_leaves_out_what_was_not_traced(self):
+        said = self.ranked(
+            {"name": "small", "t0": 508, "t1": 510},
+            {"name": "large", "t0": 500, "t1": 508},
+            {"name": "late", "t0": 4000, "t1": 5000},
+        )
+        table = said.split("| step |")[1]
+        self.assertLess(table.index("| large |"), table.index("| small |"))
+        self.assertNotIn("| late |", table)
+
+    def test_the_apps_own_name_for_torn_edges_is_still_in_the_app(self):
+        phases = by_path.load(BENCH / "phases.py")
+        code = (REPO / "frontend/lib/design_system/primitives/deckle.dart").read_text()
+        self.assertRegex(code, rf"class {phases.PHASES['torn edges']}")
 
 
 class CutAnywhereTest(unittest.TestCase):
@@ -795,6 +1059,10 @@ class OpensTest(unittest.TestCase):
 
 
 class CaptureTest(unittest.TestCase):
+    def test_the_capture_requests_the_devtools_frame_track(self):
+        capture = by_path.load(REPO / "tool" / "phone_frames" / "capture.py")
+        self.assertIn(FRAME, capture.CATEGORIES)
+
     def test_a_trace_chrome_cut_short_is_marked_beside_the_file(self):
         capture = by_path.load(REPO / "tool" / "phone_frames" / "capture.py")
 

@@ -4,7 +4,7 @@
 // flutter_service_worker.js), kept since Flutter 3.41 ships one that removes itself
 // (flutter/flutter#156910). web_worker/fill.cjs writes it into each build with that build's files.
 // Changed from Flutter's: the install (what it downloads, `needed`; `no-cache` for `reload`; TEMP
-// emptied first).
+// emptied first), `keep`, picture retries and waiting for a fetch's `cache.put`.
 'use strict';
 const MANIFEST = 'flutter-app-manifest';
 const TEMP = 'flutter-temp-cache';
@@ -106,6 +106,38 @@ self.addEventListener("activate", function(event) {
     }
   }());
 });
+// A picture may have been answered with a login page or damaged bytes,
+// even with a 200 and the right MIME type. Only the decoder knows. When
+// it asks again with 'reload', pass that request through to the network
+// and let a complete new response replace the old copy.
+async function resource(event, picture) {
+  const request = event.request;
+  let cache;
+  try {
+    cache = await caches.open(CACHE_NAME);
+    if (!picture || request.cache !== 'reload') {
+      const stored = await cache.match(request);
+      if (stored) return stored;
+    }
+  } catch (_) {} // Cache Storage can be unavailable.
+  // Chrome can leave cache.put consuming its own copy after the page
+  // aborts. Bound that download too, to the same ten seconds as HealTiming.
+  let options;
+  if (picture && typeof AbortSignal !== 'undefined' && AbortSignal.any && AbortSignal.timeout) {
+    options = {signal: AbortSignal.any([request.signal, AbortSignal.timeout(10000)])};
+  }
+  const response = await fetch(request, options);
+  const keep = picture
+    ? response.status === 200 && !response.headers.get('Content-Range') &&
+      !/^text\/html\b/i.test(response.headers.get('Content-Type') || '')
+    : response.ok;
+  if (cache && keep) {
+    // The keeping outlives a page closed at once. The answer never waits for it.
+    event.waitUntil(cache.put(request, response.clone()).catch(() => {}));
+  }
+  return response;
+}
+
 // The fetch handler redirects requests for RESOURCE files to the service
 // worker cache.
 self.addEventListener("fetch", (event) => {
@@ -113,6 +145,7 @@ self.addEventListener("fetch", (event) => {
     return;
   }
   var origin = self.location.origin;
+  if (!event.request.url.startsWith(origin + '/')) return;
   var key = event.request.url.substring(origin.length + 1);
   // Redirect URLs to the index.html
   if (key.indexOf('?v=') != -1) {
@@ -130,20 +163,9 @@ self.addEventListener("fetch", (event) => {
   if (key == '/') {
     return onlineFirst(event);
   }
-  event.respondWith(caches.open(CACHE_NAME)
-    .then((cache) =>  {
-      return cache.match(event.request).then((response) => {
-        // Either respond with the cached resource, or perform a fetch and
-        // lazily populate the cache only if the resource was successfully fetched.
-        return response || fetch(event.request).then((response) => {
-          if (response && Boolean(response.ok)) {
-            cache.put(event.request, response.clone());
-          }
-          return response;
-        });
-      })
-    })
-  );
+  const picture = key.endsWith('.webp');
+  if (picture && event.request.headers.has('Range')) return;
+  event.respondWith(resource(event, picture));
 });
 self.addEventListener('message', (event) => {
   // SkipWaiting can be used to immediately activate a waiting service worker.
@@ -156,7 +178,28 @@ self.addEventListener('message', (event) => {
     downloadOffline();
     return;
   }
+  if (event.data && Array.isArray(event.data.keep)) {
+    // waitUntil: a newer worker's clean-up in `activate` comes after this has ended.
+    event.waitUntil(keep(event.data.keep).catch(() => {}));
+  }
 });
+// A first visit loads the app before this worker exists. Once the worker holds the page, the page
+// names the files it loaded (web/flutter_bootstrap.js, `mvKeepVisit`), and they are kept for the next
+// visit out of the browser's own copies: the network is never asked. The page may be of another
+// build than this worker (a release in between), and `activate` trusts what is in the cache, so
+// only a copy whose ETag, which on our host is the file's MD5, is this build's is kept.
+async function keep(names) {
+  const cache = await caches.open(CACHE_NAME);
+  for (const name of names) {
+    try {
+      if (!RESOURCES[name] || await cache.match(name)) continue;
+      const held = await fetch(name, {cache: 'only-if-cached', mode: 'same-origin'});
+      if (held.ok && (held.headers.get('ETag') || '').includes(RESOURCES[name])) {
+        await cache.put(name, held);
+      }
+    } catch (e) {}
+  }
+}
 // Download offline will check the RESOURCES for all files not in the cache
 // and populate them.
 async function downloadOffline() {
@@ -183,7 +226,7 @@ function onlineFirst(event) {
   return event.respondWith(
     fetch(event.request).then((response) => {
       return caches.open(CACHE_NAME).then((cache) => {
-        cache.put(event.request, response.clone());
+        event.waitUntil(cache.put(event.request, response.clone()).catch(() => {}));
         return response;
       });
     }).catch((error) => {

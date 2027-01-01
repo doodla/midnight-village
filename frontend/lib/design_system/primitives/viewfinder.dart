@@ -8,6 +8,7 @@ import '../skin/dress_style.dart';
 import '../skin/ground.dart';
 import '../skin/skin.dart';
 import 'cut_paper.dart';
+import 'deckled_paper.dart';
 import 'drawn.dart';
 import 'paper_mark.dart';
 import 'paper_piece.dart';
@@ -295,9 +296,10 @@ class Viewfinder extends StatelessWidget {
         return SizedBox.square(
           dimension: side,
           child: DecoratedBox(
-            decoration: cutPaper(
+            decoration: deckledPaper(
               context,
               fill: ground.paper,
+              id: #viewfinder,
               radius: outer,
               elevation: ground.elevation.slab,
             ),

@@ -47,4 +47,38 @@ LIVE: tuple[Break, ...] = (
         ),
         tests=(f"{GUARDRAILS}/test_change_base.py::PreviousBuildOfASpecTicket",),
     ),
+    Break(
+        name="a_change_to_the_checks_vouches_for_itself",
+        why="a change that weakens a check goes live on that weakened check's word",
+        edits=(
+            Edit("tool/live_proof.py", "if itself:", "if False:", within="Proof.prove"),
+        ),
+        tests=(f"{GUARDRAILS}/test_live_proof.py",),
+    ),
+    Break(
+        name="a_skipped_check_counts_as_passed",
+        why="a merge goes live although a required check never ran on it",
+        edits=(
+            Edit(
+                "tool/live_proof.py",
+                'if ended != ["success"]:',
+                'if "failure" in ended:',
+                within="Proof.green",
+            ),
+        ),
+        tests=(f"{GUARDRAILS}/test_live_proof.py",),
+    ),
+    Break(
+        name="a_new_change_lands_on_a_broken_game",
+        why="after a failed live check the next change goes live without main's checks",
+        edits=(
+            Edit(
+                "tool/live_proof.py",
+                "self.the_live_game_works(commit, live, floor)",
+                "pass",
+                within="Proof.prove",
+            ),
+        ),
+        tests=(f"{GUARDRAILS}/test_live_proof.py",),
+    ),
 )

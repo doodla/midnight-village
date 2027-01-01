@@ -99,6 +99,7 @@ Future<void> _play(Phone r, ReferenceGame g, int seat) async {
           until: () =>
               r.board.prompt.turn == 1 && r.button.phase != ButtonPhase.done,
         );
+        await r.becomes(g.dealt[g.choices['doppel_target'] as int]);
         await r.shoot('follow-up');
         for (final pick in follow) {
           await r.tapCard(pick.$1 ?? _place(pick.$2!));
@@ -136,7 +137,7 @@ Future<void> _play(Phone r, ReferenceGame g, int seat) async {
   );
   await r.shoot('window-2');
   if (r.board.prompt.sleeps) {
-    expect(r.button.label, NightCopy.nothingToDo);
+    await r.looksWhoIsWithThem();
   } else {
     final mine = _windowTwo(g, seat);
     if (mine.isEmpty) {
@@ -152,8 +153,8 @@ Future<void> _play(Phone r, ReferenceGame g, int seat) async {
     await r.tapButton(until: () => r.button.phase == ButtonPhase.done);
     await r.shoot('chosen');
   }
-  // A result the phone's Choose brought stays on the board past the window
-  // until it is touched; a pass ("You did nothing") lets the talk come at once.
+  // A result the phone's Choose brought stays up past the window, over
+  // the talk too, until it is touched; a pass ("You did nothing") lets the talk come at once.
   final touches = !r.board.prompt.sleeps && _windowTwo(g, seat).isNotEmpty;
   await r.tableMovesOn(
     broughtAResult: touches,
@@ -290,7 +291,9 @@ List<String> _learned(ReferenceGame g, int seat) {
   final dealt = g.dealt[seat];
   if (dealt == 'Doppelganger') {
     final copied = g.players[g.choices['doppel_target'] as int];
-    final c = {'copied': copied};
+    final c = {
+      'role': NightStoryCopy.one.fill({'role': '${g.copied}'}),
+    };
     final picks = _followUp(g) ?? const <_Pick>[];
     final sentence = switch (g.copied) {
       'Seer' when picks.length == 1 && picks.single.$1 != null =>

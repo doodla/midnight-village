@@ -61,7 +61,8 @@ String _$debugApiClientHash() => r'b4528bb875e1acdf3a1db4a08b9d57e8223a0a5e';
 /// `gameWebSocketProvider`, `gameWebSocketStreamProvider` and
 /// `gameConnectionStateProvider` so the prior player's socket is disposed and
 /// the new player's attaches (exactly one live socket), and drops the
-/// previous player's `/me/`, `/me/table/` and local steps.
+/// previous player's `/me/`, `/me/table/` and local steps: before the session
+/// changes, and again after it.
 
 @ProviderFor(debugTableController)
 final debugTableControllerProvider = DebugTableControllerProvider._();
@@ -73,7 +74,8 @@ final debugTableControllerProvider = DebugTableControllerProvider._();
 /// `gameWebSocketProvider`, `gameWebSocketStreamProvider` and
 /// `gameConnectionStateProvider` so the prior player's socket is disposed and
 /// the new player's attaches (exactly one live socket), and drops the
-/// previous player's `/me/`, `/me/table/` and local steps.
+/// previous player's `/me/`, `/me/table/` and local steps: before the session
+/// changes, and again after it.
 
 final class DebugTableControllerProvider
     extends
@@ -90,7 +92,8 @@ final class DebugTableControllerProvider
   /// `gameWebSocketProvider`, `gameWebSocketStreamProvider` and
   /// `gameConnectionStateProvider` so the prior player's socket is disposed and
   /// the new player's attaches (exactly one live socket), and drops the
-  /// previous player's `/me/`, `/me/table/` and local steps.
+  /// previous player's `/me/`, `/me/table/` and local steps: before the session
+  /// changes, and again after it.
   DebugTableControllerProvider._()
     : super(
         from: null,

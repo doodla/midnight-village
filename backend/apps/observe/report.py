@@ -1,6 +1,6 @@
 """The phones' numbers over the last summaries, merged: what ``just field-report`` prints
 (``GET /api/observe/report/``, the owner's only). A summary is a game's end
-(``end_board``) or the play before a tab was hidden: the report counts both and says
+(``end_board``) or earlier on disconnect or tab hide. The report says
 how many were a game's end.
 
 Every summary holds, per kind of tap and per leg, up to 16 of its values spread over
@@ -16,13 +16,16 @@ started nothing, which have no times.
 ``by`` splits the same window per build (``commit``), renderer (``env.renderer``, or
 ``unknown`` for a build that sent none), phone, and, when a summary sent them, ``isolated`` and ``fallback``:
 each group holds the blocks of ``taps``, ``screens``, ``changes``,
-``uncaused``, ``requests``, ``cold``, ``stalls`` and ``restarts`` over its own summaries.
+``uncaused``, ``requests``, ``failed``, ``lost_taps``, ``errors``, ``cold``, ``stalls`` and ``restarts`` over its own summaries.
 The totals above it are unchanged.
 
 ``stalls``: of the summaries that sent stalls (``measured``), how many had a task or a
 frame of a second or more (``with_any``), their totals and the ``worst`` (ms; None when
 none measured). ``restarts``: how many summaries came after a page that died, was
 reloaded or was discarded mid-game. Neither splits a group.
+
+``errors``: how often the app itself broke, per screen and kind, the most first, and
+how many summaries had any (``summaries_with_any``).
 """
 
 from __future__ import annotations
@@ -36,12 +39,16 @@ from apps.core.wire import wire_time
 
 from .summary import (
     CHANGE_LEGS,
+    FAILED_COUNTS,
     FALLBACKS,
+    LOST_COUNTS,
     REQUEST_LEGS,
     RESTARTS,
     STALL_COUNTS,
     TAP_COUNTS,
     TAP_LEGS,
+    VOTE_COUNTS,
+    valid_frames,
 )
 
 MOST_ROWS = 30
@@ -119,6 +126,38 @@ def _restarts(rows: list[Any]) -> dict[str, int]:
     return out
 
 
+def _tallies(rows: list[Any], part: str, names: Iterable[str]) -> dict[str, Any]:
+    """``part``'s counts added up per label, the largest first, and how many
+    summaries had any (a phone sends several, so not a number of phones)."""
+    totals: dict[str, dict[str, int]] = {}
+    with_any = 0
+    for row in rows:
+        entries = row.body.get(part) or {}
+        with_any += 1 if entries else 0
+        for label, counts in entries.items():
+            into = totals.setdefault(label, dict.fromkeys(names, 0))
+            for name in into:
+                into[name] += counts.get(name, 0)
+    ordered = sorted(totals.items(), key=lambda kv: (-sum(kv[1].values()), kv[0]))
+    return {"summaries_with_any": with_any, "by": dict(ordered)}
+
+
+def _errors(rows: list[Any], most: int) -> dict[str, Any]:
+    totals: dict[tuple[str, str], int] = defaultdict(int)
+    with_any = 0
+    for row in rows:
+        screens = row.body.get("errors") or {}
+        with_any += 1 if screens else 0
+        for screen, kinds in screens.items():
+            for kind, n in kinds.items():
+                totals[(screen, kind)] += n
+    ordered = sorted(totals.items(), key=lambda kv: (-kv[1], kv[0]))
+    return {
+        "summaries_with_any": with_any,
+        "by": [{"screen": s, "kind": k, "n": n} for (s, k), n in ordered[:most]],
+    }
+
+
 def _parts(rows: list[Any], most: int, latest: int) -> dict[str, Any]:
     """The tap, screen, change, request and cold blocks over ``rows`` alone."""
     taps: dict[tuple[str, str], dict[str, Any]] = {}
@@ -144,12 +183,15 @@ def _parts(rows: list[Any], most: int, latest: int) -> dict[str, Any]:
         for kind, entry in body.get("taps", {}).items():
             merge(taps.setdefault((kind, row.device), {}), entry, TAP_LEGS)
         for screen, entry in body.get("frames", {}).items():
+            # Older saved reports could have contradictory counters.
+            if not valid_frames(entry):
+                continue
             into = frames.setdefault(
                 (screen, row.device),
                 {"frames": 0, "over_50": 0, "over_100": 0, "worst": 0.0},
             )
             for name in ("frames", "over_50", "over_100"):
-                into[name] += entry.get(name, 0)
+                into[name] += entry[name]
             into["worst"] = max(into["worst"], entry.get("worst", 0.0))
         bounded = "cause_within_ms" in body
         for change, entry in body.get("screens", {}).items():
@@ -211,6 +253,7 @@ def _parts(rows: list[Any], most: int, latest: int) -> dict[str, Any]:
         for path, e in requests.items()
     ]
     request_rows.sort(key=lambda r: (-r["n"], r["path"]))
+    votes = _tallies(rows, "vote_transport", VOTE_COUNTS)
     return {
         "taps": tap_rows[:most],
         "screens": screen_rows[:most],
@@ -218,6 +261,10 @@ def _parts(rows: list[Any], most: int, latest: int) -> dict[str, Any]:
         "uncaused": uncaused_rows[:most],
         "requests": request_rows[:most],
         "cold": {**cold_counts, "latest": cold_latest},
+        "failed": _tallies(rows, "failed", FAILED_COUNTS),
+        **({"vote_transport": votes} if votes["summaries_with_any"] else {}),
+        "lost_taps": _tallies(rows, "lost_taps", LOST_COUNTS),
+        "errors": _errors(rows, most),
         "stalls": _stalls(rows),
         "restarts": _restarts(rows),
     }
@@ -225,6 +272,34 @@ def _parts(rows: list[Any], most: int, latest: int) -> dict[str, Any]:
 
 def _ends(rows: list[Any]) -> int:
     return sum(1 for row in rows if row.body.get("end") == "end_board")
+
+
+def _vote_windows(rows: list[Any]) -> dict[str, int]:
+    """Vote frames from end summaries that span both changes exactly once.
+
+    The phone clears its counters when sending. An end summary after a tab
+    switch can have some vote frames but no record of entering the vote.
+    Count coverage before pooling. Never join two reports from a phone.
+    """
+    totals = {"with_frames": 0, "windows": 0, "frames": 0, "over_50": 0, "over_100": 0}
+    for row in rows:
+        frames = row.body.get("frames", {}).get("vote")
+        if not frames:
+            continue
+        totals["with_frames"] += 1
+        if row.body.get("end") != "end_board" or not valid_frames(frames):
+            continue
+        changes = []
+        for label, record in row.body.get("screens", {}).items():
+            edge = label.partition(" (")[0]
+            if "vote" in edge.split(" > "):
+                changes.append((edge, record["n"]))
+        if sorted(changes) != [("talk > vote", 1), ("vote > end", 1)]:
+            continue
+        totals["windows"] += 1
+        for key in ("frames", "over_50", "over_100"):
+            totals[key] += frames[key]
+    return totals
 
 
 def _group(key: tuple[Any, ...], rows: list[Any]) -> dict[str, Any]:
@@ -237,6 +312,7 @@ def _group(key: tuple[Any, ...], rows: list[Any]) -> dict[str, Any]:
         **({"fallback": fallback} if fallback is not None else {}),
         "summaries": len(rows),
         "at_game_end": _ends(rows),
+        "vote_windows": _vote_windows(rows),
         "first": wire_time(rows[-1].received_at),
         "last": wire_time(rows[0].received_at),
         **_parts(rows, MOST_GROUP_ROWS, MOST_GROUP_COLD),

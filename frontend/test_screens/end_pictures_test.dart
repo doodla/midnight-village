@@ -8,9 +8,12 @@ import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:midnight_village/features/game/domain/end_story.dart';
 
 import '../test/helpers/outcome_samples.dart';
 import 'end_board_pages.dart';
+import 'end_night_pages.dart';
+import 'end_reveal_pages.dart';
 
 /// Where the pictures go: `--dart-define=END_PICTURES_DIR=/some/folder`.
 const _dir = String.fromEnvironment(
@@ -94,6 +97,104 @@ void main() {
         textScale: scale,
       );
       await _save(tester, name);
+    });
+  }
+  // What the night did to your own card (spec 3a): every hard case.
+  const moved = 'results_ten_moved', still = 'results_ten_none_moved';
+  for (final (name, sample, viewer, size, scale) in [
+    ('own-01-one-move', 'results_moved_dead_card', 1, _phone, 1.0),
+    ('own-02-away-and-back-five', 'results_five', 0, _phone, 1.0),
+    ('own-03-swapped-two-others', 'results_five', 3, _phone, 1.0),
+    ('own-04-movers-in-the-middle', 'results_three_players', 1, _phone, 1.0),
+    (
+      'own-05-robber-passed-nobody-hanged',
+      'results_nobody_dies',
+      1,
+      _phone,
+      1.0,
+    ),
+    ('own-06-copied-the-drunk', 'results_doppelganger_drunk', 0, _phone, 1.0),
+    ('own-07-two-moves-six', 'results', 1, _phone, 1.0),
+    ('own-08-ten-three-moves', moved, 1, _phone, 1.0),
+    ('own-09-ten-doer-third', moved, 3, _phone, 1.0),
+    ('own-10-ten-stayed', still, 1, _phone, 1.0),
+    ('own-11-short-ten-three-moves', moved, 1, _short, 1.0),
+    ('own-12-short-away-and-back-five', 'results_five', 0, _short, 1.0),
+    ('own-13-text16-ten-three-moves', moved, 1, _phone, 1.6),
+    ('own-14-text16-away-and-back-five', 'results_five', 0, _phone, 1.6),
+    ('own-15-text16-stayed-five', 'results_five', 3, _phone, 1.6),
+    ('own-16-short-text16-ten-three-moves', moved, 1, _short, 1.6),
+    ('own-17-short-text16-ten-doer-third', moved, 3, _short, 1.6),
+    ('own-18-short-text16-stayed-ten', still, 1, _short, 1.6),
+  ]) {
+    testWidgets(name, (tester) async {
+      tester.view.devicePixelRatio = _ratio;
+      addTearDown(tester.view.reset);
+      await pumpEndBoard(
+        tester,
+        recordedResults(sample),
+        viewer: viewer,
+        screen: size,
+        textScale: scale,
+      );
+      await _save(tester, name);
+    });
+  }
+  // While the cards turn, none of it shows yet (spec 8).
+  for (final (name, moment) in [
+    ('own-19-reveal-hanged-up', 'big'),
+    ('own-20-reveal-rows-turning', 'turning'),
+  ]) {
+    testWidgets(name, (tester) async {
+      tester.view.devicePixelRatio = _ratio;
+      addTearDown(tester.view.reset);
+      await pumpEndReveal(
+        tester,
+        recordedResults('results_five'),
+        revealMoments[moment]!,
+        screen: _phone,
+      );
+      await _save(tester, name);
+    });
+  }
+  // At night a board that scrolls shows down into the line's room (spec 3a).
+  for (final (name, screen) in [
+    ('own-23-night-short', _short),
+    ('own-24-night-ten', _phone),
+  ]) {
+    testWidgets(name, (tester) async {
+      tester.view
+        ..devicePixelRatio = _ratio
+        ..physicalSize = screen * _ratio;
+      addTearDown(tester.view.reset);
+      final results = recordedResults(screen == _short ? 'results' : moved);
+      await pumpEndNight(tester, results, step: 4);
+      await _save(tester, name);
+    });
+  }
+  // What happened, at each step of a role that moved no card.
+  for (final (name, sample) in [
+    ('own-21-night-passed', 'results_nobody_dies'),
+    ('own-22-night-in-the-middle', 'results_three_players'),
+  ]) {
+    testWidgets(name, (tester) async {
+      tester.view
+        ..devicePixelRatio = _ratio
+        ..physicalSize = _phone * _ratio;
+      addTearDown(tester.view.reset);
+      final results = recordedResults(sample);
+      await pumpEndNight(tester, results);
+      final steps = nightOf(tester).story!.steps;
+      final still = [
+        for (final s in steps)
+          if (s.kind == StoryKind.still) s.number,
+      ];
+      expect(still, isNotEmpty);
+      for (final step in still) {
+        await tester.pumpWidget(const SizedBox());
+        await pumpEndNight(tester, results, step: step);
+        await _save(tester, '$name-$step');
+      }
     });
   }
 }

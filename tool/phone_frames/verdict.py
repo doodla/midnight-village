@@ -17,6 +17,9 @@ a side a verdict called something in 87% of them, at 3 in 33%, at 4 (the default
 called every moment level. Plain non-overlap of ranges, simulated on the lab's own
 noise, called something in 93% at 3 runs a side.
 
+Those 13 runs were of the JavaScript build, the default until 24 Dec 2026. The rates are
+not measured again on the WebAssembly build, the default now, whose noise may differ.
+
 A small shift on every moment passes that rule every time (Flutter 3.50: head slower
 on 16 of 16, 15 called level), so `across` reads all moments together: a sign test on
 the paired medians, printed only, never a verdict.
@@ -31,6 +34,20 @@ FLOOR_SHARE = 0.10
 FLOOR_MS = 50
 MIN_ACROSS = 6
 LOPSIDED = 1 / 20
+METRIC = {
+    "tap": "tap.first_ms",
+    "event": "first_change_ms",
+    "cold": "content_ms",
+    "confirmation": "confirmed_ms",
+    "answer": "checked_ms",
+    "draw": "drawing_ms_max",
+}
+WHAT = {
+    "tap": "first control feedback",
+    "event": "the first visible change",
+    "cold": "screen content",
+    "confirmation": "verified confirmation",
+}
 RULE = (
     "better/worse only when every run of one side beat every run of the other, by more"
     f" than either side's own spread and by at least {FLOOR_SHARE:.0%} of the base"
@@ -93,6 +110,7 @@ def compare(moments, base_runs, head_runs, runs):
     for m in moments:
         name = m["name"]
         row = {"name": name, "kind": m["kind"], "plain": m.get("plain", name)}
+        row["metric"] = METRIC[m["kind"]]
         got, why = {}, []
         for label, side_runs in (("base", base_runs), ("head", head_runs)):
             values = [
@@ -116,6 +134,23 @@ def compare(moments, base_runs, head_runs, runs):
             row.update(judge(got["base"][:runs], got["head"][:runs]))
         out.append(row)
     return out
+
+
+def compare_readings(pool, runs, field, kind, moments=None):
+    """Use the same paired rule on the verified answers or observed drawings.
+    Sparse screens can draw on just one build. Do not substitute a zero."""
+    if moments is None:
+        names = dict.fromkeys(
+            name for side in pool.values() for run in side for name in run[field]
+        )
+        moments = [{"name": name} for name in names]
+
+    def readings(label):
+        return [dict(r, values=r[field]) for r in pool[label]]
+
+    return compare(
+        [dict(m, kind=kind) for m in moments], readings("base"), readings("head"), runs
+    )
 
 
 def _reasons(side_runs, name):
@@ -217,14 +252,15 @@ def sentence(results):
     groups = {"better": {}, "worse": {}}
     for r in results:
         if r["verdict"] in groups:
-            groups[r["verdict"]].setdefault(r["plain"], []).append(r["gap_ms"])
+            subject = f"{r['plain']} shows {WHAT[r['kind']]}"
+            groups[r["verdict"]].setdefault(subject, []).append(r["gap_ms"])
     parts = []
     for verdict, word in (("better", "sooner"), ("worse", "later")):
         for plain, gaps in groups[verdict].items():
-            parts.append(
-                f"{plain} answers about {_seconds(statistics.median(gaps))} {word}"
-            )
+            parts.append(f"{plain} about {_seconds(statistics.median(gaps))} {word}")
     unmeasured = sum(1 for r in results if r["verdict"] == "not measured")
+    if unmeasured == len(results):
+        return "No moment had enough measurements on both builds."
     lean = across(results)
     if lean["direction"]:
         many = lean[lean["direction"]]
@@ -258,7 +294,7 @@ def _join(parts):
 
 
 def table(results, base_label, head_label):
-    head = f"{'moment':46} {'verdict':12} {base_label[:22]:>22} {head_label[:22]:>22} {'gap':>7}"
+    head = f"{'moment':46} {'metric (ms)':15} {'verdict':12} {base_label[:22]:>22} {head_label[:22]:>22} {'gap':>7}"
     lines = [head, "-" * len(head)]
     for r in results:
 
@@ -269,9 +305,34 @@ def table(results, base_label, head_label):
 
         gap = f"{r['gap_ms']:+d}" if "gap_ms" in r else ""
         lines.append(
-            f"{r['name'][:46]:46} {r['verdict']:12} {cell(r.get('base')):>22}"
+            f"{r['name'][:46]:46} {METRIC[r['kind']]:15} {r['verdict']:12} {cell(r.get('base')):>22}"
             f" {cell(r.get('head')):>22} {gap:>7}"
         )
         if r["verdict"] == "not measured":
-            lines.append(f"{'':46}   {r['why']}")
+            lines.append(f"{'':62}   {r['why']}")
     return "\n".join(lines)
+
+
+def target_summary(sides):
+    """The base can miss a limit. Both sides need complete measurements."""
+    issues = []
+    passed = True
+    for label, side in sides.items():
+        for run in side.runs:
+            score = run["targets"]
+            if score["status"] == "pass":
+                continue
+            if (
+                label == "head"
+                or score["status"] != "miss"
+                or score["missing"]
+                or score["reason"]
+            ):
+                passed = False
+            metrics = ", ".join(score["misses"] + score["missing"])
+            affected = " · ".join(filter(None, (metrics, score["reason"])))
+            issues.append(
+                f"{run['name']} {score['status']}"
+                + (f" ({affected})" if affected else "")
+            )
+    return passed, "Absolute targets · " + (" / ".join(issues) or "all attempts passed")

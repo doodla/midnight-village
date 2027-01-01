@@ -237,10 +237,14 @@ NO_CARD = {
     "GET api/onuw/internal/sweep-timers/": "the scheduler's call, behind a secret",
     "POST api/onuw/internal/sweep-timers/": "the scheduler's call, behind a secret",
     "GET api/observe/report/": "the owner's report, behind a key: counts, no ids",
+    "GET api/observe/diary/": "the owner's, behind a key; tests/observe/test_diary.py",
     "POST api/observe/summary/": "takes the app's own field summary, answers nothing",
     "GET api/onuw/games/<str:game_id>/debug-state/": "DEBUG only: 403 on the live server",
     "POST api/onuw/games/<str:game_id>/debug-fire-timer/": "DEBUG only: 403 live",
-    "POST api/lobbies/<str:code>/practice/": "refused once dealt; before, no card is",
+    "POST api/lobbies/<code:code>/practice/": "refused once dealt; before, no card is",
+    # no game here knocks: tests/onuw/test_knock.py asks it with every pair of cards
+    "POST api/onuw/games/<str:game_id>/knock/": "whether it went out: from who is done",
+    "game.knock": "who is knocked: an id, the one the count already names",
     # sent when the host's phone drops, which no game here plays (core/host._announce)
     "lobby.host_changed": "who hosts now: an id, a name, why, from the lobby's seats",
     "game.host_changed": "who hosts now: an id, a name, why, from the lobby's seats",
@@ -250,9 +254,9 @@ NO_CARD = {
 AFTER_THE_END = {
     "POST api/onuw/games/<str:game_id>/reveal-votes/": "the host's reveal itself",
     "GET api/onuw/games/<str:game_id>/results/": "the results",
-    "POST api/lobbies/<str:code>/play-again/": "the table's next game",
-    "POST api/onuw/lobbies/<str:code>/play-again/": "the table's next game",
-    "POST api/lobbies/<str:code>/again/": "a mark on the end board",
+    "POST api/lobbies/<code:code>/play-again/": "the table's next game",
+    "POST api/onuw/lobbies/<code:code>/play-again/": "the table's next game",
+    "POST api/lobbies/<code:code>/again/": "a mark on the end board",
     "game.vote_reveal": "the votes, at the reveal",
     "game.game_results": "the results",
     "game.play_again": "the table's next game",
@@ -260,7 +264,17 @@ AFTER_THE_END = {
     "game.player_left": "a leave from the end board",
 }
 CONSUMERS = {"lobby": LobbyConsumer, "game": GameConsumer}
-NOT_FRAMES = {"connect", "disconnect", "receive_json", "dispatch", "websocket_connect"}
+# receive and receive_json handle input from one phone. The private replies
+# are compared with authenticated POSTs in test_contract_privacy and
+# test_socket_actions. Only channel-layer messages belong in this inventory.
+NOT_FRAMES = {
+    "connect",
+    "disconnect",
+    "receive",
+    "receive_json",
+    "dispatch",
+    "websocket_connect",
+}
 
 
 def _frames() -> set[str]:

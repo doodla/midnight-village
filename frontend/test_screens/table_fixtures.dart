@@ -2,8 +2,10 @@ import '../test/helpers/finger.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:midnight_village/core/healing/healing.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/models/role.dart';
+import 'package:midnight_village/design_system/primitives/player_row.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/design_system/primitives/role_card.dart';
 import 'package:midnight_village/features/auth/domain/auth_state.dart';
@@ -204,6 +206,49 @@ Future<void> pumpJoinRefused(
   await _typeCodeAndJoin(tester, setup);
 }
 
+/// The table asked for plays: waiting for its next game ([down]: the server
+/// stops answering then; [timing]: how it is asked).
+Future<TableSetup> pumpAtTheDoor(
+  WidgetTester tester, {
+  String name = 'Ben',
+  bool down = false,
+  HealTiming timing = const HealTiming(),
+}) async {
+  final setup = await TableSetup.pump(
+    tester,
+    signedInAs: name,
+    healTiming: timing,
+    before: (s) => s.http
+      ..answer(
+        'POST',
+        '/lobbies/V9YC2J/join/',
+        ContractSamples.load('http/lobby/join_closed'),
+        status: 400,
+      )
+      ..answer(
+        'GET',
+        '/lobbies/V9YC2J/',
+        down
+            ? 'Server Error'
+            : (v2Lobby('detail_in_game')..['code'] = 'V9YC2J'),
+        status: down ? 503 : 200,
+      ),
+  );
+  await _typeCodeAndJoin(tester, setup);
+  return setup;
+}
+
+Future<void> pumpDoorLost(WidgetTester tester) => pumpAtTheDoor(
+  tester,
+  down: true,
+  timing: const HealTiming(doorPoll: Duration(milliseconds: 10)),
+);
+
+Future<void> pumpDoorStopped(WidgetTester tester) => pumpAtTheDoor(
+  tester,
+  timing: const HealTiming(doorStopsAfter: Duration.zero),
+);
+
 /// A table started with no answer: "Not sent." with "Try again", on 01.
 Future<void> pumpStartNotSent(WidgetTester tester) async {
   final setup = await TableSetup.pump(
@@ -295,6 +340,11 @@ Future<void> pumpJoinLinkElsewhere(WidgetTester tester) => TableSetup.pump(
 Future<void> pumpJoinLink(WidgetTester tester) =>
     TableSetup.pump(tester, route: '/join/V9YC2J');
 
+/// 01 from a table's link, the name being typed: the keyboard lies over the
+/// line about the notes.
+Future<void> pumpJoinLinkKeyboard(WidgetTester tester) =>
+    TableSetup.pump(tester, route: '/join/V9YC2J', keyboard: 336);
+
 /// 01 for a player with a name, the scan action tapped: the camera looking
 /// (a picture of a table with a code on it stands in), the light on offer.
 Future<void> pumpScanLooking(
@@ -372,6 +422,52 @@ Future<void> pumpTableHost(WidgetTester tester, {double textScale = 1}) =>
       viewer: 'Ana',
       textScale: textScale,
     );
+
+/// 02, the host's, the sheet she changes her own name on open over it, the
+/// phone's keyboard up.
+Future<void> pumpTableRename(WidgetTester tester) => _rename(tester);
+
+Future<void> pumpTableRenameLong(WidgetTester tester) =>
+    _rename(tester, name: longNames['Cleo']!);
+
+Future<void> pumpTableRenameEmpty(WidgetTester tester) async {
+  final setup = await _rename(tester);
+  await tester.enterText(find.byType(EditableText), '');
+  await setup.settle(tester);
+}
+
+/// The same, the new name sent and not answered: the button says "Try again".
+Future<void> pumpTableRenameNotSent(WidgetTester tester) async {
+  final setup = await _rename(tester);
+  setup.http.answer(
+    'POST',
+    '/lobbies/${setup.code}/rename/',
+    'Server Error',
+    status: 503,
+  );
+  await tester.enterText(find.byType(EditableText), 'Anna');
+  await pressLikeAFinger(tester, find.text(DeckCopy.done));
+  await setup.settle(tester);
+}
+
+Future<TableSetup> _rename(WidgetTester tester, {String name = 'Ana'}) async {
+  // A picture has the cursor in it, not the dark half of its blink.
+  EditableText.debugDeterministicCursor = true;
+  addTearDown(() => EditableText.debugDeterministicCursor = false);
+  final setup = await TableSetup.pump(
+    tester,
+    lobby: v2Lobby('detail_auto_deck_5', rename: {'Ana': name}),
+    viewer: name,
+    realAuth: true,
+  );
+  await pressLikeAFinger(
+    tester,
+    find.byWidgetPredicate((w) => w is PlayerRow && w.own),
+  );
+  setup.keyboard.value = 336;
+  await setup.settle(tester);
+  return setup;
+}
 
 /// 02, the host's: Kai's table of four, the Simple chip's cards.
 Future<void> pumpTableHostFour(WidgetTester tester) => TableSetup.pump(
@@ -838,6 +934,17 @@ Future<void> pumpDeckLengths(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
+/// 03 with the slip that says what is in the notes, opened by its line.
+Future<void> pumpDeckNotes(WidgetTester tester) async {
+  await pumpDeckGrid(tester);
+  final line = find.text(NotesCopy.line);
+  await tester.ensureVisible(line);
+  await tester.pumpAndSettle();
+  await pressLikeAFinger(tester, line);
+  await tester.pump();
+  await tester.pump(const Duration(seconds: 1));
+}
+
 /// 03 on the host's own deck, which holds a Doppelganger, scrolled to its
 /// lengths: the Doppelganger's row is there.
 Future<void> pumpDeckLengthsDoppelganger(WidgetTester tester) async {
@@ -888,21 +995,17 @@ Future<void> pumpDeckRoleDoppelganger(WidgetTester tester) =>
 /// 03b: [role]'s card held on the grid.
 Future<void> pumpDeckRoleOf(WidgetTester tester, RoleId role) async {
   await pumpDeckGrid(tester);
-  await tester.longPress(
-    find.byWidgetPredicate((w) => w is RoleCard && w.role == role),
-  );
+  final card = find.byWidgetPredicate((w) => w is RoleCard && w.role == role);
+  await tester.ensureVisible(card);
+  await tester.pumpAndSettle();
+  await tester.longPress(card);
   await tester.pumpAndSettle();
 }
 
 /// 03b with the Werewolf: the card sheet of a table that is not in a game yet
 /// (the owner's picture, 23 November 2026: the sheet had no portrait).
-Future<void> pumpDeckRoleWerewolf(WidgetTester tester) async {
-  await pumpDeckGrid(tester);
-  await tester.longPress(
-    find.byWidgetPredicate((w) => w is RoleCard && w.role == RoleId.werewolf),
-  );
-  await tester.pumpAndSettle();
-}
+Future<void> pumpDeckRoleWerewolf(WidgetTester tester) =>
+    pumpDeckRoleOf(tester, RoleId.werewolf);
 
 Future<void> _openDeck(WidgetTester tester) async {
   final edit = find.text(TableCopy.editDeck);

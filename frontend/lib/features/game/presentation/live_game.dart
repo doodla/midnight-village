@@ -2,16 +2,20 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart'
+    show ProviderListenableSelect;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../../core/api/api_exception.dart';
 import '../../../core/healing/healing.dart';
 import '../../../core/host/host_change.dart';
 import '../../../core/logging/app_logger.dart';
+import '../../../core/perf/perf.dart' show Perf, VoteRoute;
 import '../../../core/requests/player_request.dart';
 import '../../../design_system/copy/copy.dart';
 import '../../../design_system/primitives/pending.dart' show RequestRefused;
 import '../../../design_system/primitives/countdown.dart' show Countdown;
+import '../../../core/websocket/reopen_on_network_return.dart';
 import '../../../core/websocket/socket_health.dart';
 import '../../../core/websocket/websocket_channel.dart';
 import '../../../design_system/night/night_pick.dart';
@@ -21,6 +25,7 @@ import '../../lobby/domain/lobby_state.dart';
 import '../../lobby/domain/where_am_i.dart';
 import '../../lobby/presentation/join_flow.dart';
 import '../../lobby/presentation/lobby_notifier.dart';
+import '../../lobby/presentation/table_sendings.dart';
 import '../../lobby/presentation/where_am_i_provider.dart';
 import '../data/game_service.dart';
 import '../domain/game_event.dart';
@@ -30,12 +35,15 @@ import '../domain/server_clock.dart';
 import '../domain/stage_progress.dart';
 import 'game_socket.dart';
 import 'outbox.dart';
+import 'socket_actions.dart';
+import 'tap_sending.dart';
 
 export 'outbox.dart';
 
 part 'live_game.g.dart';
 part 'live_game_state.dart';
 part 'live_game_events.dart';
+part 'live_game_sending.dart';
 part 'live_game_taps.dart';
 
 /// A game for the shell's screens, keyed by game id. The game id comes from
@@ -48,20 +56,20 @@ part 'live_game_taps.dart';
 /// same form ([GameEvent]); reconnect, resume and the stage's deadline fetch
 /// too. The screen is a function of fetched state alone.
 ///
-/// Taps out: through the [Outbox], one request per kind in flight, later
-/// taps coalescing to the latest, each keyed to its stage (and turn) and
-/// dropped when that ends. The shown state is derived from it.
+/// Taps out: through the [Outbox], one tap per kind on its way, later taps
+/// coalescing to the latest, each keyed to its stage (and turn) and dropped
+/// when that ends. One without an answer is sent again until the server has
+/// it ([TapSending]). The shown state is derived from it.
 ///
-/// Known and accepted: a request whose answer was lost but which the server
-/// processes later can land after a newer tap of the same lane (the latest
-/// is resent only after a fetch, but the server orders what it receives);
-/// closing that needs a per-phone sequence number on the server.
+/// A copy that reaches the server late cannot undo a newer tap: a choose says
+/// how many came before it, a ready and a vote when they were tapped
+/// (contract, section 9).
 ///
 /// Riverpod's own retry is off ([noRetry]): this notifier retries its
 /// fetches itself, and a Riverpod rebuild would drop the taps in flight.
 @Riverpod(retry: noRetry)
 class LiveGameNotifier extends _$LiveGameNotifier
-    with _LiveGameTaps, _LiveGameEvents {
+    with _LiveGameSending, _LiveGameTaps, _LiveGameEvents {
   StreamSubscription<dynamic>? _events;
   @override
   Timer? _healTimer;
@@ -70,10 +78,6 @@ class LiveGameNotifier extends _$LiveGameNotifier
   int _failedFetches = 0;
   Timer? _outcomeTimer;
   int _failedOutcomes = 0;
-  @override
-  Timer? _ackTimer;
-  @override
-  int _failedAcks = 0;
 
   /// Down, or not up yet: the next "connected" reads everything again
   /// (a socket that opens hears nothing said before it listened).
@@ -81,6 +85,11 @@ class LiveGameNotifier extends _$LiveGameNotifier
   bool _wasDisconnected = true;
 
   bool _building = false;
+
+  /// The first read, while [build] waits for it: a view of this phone's own
+  /// may come before it ([_loadedByView]).
+  Future<FetchedMe>? _firstRead;
+  Completer<FetchedMe?>? _viewCame;
   @override
   Future<void>? _loop;
   bool _again = false;
@@ -93,6 +102,7 @@ class LiveGameNotifier extends _$LiveGameNotifier
   /// The server's clock: every stage clock counts with it ([untilServer]).
   // A clock still on screen after the provider is gone (a leaving crossfade)
   // reads the phone's clock, not a dead ref.
+  @override
   late final _serverClock = ServerClock(
     () => ref.mounted ? ref.read(clockProvider)() : DateTime.now(),
     () => _stopwatch(),
@@ -107,9 +117,6 @@ class LiveGameNotifier extends _$LiveGameNotifier
   String? _tableAskedAt;
   @override
   String? _meAskedAt;
-
-  @override
-  int _ids = 0;
 
   /// The results count this phone has acknowledged in this session.
   @override
@@ -126,11 +133,16 @@ class LiveGameNotifier extends _$LiveGameNotifier
     ref.onDispose(() {
       health.report(SocketHealth.game(gameId), up: false);
       _events?.cancel();
+      _slowReconnect?.cancel();
       _healTimer?.cancel();
       _retryTimer?.cancel();
       _outcomeTimer?.cancel();
-      _ackTimer?.cancel();
+      _stopSending();
+      _actions.disconnect();
     });
+    ref.watch(gamePlaceProvider(gameId)).says = () => ref.mounted
+        ? state.value?.server.placeName ?? GamePlace.none
+        : GamePlace.none;
     // Listen first, so nothing said while the first fetch is out is missed.
     _events = ref
         .watch(gameWebSocketStreamProvider(gameId))
@@ -142,6 +154,10 @@ class LiveGameNotifier extends _$LiveGameNotifier
       gameConnectionStateProvider(gameId),
       (_, next) => _onConnection(next.value),
     );
+    final returns = ref
+        .watch(networkReturnsProvider)
+        .listen((_) => _lineIsBack(sure: true));
+    ref.onDispose(() => unawaited(returns.cancel()));
     ref.listen(appResumesProvider, (_, next) {
       if (!next.hasValue) return;
       _serverClock.cameBack();
@@ -153,18 +169,27 @@ class LiveGameNotifier extends _$LiveGameNotifier
         return;
       }
       _healEverything();
+      _lineIsBack();
     });
     ref.listen(myTableProvider, (_, next) => _compareTable(next.value));
+    // A request is signed as whoever is signed in when it leaves: a tap of the
+    // player before is not sent as the next.
+    ref.listen(authProvider.select(_playerOf), (_, _) => _dropTaps());
 
     _building = true;
     _sentFetches++;
+    final viewCame = _viewCame = Completer<FetchedMe?>();
+    final read = _firstRead = _service.fetchMeTimed(gameId);
     try {
-      final fetched = await _service.fetchMeTimed(gameId);
+      final fetched = await Future.any([read, viewCame.future]);
+      if (viewCame.isCompleted) return state.requireValue;
+      fetched!;
       _clockFrom(fetched);
       _failedFetches = 0;
       _afterApply(fetched.me);
       return LiveGame._(server: fetched.me, outbox: Outbox.empty);
     } catch (e) {
+      if (viewCame.isCompleted) return state.requireValue;
       // A game `/me/table/` does not name that answers "gone" is let go
       // quietly (a read ahead of the table's); anything else is read again.
       if (e is! NotFoundException || _named) _scheduleRetry();
@@ -172,13 +197,27 @@ class LiveGameNotifier extends _$LiveGameNotifier
       if (e is ForbiddenException) _invalidateTable();
       rethrow;
     } finally {
-      _building = false;
-      if (_again) {
-        // After the state is set (the event loop's next turn), not before.
-        _again = false;
-        Timer.run(() => unawaited(refresh()));
+      if (!viewCame.isCompleted) {
+        _building = false;
+        if (_again) {
+          // After the state is set (the event loop's next turn), not before.
+          _again = false;
+          Timer.run(() => unawaited(refresh()));
+        }
       }
     }
+  }
+
+  /// This phone's own view came before the first read did: it is the first
+  /// load (its state is set), and [build] waits no longer. The read is then
+  /// one like any other, still out: what it brings is weighed when it lands
+  /// ([_accept]), and what was asked for meanwhile goes after it.
+  @override
+  void _loadedByView() {
+    if (!_building) return;
+    _building = false;
+    _viewCame!.complete(null);
+    _loop = _runLoop(out: _firstRead).whenComplete(() => _loop = null);
   }
 
   // ---------------------------------------------------------------------------
@@ -202,24 +241,48 @@ class LiveGameNotifier extends _$LiveGameNotifier
     return _loop = _runLoop().whenComplete(() => _loop = null);
   }
 
-  Future<void> _runLoop() async {
+  /// [out]: a read already on its way, waited for first.
+  Future<void> _runLoop({Future<FetchedMe>? out}) async {
+    if (out != null) {
+      await _land(_sentFetches, out, answered: () => true);
+      if (!_again || !ref.mounted) return;
+    }
     do {
       _again = false;
-      await _fetchOnce();
+      final views = _viewsTold;
+      await _land(
+        ++_sentFetches,
+        _service.fetchMeTimed(gameId),
+        answered: () => _viewsTold != views,
+      );
     } while (_again && ref.mounted);
   }
 
-  Future<void> _fetchOnce() async {
-    final seq = ++_sentFetches;
+  /// Read number [seq] as it lands. [answered]: a view of a later stage came
+  /// while it was out, so its failing is no failure and nothing is tried
+  /// again for it, but for the clock ([_readForClock]) or a stage later still
+  /// that a beat told ([_behindBeat]).
+  Future<void> _land(
+    int seq,
+    Future<FetchedMe> read, {
+    required bool Function() answered,
+  }) async {
     try {
-      final fetched = await _service.fetchMeTimed(gameId);
-      if (ref.mounted) _accept(seq, fetched);
+      final fetched = await read;
+      if (!ref.mounted) return;
+      _accept(seq, fetched, crossed: answered());
+      if (_behindBeat) {
+        _beatAskedAt = _beatAhead;
+        _again = true;
+      }
+      _lineHeard(read: seq);
     } on NotFoundException {
       if (ref.mounted) _tableGone();
     } catch (e, stack) {
       if (!ref.mounted) return;
       logger.w('LiveGame: fetch failed', error: e);
       if (e is ForbiddenException) _invalidateTable();
+      if (answered() && !_behindBeat) return _readForClock();
       final current = state.value;
       if (current == null) {
         // Failing once is news; failing again is not (no frame for it).
@@ -231,25 +294,34 @@ class LiveGameNotifier extends _$LiveGameNotifier
       // Whatever asked for this fetch (a taken choose, an event, a "Try
       // again") still needs it: again, with backoff, until one succeeds.
       _scheduleRetry();
+    } finally {
+      _beatAhead = null;
     }
   }
 
   /// Applies the `/me/` of fetch number [seq], unless this phone was told a
   /// newer stage meanwhile (its own view on the socket, [_acceptView]): the
   /// newest wins ([GameMe.place]), so a read that crossed it changes nothing.
-  void _accept(int seq, FetchedMe fetched) {
+  /// One of the same stage that [crossed] a view may be the older of the two:
+  /// it changes nothing either when a read made after it follows (`_again`).
+  void _accept(int seq, FetchedMe fetched, {required bool crossed}) {
     final current = state.value;
     final me = fetched.me;
     _clockFrom(fetched);
     _failedFetches = 0;
     _retryTimer?.cancel();
-    if (current != null && me.place < current.server.place) {
+    if (current != null &&
+        (me.place < current.server.place ||
+            crossed && _again && me.place == current.server.place)) {
       if (current.fetchFailing) _update((s) => s.copyWith(fetchFailing: false));
       return;
     }
     _heldProgress = null;
-    _viewsApplied++;
-    final outbox = (current?.outbox ?? Outbox.empty).afterFetch(me, seq);
+    _viewTaken(me, current);
+    final outbox = _afterRead(
+      (current?.outbox ?? Outbox.empty).afterFetch(me, seq),
+      me,
+    );
     _set(
       current == null
           ? LiveGame._(server: me, outbox: outbox)
@@ -269,6 +341,10 @@ class LiveGameNotifier extends _$LiveGameNotifier
 
   @override
   void _afterApply(GameMe me, {bool told = false}) {
+    if (_actions.available) {
+      ref.read(gameWebSocketProvider(gameId))?.probeWhenQuiet =
+          me.phase == GamePhase.voting;
+    }
     _armHealing(me);
     _service.askAhead(me);
     final table = ref.read(myTableProvider.exists)
@@ -277,7 +353,13 @@ class LiveGameNotifier extends _$LiveGameNotifier
     _compareTable(table, me: me);
     // A view of the end is followed by the table's game_results, which
     // carries the results ([_results]); a read of the end loads them.
-    if (me.phase == GamePhase.results && !told) _loadOutcomeSoon();
+    if (me.phase == GamePhase.results && !told) {
+      if (state.value?.outcome == null) {
+        _outcomeTimer?.cancel();
+        _outcomeTimer = null;
+      }
+      _loadOutcomeSoon();
+    }
   }
 
   /// The results are read now, unless they are held or on their way.
@@ -336,11 +418,20 @@ class LiveGameNotifier extends _$LiveGameNotifier
 
   void _clockFrom(FetchedMe fetched) {
     final dated = _serverClock.heard(
-      fetched.serverDate,
+      fetched.serverTime,
       stamp: true,
       by: Countdown.movedBy,
     );
-    if (_clockFromView(fetched.me) || dated) clockMoved.value++;
+    if (_clockFromView(fetched.me) || dated) _tellClocks();
+  }
+
+  /// A view says when its stage opened, not what time it is: a timed stage
+  /// shows no number until a `/me/` answers ([untilServer]), so it is read
+  /// until one does.
+  @override
+  void _readForClock() {
+    if (_serverClock.answered || _loop != null && _again) return;
+    if (state.value?.server.deadline != null) _scheduleRetry();
   }
 
   /// A view's stage had opened before the view was built: a floor for the
@@ -349,19 +440,29 @@ class LiveGameNotifier extends _$LiveGameNotifier
   bool _clockFromView(GameMe me) =>
       _serverClock.heard(me.stageStartedAt, by: Countdown.movedBy);
 
-  /// Tells the clocks on screen that the server's clock moved: they read
-  /// again now, not at their next tick.
-  @override
+  /// Tells the clocks on screen that the server's clock was first read, or
+  /// moved: they read again now, not at their next tick.
   final clockMoved = ValueNotifier<int>(0);
+
+  /// The read after the deadline is timed by the same clock, so it is timed
+  /// again too: the answer that moved the clock may change nothing else.
+  @override
+  void _tellClocks() {
+    clockMoved.value++;
+    if (state.value case final held?) _armHealing(held.server);
+  }
 
   /// How long until [time] on the server's clock ([ServerClock]: the highest
   /// floor any answer or view gave it, never moved back by one that knows
   /// less).
+  @override
   Duration _untilServer(DateTime time) => _serverClock.until(time);
 
   /// How long until [time] on the server's clock, as the stage's countdown
-  /// reads it (the same clock the deadline fetch is timed by).
-  Duration untilServer(DateTime time) => _untilServer(time);
+  /// reads it (the same clock the deadline fetch is timed by); null until a
+  /// `/me/` of this game has answered: not known, so no number is drawn.
+  Duration? untilServer(DateTime time) =>
+      _serverClock.answered ? _untilServer(time) : null;
 
   /// One fetch after the stage's deadline; while a fetch past it still
   /// shows the same stage, one every [HealTiming.poll] until it changes. A
@@ -435,3 +536,9 @@ class LiveGameNotifier extends _$LiveGameNotifier
   /// The quiet host line has been shown.
   void clearHostNotice() => _update((s) => s.copyWith(clearHostNotice: true));
 }
+
+/// The player this phone is signed in as.
+int? _playerOf(AuthState auth) => switch (auth) {
+  AuthAuthenticated(:final user) => user.id,
+  _ => null,
+};

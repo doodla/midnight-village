@@ -43,7 +43,3 @@ Each number has its plain line in the output; in short:
 - check minutes: job time of every workflow run on a merged pull request's commits.
 
 The lead pastes them under "This week" once a week.
-
-## The older board
-
-https://claude.ai/artifact/K5KpLD8VjvzBbYr5VjiBJK only points to the live board and is never updated.

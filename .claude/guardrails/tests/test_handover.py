@@ -280,6 +280,7 @@ class TheFile(unittest.TestCase):
             ],
         )
         self.assertTrue(text.startswith("**READY**"))
+        self.assertIn("`/x/<state>-<width>x<height>.png`", text)
         self.assertLess(text.index("/x/sheet-1.png"), text.index("## Ready"))
 
     def test_a_failed_step_is_not_ready_and_its_first_failure_is_named(self):
@@ -293,7 +294,7 @@ class TheFile(unittest.TestCase):
         )
         self.assertIn("FAILED test_vote", text.splitlines()[0])
         self.assertIn("`just handover --again <file>`", text.splitlines()[0])
-        self.assertIn("| **FAILED** | 12 s | test-harness (background) |", text)
+        self.assertIn("| **FAILED** | 12 s | here | test-harness (background) |", text)
         self.assertIn("`/l.log`", text)
 
     def test_running_and_not_started_can_never_be_read_as_ready(self):

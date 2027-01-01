@@ -16,7 +16,14 @@
 (*    DIRECTLY from that snapshot when the key's row is missing: two steps.  *)
 (* Clock abstracted: "minimum length passed?" and "deadline passed when a    *)
 (* deferred close fires?" are free choices; grace running out is Tick.       *)
+(* The presence parts (Drop, Tick, Return, Read, Repair) are modelled from   *)
+(* game_presence.py, readiness.py and recovery.py.                           *)
 EXTENDS Naturals, Sequences, FiniteSets
+
+CONSTANTS
+  STARTS,     \* v's phone at the deal: "on", "new" (it has not opened the game)
+  LOSE,       \* the server may stop once between a commit and its timers
+  FIX_GONE    \* a read only puts "gone" off, and a grace timer lost in the talk is planned again
 
 P == {"d", "r", "v"}
 Keys == {"look", "w1", "w2", "talk", "vote", "grace"}
@@ -38,13 +45,15 @@ VARIABLES
   resLook, resFollow, resR,  \* times each prompted action got its choice or default applied
   followSrc,  \* where the APPLIED follow-up came from: none | look | followup | default
   votes, locked, lockedAt,
-  conn, dropped,   \* v: on | grace | gone
+  conn, dropped,   \* v: on | grace | gone; without a socket yet (~dropped): new | read | gone
+                   \* before FIX_GONE a read made it "here": no socket, and never gone
+  lost,            \* the server has stopped once
   rows, rowDef,    \* ScheduledTimer row exists (live token); its "deferred" param
   effects,         \* after-commit timer ops not applied yet: a set of op sequences
   snap, ensured    \* a GET /me/ snapshot of the stage awaiting ensure_timers; used once
 
 vars == <<phase, ready, chose, dCopied, dStep, sentF, retried, fRefused, resLook, resFollow, resR,
-          followSrc, votes, locked, lockedAt, conn, dropped, rows, rowDef, effects, snap, ensured>>
+          followSrc, votes, locked, lockedAt, conn, dropped, lost, rows, rowDef, effects, snap, ensured>>
 phoneIn == <<chose, dCopied, dStep, sentF, retried, fRefused>>
 outVars == <<resLook, resFollow, resR, followSrc>>
 voteVars == <<votes, locked, lockedAt>>
@@ -96,11 +105,12 @@ Evaluate(pre, c) ==  \* _evaluate_presence with connection state c
   IN CASE phase = "w2" ->
             IF nograce /\ pr # {} /\ \A p \in pr : chose[p][2] >= 1 THEN CloseOrDefer(pre) ELSE Stay(pre)
        [] phase = "look" -> IF nograce /\ pr # {} /\ \A p \in pr : ready[p] THEN OpenW1(pre) ELSE Stay(pre)
+       [] phase = "talk" -> IF pr # {} /\ \A p \in pr : ready[p] THEN ToVote(pre) ELSE Stay(pre)
        [] phase = "vote" ->
             IF (\A p \in P : locked[p]) \/ (pr # {} /\ \A p \in pr : locked[p]) THEN Reveal(pre) ELSE Stay(pre)
        [] OTHER -> Stay(pre)
 
-Keep == UNCHANGED <<conn, dropped, rows, rowDef, snap, ensured>>
+Keep == UNCHANGED <<conn, dropped, lost, rows, rowDef, snap, ensured>>
 
 (* ---- requests naming the current stage ---- *)
 \* night2.submit_choose: Game lock, stage check, count, read the picks, store, close check
@@ -188,7 +198,10 @@ ApplyEffects ==
   \E b \in effects :
     LET x == ApplyOps(rows, rowDef, b) IN
     /\ rows' = x[1] /\ rowDef' = x[2] /\ effects' = effects \ {b}
-    /\ UNCHANGED <<phase, ready, phoneIn, outVars, voteVars, conn, dropped, snap, ensured>>
+    /\ UNCHANGED <<phase, ready, phoneIn, outVars, voteVars, conn, dropped, lost, snap, ensured>>
+Lose ==   \* the server stops after the commits: their timer ops never run
+  /\ LOSE /\ ~lost /\ effects # {} /\ effects' = {} /\ lost' = TRUE
+  /\ UNCHANGED <<phase, ready, phoneIn, outVars, voteVars, conn, dropped, rows, rowDef, snap, ensured>>
 
 (* ---- timers.fire ---- *)
 Fire ==
@@ -203,41 +216,59 @@ Fire ==
          [] k = "talk" -> IF phase = "talk" THEN ToVote(<<>>) ELSE Stay(<<>>)
          [] k = "vote" -> IF phase = "vote" THEN Reveal(<<>>) ELSE Stay(<<>>)
          [] k = "grace" ->
-              IF phase \notin {"look", "w1", "w2", "vote"} THEN Stay(<<>>)
-              ELSE CASE conn["v"] = "grace" -> Stay(<<Sch("grace", FALSE)>>)   \* early: re-arm
+              IF phase \notin Stages THEN Stay(<<>>)
+              ELSE CASE conn["v"] \in {"grace", "new"} -> Stay(<<Sch("grace", FALSE)>>)   \* early: re-arm
                      [] conn["v"] = "gone"  -> Evaluate(<<>>, conn)
-                     [] OTHER               -> Stay(<<>>)
-    /\ UNCHANGED <<phoneIn, conn, dropped, snap, ensured>>
+                     [] OTHER               -> Stay(<<>>)   \* here; or read: the deal's timer has nobody left
+    /\ UNCHANGED <<phoneIn, conn, dropped, lost, snap, ensured>>
 
 (* ---- v's phone ---- *)
 Drop ==
   /\ conn["v"] = "on" /\ ~dropped /\ phase # "results"
   /\ conn' = [conn EXCEPT !["v"] = "grace"] /\ dropped' = TRUE
-  /\ Stay(IF phase \in {"look", "w1", "w2", "vote"} THEN <<Sch("grace", FALSE)>> ELSE <<>>)
-  /\ UNCHANGED <<phoneIn, rows, rowDef, snap, ensured>>
+  /\ Stay(<<Sch("grace", FALSE)>>)
+  /\ UNCHANGED <<phoneIn, lost, rows, rowDef, snap, ensured>>
 Tick ==
-  /\ conn["v"] = "grace" /\ conn' = [conn EXCEPT !["v"] = "gone"]
-  /\ UNCHANGED <<phase, ready, phoneIn, outVars, voteVars, dropped, rows, rowDef, effects, snap, ensured>>
+  /\ conn["v"] \in {"grace", "new", "read"} /\ conn' = [conn EXCEPT !["v"] = "gone"]
+  /\ UNCHANGED <<phase, ready, phoneIn, outVars, voteVars, dropped, lost, rows, rowDef, effects, snap, ensured>>
+Read ==   \* opened_by_reading: GET /me/ of a phone that has opened no socket
+  /\ ~dropped /\ conn["v"] \in {"new", "gone"} /\ phase # "results"
+  /\ conn' = [conn EXCEPT !["v"] = IF FIX_GONE THEN "read" ELSE "here"]
+  /\ UNCHANGED <<phase, ready, phoneIn, outVars, voteVars, dropped, lost, rows, rowDef, effects, snap, ensured>>
 Return ==   \* register_connection
   /\ conn["v"] # "on" /\ phase # "results"
   /\ LET c == [conn EXCEPT !["v"] = "on"] IN
      /\ conn' = c
-     /\ IF phase \in {"look", "w1", "w2", "vote"} THEN Evaluate(<<Can("grace")>>, c) ELSE Stay(<<Can("grace")>>)
-  /\ UNCHANGED <<phoneIn, dropped, rows, rowDef, snap, ensured>>
+     /\ IF phase # "talk" \/ (FIX_GONE /\ conn["v"] = "gone")
+          THEN Evaluate(<<Can("grace")>>, c) ELSE Stay(<<Can("grace")>>)
+  /\ UNCHANGED <<phoneIn, dropped, lost, rows, rowDef, snap, ensured>>
+
+\* the stage has all it waits for, v not among them
+CanEnd == CASE phase \in {"look", "talk"} -> StageReady(ready)
+            [] phase = "vote" -> VotesReady(locked)
+            [] OTHER -> FALSE
+\* ensure_timers on another phone's read or beat: a grace timer that was lost, or that
+\* nobody planned (a reader's), when a stage that can end has not (_drops_to_time).
+\* One step: the firing asks everything again under the lock.
+Repair ==
+  /\ conn["v"] = "gone" /\ ~rows["grace"] /\ CanEnd
+  /\ FIX_GONE \/ phase # "talk"
+  /\ rows' = [rows EXCEPT !["grace"] = TRUE]
+  /\ UNCHANGED <<phase, ready, phoneIn, outVars, voteVars, conn, dropped, lost, rowDef, effects, snap, ensured>>
 
 (* ---- GET /me/: unlocked snapshot, then ensure_timers from it ---- *)
 MeRead ==
   /\ snap = "none" /\ ~ensured /\ phase # "results"
   /\ snap' = phase
-  /\ UNCHANGED <<phase, ready, phoneIn, outVars, voteVars, conn, dropped, rows, rowDef, effects, ensured>>
+  /\ UNCHANGED <<phase, ready, phoneIn, outVars, voteVars, conn, dropped, lost, rows, rowDef, effects, ensured>>
 MeEnsure ==
   /\ snap \in Stages /\ ~rows[snap]
   /\ rows' = [rows EXCEPT ![snap] = TRUE]
   /\ rowDef' = [rowDef EXCEPT ![snap] = (snap = "w2" /\ ReadyW2(chose))]
   /\ snap' = "none" /\ ensured' = TRUE
-  /\ UNCHANGED <<phase, ready, phoneIn, outVars, voteVars, conn, dropped, effects>>
+  /\ UNCHANGED <<phase, ready, phoneIn, outVars, voteVars, conn, dropped, lost, effects>>
 MeDone == snap \in Stages /\ rows[snap] /\ snap' = "none" /\ ensured' = TRUE
-          /\ UNCHANGED <<phase, ready, phoneIn, outVars, voteVars, conn, dropped, rows, rowDef, effects>>
+          /\ UNCHANGED <<phase, ready, phoneIn, outVars, voteVars, conn, dropped, lost, rows, rowDef, effects>>
 
 Done == phase = "results" /\ effects = {} /\ UNCHANGED vars
 
@@ -247,8 +278,10 @@ Init ==
   /\ dCopied = "none" /\ dStep = "none" /\ sentF = FALSE /\ retried = FALSE /\ fRefused = FALSE
   /\ resLook = 0 /\ resFollow = 0 /\ resR = 0 /\ followSrc = "none"
   /\ votes = [p \in P |-> "none"] /\ locked = AllFalse /\ lockedAt = [p \in P |-> "none"]
-  /\ conn = [p \in P |-> "on"] /\ dropped = FALSE
-  /\ rows = [k \in Keys |-> k = "look"]  \* the deal scheduled the look backstop
+  /\ \E s \in STARTS : conn = [p \in P |-> IF p = "v" THEN s ELSE "on"]
+  /\ dropped = FALSE /\ lost = FALSE
+  \* the deal scheduled the look backstop, and a grace timer for a phone that is not here
+  /\ rows = [k \in Keys |-> k = "look" \/ (k = "grace" /\ conn["v"] = "new")]
   /\ rowDef = [k \in Keys |-> FALSE]
   /\ effects = {} /\ snap = "none" /\ ensured = FALSE
 
@@ -268,7 +301,7 @@ ReturnStep == Room /\ Return
 Next ==
   \/ ChooseStep \/ ReadyStep \/ LockStep
   \/ HostStep \/ FireStep \/ DropStep \/ ReturnStep
-  \/ ApplyEffects \/ Tick
+  \/ ApplyEffects \/ Tick \/ Read \/ Repair \/ Lose
   \/ MeRead \/ MeEnsure \/ MeDone
   \/ Done
 
@@ -284,9 +317,13 @@ Rank == [look |-> 0, w1 |-> 1, w2 |-> 2, talk |-> 3, vote |-> 4, results |-> 5, 
 Live(k) == k = "grace" \/ Rank[k] >= Rank[phase]
 LiveOp(o) == o.op = "all" \/ Live(o.key)
 NormEffects == {SelectSeq(b, LiveOp) : b \in effects} \ {<<>>}
-NormView == <<phase, ready, phoneIn, outVars, voteVars, conn, dropped,
+NormView == <<phase, ready, phoneIn, outVars, voteVars, conn, dropped, lost,
               [k \in Keys |-> rows[k] /\ Live(k)], rows["w2"] /\ Live("w2") /\ rowDef["w2"],
               NormEffects, snap, ensured>>
+
+\* gone.cfg's bound: no resent look, no unlocked read of the stage's own timer, no vote for
+\* no one. None of them touches who is here.
+Short == ~retried /\ snap = "none" /\ \A p \in P : votes[p] # "o"
 
 (* ---- rules ---- *)
 ChooseLimit == \A p \in P : chose[p][1] <= 2 /\ chose[p][2] <= 1
@@ -297,6 +334,14 @@ AppliedExactlyOnce ==
 FollowUpFromFollowUpRequest == followSrc # "look"
 FollowUpNotRefused == ~fRefused
 LockedVoteKept == \A p \in P : locked[p] => votes[p] = lockedAt[p]
+\* A stage never waits for good for a phone that is not there: once the others are done,
+\* something still to come says it is gone, or ends the stage.
+NobodyWaitsForGood ==
+  LET others == P \ {"v"} IN
+  (/\ effects = {} /\ conn["v"] # "on"
+   /\ \/ phase \in {"look", "talk"} /\ \A p \in others : ready[p]
+      \/ phase = "vote" /\ \A p \in others : locked[p])
+  => rows["grace"] \/ ENABLED Tick \/ ENABLED Repair
 PhaseForward == [][phase' # phase => <<phase, phase'>> \in Allowed]_phase
 VotesFinalAtReveal == [][phase = "results" => UNCHANGED voteVars]_vars
 ReachesResults == <>(phase = "results")

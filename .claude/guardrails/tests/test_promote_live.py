@@ -9,10 +9,12 @@ Run with: uv run --no-project python -m unittest discover -s .claude/guardrails/
 """
 
 import contextlib
+import http.client
 import io
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -23,6 +25,10 @@ from unittest import mock
 REPO = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(REPO / "tool"))
 import by_path  # noqa: E402
+from live_proof import Proof  # noqa: E402
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from release_repo import read_once  # noqa: E402
 
 SCRIPT = REPO / "tool" / "promote_live.py"
 RULESET = REPO / "docs" / "dev" / "main-ruleset.json"
@@ -32,6 +38,24 @@ REQUIRED = [
     if r["type"] == "required_status_checks"
     for c in r["parameters"]["required_status_checks"]
 ]
+
+
+HOMES = Proof(
+    lambda *a, check: subprocess.run(
+        ["git", "-C", str(REPO), *a], capture_output=True, text=True
+    ),
+    lambda _path: None,  # GitHub is not asked here
+    "",
+    REQUIRED,
+).workflows("HEAD")
+ANOTHER = ".github/workflows/another.yml"
+KINDS = {  # main's own run, one from main into a spec branch, one by hand, a joined one
+    "main": ("push", "main"),
+    "spec": ("pull_request", "main"),
+    "hand": ("workflow_dispatch", "main"),
+    "joined": ("push", "release/1-2-on-x"),
+}
+WORKFLOWS = {path: (REPO / path).read_text() for path in HOMES}
 
 
 def load(root: Path):
@@ -52,12 +76,36 @@ class FakeGitHubAndServer:
         self.serving = None  # None: the server serves what live-server holds
         self.health_calls = 0
         self.checks_status = 200
+        self.elsewhere: dict[str, list[tuple[int, str, str | None, str]]] = {}
+        # main's own run, of a workflow file that does not hold the check
+        self.another_file: dict[str, list[tuple[int, str, str | None, str]]] = {}
 
     def __call__(self, url, headers):
+        if "/actions/runs?" in url:  # one suite for each file and kind of run
+            sha = url.split("head_sha=")[1].split("&")[0]
+            rows = [
+                {"check_suite_id": f"{kind} {path}", "head_sha": sha, "event": event}
+                | {"head_branch": branch, "path": f"{path}@refs/heads/{branch}"}
+                for kind, (event, branch) in KINDS.items()
+                for path in (*HOMES, ANOTHER)
+            ]
+            return 200, {"workflow_runs": rows}
         if "/check-runs" in url:
+            home = {name: path for path, names in HOMES.items() for name in names}
+            found = [("main", home.get(n), n, rows) for n, rows in self.runs.items()]
+            for name, rows in self.elsewhere.items():
+                found += [(kind, home[name], name, rows) for kind in list(KINDS)[1:]]
+            found += [("main", ANOTHER, n, r) for n, r in self.another_file.items()]
             runs = [
-                {"id": i, "name": n, "status": s, "conclusion": c, "app": {"slug": app}}
-                for n, rows in self.runs.items()
+                {
+                    "id": i,
+                    "name": n,
+                    "status": s,
+                    "conclusion": c,
+                    "app": {"slug": app},
+                    "check_suite": {"id": f"{kind} {path}"},
+                }
+                for kind, path, n, rows in found
                 for i, s, c, app in rows
             ]
             return self.checks_status, {"check_runs": runs}
@@ -69,30 +117,23 @@ class FakeGitHubAndServer:
                 else self.test.promote.remote_head("live-server")
             )
             return 200, {"status": "ok", "commit": commit}
-        raise AssertionError(f"unexpected request {url}")
+        # the short way's questions (test_short_way.py): unanswered, so main is waited for
+        assert "/repos/o/r/" in url, f"unexpected request {url}"
+        return 404, None
 
 
 class PromoteLive(unittest.TestCase):
+    start: tempfile.TemporaryDirectory | None = None
+
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         base = Path(self.tmp.name)
-        self.remote = base / "remote.git"
-        self.root = base / "work"
-        subprocess.run(
-            ["git", "init", "-q", "--bare", "-b", "main", str(self.remote)], check=True
-        )
-        subprocess.run(
-            ["git", "clone", "-q", str(self.remote), str(self.root)],
-            check=True,
-            capture_output=True,
-        )
-        self.git("config", "user.email", "t@t")
-        self.git("config", "user.name", "t")
+        self.remote, self.root = base / "remote.git", base / "work"
+        shutil.copytree(self.template(), base, dirs_exist_ok=True)
+        self.git("remote", "set-url", "origin", str(self.remote))
         self.promote = load(self.root)
-        # the throwaway main carries the real ruleset: the checks waited for are its own
-        self.floor = self.merge({"docs/dev/main-ruleset.json": RULESET.read_text()})
-        self.promote.FLOOR = self.floor
-        self.merge({"backend/apps/a.py": "1", "frontend/lib/a.dart": "1"})
+        self.promote.git = read_once(self.promote.git, self.remote)
+        self.floor = self.promote.FLOOR = self.git("rev-parse", "HEAD^")
         self.fake = FakeGitHubAndServer(self)
         self.promote.fetch_json = self.fake
         self.now = 0.0
@@ -105,6 +146,26 @@ class PromoteLive(unittest.TestCase):
 
     def tearDown(self):
         self.tmp.cleanup()
+
+    def template(self) -> str:
+        """The start of every test, made once: the floor, then one merge."""
+        if PromoteLive.start is None:
+            PromoteLive.start = tempfile.TemporaryDirectory()
+            base, kept = Path(PromoteLive.start.name), (self.remote, self.root)
+            self.remote, self.root = base / "remote.git", base / "work"
+            for args in (
+                ["init", "-q", "--bare", "-b", "main", str(self.remote)],
+                ["clone", "-q", str(self.remote), str(self.root)],
+            ):
+                subprocess.run(["git", *args], check=True, capture_output=True)
+            self.git("config", "user.email", "t@t")
+            self.git("config", "user.name", "t")
+            # the throwaway main carries the real ruleset and workflows: the checks
+            # waited for are its own
+            self.merge({"docs/dev/main-ruleset.json": RULESET.read_text()} | WORKFLOWS)
+            self.merge({"backend/apps/a.py": "1", "frontend/lib/a.dart": "1"})
+            self.remote, self.root = kept
+        return PromoteLive.start.name
 
     def advance(self, seconds):
         self.now += seconds
@@ -283,6 +344,75 @@ class PromoteLive(unittest.TestCase):
         code, _ = self.attempt("--checks-wait", "60")
         self.assertEqual(code, 1)
         self.assertEqual(self.live(), first)
+
+    def test_a_green_run_of_other_code_on_the_same_commit_does_not_count(self):
+        """A pull request from main into a spec branch, or a run by hand, puts newer checks
+        on main's commit: they did not test what goes live."""
+        first = self.run_it()
+        self.merge({"backend/apps/a.py": "2"})
+        name = REQUIRED[0]
+        self.fake.elsewhere[name] = [(9, "completed", "success", "github-actions")]
+        self.fake.runs[name] = [(2, "completed", "failure", "github-actions")]
+        code, said = self.attempt()
+        self.assertEqual(code, 1)
+        self.assertIn(f"{name} (failure)", said)
+        self.fake.runs[name] = []
+        code, _ = self.attempt("--checks-wait", "60")
+        self.assertEqual(code, 1)
+        self.assertEqual(self.live(), first)
+
+    def test_a_check_of_the_same_name_in_another_workflow_file_does_not_count(self):
+        first = self.run_it()
+        self.merge({"backend/apps/a.py": "2"})
+        name = REQUIRED[0]
+        self.fake.another_file[name] = [(9, "completed", "success", "github-actions")]
+        self.fake.runs[name] = [(2, "completed", "failure", "github-actions")]
+        code, said = self.attempt()
+        self.assertEqual(code, 1)
+        self.assertIn(f"{name} (failure)", said)
+        self.fake.runs[name] = []
+        code, _ = self.attempt("--checks-wait", "60")
+        self.assertEqual(code, 1)
+        self.assertEqual(self.live(), first)
+
+    def test_a_check_two_files_claim_moves_nothing(self):
+        first = self.run_it()
+        copy = next(iter(WORKFLOWS.values()))
+        self.merge({"backend/apps/a.py": "2", ANOTHER: copy})
+        code, said = self.attempt()
+        self.assertEqual(code, 1)
+        self.assertIn("which workflow makes each check?", said)
+        self.assertEqual(self.live(), first)
+
+    def test_one_lost_answer_refuses_nothing(self):
+        self.run_it()
+        real, lost = self.fake, []
+
+        def flaky(url, headers):
+            if "/check-runs" in url and len(lost) < len(answers):
+                lost.append(url)
+                return answers[len(lost) - 1], None
+            return real(url, headers)
+
+        self.promote.fetch_json = flaky
+        for answers in ((0, 502), (403, 429)):  # the last two: asked too often
+            lost.clear()
+            head = self.merge({"backend/apps/a.py": f"{answers}"})
+            self.assertEqual(self.run_it()["server"], head)
+
+    def test_an_answer_cut_off_midway_is_no_answer(self):
+        with mock.patch("urllib.request.urlopen") as asked:
+            opened = asked.return_value.__enter__.return_value
+            opened.read.side_effect = http.client.IncompleteRead(b"{")
+            self.assertEqual(load(self.root).fetch_json("https://x", {}), (0, None))
+
+    def test_by_hand_without_a_token_the_note_stops_nothing(self):
+        self.run_it()
+        head = self.merge({"backend/apps/a.py": "2"})
+        with mock.patch.dict(os.environ, {"GH_TOKEN": "", "GITHUB_TOKEN": ""}):
+            code, said = self.attempt("--skip-waits")
+        self.assertEqual(code, 0, said)
+        self.assertEqual(self.promote.remote_head("live-server"), head)
 
     def test_a_re_run_that_passed_replaces_the_failure(self):
         self.run_it()

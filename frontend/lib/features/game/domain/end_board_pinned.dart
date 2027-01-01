@@ -89,9 +89,9 @@ EndCard _card(
       : card.stamped(wordOn(card, word: word, least: wordLeast));
 }
 
-/// The tags of [voters] under a card at [rect]: one under the other from the
-/// pin, a little to the left each; past three, in as many columns as fit its
-/// [column]. Each keeps inside the column, clear of the next.
+/// The tags of [voters] under a card at [rect], as [SizedCard.strand] hangs
+/// them: a strand of one column a little to the left each. All of them keep
+/// inside the [column].
 List<EndTag> _tags({
   required List<EndSeat> voters,
   required SizedCard card,
@@ -101,43 +101,37 @@ List<EndTag> _tags({
   required EndMeasure measure,
 }) {
   final room = column.width - 2 * EndMetrics.clear;
-  final widths = [
-    for (final v in voters)
-      math.min(EndMetrics.tagApron + measure(EndText.tag, v.seat.name), room),
-  ];
-  final columns = card.tagColumns;
-  final perColumn = math.max(1, (voters.length / columns).ceil());
-  final widest = widths.fold(0.0, math.max);
-  final band = columns * widest + (columns - 1) * EndMetrics.tagGap;
+  final strand = card.strand;
   final first = from + EndMetrics.tagFirst;
   final lo = column.left + EndMetrics.clear;
-  final hi = math.max(lo, column.right - EndMetrics.clear - band);
-  final tags = <EndTag>[];
-  for (var t = 0; t < voters.length; t++) {
-    final col = t ~/ perColumn;
-    final down = t % perColumn;
-    final natural =
-        rect.left +
-        EndMetrics.tagRoom / 4 -
-        (columns == 1 ? EndMetrics.tagStagger * t : 0);
-    final left = math.min(
-      natural.clamp(lo, hi).toDouble() + col * (widest + EndMetrics.tagGap),
-      column.right - EndMetrics.clear - widths[t],
-    );
-    tags.add(
-      EndTag(
-        voterId: voters[t].seat.id,
-        name: voters[t].seat.name,
-        token: voters[t].seat.token,
-        column: col,
-        rect: Rect.fromLTWH(
-          math.max(lo, left),
-          first + (card.tagHeight + EndMetrics.tagGap) * down,
-          widths[t],
-          card.tagHeight,
-        ),
-      ),
-    );
-  }
-  return tags;
+  final hi = math.max(
+    lo,
+    column.right - EndMetrics.clear - math.min(strand.width, room),
+  );
+  return [
+    for (final (t, v) in voters.indexed)
+      () {
+        final (:line, column: at) = strand.places[t];
+        final natural =
+            rect.left +
+            EndMetrics.tagRoom / 4 -
+            (strand.columns == 1 ? EndMetrics.tagStagger * line : 0);
+        final width = math.min(
+          EndMetrics.tagApron + measure(EndText.tag, v.seat.name),
+          room,
+        );
+        return EndTag(
+          voterId: v.seat.id,
+          name: v.seat.name,
+          token: v.seat.token,
+          column: at,
+          rect: Rect.fromLTWH(
+            natural.clamp(lo, hi).toDouble() + strand.lefts[at],
+            first + (card.tagHeight + EndMetrics.tagGap) * line,
+            width,
+            card.tagHeight,
+          ),
+        );
+      }(),
+  ];
 }

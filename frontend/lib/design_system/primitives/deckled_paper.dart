@@ -6,12 +6,14 @@ import '../skin/skin.dart';
 import 'cut_paper.dart';
 import 'deckle.dart';
 import 'paper_light.dart';
+import 'torn_paper.dart';
 
 /// Torn paper on the current ground: [fill], the grain, a deckled edge seeded
 /// by [id] (the same piece is torn the same on every build and phone) and the
 /// paper shadow of [elevation], leaning from the screen's light. On a plain
 /// screen it is the cut paper the game has always had ([cutPaper], with
-/// [radius] or the skin's corner), so a part may use it anywhere.
+/// [radius] or the skin's corner), so a part may use it anywhere. Torn paper
+/// may be shaded: [shade] is drawn in [fill]'s place.
 Decoration deckledPaper(
   BuildContext context, {
   required Color fill,
@@ -26,6 +28,7 @@ Decoration deckledPaper(
   bool edgeLine = true,
   BorderSide? side,
   BorderRadius? radius,
+  Gradient? shade,
 }) {
   final skin = context.skin;
   if (!context.dress.isPaper) {
@@ -42,8 +45,9 @@ Decoration deckledPaper(
   }
   final edgeWidth = skin.shape.edgeWidth;
   final parts = skin.parts;
-  return ShapeDecoration(
-    color: fill,
+  return TornPaper(
+    color: shade == null ? fill : null,
+    gradient: shade,
     shape: DeckleBorder(
       seed: deckleSeed(id),
       depth: depth ?? parts.deckleDepth,
@@ -81,7 +85,7 @@ Decoration deckledRing(
       radius: radius ?? BorderRadius.circular(skin.shape.radius),
     );
   }
-  return ShapeDecoration(
+  return TornPaper(
     shape: DeckleBorder(
       seed: deckleSeed(id),
       depth: skin.parts.deckleDepth,
@@ -118,7 +122,7 @@ class DeckledPicture extends StatelessWidget {
       step: parts.deckleStep,
     );
     return DecoratedBox(
-      decoration: ShapeDecoration(
+      decoration: TornPaper(
         shape: shape,
         color: fill,
         shadows: elevation.litBy(context),

@@ -25,7 +25,11 @@ enum StoryKind {
   take,
 
   /// Someone swapped two other players' cards: the Troublemaker.
-  swap;
+  swap,
+
+  /// A role that moves cards moved none: it chose not to, or its card lay in
+  /// the middle and nobody woke for it.
+  still;
 
   /// The thread of a look is gapped; of a move, one length.
   bool get moves => this == take || this == swap;
@@ -74,18 +78,26 @@ class StoryStep {
   const StoryStep({
     required this.number,
     required this.kind,
+    required this.role,
     required this.actors,
     required this.threads,
     required this.werewolf,
     required this.line,
     required this.after,
+    this.asleep = const [],
   });
 
-  /// 1, 2, ... in the order played (steps that did nothing are not counted).
+  /// 1, 2, ... in the order played (steps left out are not counted).
   final int number;
   final StoryKind kind;
 
-  /// Who acted: their cards are where the step happens.
+  /// The role that acted, as [line] says it: the Doppelganger for what one
+  /// did with the role it copied; the first of roles told together because
+  /// their cards lay in the middle.
+  final RoleId role;
+
+  /// Who acted: their cards are where the step happens. None for a role whose
+  /// card lay in the middle.
   final List<int> actors;
 
   /// The twines it ties.
@@ -100,6 +112,10 @@ class StoryStep {
 
   /// Every card's face once the step is done.
   final StoryFaces after;
+
+  /// For roles whose cards were dealt to the middle: which middle cards they
+  /// are at this step (none for a card a Doppelganger has taken).
+  final List<int> asleep;
 
   /// Every place the step touches: the actors' cards and both ends of every
   /// thread, each once, actors first.
@@ -134,9 +150,14 @@ class EndStory {
   StoryFaces get last => steps.isEmpty ? dealt : steps.last.after;
 }
 
+/// The roles that move cards: What happened says when one of them moved none.
+const _movers = {RoleId.robber, RoleId.troublemaker, RoleId.drunk};
+
 /// The story of [outcome]'s night; null when the results carry no timeline
-/// (the board has no "What happened" then). A step that did nothing (a role
-/// that chose to do nothing) is left out; roles in the middle and the
+/// (the board has no "What happened" then). A role that moves cards always has
+/// a step, in its place in the night: what it did, that it did nothing, or
+/// that its card was in the middle (several of these in a row are one step).
+/// Any other role that did nothing or was in the middle is left out, and the
 /// Villagers never have a step.
 EndStory? endStoryOf(GameOutcome outcome) {
   final timeline = outcome.timeline;
@@ -160,8 +181,54 @@ EndStory? endStoryOf(GameOutcome outcome) {
 
   final dealt = faces(timeline.dealt);
   final steps = <StoryStep>[];
+  // The movers dealt to the middle, each told once, where it would have woken.
+  final asleep = [
+    for (final role in nightOrder)
+      if (_movers.contains(role) &&
+          timeline.dealt.center.any((c) => timeline.cards[c]!.role == role))
+        role,
+  ];
+  var lie = timeline.dealt;
+  void tellAsleepBefore(int turn) {
+    final now = [
+      for (final role in asleep)
+        if (nightOrder.indexOf(role) < turn) role,
+    ];
+    if (now.isEmpty) return;
+    asleep.removeRange(0, now.length);
+    steps.add(
+      StoryStep(
+        number: steps.length + 1,
+        kind: StoryKind.still,
+        role: now.first,
+        actors: const [],
+        threads: const [],
+        werewolf: false,
+        line: StoryCopy.line(
+          StoryAct.inMiddle,
+          names: [for (final role in now) role.displayName],
+        ),
+        after: steps.isEmpty ? dealt : steps.last.after,
+        asleep: [
+          for (final (i, card) in lie.center.indexed)
+            if (now.contains(timeline.cards[card]!.role)) i,
+        ],
+      ),
+    );
+  }
+
   for (final step in timeline.steps) {
-    if (step.action == TimelineAction.skip) continue;
+    if (step.action == TimelineAction.skip && !_movers.contains(step.role)) {
+      continue;
+    }
+    // What a Doppelganger does with its copy comes in the Doppelganger's turn.
+    tellAsleepBefore(
+      nightOrder.indexOf(
+        _isFollowUp(step) && step.orderGroup == 1
+            ? RoleId.doppelganger
+            : step.role,
+      ),
+    );
     if (step.action == TimelineAction.copy && step.copiedRole != null) {
       for (final actor in step.actors) {
         final card = timeline.dealt.players[actor];
@@ -172,6 +239,7 @@ EndStory? endStoryOf(GameOutcome outcome) {
       StoryStep(
         number: steps.length + 1,
         kind: _kindOf(step.action),
+        role: _isFollowUp(step) ? RoleId.doppelganger : step.role,
         actors: step.actors,
         threads: _threadsOf(step),
         werewolf: step.role.team == TeamId.werewolf,
@@ -179,20 +247,28 @@ EndStory? endStoryOf(GameOutcome outcome) {
         after: faces(step.positionsAfter),
       ),
     );
+    lie = step.positionsAfter;
   }
+  tellAsleepBefore(nightOrder.length);
   return EndStory(dealt: dealt, steps: steps);
 }
+
+/// Whether [step] is what a Doppelganger did with the role it copied.
+bool _isFollowUp(TimelineStep step) =>
+    step.role != RoleId.doppelganger &&
+    step.doppelgangerActors.isNotEmpty &&
+    step.doppelgangerActors.length == step.actors.length;
 
 StoryKind _kindOf(TimelineAction action) => switch (action) {
   TimelineAction.seeTeam => StoryKind.team,
   TimelineAction.copy => StoryKind.copy,
   TimelineAction.peekPlayer ||
   TimelineAction.peekCenter ||
-  TimelineAction.lookOwn ||
-  TimelineAction.skip => StoryKind.look,
+  TimelineAction.lookOwn => StoryKind.look,
   TimelineAction.swapWithPlayer ||
   TimelineAction.swapWithCenter => StoryKind.take,
   TimelineAction.swapOthers => StoryKind.swap,
+  TimelineAction.skip => StoryKind.still,
 };
 
 /// The twines a step ties: from the one who looked to what they saw; from the
@@ -235,10 +311,7 @@ String _lineOf(
   String Function(int id) name,
 ) {
   final actor = step.actors.isEmpty ? null : step.actors.first;
-  final followUp =
-      step.role != RoleId.doppelganger &&
-      step.doppelgangerActors.isNotEmpty &&
-      step.doppelgangerActors.length == step.actors.length;
+  final followUp = _isFollowUp(step);
   final role = followUp
       ? RoleId.doppelganger.displayName
       : step.role.displayName;
@@ -319,7 +392,9 @@ String _lineOf(
       );
     case TimelineAction.swapWithCenter:
       return line(StoryAct.swapsMiddle);
-    case TimelineAction.lookOwn || TimelineAction.skip:
+    case TimelineAction.skip:
+      return line(StoryAct.passes);
+    case TimelineAction.lookOwn:
       final own = step.lookedAt.firstOrNull?.cardId;
       final dealt = actor == null ? null : timeline.dealt.players[actor];
       return line(

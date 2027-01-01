@@ -111,4 +111,20 @@ No-wake: Villager, Tanner, Hunter, Bodyguard, Dream Wolf
 
 **Phase 3 (token infrastructure):** Sentinel + Curator — these require the shield token and artifact token systems, which interact with nearly every other role's action validation.
 
+### Recommended Setups, Base + Daybreak
+
+#### 5 Players (8 cards)
+
+| Setup | Roles |
+|-------|-------|
+| Werewolf power | Sentinel, Werewolf, Alpha Wolf, Mystic Wolf, Apprentice Seer, P.I., Witch, Troublemaker |
+| Classic + Daybreak | Werewolf, Werewolf, Seer, Robber, Troublemaker, Apprentice Seer, Witch, Revealer |
+
+#### 10 Players (13 cards)
+
+| Setup | Roles |
+|-------|-------|
+| Official scenario | Werewolf, Mystic Wolf, Mason, Mason, Seer, P.I., Robber, Witch, Troublemaker, Revealer, Curator, Hunter, Tanner |
+| Balanced advanced | Werewolf, Alpha Wolf, Minion, Seer, Apprentice Seer, Robber, Witch, Troublemaker, Village Idiot, Insomniac, Mason, Mason, Tanner |
+
 See [daybreak-roles.md](daybreak-roles.md) for detailed per-role specifications.

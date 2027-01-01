@@ -1,10 +1,12 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show listEquals, mapEquals;
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../design_system/copy/copy.dart';
 import '../../../../design_system/feel/phase_change.dart';
+import '../../../../design_system/layout/set_words.dart';
 import '../../../../design_system/layout/space.dart';
 import '../../../../design_system/models/role.dart';
 import '../../../../design_system/night/night_story.dart';
@@ -12,6 +14,7 @@ import '../../../../design_system/night/night_story_view.dart';
 import '../../../../design_system/primitives/board_pieces.dart';
 import '../../../../design_system/primitives/deck_pile.dart';
 import '../../../../design_system/primitives/primary_button.dart';
+import '../../../../design_system/primitives/retained_art.dart';
 import '../../../../design_system/primitives/role_sheet_body.dart';
 import '../../../../design_system/primitives/screen_frame.dart';
 import '../../../../design_system/primitives/sheet_scaffold.dart';
@@ -32,6 +35,12 @@ abstract final class SquareMetrics {
   static const pileGap = Space.xl;
   static const rowGap = Space.lg;
   static const edgeGap = Space.sm;
+
+  /// Between two rows of name-only cards, and over the first, where [rowGap]
+  /// and [edgeGap] would make them scroll (under the last, only the gap to the
+  /// tags).
+  static const tightRowGap = Space.sm;
+  static const tightEdgeGap = Space.xs;
 
   /// How far a pile's foot may reach into the fade over a scrolling board
   /// and still count as whole in view: under a pixel, where the fade has
@@ -57,17 +66,25 @@ List<Pile> pilesOf(Map<RoleId, int> deck) => [
 /// The square at rest, on the board's felt: the deck in play (public: the
 /// game's set-up). The deck's portraits are as large as lets it fit whole in
 /// the room; below the least that still reads as a face the cards become
-/// name-only (the role's words on its team's paper), and only if those do
-/// not fit either does the deck scroll (fading at its foot). The players'
-/// tags are not in it: they stand pinned under it (`PendingNames`), never
-/// under the fade.
-class SquareBoard extends StatelessWidget {
+/// name-only (the role's words on its team's paper), their rows closer where
+/// they must be, and only if those do not fit either does the deck scroll (fading at its foot). The players'
+/// tags are not in it: they stand pinned under it (`BoardTags`), never under
+/// the fade.
+class SquareBoard extends RetainedArt {
   const SquareBoard({super.key, required this.deck});
 
   final Map<RoleId, int> deck;
 
+  // The table can send a fresh deck with every readiness update. Its
+  // insertion order also determines the order of the piles and tap targets.
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
+  bool sameDrawing(SquareBoard previous) =>
+      identical(previous.deck, deck) ||
+      (mapEquals(previous.deck, deck) &&
+          listEquals(previous.deck.keys.toList(), deck.keys.toList()));
+
+  @override
+  Widget draw(BuildContext context) => LayoutBuilder(
     builder: (context, box) {
       final plan = _Plan.of(context, pilesOf(deck), box.biggest);
       final content = _content(context, plan, box.maxWidth);
@@ -82,16 +99,14 @@ class SquareBoard extends StatelessWidget {
       width: width,
       child: Column(
         children: [
-          SizedBox(
-            height: SquareMetrics.edgeGap + spare * parts.squareSpareAbove,
-          ),
+          SizedBox(height: plan.over + spare * parts.squareSpareAbove),
           for (final (i, row) in plan.rows.indexed) ...[
-            if (i > 0) const SizedBox(height: SquareMetrics.rowGap),
+            if (i > 0) SizedBox(height: plan.rowGap),
             // A row that is too wide (only where the board scrolls) wraps.
             Wrap(
               alignment: WrapAlignment.center,
               spacing: math.max(Space.xs, plan.gaps[i]),
-              runSpacing: SquareMetrics.rowGap,
+              runSpacing: plan.rowGap,
               children: [
                 for (final pile in row)
                   ChangePart(
@@ -103,13 +118,15 @@ class SquareBoard extends StatelessWidget {
                       portraitWidth: plan.portrait,
                       nameOnly: plan.nameOnly,
                       stripHeight: plan.strip,
-                      onOpen: () => unawaited(openRole(context, pile.role)),
+                      onOpen: () => unawaited(
+                        openRole(context, pile.role, inGame: deck.keys.toSet()),
+                      ),
                     ),
                   ),
               ],
             ),
           ],
-          const SizedBox(height: SquareMetrics.edgeGap),
+          SizedBox(height: plan.under),
         ],
       ),
     );
@@ -136,22 +153,49 @@ class SquareBoard extends StatelessWidget {
         narrow.pilesInView >= whole.pilesInView;
   }
 
-  /// A role's sheet (03b), from a tap or a hold on its pile.
-  static Future<void> openRole(BuildContext context, RoleId role) =>
-      showSkinSheet<void>(
-        context,
-        builder: (sheet) => SheetScaffold(
-          actions: [
-            const Spacer(),
-            PrimaryButton(
-              label: RoleSheetCopy.close,
-              onPressed: () => Navigator.of(sheet).pop(),
-              size: ButtonSize.compact,
-            ),
-          ],
-          child: RoleSheetBody(role),
+  /// The least height the whole of [deck] is drawn in, [width] wide.
+  static double leastWholeOf(
+    BuildContext context,
+    Map<RoleId, int> deck,
+    double width,
+  ) => _Plan.of(context, pilesOf(deck), Size(width, 0)).used;
+
+  /// The least height [deck] keeps its portraits in, [width] wide; infinite
+  /// where its words are too wide for them at any height.
+  static double leastPortraitsOf(
+    BuildContext context,
+    Map<RoleId, int> deck,
+    double width,
+  ) {
+    final plan = _Plan.of(
+      context,
+      pilesOf(deck),
+      Size(width, double.infinity),
+      shortest: true,
+    );
+    return plan.nameOnly ? double.infinity : plan.used;
+  }
+
+  /// A role's sheet (03b), from a tap or a hold on its pile, in a game with
+  /// the roles [inGame].
+  static Future<void> openRole(
+    BuildContext context,
+    RoleId role, {
+    required Set<RoleId> inGame,
+  }) => showSkinSheet<void>(
+    context,
+    builder: (sheet) => SheetScaffold.sized(
+      actions: [
+        const Spacer(),
+        PrimaryButton(
+          label: RoleSheetCopy.close,
+          onPressed: () => Navigator.of(sheet).pop(),
+          size: ButtonSize.compact,
         ),
-      );
+      ],
+      builder: (room) => RoleSheetBody(role, inGame: inGame, room: room),
+    ),
+  );
 }
 
 /// How the square is set out in its room: the deck's rows, its portraits'
@@ -160,6 +204,9 @@ class _Plan {
   const _Plan({
     required this.rows,
     required this.gaps,
+    required this.rowGap,
+    required this.over,
+    required this.under,
     required this.portrait,
     required this.strip,
     required this.nameOnly,
@@ -174,6 +221,11 @@ class _Plan {
 
   final List<List<Pile>> rows;
   final List<double> gaps;
+  final double rowGap;
+
+  /// The least room over the first row and under the last.
+  final double over;
+  final double under;
   final double portrait;
 
   /// The cards are their words alone (the portraits would be too small).
@@ -186,9 +238,15 @@ class _Plan {
   /// the fade over the foot of the scrolling board.
   final int pilesInView;
 
-  static _Plan of(BuildContext context, List<Pile> piles, Size room) {
+  /// The deck's plan in [room]: the largest portraits that fit, or, [shortest],
+  /// the least height any fit in.
+  static _Plan of(
+    BuildContext context,
+    List<Pile> piles,
+    Size room, {
+    bool shortest = false,
+  }) {
     final type = context.skin.typography;
-    final scaler = MediaQuery.textScalerOf(context);
     final width = room.width - 2 * Space.sm;
     final parts = context.skin.parts;
     // [list] in [count] rows, as even as they go (the first longer).
@@ -208,17 +266,11 @@ class _Plan {
         piles.length < 2 || grid.every((row) => row.length > 1);
 
     final columns = piles.length > SquareMetrics.fewRoles ? 4 : 3;
-    final stripLine = (TextPainter(
-      text: TextSpan(text: 'Ag', style: type.tag),
-      textDirection: TextDirection.ltr,
-      textScaler: scaler,
-      maxLines: 1,
-    )..layout());
+    final stripLine = SetWords.of(context, 'Ag', type.tag);
     final strip = math.max(
       BoardCard.defaultStripHeight,
       stripLine.height + Space.hairline,
     );
-    stripLine.dispose();
     final labels = {
       for (final pile in piles)
         pile.label: DeckPile.labelWidth(context, pile.label),
@@ -261,7 +313,11 @@ class _Plan {
       double portrait, {
       required bool fits,
       List<List<Pile>> grid = const [],
+      bool tight = false,
     }) {
+      final rowGap = tight ? SquareMetrics.tightRowGap : SquareMetrics.rowGap;
+      final over = tight ? SquareMetrics.tightEdgeGap : SquareMetrics.edgeGap;
+      final under = tight ? 0.0 : SquareMetrics.edgeGap;
       final rows = portrait > 0 ? grid : packed;
       final gaps = <double>[];
       var cardHeight = 0.0;
@@ -284,7 +340,7 @@ class _Plan {
           content += size.width;
           pileFeet.add(rowTop + size.height);
         }
-        rowTop += rowHeight + SquareMetrics.rowGap;
+        rowTop += rowHeight + rowGap;
         gaps.add(
           row.length < 2
               ? SquareMetrics.pileGap
@@ -294,18 +350,21 @@ class _Plan {
                 ),
         );
       }
-      final deck =
-          rows.length * cardHeight + (rows.length - 1) * SquareMetrics.rowGap;
-      final used = 2 * SquareMetrics.edgeGap + deck;
+      final deck = rows.length * cardHeight + (rows.length - 1) * rowGap;
+      final used = over + deck + under;
       // Scrolling, the column is as tall as its rows draw; the fade covers
       // what is under the view's foot.
-      final drawn = 2 * SquareMetrics.edgeGap + rowTop - SquareMetrics.rowGap;
+      final drawn = over + rowTop - rowGap + under;
       final view = fits
           ? double.infinity
-          : room.height - FadingScroll.fadeOver(drawn - room.height);
+          : room.height -
+                FadingScroll.fadeOver(drawn - room.height, room.height);
       return _Plan(
         rows: rows,
         gaps: gaps,
+        rowGap: rowGap,
+        over: over,
+        under: under,
         portrait: portrait,
         strip: strip,
         nameOnly: portrait <= 0,
@@ -313,10 +372,7 @@ class _Plan {
         spare: math.max(0.0, room.height - used),
         fits: fits,
         pilesInView: pileFeet
-            .where(
-              (foot) =>
-                  SquareMetrics.edgeGap + foot <= view + SquareMetrics.intoFade,
-            )
+            .where((foot) => over + foot <= view + SquareMetrics.intoFade)
             .length,
       );
     }
@@ -342,6 +398,11 @@ class _Plan {
       for (final p in DeckPile.portraitWidths(parts))
         if (p <= widest) p,
     ];
+    if (shortest && widths.isNotEmpty) {
+      final plans = [for (final grid in grids) ?fitting(widths.last, grid)]
+        ..sort((a, b) => a.used.compareTo(b.used));
+      return plans.firstOrNull ?? at_(0, fits: true);
+    }
     for (final grid in grids) {
       for (final p in widths.where((p) => p >= comfortable)) {
         final plan = fitting(p, grid);
@@ -358,7 +419,9 @@ class _Plan {
     // row: name-only cards, before the board ever scrolls.
     final names = at_(0, fits: true);
     if (names.used <= room.height) return names;
-    return at_(0, fits: false);
+    final tight = at_(0, fits: true, tight: true);
+    if (tight.used <= room.height) return tight;
+    return at_(0, fits: false, tight: true);
   }
 }
 

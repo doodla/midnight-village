@@ -7,16 +7,22 @@ Run with: uv run --no-project python .claude/guardrails/tests/test_builder_conte
 
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 REPO = Path(__file__).resolve().parents[3]
 HOOK = REPO / ".claude" / "hooks" / "builder_context.py"
 sys.path.insert(0, str(REPO / ".claude" / "guardrails"))
+sys.path.insert(0, str(REPO / ".claude" / "hooks"))
 from agent_defs import frontmatter  # noqa: E402
+
+import builder_context  # noqa: E402
 
 
 def git(cwd, *args):
@@ -111,6 +117,35 @@ class Compaction(Builder):
         out = self.compact(agent_id="a1", agent_type="builder")
         self.assertIn("not found", out)
         self.assertNotIn("no change from", out)
+
+    def test_a_git_that_does_not_answer_costs_only_its_own_lines(self):
+        """Once the whole summary was lost with it."""
+        slow = self.project.parent / "bin"
+        slow.mkdir()
+        real = shutil.which("git")
+        for silent, kept in (
+            ("diff", "my-piece"),
+            ("branch", "worktree: "),
+            ("rev-parse", f"worktree: {self.project}"),
+        ):
+            (slow / "git").write_text(
+                f'#!/bin/sh\n[ "$3" = {silent} ] && exec sleep 60\nexec {real} "$@"\n'
+            )
+            (slow / "git").chmod(0o755)
+            hook = {"cwd": str(self.project)}
+            with (
+                self.subTest(silent=silent),
+                mock.patch.dict(os.environ, PATH=f"{slow}:{os.environ['PATH']}"),
+                mock.patch.object(builder_context, "BEGAN", time.monotonic()),
+                mock.patch.object(builder_context, "PATIENCE", 2),
+            ):
+                said = builder_context.compact(hook)
+                self.assertIn(kept, said)
+                self.assertIn("done-when", said)
+                # the folder is known without git
+                unknown = builder_context.UNKNOWN in said
+                self.assertEqual(unknown, silent != "rev-parse")
+                self.assertNotIn("no change from", said)
 
     def test_the_lead_and_other_agents_compact_as_before(self):
         self.assertEqual(self.compact(), "")

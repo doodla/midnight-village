@@ -2,24 +2,25 @@ part of 'live_game.dart';
 
 /// What comes in on the game's socket: this phone's own view, the table's
 /// events, the socket's own state, and the seat (`/me/table/`) kept with them:
-/// the half of [LiveGameNotifier] that hears (the other halves, in
-/// live_game.dart and live_game_taps.dart, read and send). One class in three
-/// files, so each can be read whole.
-mixin _LiveGameEvents on _$LiveGameNotifier, _LiveGameTaps {
+/// the half of [LiveGameNotifier] that hears (live_game.dart reads,
+/// live_game_taps.dart and live_game_sending.dart send).
+mixin _LiveGameEvents on _$LiveGameNotifier, _LiveGameSending, _LiveGameTaps {
   // What this half uses of the reading half, defined in [LiveGameNotifier]
-  // (the sending half's, [_LiveGameTaps], it reaches as its own).
+  // (the sending half's it reaches as its own).
   Future<void>? get _loop;
   abstract bool _wasDisconnected;
   abstract String? _tableAskedAt;
   abstract String? _meAskedAt;
   void _set(LiveGame next);
   void _afterApply(GameMe me, {bool told});
+  void _loadedByView();
   void _loadOutcomeSoon();
   void _reloadOutcome();
   void _invalidateTable();
   void _clearFetchFailure();
   bool _clockFromView(GameMe me);
-  ValueNotifier<int> get clockMoved;
+  void _readForClock();
+  void _tellClocks();
 
   /// A ready or a vote of this phone's is queued or out, so a count the
   /// table hears may or may not hold it yet.
@@ -31,32 +32,50 @@ mixin _LiveGameEvents on _$LiveGameNotifier, _LiveGameTaps {
     );
   }
 
-  /// This phone's own view as a stage opens ([OwnViewEvent]): the server's
-  /// `/me/` itself, so it is applied as a read would be, when it is of a later
-  /// stage than the one held (else the held one is as new or newer: a read in
-  /// the same stage was made after the stage opened). It answers whatever a
-  /// failed read was being tried again for. At the end, the results come with
-  /// the table's `game_results`, just after it, so none are asked for.
-  void _acceptView(GameMe me) {
-    final current = state.requireValue;
-    if (me.gameId != gameId) return;
-    if (_clockFromView(me)) clockMoved.value++;
-    if (me.place <= current.server.place) return;
+  /// How many views were taken: a read that was out as one came is answered
+  /// by it, should it fail.
+  int _viewsTold = 0;
+
+  /// This phone's own view ([OwnViewEvent]: as a stage opens, or as the socket
+  /// opens on a phone that is behind): the server's `/me/` itself, so it is
+  /// applied as a read would be, when it is of a later stage than the one held
+  /// (else the held one is as new or newer: a read in the same stage was made
+  /// after the stage opened). A read of the same stage already out as the view
+  /// came may be older: it gives way when another follows it
+  /// ([LiveGameNotifier._accept]). With nothing held it is the first load. It
+  /// answers whatever a failed read was being tried again for but the clock's
+  /// ([_readForClock]). False: not this phone's (another game, another
+  /// player), and nothing is taken.
+  ///
+  /// No results are asked for: as the game ends the table's `game_results`,
+  /// just after it, brings them; as a socket opens the beat just after it does
+  /// ([_beatSays]).
+  bool _acceptView(GameMe me) {
+    if (me.gameId != gameId || me.playerId != _viewer) return false;
+    final current = state.value;
+    if (_clockFromView(me)) _tellClocks();
+    if (current != null && me.place <= current.server.place) return true;
     _heldProgress = null;
-    _viewsApplied++;
+    _viewTaken(me, current, told: true);
+    _viewsTold++;
     _clearFetchFailure();
     _set(
-      current.copyWith(
-        server: me,
-        outbox: current.outbox.afterFetch(me, 0),
-        tableClosed: false,
-        fetchFailing: false,
-      ),
+      current == null
+          ? LiveGame._(server: me, outbox: Outbox.empty)
+          : current.copyWith(
+              server: me,
+              outbox: _afterRead(current.outbox.afterFetch(me, 0), me),
+              tableClosed: false,
+              fetchFailing: false,
+            ),
     );
+    _loadedByView();
     _afterApply(me, told: true);
+    if (_loop == null) _readForClock();
     for (final lane in OutboxLane.values) {
       _next(lane);
     }
+    return true;
   }
 
   /// The beat's token says where the table is ([BeatEvent]). A frame lost on
@@ -66,19 +85,28 @@ mixin _LiveGameEvents on _$LiveGameNotifier, _LiveGameTaps {
   /// the end without the results: the results; at the end of a table that
   /// moved on (play again, a new deal): where it sits now. The token is only
   /// ever behind the table's events, never ahead of them, so a phone that
-  /// heard them reads nothing.
+  /// heard them reads nothing. A read of `/me/` that is out may have been
+  /// answered before that stage: the beat waits for it ([_beatAhead]) and is
+  /// weighed when it lands ([_behindBeat]).
   int? _beatAskedAt;
+
+  /// The latest stage a beat told while a read of `/me/` was out.
+  int? _beatAhead;
   bool _beatMovedAsked = false;
 
   /// The app's resume reopened the socket ([ReconnectingWebSocket.verify]).
   bool _reopenedOnResume = false;
   void _beatSays(BeatEvent beat) {
     final at = beat.place;
-    if (at == null || _loop != null) return; // an older server; a read is out
+    if (at == null) return; // an older server
     final current = state.requireValue;
     final server = current.server;
     if (at > server.place) {
       if (_beatAskedAt == at) return;
+      if (_loop != null) {
+        _beatAhead = math.max(at, _beatAhead ?? at);
+        return;
+      }
       _beatAskedAt = at;
       unawaited(refresh());
       return;
@@ -87,10 +115,18 @@ mixin _LiveGameEvents on _$LiveGameNotifier, _LiveGameTaps {
       return;
     }
     if (current.outcome == null) _loadOutcomeSoon();
+    if (_loop != null) return;
     if (beat.movedOn && !_playingAgain && !_beatMovedAsked) {
       _beatMovedAsked = true;
       _invalidateTable();
     }
+  }
+
+  /// This phone is still behind the beat heard while a read was out, as that
+  /// read comes back: another is due.
+  bool get _behindBeat {
+    final at = _beatAhead;
+    return at != null && at > state.requireValue.server.place;
   }
 
   /// The table heard the game end: its results with it (`game_results`
@@ -116,8 +152,7 @@ mixin _LiveGameEvents on _$LiveGameNotifier, _LiveGameTaps {
   void _compareTable(MyTable? table, {GameMe? me}) {
     final own = me ?? state.value?.server;
     if (table == null || own == null || table.gameId != gameId) return;
-    final phase = table.gamePhase;
-    if (phase == null) return;
+    final phase = table.gamePhase ?? GamePhase.night;
     final at = '${own.stage}|${phase.server}';
     if (phase.index > own.phase.index && _meAskedAt != at) {
       _meAskedAt = at;
@@ -131,10 +166,7 @@ mixin _LiveGameEvents on _$LiveGameNotifier, _LiveGameTaps {
     }
   }
 
-  int? get _viewer => switch (ref.read(authProvider)) {
-    AuthAuthenticated(:final user) => user.id,
-    _ => null,
-  };
+  int? get _viewer => _playerOf(ref.read(authProvider));
 
   /// The socket opening or coming back, and resume: anything may have
   /// happened, the end board's marks too (their events are not sent again).
@@ -142,17 +174,31 @@ mixin _LiveGameEvents on _$LiveGameNotifier, _LiveGameTaps {
     if (table) _invalidateTable();
     unawaited(refresh());
     _reloadOutcome();
-    final lost = state.value?.outbox.current(OutboxLane.ack);
-    if (lost?.leg == Leg.unsent) unawaited(retry(OutboxLane.ack));
   }
 
+  Timer? _slowReconnect;
+
   void _onConnection(WebSocketConnectionState? connection) {
+    if (connection != WebSocketConnectionState.connecting) {
+      _slowReconnect?.cancel();
+    }
+    // A fast repair only reads once it opens. If the replacement handshake stalls,
+    // read once over HTTP so this phone can still see the vote or reveal.
+    if (connection == WebSocketConnectionState.disconnected &&
+        !_wasDisconnected) {
+      _slowReconnect = Timer(HealTiming.slowReconnect, () {
+        _healEverything(table: !_reopenedOnResume);
+      });
+    }
     ref
         .read(socketHealthProvider)
         .report(
           SocketHealth.game(gameId),
           up: connection == WebSocketConnectionState.connected,
         );
+    if (connection != WebSocketConnectionState.connected) {
+      _actions.disconnect();
+    }
     switch (connection) {
       case WebSocketConnectionState.connected when _wasDisconnected:
         _wasDisconnected = false;
@@ -161,6 +207,7 @@ mixin _LiveGameEvents on _$LiveGameNotifier, _LiveGameTaps {
         // from a reopen the app's resume asked for: that resume reads the
         // table itself, so only `/me/` is read here.
         _healEverything(table: !_reopenedOnResume);
+        _lineIsBack();
         _reopenedOnResume = false;
       case WebSocketConnectionState.disconnected ||
           WebSocketConnectionState.reconnecting:
@@ -180,12 +227,26 @@ mixin _LiveGameEvents on _$LiveGameNotifier, _LiveGameTaps {
       return;
     }
     apply(event);
+    if (event is! ActionFrame) _lineHeard();
+    if (ref.mounted) ref.read(socketHealthProvider).spoke();
   }
 
   /// One socket event (public for tests that drive events directly).
   void apply(GameEvent event) {
+    if (event is ActionFrame) {
+      _actions.receive(
+        event.data,
+        () => ref.read(gameWebSocketProvider(gameId)),
+      );
+      if (event.data['type'] == 'actions') {
+        ref.read(gameWebSocketProvider(gameId))?.probeWhenQuiet =
+            _actions.available && state.value?.server.phase == GamePhase.voting;
+      }
+      return;
+    }
     // Play again says where this phone sits: back at the table, at once.
     if (event is TableMovedEvent && _seatBackAtTable()) return;
+    if (event is OwnViewEvent && _acceptView(event.me)) return;
     if (state.value == null) {
       // The first fetch is out (or failed): it may predate this. (A beat as
       // the socket opens says nothing that read will not.)
@@ -193,8 +254,6 @@ mixin _LiveGameEvents on _$LiveGameNotifier, _LiveGameTaps {
       return;
     }
     switch (event) {
-      case OwnViewEvent(:final me):
-        _acceptView(me);
       case BeatEvent():
         _beatSays(event);
       case ProgressEvent(:final progress):
@@ -250,6 +309,8 @@ mixin _LiveGameEvents on _$LiveGameNotifier, _LiveGameTaps {
       case TableMovedEvent():
         _invalidateTable();
         unawaited(refresh());
+      case OwnViewEvent(): // not this phone's
+      case ActionFrame(): // handled before any view is needed
       case IgnoredEvent():
     }
   }
@@ -258,24 +319,25 @@ mixin _LiveGameEvents on _$LiveGameNotifier, _LiveGameTaps {
   /// so (this game still its newest, at its results). That seat is put
   /// ([seatFromServer]: no read) and 02 follows from the event itself; its
   /// lobby is read as it opens. Only where play again comes from: the end
-  /// board of this game (`/me/table/` names it, finished). Anywhere else
-  /// this phone is behind (it missed the end: read, never guess), and while
-  /// its own play again is out its answer seats it, with the lobby: false,
-  /// and the table is read as for any event.
+  /// board of this game (`/me/table/` names it, finished), which stands
+  /// before the first `/me/` answers too, so nothing here reads the game.
+  /// Anywhere else this phone is behind (it missed the end: read, never
+  /// guess), and while its own play again is out its answer seats it, with
+  /// the lobby: false, and the table is read as for any event.
   /// A deal heard first on the table's lobby (a guest's end board holds it)
   /// makes this play again old news: the deal has seated the phone, and
   /// nothing moves it back.
   bool _seatBackAtTable() {
     if (_playingAgain || !_named) return false;
-    final code = _game.server.lobbyCode;
-    if (ref.read(lobbyProvider(code).exists)) {
-      final started = ref.read(lobbyProvider(code)).value?.startedGameId;
+    final table = ref.read(myTableProvider).value;
+    if (table == null) return false;
+    final lobby = lobbyProvider(table.lobbyCode);
+    if (ref.read(lobby.exists)) {
+      final started = ref.read(lobby).value?.startedGameId;
       if (started != null && started != gameId) return true;
     }
-    final table = ref.read(myTableProvider).value;
-    if (table?.status != TableStatus.finished) return false;
     final viewer = _viewer;
-    if (table == null || viewer == null) return false;
+    if (table.status != TableStatus.finished || viewer == null) return false;
     seatFromServer(ref, viewer, table.backToWaiting());
     return true;
   }

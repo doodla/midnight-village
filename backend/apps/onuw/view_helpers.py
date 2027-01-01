@@ -10,7 +10,9 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 
 from apps.core.models import LobbyMember
+from apps.core.practice import is_practice
 
+from . import readiness
 from .models import Game, PlayerRole
 from .protocol import (
     WRONG_STAGE_CODE,
@@ -50,21 +52,35 @@ def _bad_request(detail: str) -> Response:
 
 def _snapshot_player_roles(
     game: Game, members: list[LobbyMember], roles: dict[int, str]
-) -> None:
-    """Create the game's PlayerRoles from the dealt ``roles`` (user id -> role).
+) -> list[PlayerRole]:
+    """Create the game's PlayerRoles from the dealt ``roles`` (user id -> role) and
+    return them as ``readiness._player_roles`` would read them: in seat order, ``user``
+    loaded, nobody connected to a game that did not exist until now.
 
     Each takes its member's token and seat (join order, 0-based) as they are now:
     the game keeps them even if the member later leaves the lobby.
+
+    A person is away from the deal until their phone opens the game
+    (``readiness._never_opened``), stamped by whether it was at the table as the cards
+    went round (``presence.with_at_the_table``); a practice player has no phone to
+    wait for.
     """
-    seats = {m.user_id: (seat, m.token) for seat, m in enumerate(members)}
-    PlayerRole.objects.bulk_create(
-        PlayerRole(
+    dealt = []
+    for seat, member in enumerate(members):
+        role = roles[member.user_id]
+        here = member.at_the_table  # ty: ignore[missing-attribute]
+        group = readiness.HERE_AT_DEAL if here else readiness.AWAY_AT_DEAL
+        pr = PlayerRole(
             game=game,
-            user_id=user_id,
+            user=member.user,
             original_role=role,
             current_role=role,
-            seat=seats[user_id][0],
-            token=seats[user_id][1],
+            seat=seat,
+            token=member.token,
+            disconnected_at=None
+            if is_practice(member.user)
+            else readiness.deal_stamp(game, group),
         )
-        for user_id, role in roles.items()
-    )
+        pr.is_connected = False  # ty: ignore[missing-attribute]
+        dealt.append(pr)
+    return PlayerRole.objects.bulk_create(dealt)

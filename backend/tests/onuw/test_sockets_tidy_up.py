@@ -16,6 +16,7 @@ from typing import Any, NamedTuple
 from unittest.mock import patch
 
 import pytest
+from autobahn.exception import Disconnected
 from channels.db import database_sync_to_async
 from channels.layers import InMemoryChannelLayer, get_channel_layer
 from channels.testing import WebsocketCommunicator
@@ -23,7 +24,7 @@ from channels.testing import WebsocketCommunicator
 from apps.core import host
 from apps.core.consumers import LobbyConsumer
 from apps.core.models import LobbySocket
-from apps.onuw import game_presence
+from apps.onuw import game_presence, groups
 from apps.onuw.consumers import GameConsumer
 from apps.onuw.models import Phase, SocketPresence
 from tests.onuw.seating import seat_game
@@ -244,7 +245,7 @@ async def test_a_row_that_cannot_be_taken_out_does_not_stop_the_rest(
     assert await _left(kind, ben) == {"heartbeats": 0, "rows": 1, "places": 0}
 
 
-async def test_a_connection_cancelled_while_it_tidies_still_finishes(
+async def test_a_connection_cancelled_while_it_tidies_finishes_and_then_ends_cancelled(
     kind: Kind,
 ) -> None:
     game, (_ana, ben, _cleo) = await _table()
@@ -265,7 +266,8 @@ async def test_a_connection_cancelled_while_it_tidies_still_finishes(
             socket.future.cancel()
             await asyncio.sleep(0.01)
         go_on.set()
-        with contextlib.suppress(asyncio.CancelledError):
+        # Whoever cancelled it must see that it was: not a connection that ended well.
+        with pytest.raises(asyncio.CancelledError):
             await socket.future
 
     assert await _left(kind, ben) == NOTHING
@@ -324,4 +326,59 @@ async def test_the_same_players_other_socket_stays_connected(kind: Kind) -> None
         frames
     )
     await second.disconnect()
+    assert await _left(kind, ben) == NOTHING
+
+
+async def test_slow_registration_does_not_block_an_open_sockets_reveal() -> None:
+    game, (ana, ben, _) = await _table()
+    listener = _socket(KINDS["game"], game, ana)
+    joining = _socket(KINDS["game"], game, ben)
+    await _open(listener)
+    loop = asyncio.get_running_loop()
+    started, release = asyncio.Event(), threading.Event()
+    register = game_presence.register_connection
+
+    def stalled(*args: Any) -> bool:
+        loop.call_soon_threadsafe(started.set)
+        release.wait(10)
+        return register(*args)
+
+    with patch.object(game_presence, "register_connection", stalled):
+        try:
+            assert (await joining.connect())[0]
+            await asyncio.wait_for(started.wait(), 5)
+            event = {"type": "vote_reveal", "votes": {str(ana.id): ben.id}}
+            await get_channel_layer().group_send(groups.game_group(game.id), event)
+            async with asyncio.timeout(5):
+                while (frame := await heard(listener))["type"] != "vote_reveal":
+                    pass
+                assert frame == event
+        finally:
+            release.set()
+            await joining.disconnect(timeout=5)
+            await listener.disconnect(timeout=5)
+
+
+@pytest.mark.parametrize("closed", [Disconnected, BrokenPipeError])
+async def test_a_broadcast_that_crosses_a_phone_close_tidies_up(kind, closed):
+    game, (_, ben, _) = await _table()
+    socket = _socket(kind, game, ben)
+    consumer = socket.application
+    gone = asyncio.Event()
+
+    async def crossing(scope, receive, send):
+        async def to_phone(message):
+            if gone.is_set() and message["type"] == "websocket.send":
+                raise closed("phone closed")
+            await send(message)
+
+        await consumer(scope, receive, to_phone)
+
+    socket.application = crossing
+    await _open(socket)
+    gone.set()
+    layer = get_channel_layer()
+    for group in list(layer.groups):
+        await layer.group_send(group, {"type": "player_left", "player_id": 0})
+    await asyncio.wait_for(asyncio.shield(socket.future), 3)
     assert await _left(kind, ben) == NOTHING

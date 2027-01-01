@@ -28,6 +28,35 @@ void main() {
     expect(pending.phase, PendingPhase.idle);
   });
 
+  test('abandoned while it is out: free at once, and what becomes of that '
+      'request changes nothing after', () async {
+    final pending = Pending();
+    final first = Completer<void>();
+    final second = Completer<void>();
+    final gone = pending.run(() => first.future);
+    pending.abandon();
+    expect(pending.phase, PendingPhase.idle);
+    final next = pending.run(() => second.future);
+    expect(pending.busy, isTrue);
+    first.completeError(StateError('no answer'));
+    await gone;
+    expect(pending.busy, isTrue, reason: 'the new one\'s look');
+    second.complete();
+    expect(await next, isTrue);
+    expect(pending.phase, PendingPhase.idle);
+  });
+
+  test('shown as lost, it has sent nothing; "Try again" sends it', () async {
+    final pending = Pending();
+    var sends = 0;
+    pending.lost(() async => sends++);
+    expect(pending.failure?.words, BannerCopy.notSent);
+    expect(pending.failure?.canRetry, isTrue);
+    expect(sends, 0);
+    expect(await pending.retry(), isTrue);
+    expect(sends, 1);
+  });
+
   test('cannot be sent twice while it is on its way', () async {
     final pending = Pending();
     final reply = Completer<void>();

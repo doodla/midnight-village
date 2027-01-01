@@ -23,7 +23,7 @@ GATE_FULL_SKIPS="Integration Tests|Web page smoke|Android build"
 
 # The functions a hook needs; a hook that sourced this file checks they exist
 # (gate_require) and blocks if not, so a broken gate never lets a commit through.
-GATE_FUNCTIONS="gate_route gate_staged_paths gate_inputs gate_hash gate_passed gate_block_passed gate_record gate_run_blocks gate_check_commit gate_full"
+GATE_FUNCTIONS="gate_route gate_staged_paths gate_joined gate_own_paths gate_inputs gate_hash gate_passed gate_block_passed gate_record gate_run_blocks gate_check_commit gate_full"
 
 gate_require() {
   local f
@@ -69,6 +69,32 @@ gate_route() {
 # so moving a file out of backend/ or frontend/ still runs that suite.
 gate_staged_paths() {
   git diff --cached --no-renames --name-only 2>/dev/null
+}
+
+# gate_joined: the commit of main that the merge being made joins in, or nothing (not a
+# merge, more than one commit joined, or one that is not on main: GitHub never checked it).
+# A merge git commits by itself has no MERGE_HEAD yet: git names what it joins in
+# GITHEAD_<commit>, read only when the pre-merge-commit hook says so (GATE_MERGING).
+gate_joined() {
+  local heads
+  if [ "${GATE_MERGING:-}" = 1 ]; then
+    heads="$(compgen -e | sed -n 's/^GITHEAD_//p')"
+  else
+    heads="$(cat "$(git rev-parse --git-path MERGE_HEAD)" 2>/dev/null)"
+  fi
+  [[ "$heads" =~ ^[0-9a-f]{40,64}$ ]] || return 0
+  git merge-base --is-ancestor "$heads" refs/remotes/origin/main 2>/dev/null && echo "$heads"
+  return 0
+}
+
+# gate_own_paths: the staged paths whose checks this commit owes. Joining main, only what
+# differs from both sides: a file as the branch had it, or as main has it, was checked
+# there, and GitHub checks the two together.
+gate_own_paths() {
+  local joined; joined="$(gate_joined)"
+  if [ -z "$joined" ]; then gate_staged_paths; return; fi
+  comm -12 <(gate_staged_paths | sort) \
+    <(git diff --cached --no-renames --name-only "$joined" | sort)
 }
 
 # gate_inputs <block>: the tracked paths whose content decides a block's result.
@@ -146,7 +172,7 @@ gate_record() {
 # for full; killed 30 s later if it ignores that), which counts as a failure; the
 # fast guardrail tests stop at nine tenths of it and say which were too slow.
 # Steps run without the GIT_* variables git sets for hooks, so a test that makes
-# its own repository cannot write into this one.
+# its own repository cannot write into this one, nor what marks this commit as a join.
 gate_run_blocks() {
   local root="$1" out="$2" mode="$3" block
   shift 3
@@ -168,6 +194,8 @@ gate_run_blocks() {
         *) echo 1 > "$out/$block.status"; exit 0 ;;
       esac
       cd "$root/$dir" || { echo 1 > "$out/$block.status"; exit 0; }
+      # shellcheck disable=SC2046  (names, one word each)
+      unset GATE_MERGING $(compgen -e GITHEAD_)
       env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE -u GIT_PREFIX \
         timeout -k 30 "$limit" bash -c "$steps" > "$out/$block.log" 2>&1
       echo $? > "$out/$block.status"
@@ -210,7 +238,7 @@ gate_check_commit() {
 
   local -a to_run=()
   local -A key_fast=()
-  for block in $(gate_staged_paths | gate_route); do
+  for block in $(gate_own_paths | gate_route); do
     hash=$(gate_hash "$block")
     key_fast[$block]="$block-fast-$hash"
     if gate_block_passed "$block" "$hash"; then

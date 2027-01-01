@@ -4,17 +4,21 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/layout/space.dart';
+import 'package:midnight_village/design_system/primitives/deckle.dart';
 import 'package:midnight_village/design_system/primitives/drawn.dart';
 import 'package:midnight_village/design_system/primitives/paper_piece.dart';
 import 'package:midnight_village/design_system/primitives/secondary_button.dart';
+import 'package:midnight_village/design_system/primitives/torn_paper.dart';
 import 'package:midnight_village/design_system/skin/dress.dart';
 import 'package:midnight_village/design_system/skin/dress_inventory.dart';
 import 'package:midnight_village/design_system/skin/dress_style.dart';
 import 'package:midnight_village/design_system/skin/ground.dart';
 
+import '../../helpers/drawn_straight.dart';
 import '../../helpers/lib_scan.dart';
 import '../../helpers/parts_catalogue.dart';
 import '../../helpers/pump_skinned.dart';
+import '../../helpers/screen_sweep.dart' show fadedOut;
 import 'paper_rules_test.dart' show paperScreens, paperSheets;
 
 // One language for paper, and the mechanism that keeps it: (a) no component
@@ -38,7 +42,8 @@ const _shapeCalls = {
 /// screen; leaves out whatever sits in a [Drawn].
 List<RecordedInvocation> paintCallsOf(RenderObject root) {
   final canvas = TestRecordingCanvas();
-  _Walker(canvas).paintChild(root, Offset.zero);
+  final walker = _Walker(canvas);
+  drawnStraight(() => walker.paintChild(root, Offset.zero));
   return canvas.invocations;
 }
 
@@ -49,7 +54,7 @@ List<(RecordedInvocation, RenderObject)> paintCallsWithOwner(
 ) {
   final canvas = TestRecordingCanvas();
   final walker = _Walker(canvas);
-  walker.paintChild(root, Offset.zero);
+  drawnStraight(() => walker.paintChild(root, Offset.zero));
   final out = <(RecordedInvocation, RenderObject)>[];
   for (final (i, call) in canvas.invocations.indexed) {
     RenderObject? owner;
@@ -164,6 +169,26 @@ Future<List<String>> _strokes(
 
 void main() {
   group('no stroke on paper', () {
+    testWidgets('the check sees a stroke on a torn piece already kept', (
+      tester,
+    ) async {
+      final found = await _strokes(
+        tester,
+        const DecoratedBox(
+          decoration: TornPaper(
+            color: Color(0xFFE9DFC8),
+            shape: DeckleBorder(
+              seed: 5,
+              side: BorderSide(color: Color(0xFF6E5F4A), width: 2),
+            ),
+          ),
+          child: SizedBox(width: 90, height: 40),
+        ),
+      );
+      expect(TornPaper.kept, isNotEmpty);
+      expect(found, isNotEmpty);
+    });
+
     for (final ground in [GroundKind.night, GroundKind.day]) {
       for (final (i, sample) in partsCatalogue.indexed) {
         testWidgets(
@@ -541,11 +566,23 @@ void main() {
             middle.dy > view.height) {
           continue;
         }
+        // Nor scrolled out of its page's own window (03's cards at the edge of
+        // the foot): a finger scrolls to it.
+        var shown = true;
+        for (RenderObject? up = box.parent; up != null; up = up.parent) {
+          if (up is RenderAbstractViewport && up is RenderBox) {
+            final window = up as RenderBox;
+            shown &= window.size.contains(window.globalToLocal(middle));
+          }
+        }
+        if (!shown) continue;
         // What a finger can hit is the box AND the hit test: the centre must
         // answer to it.
         final centre = box.localToGlobal(box.size.center(Offset.zero));
         final result = tester.hitTestOnBinding(centre);
         final hit = result.path.any((h) => identical(h.target, box));
+        // Out of sight and out of reach (04's foot under a held card).
+        if (!hit && fadedOut(e)) continue;
         if (side < Sizes.touch - 0.5 || !hit) {
           faults.add(
             '${w.runtimeType} ${box.size.width.round()} x '

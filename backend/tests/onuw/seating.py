@@ -19,6 +19,7 @@ from typing import Any, NamedTuple
 
 from apps.core.lobbies import add_member
 from apps.core.models import Lobby, User
+from apps.onuw.look_stage import set_look_clock
 from apps.onuw.models import Game, Phase, PlayerRole
 
 SEED = 42
@@ -58,7 +59,7 @@ def seat_game(
     members = {user.id: add_member(lobby, user.id) for user in users.values()}
     lobby.status = Lobby.Status.IN_GAME
     lobby.save()
-    game = Game.objects.create(
+    game = Game(
         lobby=lobby,
         phase=phase,
         current_wave=wave,
@@ -67,6 +68,9 @@ def seat_game(
         center_cards=list(center or CENTER),
         **fields,
     )
+    if phase == Phase.NIGHT and wave == 0 and not fields:
+        set_look_clock(game)  # as the deal stores it
+    game.save(force_insert=True)
     for seat, (name, role) in enumerate(roles.items()):
         user = users[name]
         PlayerRole.objects.create(

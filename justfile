@@ -67,17 +67,20 @@ previous-build-check *args:
 
 # A pull request that edits a guard test, or adds words a player reads, says so and why
 # in its description (tool/guard_edits.py, tool/words_added.py). Locally these only
-# remind; on GitHub (PR_BODY set) a missing line fails. Both run even when the first fails.
+# remind; on GitHub (PR_BODY set) a missing line fails. Its title is held to the commit rule
+# (tool/commit_msg.py). All run even when the first fails.
 guard-edits *args:
     #!/usr/bin/env bash
     status=0
+    uv run --quiet --no-project tool/commit_msg.py --title || status=$?
     tool/guard_edits.py {{args}} || status=$?
     tool/words_added.py {{args}} || status=$?
     exit "$status"
 
-# Everything that judges a pull request by its description: the guard edits and words added
-# above. GitHub's "PR description" check runs this, again on every edit of the description;
-# the heavy checks do not read it. Locally it only reminds.
+# Everything that judges a pull request by its title and description: the title (it becomes
+# the commit on main), the guard edits and words added above. GitHub's "PR description" check
+# runs this, again on every edit of either; the heavy checks do not read them. Locally it only
+# reminds.
 description-check:
     @just guard-edits
 
@@ -110,13 +113,22 @@ replay *args:
 # turn and say where they are. The recipes that are heavy (tests, builds, screens, phone-frames,
 # the harness) use it themselves; the long ones run as jobs for a helper (tool/jobs.py).
 # `--start <command>` runs any command as a job; `--ask [job]` answers in pieces under 4.5 minutes.
-# Usage: just heavy <command...> | --status [job] | --start <command...> | --ask [job] | --again <job>
+# The command runs in the folder you are in, its quotes kept.
+# Usage: just heavy <command...> | --status [job] | --start <command...> | --ask [job] | --again <job> | --cancel <job>
+[no-cd]
+[positional-arguments]
 heavy *args:
-    @tool/heavy.py {{args}}
+    @"{{justfile_directory()}}/tool/heavy.py" "$@"
+
+# The one way to merge to main: one approved change, or up to four joined, checked once and released
+# together (tool/release.py). It keeps the turns: nobody cuts off main's checks of the merge before.
+# Usage: just release --merge <PR> | just release <PR> <PR> ... and, once that branch is green, --merge
+release *args:
+    @tool/release.py {{args}}
 
 # The way back from a bad release: a branch from main that undoes one merge, and what happens
 # next (which side redeploys, its migrations, the floor). Pushes only with --push; never a live branch.
-# Usage: just revert-release <PR number or commit> [--push]
+# Usage: just revert-release <PR number or commit> [<another> ...] [--push]
 revert-release *args:
     @tool/revert_release.py {{args}}
 
@@ -173,7 +185,7 @@ test-integration:
 test-contract:
     {{backend_just}} test-contract
 
-# A whole game on a slowed phone (release web build, Chrome, CPU 4x): every screen, transition and tap, budgets reported; own backend; every slot of the heavy queue. About 4 minutes a game. Exit 0 measured, 3 a step lost (said), 2 not played. Usage: just phone-frames [--cpu 1|2|4] [--games 1-3] [--moments a,b] [--out f.json] | --list
+# A whole game on a slowed phone (release web build, Chrome, CPU 4x): every screen, transition and tap, budgets reported; own backend; every slot of the heavy queue. About 4 minutes a game. Exit 0 measured, 3 a step lost (said), 2 not played. The build is the one players get; PHONE_FRAMES_BUILD=js: the JavaScript one. Usage: just phone-frames [--cpu 1|2|4] [--games 1-3] [--moments a,b] [--out f.json] | --list | --openings (opening the app instead: tool/chrome_bench/openings.py)
 [positional-arguments]
 phone-frames *args:
     tool/jobs.py front phone-frames -- tool/heavy.py --alone --name phone-frames -- tool/phone_frames/run.sh "$@"
@@ -201,7 +213,7 @@ tap-hold *args:
 phone-frames-live *args:
     uv run --quiet tool/phone_frames/live_rtt.py {{args}}
 
-# What real phones measured in real play (the live app's summaries: one at each game's end, one of the play before a hidden tab): per kind of tap the median and 90th percentile of each leg by device, slowest screens, cold starts. The owner's only: needs FIELD_REPORT_KEY (the server's same key). Usage: FIELD_REPORT_KEY=... just field-report [--last N] [--commit HEX] [--renderer skwasm|canvaskit|unknown] [--groups N] [--json] [--api origin]
+# What real phones measured in real play (the live app's summaries: one at each game's end, one of the play before a hidden tab): per kind of tap the median and 90th percentile of each leg by device, slowest screens, cold starts. The owner's only: needs FIELD_REPORT_KEY (the server's same key). Usage: FIELD_REPORT_KEY=... just field-report [--last N] [--commit HEX] [--renderer skwasm|canvaskit|unknown] [--groups N] [--evenings N] [--json] [--api origin]
 field-report *args:
     uv run --quiet tool/field_report.py {{args}}
 
@@ -563,3 +575,7 @@ android-check *args:
 # (backend) The viewers' two-deal games (marker `privacy_wide`), on every core, no coverage
 test-privacy-wide *args:
     {{backend_just}} test-privacy-wide {{args}}
+
+# (frontend) picture. Deterministic. Run `just skin-art` after. Needs uv.
+village-art *args:
+    {{frontend_just}} village-art {{args}}

@@ -113,6 +113,7 @@ class GameMe {
     required this.window,
     required this.deadline,
     required this.stageStartedAt,
+    required this.nightExtraSeconds,
     required this.stage,
     required this.dealt,
     required this.finalRole,
@@ -161,6 +162,7 @@ class GameMe {
       stageStartedAt: stageStartedAt == null
           ? null
           : DateTime.parse(stageStartedAt),
+      nightExtraSeconds: me['night_extra_seconds'] as int,
       stage: me['stage'] as String?,
       dealt: serverRole(role['original_role']),
       finalRole: finalRole == null ? null : serverRole(finalRole),
@@ -169,10 +171,10 @@ class GameMe {
       seats: NightSeat.seatsOf(me),
       practiceIds: _practiceIds(me['players'] as List),
       prompt: me['action_prompt'] == null ? null : ChoosePrompt.fromMe(me),
-      deck: {
+      deck: Map.unmodifiable({
         for (final entry in (me['roles_in_game'] as List).cast<Map>())
           serverRole(entry['role']): entry['count'] as int,
-      },
+      }),
       report: NightReport.fromMe(me),
       nightResultCount: results.length,
       nightResultsSeen: me['night_results_seen'] as int,
@@ -226,6 +228,15 @@ class GameMe {
   /// When the timed stage open now began (`stage_started_at`), the same on
   /// every phone; null whenever [deadline] is.
   final DateTime? stageStartedAt;
+
+  /// A stage heard of this long after it opened was not seen opening: more
+  /// than a slow line takes, less than a look at another app.
+  static const missesOpening = Duration(seconds: 5);
+
+  /// The table's extra time (`night_extra_seconds`), the same on every phone
+  /// and in every stage: how long the night's second turn stays open past its
+  /// [deadline] for those who still owe a choice. 0: none.
+  final int nightExtraSeconds;
 
   /// The opaque name of the stage the game is in, which every stage-scoped
   /// request echoes; null when no stage takes requests (the results).
@@ -291,6 +302,9 @@ class GameMe {
   /// higher place is the newer (contract, section 4).
   int get place => placeOf(phase, window);
 
+  /// [place] in the words of the beat's token: `night.2`, `discussion.0`.
+  String get placeName => '${phase.server}.$window';
+
   /// The place of the stage at [phase] and night [window]: the phase, then
   /// the window (the look 0, the Doppelganger's 1, everyone's 2).
   static int placeOf(GamePhase phase, int window) => phase.index * 3 + window;
@@ -316,6 +330,7 @@ class GameMe {
     window: window,
     deadline: deadline,
     stageStartedAt: stageStartedAt,
+    nightExtraSeconds: nightExtraSeconds,
     stage: stage,
     dealt: dealt,
     finalRole: finalRole,

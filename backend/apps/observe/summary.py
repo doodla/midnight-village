@@ -1,7 +1,7 @@
 """A phone's speed summary, cut to what may be kept.
 
 The app sends one (``frontend/lib/core/perf/field_summary.dart``) at the end of a game,
-and one of the play before its tab was hidden. This keeps only:
+and one on disconnect or tab hide. This keeps only:
 
 * the keys named here, at the depth named here; anything else is dropped;
 * labels made only of the closed lists' words (``vocabulary.py``): a label with any
@@ -20,13 +20,21 @@ and one of the play before its tab was hidden. This keeps only:
   ``frames`` lasted a second or more (whole numbers, at most ``MOST_STALLS``) and the
   ``worst`` (a time); ``restart``: one word of ``RESTARTS``, the last time this page
   was in a game it did not end normally.
+* ``failed``: per request, how many got ``no_answer`` and how many a ``server_error``
+  (5xx); ``lost_taps``: per kind of tap (``vocabulary.LOST_TAPS``), how many were
+  ``lost`` and how many ``landed`` later by themselves (one lost in the summary before
+  may land in this one). ``vote_transport`` counts pick and lock messages by
+  transport and outcome. A late vote acknowledgement or a lost tap can be
+  the only measurement since the previous report. Never what was picked.
+* ``errors``: per screen, how often the app broke there, by ``<where> <what>``
+  (``vocabulary.ERROR_WHERE``, ``ERROR_WHAT``). Never the error's text. A summary of
+  errors alone is kept: an app that breaks as it opens is tapped by nobody.
 
 ``clean`` returns ``(summary, device)``, or None when what came is not a summary.
 """
 
 from __future__ import annotations
 
-import math
 import re
 from collections.abc import Callable
 from typing import Any
@@ -40,6 +48,7 @@ MOST_COLD = 8
 MOST_MS = 3_600_000.0
 # An hour of stalls of one second each.
 MOST_STALLS = 3_600
+MOST_FAILED = 1_000
 
 _COMMIT = re.compile(r"[0-9a-f]{7,40}")
 
@@ -50,12 +59,15 @@ CHANGE_LEGS = ("first", "content")
 # setup: a new connection (DNS, TCP, TLS; 0 reused); before: the app sending it to the
 # request going, less setup (a CORS preflight, the queue); wait: to the first byte.
 REQUEST_LEGS = ("round", "server", "connect", "outside", "setup", "before", "wait")
-ENDS = ("end_board", "hidden")
+ENDS = ("end_board", "hidden", "disconnect")
 COLD_KINDS = ("boot", "db_wake")
 RENDERERS = ("canvaskit", "skwasm")
 FALLBACKS = ("wasm_start_failed",)
 RESTARTS = ("died", "reloaded", "discarded")
 STALL_COUNTS = ("tasks", "frames")
+FAILED_COUNTS = ("no_answer", "server_error")
+VOTE_COUNTS = ("socket", "accepted", "fallback", "http")
+LOST_COUNTS = ("lost", "landed")
 ENV_NUMBERS = (
     "pixel_ratio",
     "cores",
@@ -69,7 +81,7 @@ ENV_NUMBERS = (
 def _number(value: Any) -> float | None:
     if isinstance(value, bool) or not isinstance(value, int | float):
         return None
-    if not math.isfinite(value) or value < 0 or value > MOST_MS:
+    if not 0 <= value <= MOST_MS:  # no NaN, no infinity; a whole number of any size
         return None
     return round(float(value), 3)
 
@@ -120,15 +132,37 @@ def _legs(names: tuple[str, ...], counts: tuple[str, ...] = ()) -> Any:
     return entry
 
 
-def _frames(value: Any) -> dict[str, Any] | None:
+def _tally(names: tuple[str, ...]) -> Any:
+    def entry(value: Any) -> dict[str, int] | None:
+        if not isinstance(value, dict):
+            return None
+        counts = {name: _count(value.get(name)) for name in names}
+        return {name: min(n, MOST_FAILED) for name, n in counts.items() if n}
+
+    return entry
+
+
+def _errors(value: Any) -> dict[str, int]:
+    """One screen's errors: a kind and how often, at most ``MOST_FAILED``."""
+    return _map(
+        value, vocabulary.error, lambda v: min(_count(v) or 0, MOST_FAILED) or None
+    )
+
+
+def valid_frames(value: Any) -> bool:
+    """A missing counter cannot establish that all frames were fast."""
     if not isinstance(value, dict):
+        return False
+    frames, slow, severe = (value.get(k) for k in ("frames", "over_50", "over_100"))
+    if any(type(count) is not int for count in (frames, slow, severe)):
+        return False
+    return 0 < frames <= MOST_MS and 0 <= severe <= slow <= frames
+
+
+def _frames(value: Any) -> dict[str, Any] | None:
+    if not valid_frames(value):
         return None
-    frames = _count(value.get("frames"))
-    if not frames:
-        return None
-    kept: dict[str, Any] = {"frames": frames}
-    for name in ("over_50", "over_100"):
-        kept[name] = _count(value.get(name)) or 0
+    kept = {name: value[name] for name in ("frames", "over_50", "over_100")}
     for name in ("worst", "median"):
         number = _number(value.get(name))
         if number is not None:
@@ -214,11 +248,32 @@ def clean(raw: Any) -> tuple[dict[str, Any], str] | None:
             for name in ("events", "opened", "dropped")
         },
     }
+    if failed := _map(raw.get("failed"), vocabulary.request, _tally(FAILED_COUNTS)):
+        summary["failed"] = failed
+    if routes := _map(
+        raw.get("vote_transport"),
+        lambda name: name in ("pick", "lock"),
+        _tally(VOTE_COUNTS),
+    ):
+        summary["vote_transport"] = routes
+    if lost := _map(raw.get("lost_taps"), vocabulary.lost_tap, _tally(LOST_COUNTS)):
+        summary["lost_taps"] = lost
+    if errors := _map(raw.get("errors"), vocabulary.screen, _errors):
+        summary["errors"] = errors
     if stalls := _stalls(raw.get("stalls")):
         summary["stalls"] = stalls
     if raw.get("restart") in RESTARTS:
         summary["restart"] = raw["restart"]
-    if not summary["taps"] and not summary["requests"]:
+    # A vote acknowledgement or a late landing can follow the tab hiding
+    # and sending the interaction that started it.
+    if not (
+        summary["taps"]
+        or summary["requests"]
+        or errors
+        or routes
+        or lost
+        or summary["socket"]["dropped"]
+    ):
         return None
     agent = env.get("agent")
     return summary, device(agent if isinstance(agent, str) else "")

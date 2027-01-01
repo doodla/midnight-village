@@ -43,6 +43,7 @@ SCREENS = frozenset(
         # HomeGate's own places, and the recorder's first
         "opening",
         "elsewhere",
+        "door",
     }
 )
 CONTROLS = frozenset(
@@ -61,6 +62,17 @@ CONTROLS = frozenset(
         "stepper",
         "hold",
         "text_field",
+        "sound",
+        "horn",
+        # The soundboard's pictures: what nobody taps goes.
+        "sound_gasp",
+        "sound_boo",
+        "sound_crickets",
+        "sound_drum",
+        "sound_cat",
+        "sound_clock",
+        "sound_door",
+        "sound_howl",
         "other",
     }
 )
@@ -71,6 +83,7 @@ SOCKET_EVENTS = frozenset(
         "game_results",
         "game_started",
         "host_changed",
+        "knock",
         "lobby_update",
         "night_window",
         "phase_change",
@@ -84,8 +97,63 @@ SOCKET_EVENTS = frozenset(
         # (which the phone swallows: it never names it, but the server sends it)
         "me",
         "beat",
+        "actions",
+        "action_reply",
         # the recorder's word for a message with no type it knows
         "message",
+    }
+)
+# The taps whose loss a phone counts (``PlayerTap``, frontend/lib/core/perf/perf.dart).
+LOST_TAPS = frozenset({"ack", "choose", "ready", "vote"})
+# What the diary may say of a table's choices (``diary.py``): how its deck is made, the
+# cards that can be in it, and its lengths.
+DECK_WORDS = frozenset({"auto", "custom", "simple", "classic", "chaos"})
+ROLES = frozenset(
+    {
+        "Doppelganger",
+        "Drunk",
+        "Hunter",
+        "Insomniac",
+        "Mason",
+        "Minion",
+        "Robber",
+        "Seer",
+        "Tanner",
+        "Troublemaker",
+        "Villager",
+        "Werewolf",
+    }
+)
+LENGTHS = frozenset(
+    {
+        "night_wave_seconds",
+        "night_extra_seconds",
+        "night_min_window_seconds",
+        "night_doppelganger_window_seconds",
+        "discussion_seconds",
+        "voting_seconds",
+        "disconnect_grace_seconds",
+        "card_look_seconds",
+        "host_handover_seconds",
+    }
+)
+# An error the app itself did not catch: where it broke (the part of Flutter that said
+# so; ``async``, code nobody waited for) and what kind it was, by its class
+# (``request``: a failed request nobody waited for). Never its
+# text (``PerfRecorder.broke``, frontend/lib/core/perf/perf.dart).
+ERROR_WHERE = frozenset(
+    {"widgets", "rendering", "gestures", "scheduler", "async", "other"}
+)
+ERROR_WHAT = frozenset(
+    {
+        "type",
+        "range",
+        "state",
+        "format",
+        "unsupported",
+        "request",
+        "flutter",
+        "other",
     }
 )
 METHODS = frozenset({"GET", "POST", "PUT", "PATCH", "DELETE"})
@@ -163,6 +231,15 @@ def screen_change(label: str) -> bool:
 
 def screen(label: str) -> bool:
     return label in SCREENS
+
+
+def lost_tap(label: str) -> bool:
+    return label in LOST_TAPS
+
+
+def error(label: str) -> bool:
+    where, _, what = label.partition(" ")
+    return where in ERROR_WHERE and what in ERROR_WHAT
 
 
 def request(label: str) -> bool:

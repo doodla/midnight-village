@@ -59,6 +59,20 @@ class FramePixels {
     }
   }
 
+  /// How many pixels are not [other]'s, a frame of the same size.
+  int differFrom(FramePixels other) {
+    if (width != other.width || height != other.height) return width * height;
+    final (mine, theirs) = (
+      _rgba.buffer.asUint32List(),
+      other._rgba.buffer.asUint32List(),
+    );
+    var count = 0;
+    for (var i = 0; i < mine.length; i++) {
+      if (mine[i] != theirs[i]) count++;
+    }
+    return count;
+  }
+
   /// How many pixels no widget painted.
   int get unpainted => all.where((p) => (p >> 24) & 0xFF != 0xFF).length;
 

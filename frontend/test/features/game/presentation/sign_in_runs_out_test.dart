@@ -78,43 +78,55 @@ Future<void> _lock(WidgetTester tester, ShellSetup s) async {
   await s.settle(tester);
 }
 
-void _expectNotSent(WidgetTester tester) {
-  expect(said(BannerCopy.notSent), findsOneWidget);
+ButtonPhase _phase(WidgetTester tester) =>
+    tester.widget<PrimaryButton>(find.byType(PrimaryButton).last).phase;
+
+void _expectLost(WidgetTester tester) {
   expect(
-    tester.widget<PrimaryButton>(find.byType(PrimaryButton).last).phase,
-    ButtonPhase.done,
-    reason: 'the lock is still shown',
+    find.descendant(
+      of: find.byType(PrimaryButton).last,
+      matching: find.text(BannerCopy.tryAgain),
+    ),
+    findsOneWidget,
   );
+  expect(_phase(tester), ButtonPhase.ready, reason: 'the server has no vote');
 }
 
 void main() {
-  testWidgets('the renewal gets no answer: the vote is "Not sent.", and Try '
-      'again renews the sign-in and locks it', (tester) async {
+  testWidgets('the renewal gets no answer: the button says "Try again", '
+      'which renews the sign-in and locks the vote', (tester) async {
     final s = await _atTheVote(
       tester,
       locked: (s) => s.answerPost('/vote/', 'game/vote_locked'),
     );
     s.http.answer('POST', _refresh, 'Server Error', status: 503);
     await _lock(tester, s);
-    _expectNotSent(tester);
+    await tester.pump(testHealTiming.lostAfter);
+    await s.settle(tester);
+    _expectLost(tester);
 
     _renews(s);
     await pressLikeAFinger(tester, find.text(BannerCopy.tryAgain));
     await s.settle(tester);
 
-    expect(said(BannerCopy.notSent), findsNothing);
-    final votes = s.http.requests.where((r) => r.path.endsWith('/vote/'));
-    expect(votes, hasLength(3), reason: 'lost, refused as expired, taken');
-    expect({for (final vote in votes) '${vote.data}'}, hasLength(1));
+    expect(find.text(BannerCopy.tryAgain), findsNothing);
+    expect(_phase(tester), ButtonPhase.done, reason: 'locked');
+    int votes() =>
+        s.http.requests.where((r) => r.path.endsWith('/vote/')).length;
+    final sent = s.http.requests.where((r) => r.path.endsWith('/vote/'));
+    expect({for (final vote in sent) '${vote.data}'}, hasLength(1));
+    final before = votes();
+    await tester.pump(testHealTiming.maxRetry * 3);
+    expect(votes(), before, reason: 'taken: never sent again');
     await s.close(tester);
   });
 
-  testWidgets('renewed, but the vote sent again gets no answer: "Not '
-      'sent."', (tester) async {
+  testWidgets('renewed, but the vote sent again gets no answer: "Try '
+      'again"', (tester) async {
     final s = await _atTheVote(tester, locked: (s) => s.failPost('/vote/'));
     _renews(s);
     await _lock(tester, s);
-    _expectNotSent(tester);
+    _expectLost(tester);
     await s.close(tester);
   });
 
@@ -130,6 +142,7 @@ void main() {
     await _lock(tester, s);
     expect(s.meFetches, greaterThan(read));
     expect(said(BannerCopy.notSent), findsNothing);
+    expect(find.text(BannerCopy.tryAgain), findsNothing);
     await s.close(tester);
   });
 }

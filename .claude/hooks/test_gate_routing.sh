@@ -8,7 +8,7 @@
 set -uo pipefail
 # A hook (or a test run from one) inherits git's variables: never let them
 # point the throwaway repositories below at this one.
-unset GIT_DIR GIT_INDEX_FILE GIT_WORK_TREE GIT_PREFIX
+unset GIT_DIR GIT_INDEX_FILE GIT_WORK_TREE GIT_PREFIX GATE_MERGING $(compgen -e GITHEAD_)
 HOOKS="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="$(cd "$HOOKS/../.." && pwd)"
 # shellcheck source=lib/gate.sh
@@ -57,11 +57,12 @@ expect_route "backend frontend"         .gitignore
 R="$TMP/repo"
 mkdir -p "$R/backend" "$R/frontend/lib" "$R/docs" "$R/contract_samples" "$R/tool" "$R/.claude"
 cp -r "$HOOKS" "$R/.claude/hooks"
+cp "$REPO/tool/commit_msg.py" "$R/tool/commit_msg.py"
 printf '#!/bin/sh\nexit 0\n' > "$R/tool/check_instruction_links.sh"; chmod +x "$R/tool/check_instruction_links.sh"
 cp "$REPO/tool/check_file_sizes.py" "$R/tool/check_file_sizes.py"
 cp "$REPO/tool/change_base.py" "$R/tool/change_base.py"
 # the guardrail runner: a stand-in that says how it was called
-printf 'import sys\nopen("%s/runner.log", "a").write(" ".join(sys.argv[1:]) + "\\n")\n' "$TMP" > "$R/tool/guardrail_run.py"
+printf 'import os, sys\njoin = [k for k in os.environ if k.startswith(("GATE_MERGING", "GITHEAD_"))]\nopen("%s/runner.log", "a").write(" ".join(sys.argv[1:] + join) + "\\n")\n' "$TMP" > "$R/tool/guardrail_run.py"
 echo a > "$R/backend/x.py"; echo b > "$R/frontend/lib/y.dart"; echo c > "$R/docs/z.md"
 (
   # the copied hooks hold a long file: it is in the first commit, so the size check (which
@@ -157,15 +158,68 @@ commit_ok -m "docs: only" || fail "a docs-only commit was blocked"
 [ ! -s "$TMP/runner.log" ] || fail "a docs-only commit ran the guardrail tests"
 # a tool change runs every guardrail test side by side, stopped before the gate's own limit
 echo 'echo hi' > "$R/tool/x.sh"; (cd "$R" && git add tool/x.sh)
-commit_ok -m "fix: a tool" || fail "a tool commit whose checks pass was blocked"
+commit_ok -m "fix: add a tool" || fail "a tool commit whose checks pass was blocked"
 [ "$(cat "$TMP/runner.log" 2>/dev/null)" = "--within 4" ] || fail "the gate did not run the guardrail runner within its limit: '$(cat "$TMP/runner.log" 2>/dev/null)'"
 grep -q 'test-guardrails' "$TMP/just.log" && fail "the commit gate ran the guardrail tests one file after another"
 grep -qx "repo check" "$TMP/just.log" && fail "a shell tool change ran the Python checks"
 # a Python tool change runs ruff, ty and astral_only (the root check) too
 : > "$TMP/just.log"
 echo 'print("hi")' > "$R/tool/x.py"; (cd "$R" && git add tool/x.py)
-commit_ok -m "fix: a python tool" || fail "a Python tool commit whose checks pass was blocked"
+commit_ok -m "fix: add a python tool" || fail "a Python tool commit whose checks pass was blocked"
 grep -qx "repo check" "$TMP/just.log" || fail "a Python tool change did not run the root check (ruff, ty, astral_only)"
+
+# ---- a join with main owes only what differs from both sides ----
+# `side` has changed a tool, main another tool and the app
+join() {  # join clean|mixed|conflict|other: makes the merge; what ran is in the two logs
+  (
+    cd "$R" && git checkout -q -B side && git reset -q --hard "$JOIN_BASE" \
+      && echo "echo side" > tool/side.sh && printf 'side\n2\n3\n4\n5\n' > tool/both.sh \
+      && git add -A && git commit -q --no-verify -m "fix: side" \
+      && git checkout -q -B theirs "$JOIN_BASE" && echo "echo main" > tool/main.sh \
+      && echo m >> frontend/lib/y.dart && git rm -q tool/x.sh \
+      && case "$1" in
+           conflict) printf 'main\n2\n3\n4\n5\n' > tool/both.sh ;;
+           mixed) printf '1\n2\n3\n4\nmain\n' > tool/both.sh ;;
+         esac \
+      && git add -A && git commit -q --no-verify -m "fix: main" \
+      && git update-ref refs/remotes/origin/main "$([ "$1" = other ] && echo "$JOIN_BASE" || echo theirs)" \
+      && git checkout -q side
+  ) || fail "could not set up the $1 join"
+  : > "$TMP/just.log"; : > "$TMP/runner.log"
+  (cd "$R" && PATH="$TMP/bin:$PATH" GATE_BLOCK_TIMEOUT=5 git merge -q --no-edit theirs >/dev/null 2>&1)
+}
+printf '1\n2\n3\n4\n5\n' > "$R/tool/both.sh"
+(cd "$R" && git add -A && git commit -q --no-verify -m "chore: base")
+home=$(cd "$R" && git rev-parse --abbrev-ref HEAD); JOIN_BASE=$(cd "$R" && git rev-parse HEAD)
+ran() { [ -s "$TMP/just.log" ] || [ -s "$TMP/runner.log" ]; }
+join clean || fail "a clean join with main was blocked"
+ran && fail "a clean join with main ran checks both sides had passed: $(cat "$TMP/just.log" "$TMP/runner.log")"
+[ "$(cd "$R" && git rev-list --parents -n1 HEAD | wc -w)" = 3 ] || fail "the clean join made no merge commit"
+# a file git put together from both sides is neither side's: its checks run, only its own
+join mixed || fail "a mixed join whose checks pass was blocked"
+[ "$(cat "$TMP/runner.log")" = "--within 4" ] \
+  || fail "a file put together from both sides: want the guardrail tests, told nothing of the join, got '$(cat "$TMP/runner.log")'"
+grep -q analyze "$TMP/just.log" && fail "a mixed join ran the app's checks for a file as main has it"
+# a conflict finished by hand is checked the same way, and so is what was slipped in beside it
+join conflict && fail "the conflict join did not stop"
+(cd "$R" && printf 'hand\n2\n3\n4\n5\n' > tool/both.sh && git add tool/both.sh)
+commit_ok --no-edit || fail "a finished conflict whose checks pass was blocked"
+[ -s "$TMP/runner.log" ] || fail "a conflict finished by hand ran no guardrail test"
+join conflict && fail "the conflict join did not stop"
+(cd "$R" && git checkout -q --ours tool/both.sh && echo slipped >> frontend/lib/y.dart && git add -A)
+commit_ok --no-edit || fail "a finished conflict with an edit beside it was blocked"
+grep -q analyze "$TMP/just.log" || fail "an edit slipped into a join ran no check"
+# joining anything that is not on main is checked on everything it brings
+join other || fail "a join with another branch whose checks pass was blocked"
+[ -s "$TMP/runner.log" ] && grep -q analyze "$TMP/just.log" || fail "a join with a branch that is not on main skipped checks"
+# only the merge hook believes git's GITHEAD_ names: a plain commit cannot claim to be a join
+join clean
+: > "$TMP/runner.log"; rm -rf "$R/$(cd "$R" && gate_stamp_dir)"
+(cd "$R" && git checkout -q --detach "$JOIN_BASE" && git checkout -q theirs -- tool/main.sh)
+(export "GITHEAD_$(cd "$R" && git rev-parse theirs)=main"; commit_ok -m "fix: plain") || fail "a plain commit was blocked"
+[ -s "$TMP/runner.log" ] || fail "a plain commit passed itself off as a join"
+(cd "$R" && git checkout -q "$home" && git branch -qD side theirs && git update-ref -d refs/remotes/origin/main)
+
 # `just gate-full` runs the suites and the extras, records the pass, and fails when a suite fails
 : > "$TMP/just.log"
 (cd "$R" && PATH="$TMP/bin:$PATH" gate_full >/dev/null 2>&1) || fail "gate_full failed with every step passing"
@@ -194,11 +248,11 @@ cp "$TMP/gate.sh" "$R/.claude/hooks/lib/gate.sh"
 # ---- commit subjects ----
 expect_msg() {  # expect_msg <0|1> <message>
   printf '%s\n' "$2" > "$TMP/msg"
-  uv run --quiet --no-project "$HOOKS/lib/commit_msg.py" "$TMP/msg" >/dev/null
+  uv run --quiet --no-project "$HOOKS/../../tool/commit_msg.py" "$TMP/msg" >/dev/null
   [ "$?" = "$1" ] || fail "subject [$2]: want exit $1"
 }
 expect_msg 0 "docs(dev): status only"
-expect_msg 0 "fix: no scope"
+expect_msg 0 "fix: drop the scope"
 expect_msg 0 $'# a git comment\n\nchore(claude): after comments\n\nbody "quoted"'
 expect_msg 0 "Merge branch 'ccr-2435dc07-33z3jn' into x"
 expect_msg 0 'Revert "feat(x): y"'
@@ -206,6 +260,36 @@ expect_msg 1 "update stuff"
 expect_msg 1 "feature(x): wrong type"
 expect_msg 1 "fix(x):missing space"
 expect_msg 1 ""
+expect_msg 0 "perf(tools): cache screenshots between commits"
+expect_msg 0 "ci: run the Android build once a day"
+expect_msg 0 "fix(auth): isolate sign-ins between browser tabs"
+expect_msg 1 "fix(auth): a sign-in is one player's in each tab"
+expect_msg 1 "fix(feel): No tap lands on the next screen"
+expect_msg 1 "fix(core): the server's answer to an odd request"
+S65="fix(x): $(printf 'y%.0s' {1..57})"  # 65 characters
+expect_msg 0 "$S65"
+expect_msg 1 "${S65}y"
+expect_msg 0 "$S65 (#1234)"  # GitHub's number is not counted
+expect_msg 0 "Merge remote-tracking branch 'origin/claude/a-very-long-branch-name-indeed' into claude/another-one"
+expect_msg 0 'Revert "fix(auth): the old title of a change that was far longer than sixty-five characters"'
+expect_msg 0 'Reapply "fix(x): add y"'
+expect_msg 1 'fix(x): "the" server answers'
+expect_msg 0 "fixup! fix(auth): the old title of a change that was far longer than sixty-five characters"
+expect_title() {  # expect_title <0|1> <event> [title]: the pull request's title, on GitHub
+  (unset PR_TITLE; [ $# -lt 3 ] || export PR_TITLE="$3"
+    GITHUB_EVENT_NAME="$2" uv run --quiet --no-project "$HOOKS/../../tool/commit_msg.py" --title >/dev/null)
+  [ "$?" = "$1" ] || fail "title [${3-not given}] on [$2]: want exit $1"
+}
+expect_title 0 pull_request "fix(core): reject malformed requests instead of crashing"
+expect_title 1 pull_request "fix(core): an odd request gets a clear no, never a server error"
+expect_title 1 pull_request "Merge a story of the tab into another one"  # git's own subjects are no titles
+expect_title 1 pull_request "fixup! fix(x): add y"
+expect_title 0 pull_request 'Revert "fix(auth): the old title of a change that was far longer than sixty-five characters"'
+expect_title 0 pull_request 'Reapply "fix(x): add y"'
+expect_title 1 pull_request ""
+expect_title 1 pull_request  # a step that lost its env must not pass
+expect_title 0 push
+expect_title 0 ""
 
 # ---- the Bash guard ----
 guard() {  # guard <0|2> <command> [timeout] [background]

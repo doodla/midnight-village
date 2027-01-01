@@ -38,13 +38,16 @@ class PaperPiece extends StatelessWidget {
     required this.child,
     this.pressed = false,
     this.lifted = false,
+    this.flat = false,
     this.enabled = true,
     this.locked = false,
     this.duration = Motion.press,
     this.fill,
     this.press,
+    this.sink,
     this.level = false,
     this.torn = false,
+    this.dark,
   });
 
   final PaperPart part;
@@ -54,7 +57,14 @@ class PaperPiece extends StatelessWidget {
   final Widget child;
   final bool pressed;
   final Animation<double>? press;
+
+  /// How far down it goes when pressed; null, as far as its shadow lets it.
+  final double? sink;
   final bool lifted;
+
+  /// Lies flat where it is: a locked piece's low shadow, no way down, in its
+  /// own colour and ink (a tag whose player is done).
+  final bool flat;
 
   /// How far a [lifted] piece rises off its place.
   static const lift = Offset(0, -Space.xxs);
@@ -75,6 +85,10 @@ class PaperPiece extends StatelessWidget {
   /// Torn, not cut: the wider, rougher edge of a strip torn off (a name tag
   /// of a player who left).
   final bool torn;
+
+  /// The shade of its paper all the way down under a [press]; null, its own
+  /// colour there too.
+  final DownShade? dark;
 
   /// The paper's colour for [part] on the current ground.
   static Color fillOf(BuildContext context, PaperPart part) {
@@ -173,18 +187,25 @@ class PaperPiece extends StatelessWidget {
     final keep = skin.shape.pressKeep;
     final rest = _elevation(context, style.raise);
     final raised = lifted ? ground.elevation.selected : rest;
-    final flat = locked || !enabled;
+    final flat = this.flat || locked || !enabled;
     // A locked piece lies flat and casts less (see [flattened]), whatever
     // part it is: one locked form.
     final low = _elevation(context, PaperRaise.card);
+    Elevation pressedFrom(Elevation from) => switch (this.sink) {
+      final by? => from.lowered(by),
+      null => from.pressed(keep),
+    };
     (Elevation, Offset) look(bool sunk) => (
       flat
-          ? flattened(context, sunk ? low.pressed(keep) : low)
+          ? flattened(context, sunk ? pressedFrom(low) : low)
           : sunk
-          ? rest.pressed(keep)
+          ? pressedFrom(rest)
           : raised,
       sunk
-          ? rest.travel(keep)
+          ? switch (this.sink) {
+              final by? => Offset(0, by),
+              null => rest.travel(keep),
+            }
           : lifted
           ? lift
           : Offset.zero,
@@ -206,7 +227,7 @@ class PaperPiece extends StatelessWidget {
       PaperEdge.plaque => (parts.plaqueDepth, parts.plaqueStep),
       PaperEdge.pinned => (parts.pinnedDepth, parts.pinnedStep),
     };
-    Decoration paper(Elevation elevation) => deckledPaper(
+    Decoration paper(Elevation elevation, {Gradient? shade}) => deckledPaper(
       context,
       fill: paint,
       id: (id, part),
@@ -226,6 +247,7 @@ class PaperPiece extends StatelessWidget {
       torn: torn,
       edgeLine: false,
       side: BorderSide.none,
+      shade: shade,
     );
     final down = finger == null ? null : look(true);
     Widget body = TiltedPaper(
@@ -233,7 +255,7 @@ class PaperPiece extends StatelessWidget {
       duration: duration,
       decoration: paper(shown),
       press: finger,
-      pressed: down == null ? null : paper(down.$1),
+      pressed: down == null ? null : paper(down.$1, shade: dark?.gradient),
       child: child,
     );
     if (finger != null && down != null) {
@@ -246,6 +268,62 @@ class PaperPiece extends StatelessWidget {
       child: body,
     );
   }
+}
+
+/// Paper pressed down to stay: darker, and darkest under its top edge, where
+/// the paper round it casts on it.
+@immutable
+class DownShade {
+  const DownShade({required this.fill, required this.lip});
+
+  /// [paper] pressed down; [again], a finger on it once more: a shade deeper;
+  /// [lit], the keyboard's focus on it: paler, under the same dark edge.
+  factory DownShade.of(
+    BuildContext context,
+    Color paper, {
+    bool again = false,
+    bool lit = false,
+  }) {
+    final parts = context.skin.parts;
+    final (fill, lip) = again ? parts.downAgain : parts.down;
+    Color dimmed(double share) => Color.lerp(parts.downInk, paper, share)!;
+    return DownShade(
+      fill: lit
+          ? Color.lerp(
+              dimmed(fill),
+              PaperPiece.fillOf(context, PaperPart.scrap),
+              parts.downLit,
+            )!
+          : dimmed(fill),
+      lip: dimmed(lip),
+    );
+  }
+
+  final Color fill;
+  final Color lip;
+
+  /// How far down the lip reaches: the air over a button's words, never them.
+  static const reach = Space.sm;
+
+  Gradient get gradient => LinearGradient(
+    begin: Alignment.topCenter,
+    end: Alignment.bottomCenter,
+    colors: [lip, fill],
+    transform: const _OverTop(reach),
+  );
+}
+
+/// A gradient over a box's height, drawn over its top [height] alone.
+class _OverTop extends GradientTransform {
+  const _OverTop(this.height);
+
+  final double height;
+
+  @override
+  Matrix4 transform(Rect bounds, {TextDirection? textDirection}) =>
+      Matrix4.translationValues(0, bounds.top, 0)
+        ..multiply(Matrix4.diagonal3Values(1, height / bounds.height, 1))
+        ..multiply(Matrix4.translationValues(0, -bounds.top, 0));
 }
 
 /// Forces the state of every [PaperPiece] below it (the parts page shows each

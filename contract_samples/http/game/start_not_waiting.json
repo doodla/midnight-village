@@ -1,3 +1,4 @@
 {
-  "detail": "Lobby is not in waiting state."
+  "detail": "Lobby is not in waiting state.",
+  "code": "lobby_not_waiting"
 }

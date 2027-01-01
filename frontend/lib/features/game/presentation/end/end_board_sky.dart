@@ -6,7 +6,8 @@ part of 'end_board_view.dart';
 /// in with the change's ink. The band shows once the dusk's own stage has
 /// brought its village home ([Motion.duskHome]): until then that stage draws
 /// the village, and from then the band draws it in the same place and size,
-/// the gallows, which only the band has, fading in on the skyline.
+/// the gallows, which only the band has, fading in on the skyline. As the
+/// table comes back ([TableChanges.playAgain]) it goes with the ground.
 class EndSky extends StatelessWidget {
   const EndSky({super.key, required this.width, required this.band});
 
@@ -19,6 +20,18 @@ class EndSky extends StatelessWidget {
     final scope = ChangeScope.maybeOf(context);
     final ink = scope?.ground;
     final dusk = scope?.change?.name == TableChanges.voteEnds.name;
+    final home = scope?.change?.name == TableChanges.playAgain.name;
+    // At dusk the two skies exchange places once. Keep the moving
+    // landscape on the stage until that handoff.
+    final opacity = switch (ink) {
+      null => null,
+      _ when dusk => Watched(
+        scope!.clock,
+        (t) => t >= Motion.duskHome.end ? 1.0 : 0.0,
+      ),
+      _ when home => Watched(ink, (t) => t.clamp(0.0, 1.0)),
+      _ => Watched(ink, (t) => t > 0 ? 1.0 : 0.0),
+    };
     final sky = Stack(
       children: [
         Positioned.fill(
@@ -47,21 +60,9 @@ class EndSky extends StatelessWidget {
           right: 0,
           top: 0,
           height: band,
-          child: ink == null
+          child: opacity == null
               ? sky
-              : AnimatedBuilder(
-                  animation: dusk ? scope!.clock : ink,
-                  builder: (context, sky) => Opacity(
-                    opacity:
-                        (dusk
-                            ? scope!.clock.value >= Motion.duskHome.end
-                            : ink.value > 0)
-                        ? 1
-                        : 0,
-                    child: sky,
-                  ),
-                  child: sky,
-                ),
+              : FadeTransition(opacity: opacity, child: sky),
         ),
       ],
     );
@@ -135,4 +136,24 @@ class _NightBanner extends StatelessWidget {
       child: BannerSlice.sentences(forms: [night.line]),
     );
   }
+}
+
+/// The banner; in the reveal furled on the roof until its beat.
+Widget _unrolled(
+  BuildContext context,
+  Widget banner, {
+  required double width,
+  required double height,
+  required double restDrop,
+}) {
+  final driver = EndRevealScope.maybeOf(context);
+  return driver == null
+      ? banner
+      : revealUnroll(
+          driver,
+          banner,
+          width: width,
+          height: height,
+          restDrop: restDrop,
+        );
 }

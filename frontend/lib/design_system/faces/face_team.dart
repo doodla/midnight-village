@@ -1,9 +1,8 @@
 part of 'face_content.dart';
 
-/// The team a role is told when it wakes (#341), as the held face draws it:
-/// the team's word over one card per other member, the end board's card with
-/// their name and the team's role; a word in their place when there is
-/// nobody to show.
+/// The team a role is told when it wakes (#341): one named card each in the
+/// picture on the held role's card ([steps]); when there is nobody, the words
+/// say so.
 @immutable
 class FaceTeam {
   const FaceTeam._(this.role, this.label, this.names, {required this.withYou});
@@ -29,26 +28,62 @@ class FaceTeam {
   final List<String> names;
   final bool withYou;
 
-  /// What stands in the cards' place when there are none: "Only you" for a
-  /// role alone, "No one" for a Minion with no Werewolves.
+  /// What the card says first under "Tonight" when there are none.
   String? get alone => names.isNotEmpty
       ? null
       : withYou
       ? NightCopy.onlyYou
-      : NightCopy.noOne;
+      : NightCopy.noWerewolves;
 
-  /// What a screen reader says of it: "Werewolves: You, Ida."
-  String get spoken => SpokenCopy.team.fill({
-    'team': label,
-    'names': nameList([
-      if (alone case final word?)
-        word
-      else ...[
-        if (withYou) NightCopy.you,
-        ...names,
+  /// The words under "Tonight" once the picture names the others.
+  String get _short => switch (names.length) {
+    _ when !withYou => RoleCopy.minionUnseen,
+    1 when role == RoleId.mason => RoleCopy.otherMason,
+    1 => RoleCopy.otherWerewolf,
+    _ when role == RoleId.mason => RoleCopy.otherMasons,
+    _ => RoleCopy.otherWerewolves,
+  };
+
+  /// The card of [text]'s role with this team told on it. A lone Werewolf has
+  /// the three cards she may look at pictured ([center]), and once she has
+  /// looked, what she [saw] in place of the words that let her.
+  RoleSteps steps(
+    RoleText text, {
+    String? over,
+    CenterPiece center = const CenterPiece(),
+    List<String>? saw,
+  }) {
+    if (alone case final nobody?) {
+      return RoleSteps(
+        saw == null ? text.answered(nobody) : text.tonight([nobody, ...saw]),
+        over: over,
+        act: [
+          if (withYou && role == RoleId.werewolf) ...[
+            const LookPiece(),
+            center,
+          ],
+        ],
+      );
+    }
+    return RoleSteps(
+      text.tonight([_short]),
+      over: over,
+      told: spoken,
+      act: [
+        const LookPiece(),
+        for (final name in names) CardPiece(role, label: name),
       ],
-    ]),
-  });
+    );
+  }
+
+  /// What a screen reader says of it: "Werewolves: You, Ida.", or "No
+  /// Werewolves".
+  String get spoken => names.isEmpty && !withYou
+      ? NightCopy.noWerewolves
+      : SpokenCopy.team.fill({
+          'team': label,
+          'names': alone ?? nameList([if (withYou) NightCopy.you, ...names]),
+        });
 
   @override
   bool operator ==(Object other) =>

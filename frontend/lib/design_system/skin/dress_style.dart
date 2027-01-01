@@ -53,15 +53,11 @@ enum PaperPart {
   /// with bone words, so a name never outshouts the dark cards it names.
   nameTag,
 
-  /// A small paper disc: a count, a seat, a progress pip.
+  /// A small paper disc: a count, a seat.
   disc,
 
   /// A drop of wax with a number in it (a count on a card).
   wax,
-
-  /// A punched paper dot of a count of progress: a disc with its own shadow
-  /// (a little higher than a plain disc, so it shows on a dark ground).
-  pip,
 
   /// A panel of paper laid on the ground (a field, the deck's box).
   panel,
@@ -173,15 +169,6 @@ abstract final class DressStyle {
       paper: PartLook(
         fill: PaperFill.bone,
         raise: PaperRaise.badge,
-        tilted: false,
-        round: true,
-      ),
-    ),
-    PaperPart.pip: PartDress(
-      plain: 'flat pips: filled ink, an empty hairline',
-      paper: PartLook(
-        fill: PaperFill.bone,
-        raise: PaperRaise.card,
         tilted: false,
         round: true,
       ),

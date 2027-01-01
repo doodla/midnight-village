@@ -13,10 +13,14 @@ The token is the stage name plus a piece of the game's own id: a token from anot
 game (an earlier game of the same table, after play again) never matches, and within
 a game every stage happens once, in order, so a token from an earlier stage never
 matches either. Clients treat it as opaque.
+
+Beside it, the ORDER of the stages (``is_later``), in the words of the beat's token
+(``beat.py``: phase and window), which a phone says back when it opens its socket.
 """
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from .models import Game, Phase
@@ -27,6 +31,12 @@ NIGHT_WINDOWS = (1, 2)
 # The stages, in the order a game goes through them.
 LOOK, W1, W2, TALK, VOTE = "look", "w1", "w2", "talk", "vote"
 NIGHT_CHOOSE_STAGES = (W1, W2)
+
+PHASES_IN_ORDER = (Phase.NIGHT, Phase.DISCUSSION, Phase.VOTING, Phase.RESULTS)
+# What a phone says it holds as its game socket opens: ``<phase>.<window>``, or this
+# when it has no game loaded.
+HOLDS_NOTHING = "none"
+_HELD = re.compile(rf"({'|'.join(PHASES_IN_ORDER)})\.([0-9]{{1,2}})")
 
 WRONG_STAGE_DETAIL = "That stage is over."
 WRONG_STAGE_CODE = "wrong_stage"
@@ -44,6 +54,19 @@ def in_look_stage(game: Game) -> bool:
         and game.current_wave == 0
         and game.phase_deadline is not None
     )
+
+
+def is_later(phase: str, window: int, *, than: str | None) -> bool:
+    """Whether a table in ``phase`` at ``window`` is at a later stage than the one a
+    phone says it holds (``than``): by phase, then by window. False when what it says
+    cannot be read."""
+    if than == HOLDS_NOTHING:
+        return True
+    held = _HELD.fullmatch(than or "")
+    if held is None:
+        return False
+    place = PHASES_IN_ORDER.index
+    return (place(Phase(phase)), window) > (place(Phase(held[1])), int(held[2]))
 
 
 def stage_name(game: Game) -> str | None:

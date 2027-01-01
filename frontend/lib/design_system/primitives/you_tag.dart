@@ -19,6 +19,7 @@ class YouTag extends StatelessWidget {
     required this.ink,
     this.compact = false,
     this.style,
+    this.bleed,
   });
 
   /// The colour of the words on what it sits on.
@@ -30,9 +31,18 @@ class YouTag extends StatelessWidget {
   /// A compact tag's face, one line tall exactly (the name's, under a card).
   final TextStyle? style;
 
+  /// How far a compact tag's plate reaches past the word: the skin's
+  /// `backingBleed` where null (a name tag's own is in proportion to it).
+  final Offset? bleed;
+
   @override
-  Widget build(BuildContext context) =>
-      _OutlineTag(NightCopy.you, ink: ink, compact: compact, style: style);
+  Widget build(BuildContext context) => _OutlineTag(
+    NightCopy.you,
+    ink: ink,
+    compact: compact,
+    style: style,
+    bleed: bleed,
+  );
 }
 
 /// "Practice" after a practice player's name (a seat the server plays) at
@@ -59,12 +69,14 @@ class _OutlineTag extends StatelessWidget {
     required this.ink,
     required this.compact,
     this.style,
+    this.bleed,
   });
 
   final String text;
   final bool compact;
   final Color ink;
   final TextStyle? style;
+  final Offset? bleed;
 
   @override
   Widget build(BuildContext context) {
@@ -82,9 +94,11 @@ class _OutlineTag extends StatelessWidget {
       // Under a card (compact) the plate is paint only and takes no room, so
       // the name keeps the room it had; in a row it is a piece with its own.
       if (compact) {
+        final bleed = this.bleed ?? skin.parts.backingBleed;
         return Padding(
-          padding: EdgeInsets.symmetric(horizontal: skin.parts.backingBleed.dx),
+          padding: EdgeInsets.symmetric(horizontal: bleed.dx),
           child: TextBacking(
+            bleed: bleed,
             part: PaperPart.tag,
             id: text,
             fill: ink,

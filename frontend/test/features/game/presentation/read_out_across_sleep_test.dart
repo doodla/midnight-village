@@ -8,7 +8,7 @@ import 'package:midnight_village/features/game/presentation/shell/table_shell.da
 import 'package:midnight_village/features/game/presentation/table_screen.dart';
 import 'package:midnight_village/features/lobby/presentation/lobby_notifier.dart';
 import 'package:midnight_village/features/lobby/presentation/where_am_i_provider.dart'
-    show askWhereIn;
+    show myTableProvider;
 
 import '../../../helpers/contract/contract_samples.dart';
 import '../../../helpers/contract/server_json.dart';
@@ -96,7 +96,12 @@ void main() {
   testWidgets('dealt while the phone was away, where it sits still being '
       'read: in the game as it comes back', (tester) async {
     final setup = await _atTheTable(tester);
-    await _putAwayWhileReading(tester, setup, '/me/table/', askWhereIn);
+    await _putAwayWhileReading(
+      tester,
+      setup,
+      '/me/table/',
+      (container) => container.invalidate(myTableProvider),
+    );
     _dealOnServer(setup, recordedMe('me_look_stage'));
 
     await _pickUp(tester);

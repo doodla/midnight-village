@@ -4,11 +4,19 @@ Twelve role masters, 576 x 768 JPEG (3:4); `just skin-art` (from `frontend/`) ma
 `frontend/assets/skins/shadow_paper/roles/<name>.webp` from each (same size, WebP quality 75, deterministic).
 The Werewolf has three masters, one drawn for a whole game (`frontend/lib/design_system/skin/werewolf_portrait.dart`:
 chosen from the game's id like the card back, with a different salt; the lunge outside a game):
-`werewolf_lunge.jpg`, `werewolf_stare.jpg`, `werewolf_snarl.jpg`. The other ten roles' history was not recorded.
+`werewolf_lunge.jpg`, `werewolf_stare.jpg`, `werewolf_snarl.jpg`. The other ten roles' history was not recorded, only the style prompt below.
 
 The night order's faces (08's rail) are cut from the same masters, no new art: `just skin-art` crops a square
 round each night role's face (`frontend/tool/skin_art.py`, FACES: centre and side by eye) to
 `frontend/assets/skins/shadow_paper/faces/<name>.webp`, 96 x 96, one per Werewolf portrait.
+
+## The portraits' style prompt
+
+> Cut-paper shadow theatre illustration for a folk horror tale, layered cut paper with sharp
+> angular edges and deep hard shadows between layers, visible paper grain, restricted palette
+> of midnight indigo, bone white, dried-blood red and a little lantern amber, elongated severe
+> faces with narrow eyes and no smile, eerie and tense, not cute, not childlike, centered
+> portrait bust of <subject>, no text, no letters, no border
 
 ## The owner's choice (23 November 2026)
 

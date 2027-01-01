@@ -136,29 +136,38 @@ class TheKey(unittest.TestCase):
 
 
 class TheWatch(unittest.TestCase):
-    """Between merges the same live-game check runs on a clock, and moves nothing."""
+    """The same live-game check by hand, between merges: it moves nothing."""
 
     def setUp(self):
         self.code = code_of(WORKFLOWS / "live-watch.yml")
 
-    def test_it_runs_every_six_hours_and_by_hand_never_on_a_pull_request(self):
-        (cron,) = re.findall(r'cron:\s*"([^"]+)"', self.code)
-        minute, hour, *rest = cron.split()
-        self.assertEqual((hour, rest), ("*/6", ["*", "*", "*"]))
-        self.assertRegex(minute, r"^\d+$")
+    def test_no_workflow_asks_the_live_game_on_a_clock(self):
+        """It would wake a server and a database that sleep when nobody plays. One workflow
+        has a clock, and it stays off the live game; a new one is a question for the owner."""
+        clocks = [p.name for p in WORKFLOWS.glob("*.y*ml") if "schedule" in code_of(p)]
+        self.assertEqual(clocks, ["guards-weekly.yml"])
+        weekly = code_of(WORKFLOWS / "guards-weekly.yml")
+        self.assertNotRegex(weekly, r"vercel\.app|gh workflow|live_|deployed_")
+
+    def test_it_runs_by_hand_never_on_a_pull_request(self):
         self.assertIn("workflow_dispatch:", self.code)
         self.assertNotRegex(self.code, r"(?m)^  (push|pull_request(_target)?):")
 
     def test_it_plays_the_live_game_with_the_deep_check_and_moves_nothing(self):
-        self.assertRegex(self.code, r"tool/deployed_check\.py[^\n]*\n?[^\n]*--deep")
-        self.assertIn("--sockets", self.code)
-        self.assertNotIn("promote_live", self.code)
+        self.assertIn("tool/live_watch.py look", self.code)
+        tool = (ROOT / "tool" / "live_watch.py").read_text()
+        self.assertIn("check.run(args.api, args.app, sockets=True, deep=True)", tool)
+        self.assertNotIn("promote_live", self.code + tool)
         self.assertNotIn(
             "--commit", self.code
         )  # it waits for no build: it checks what serves
-        self.assertNotRegex(self.code, r": write\b")
+        # the job that keeps the watch's issues writes those (test_live_watch.py)
+        self.assertEqual(re.findall(r"(\w+): write\b", self.code), ["issues"])
         self.assertNotIn("secrets.", self.code)
-        self.assertIn("persist-credentials: false", self.code)
+        self.assertEqual(
+            self.code.count("persist-credentials: false"),
+            self.code.count("actions/checkout@"),
+        )
 
     def test_it_checks_the_same_addresses_as_the_release_job(self):
         release = code_of(WORKFLOWS / "deployed-check.yml")

@@ -125,6 +125,10 @@ class EndNight extends ChangeNotifier {
   /// board or stay in the foot ([nightInFoot]).
   final laidOut = ValueNotifier<EndBoardPlan?>(null);
 
+  /// The night plays on a board that scrolls: its window has the room of the
+  /// line in the foot too ([EndBoardPlan.nightMore]).
+  bool get tallWindow => on && (laidOut.value?.scrolls ?? false);
+
   /// How far the board's window has scrolled: a thread down to the foot
   /// follows the board.
   final scrolled = ValueNotifier<double>(0);

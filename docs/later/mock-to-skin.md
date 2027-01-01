@@ -13,7 +13,7 @@ fit (rows 38 to 52, buttons 48). Where a row below still quotes a mock's size, t
 rules.
 
 **The first-time play spec (`docs/specs/frontend/first-time-play.md`) and the app's rules win over the mocks.**
-Rows they changed say so (copy, amber, the reading floor, plain pips, the held face, the one night board, no 07).
+Rows they changed say so (copy, amber, the reading floor, no pips, the held face, the one night board, no 07).
 The component sheet's pages are rebuilt to the spec, not to the mock.
 
 How to read the tables:
@@ -91,12 +91,12 @@ with no top picture or band starts `Space.screenTop` (40) down, plus the status 
 |---|---|
 | Scrim rgba(7,9,26,0.72) | `skin.scrim` (`showSkinSheet` sets it) |
 | Sheet: paper, radius 14 top, padding 18/24/28, amber edge 6 px | `SheetScaffold` via `showSkinSheet` (`ground.paper`, `shape.sheetRadius`, the covered ground's `selection`; `Space.lgPlus`, `Space.gutter`, `Space.screenBottom`) |
-| Portrait 132 x 176, radius 4, ring 2 indigo, 5,5 blood shadow | `RolePortrait(width: RolePortrait.sheet, framed: true)` (paper `elevation.heroSlab`, ring `ground.text`) |
+| Portrait 132 x 176, radius 4, ring 2 indigo, 5,5 blood shadow | The own card in `RoleStepsCard`: its art whole, "You" on its strip |
 | "Village team" tag: padding 5/10, radius 3, 12/700 | `TagChip('Village team', small: true)` (`type.badge`, `shape.radiusTiny`) |
 | "Troublemaker" 32 | `FitLine` in `type.headline` (set smaller rather than broken; the mock hyphenates) |
 | "Acts at night" | **Cut** by the first-time play spec ("Acts at night") |
 | Paragraph 17/500 lh 1.4 | `type.bodyLarge` (lh 1.35) |
-| Info box: #dcd4bf, padding 12/14, radius 6, 14/600, bold words in indigo | **Cut** by the first-time play spec: the role text's "Night:", "Wins:" and shared lines, in `type.bodyLarge` (`RoleSheetBody`) |
+| Info box: #dcd4bf, padding 12/14, radius 6, 14/600, bold words in indigo | **Cut** by the first-time play spec: the steps of `RoleStepsCard` (`RoleSheetBody`) |
 | Gaps 16, 8 | `Space.lg`, `Space.sm` |
 | "Take out of deck": 52 tall, 2 px indigo outline, 15/700 | `SecondaryButton(size: ButtonSize.compact)` in `Expanded` |
 | "Close": 104 x 52, indigo, Gloock 19, 4,4 blood | `PrimaryButton(size: ButtonSize.compact)` (paper's `accent`, `elevation.primary` x0.8) |
@@ -106,7 +106,7 @@ with no top picture or band starts `Space.screenTop` (40) down, plus the status 
 
 | Element | Primitive / role |
 |---|---|
-| Night-village picture 520 tall, focus 50% 0%, fading from 300; content from 52 | `ScreenFrame(topScene: LayeredSceneId.nightVillage, topArtLayout: TopArtLayout.backdrop)` (the layered village: at rest the same picture) |
+| Night-village picture 520 tall, focus 50% 0%, fading from 300; content from 52 | `CardFrame`: the layered village behind the whole screen, up to 520 tall (`ScreenFrame.standingHeight`) |
 | Pill: 36 tall, padding 0 16, radius 4, 14/700, 0 3 shadow, moon icon | **Cut** by the first-time play spec ("Night one · your card"); the headline "Your card" in `type.screenTitle`, set left, clear of the moon in the picture |
 | Column gap 18, centred | `Space.lgPlus` |
 | Card: 310 wide, padding 12/12/20, gap 12, heroSlab (0 5 paperEdge, 0 11 amber, 0 17 deep) | Your card is face down: `FaceDownCard(size: FaceDownSize.hero, hold: teaching)` under a `TeachingHold`; the role text is its held face (`HeldFace`). The amber layer of `heroSlab` is cut (amber is the primary button's alone) |
@@ -117,14 +117,14 @@ with no top picture or band starts `Space.screenTop` (40) down, plus the status 
 | Status dot 12 amber with a 5 px 25% halo | **Cut** by the first-time play spec ("Holding…") |
 | "Holding..." 15/600, gap 10, margin-top 22 | `type.body`, `Space.smPlus`; margin `Space.xxs` + the column's `Space.lgPlus` |
 | "I know my card": 60 tall, 21 px, 6,6 | `PrimaryButton(size: ButtonSize.large)` |
-| Pips: 12 dots, gap 8, bone / hairline, label 14/600 at margin 6 | `ProgressPips(done:, total:, label: "{d} of {n}", centred: true)` (`shape.pip`, `ground.text`/`hairline`, `type.body` 16, `Space.xs`) |
-| Gap 16 between button and pips | `actionGap: Space.lg` |
+| Pips: 12 dots, gap 8, bone / hairline, label 14/600 at margin 6 | **Cut**: the count is the button's own line (`PrimaryButton(detail:)`), the names still to go under it (`WaitingTags`) |
+| Gap 16 under the button | `actionGap: Space.lg` |
 
 ## S05 Night, waiting (night)
 
 | Element | Primitive / role |
 |---|---|
-| Sleeping-village picture 330, focus 50% 0%, fading from 200; title at 286 | `ScreenFrame(topArt: skin.art.sleepingVillage)` (`TopArtLayout.scene`; snap: fade from 160, body from 282) |
+| Sleeping-village picture 330, focus 50% 0%, fading from 200; title at 286 | **Replaced** by 06's own frame with no cards (`NightFrame`) |
 | "The village sleeps" 34, lh 1.05, centred | `type.screenTitle` |
 | Candle panel, candle 66 x 88, "19" 64 | **Replaced** by the `ClockBanner` |
 | "seconds / of night" 12/700 +0.14em lh 1.4 | **Cut** by the first-time play spec ("seconds of night"): the digits stand alone |
@@ -172,7 +172,7 @@ with no top picture or band starts `Space.screenTop` (40) down, plus the status 
 | "My night" Gloock 24, "Hold to peek" 14/600 quiet | `type.heading`; "Hold to peek" is cut; until My night has been held on this device the cue's "Hold" (`type.cue`) sits under the title |
 | "In the deck tonight" 12/700 day quiet, gap 10 | **Cut** by the first-time play spec ("In the deck tonight") |
 | Deck thumbnails 50 x 68, ring 2 indigo, "×2" badges, gap 10 | `RoleCard(size: RoleCardSize.mini)` in `Flexible` (they shrink: the mock's six overrun 342) |
-| Token pips 30, waiting ring #8f8a99 at 0.35; "2 of 5 ready to vote" 14/700 day quiet | `ProgressPips` plain, "{d} of {n} ready" (`type.body`) |
+| Token pips 30, waiting ring #8f8a99 at 0.35; "2 of 5 ready to vote" 14/700 day quiet | `PrimaryButton(detail:)`, "{d} of {n} ready"; who is still to go: `BoardTags` |
 | "I'm ready to vote": indigo, 5,5 blood | `PrimaryButton`, never locked (section 8): 08's one amber fill (the owner, 23 November 2026; `frontend/docs/app-rules.md`) |
 
 ## S09 Vote (day)
@@ -186,7 +186,7 @@ with no top picture or band starts `Space.screenTop` (40) down, plus the status 
 | Rows 68 tall, radius 34/6, padding 0 16 0 8, gap 14, token 52, Gloock 26; gap 12 | `PlayerRow(size: PlayerRowSize.large, onTap:)`; `Space.md`. Sized to the room (`VoteRows`, measuring each name at the text size): `PlayerRowSize.compact` with `Space.sm` when the tall rows do not fit, scrolling with the fade (`FadingScroll`) only when nothing does. Each row keeps `Space.xs` for the lift, out of the gap, so a lifted row leaves the gaps even |
 | Picked: blood fill, 4,4 indigo, bone ring | `picked: true`: lifts and takes `ground.selection` (ink) at `shape.selectedRing`; the blood fill is cut while choosing. Once locked the pick's row turns dried-blood red with a seal on its token (owner, 22 November 2026: option B, red row and seal, replacing the pick staying as it is) and every other row is `dimmed: true` (owner, 20 November 2026) |
 | X icon 26, stroke 3.5, "Your pick" | "Lock in {name}": `PrimaryButton(icon: Icons.lock_outline)`; the X is cut (it read as "remove") |
-| Token pips, "3 of 5 locked in" | `ProgressPips` plain, "{d} of {n} locked" |
+| Token pips, "3 of 5 locked in" | `PrimaryButton(detail:)`; who is still to go: `VoteSlip.state` |
 | "Lock in Cleo" | `PrimaryButton` |
 
 ## S10 and S11

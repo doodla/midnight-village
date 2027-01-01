@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/widgets.dart';
 
 import '../models/role.dart';
@@ -22,22 +24,30 @@ class StoryCardFace extends StatelessWidget {
     super.key,
     required this.label,
     required this.role,
+    RoleId? face,
     required this.width,
     required this.windowHeight,
     required this.headerHeight,
     required this.stripHeight,
-  });
+  }) : face = face ?? role;
 
   final String label;
 
-  /// The role shown; null: face down.
+  /// The role on the strip; null: face down.
   final RoleId? role;
+
+  /// The role in the portrait, and the team its paper is for: [role]'s, but
+  /// for a Doppelganger's card, which shows the role she copied.
+  final RoleId? face;
 
   /// The card's width; the window is [inset] in from each side.
   final double width;
   final double windowHeight;
   final double headerHeight;
   final double stripHeight;
+
+  /// A portrait's shape, height over width (the held face's).
+  static const portraitShape = 1.1;
 
   /// The card's paper round the window.
   static const inset = 4.0;
@@ -49,7 +59,7 @@ class StoryCardFace extends StatelessWidget {
   static double heightOf(double window, double header, double strip) =>
       header + window + strip;
 
-  bool get _red => role?.team == TeamId.werewolf;
+  bool get _red => face?.team == TeamId.werewolf;
 
   @override
   Widget build(BuildContext context) {
@@ -76,7 +86,20 @@ class StoryCardFace extends StatelessWidget {
             context.cardBack,
             inset: CardBackScope.of(context).frameInset,
           )
-        : ArtPicture(context.roleArt(up));
+        : Center(
+            child: SizedBox(
+              // As wide as its own shape however wide the words make the
+              // card: a wider window cuts the face away.
+              width: math.min(
+                width - 2 * inset,
+                windowHeight / StoryCardFace.portraitShape,
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(skin.shape.radiusTiny),
+                child: ArtPicture(context.roleArt(face!)),
+              ),
+            ),
+          );
     return ExcludeSemantics(
       child: DecoratedBox(
         decoration: ShapeDecoration(

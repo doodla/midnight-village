@@ -6,19 +6,20 @@
 """What real phones measured in real play: `just field-report`.
 
 The live app's quiet recorder sends a summary at the end of each game, and one of the
-play before its tab is hidden (`frontend/lib/core/perf/field_summary.dart`, kept by
+play before a disconnect or a tab is hidden (`frontend/lib/core/perf/field_summary.dart`, kept by
 `backend/apps/observe/`). This reads the server's merged report of the last summaries,
 `GET /api/observe/report/?last=N`, which is the owner's only: it is sent the key in
 this machine's `FIELD_REPORT_KEY` environment variable (the server must have the same
 one; without one there, the report answers 404 to everyone). It prints:
 
-* per kind of tap and device, each leg's median and 90th percentile, in ms
-  (screen: finger to the first frame; left: finger to the request leaving; answer:
-  its round trip; applied: the answer in to the app having used it; shown: to the
-  frame after; total: finger to the last of these), and how many started nothing
-  (no request, screen change or frame: counted, never timed);
-* per phone, the screens with the most long frames;
-* per phone, the slowest screen changes, timed from their cause (a tap or socket
+* per kind of tap and device class, each leg's median and 90th percentile, in ms.
+  A tap starts at lift, a hold at press. Screen ends at the first Flutter frame,
+  left at request dispatch. Answer is its round trip. Applied runs from the answer
+  until the request handler finishes, which can precede validation. Shown ends at
+  the next Flutter frame mark. Total runs from the start to that mark or the first
+  frame. Taps that started nothing are counted separately.
+* per device class, the screens with the most long frames;
+* per device class, the slowest screen changes, timed from their cause (a tap or socket
   message within a second before); apart, the count of those with no recent cause,
   and of those from older builds, which took any last input as the cause;
 * each request's round trip, the server's own time and the time outside it; and,
@@ -34,16 +35,20 @@ Then the same window split per build, renderer and phone (`by`: "build 14ac810 �
 skwasm (own thread) · android chrome: 3 summaries ..."), newest group first, each with
 its screens and taps, so a change shipped in one build, or one renderer against the
 other, can be read apart. A build from before the renderer was recorded is "unknown".
-At the top and per group: how many phones froze for a second or more (of those
+At the top and per group: how many summaries reported a freeze of a second or more (of those
 that measured it) and the worst, and how many came back after the page died, was
-reloaded or was dropped by the browser mid-game.
+reloaded or was dropped by the browser mid-game; then the requests that failed and the
+taps that were lost, by kind; first of all, where the app itself broke. Under it: whether anything got clearly slower with the
+newest release (tool/field_since_release.py).
 
 usage: FIELD_REPORT_KEY=... tool/field_report.py [--last N] [--commit PREFIX]
        [--renderer skwasm|canvaskit|unknown] [--groups N] [--api ORIGIN] [--json]
+       [--evenings N]
 
 `--commit` and `--renderer` choose the summaries first, on the server, so `--last N` is
 the last N of that build or renderer. `--groups N` is how many groups to show (6 by
 default, at most 12); the rest are counted, not dropped silently.
+`--evenings N` prints the newest N evenings instead (tool/field_evenings.py).
 `--json` prints the report as the server sent it.
 Only the standard library.
 """
@@ -57,7 +62,12 @@ import sys
 import urllib.error
 import urllib.parse
 import urllib.request
+from pathlib import Path
 from typing import Any
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import field_evenings
+import field_since_release
 
 LIVE_API = "https://midnight-village-anthelion.vercel.app"
 LEGS = ("screen", "left", "answer", "applied", "shown", "total")
@@ -81,6 +91,7 @@ def fetch(
     commit: str = "",
     renderer: str = "",
     groups: int | None = None,
+    end: str = "",
 ) -> dict[str, Any]:
     query: dict[str, Any] = {"last": last}
     if commit:
@@ -89,6 +100,8 @@ def fetch(
         query["renderer"] = renderer
     if groups is not None:
         query["groups"] = groups
+    if end:
+        query["end"] = end
     url = f"{api.rstrip('/')}/api/observe/report/?{urllib.parse.urlencode(query)}"
     request = urllib.request.Request(
         url, headers={"Accept": "application/json", KEY_HEADER: key}
@@ -147,16 +160,49 @@ CAME_BACK = (
 
 
 def _many(n: int, word: str) -> str:
+    if word == "summary" and n != 1:
+        return f"{n} summaries"
     return f"{n} {word}{'' if n == 1 else 's'}"
 
 
+TAPS = {
+    "choose": "night actions",
+    "vote": "votes",
+    "ready": "Readys",
+    "ack": "results seen",
+}
+
+
 def trouble(part: dict[str, Any]) -> list[str]:
-    """Phones that froze for a second or more, and pages that came back mid-game."""
+    """Screens that broke, taps lost, requests that failed, reported freezes, and
+    pages that came back mid-game."""
     out = []
+    errors = part.get("errors") or {}
+    for e in errors.get("by") or []:
+        out.append(f"  broke on {e['screen']}: {e['kind']} x{e['n']}")
+    if errors.get("by"):
+        n = errors["summaries_with_any"]
+        out.append(f"  (in {_many(n, 'summary')} of {part['summaries']})")
+    for kind, n in ((part.get("vote_transport") or {}).get("by") or {}).items():
+        out.append(
+            f"  vote {kind}: {n['socket']} socket attempts, {n['accepted']} socket confirmations, "
+            f"{n['fallback']} switched to HTTP, {n['http']} started on HTTP"
+        )
+    for kind, n in ((part.get("lost_taps") or {}).get("by") or {}).items():
+        never = max(n["lost"] - n["landed"], 0)
+        out.append(
+            f"  {TAPS.get(kind, kind)} lost: {n['lost']}, landed later {n['landed']}, "
+            f"never seen to land {never}"
+        )
+    for path, n in ((part.get("failed") or {}).get("by") or {}).items():
+        out.append(
+            f"  failed, {path}: no answer {n['no_answer']}, "
+            f"server error {n['server_error']}"
+        )
     stalls = part.get("stalls") or {}
     if stalls.get("measured"):
         line = (
-            f"  froze for a second or more: {_many(stalls['with_any'], 'phone')} "
+            f"  froze for a second or more: {_many(stalls['with_any'], 'summary')} "
             f"of {stalls['measured']} measured"
         )
         if stalls["with_any"]:
@@ -177,7 +223,7 @@ def heading(group: dict[str, Any]) -> str:
     n = group["summaries"]
     return (
         f"build {group['commit']} · {group['renderer']}{_thread(group)}{_fallback(group)} · "
-        f"{group['device']}: {n} summar{'y' if n == 1 else 'ies'}{ends}, "
+        f"{group['device']}: {_many(n, 'summary')}{ends}, "
         f"{_span(group['first'], group['last'])} (UTC)"
     )
 
@@ -201,7 +247,7 @@ def groups_text(report: dict[str, Any]) -> list[str]:
     by = report.get("by")
     if not by:
         return []
-    out = ["", "By build, renderer and phone, newest first:"]
+    out = ["", "By build, renderer and device class, newest first:"]
     for group in by:
         out.append("")
         out.extend(group_text(group))
@@ -229,24 +275,28 @@ def text(report: dict[str, Any]) -> str:
     if not rows:
         if report.get("filter"):
             return f"Field report: no summaries match{_filtered(report)}."
-        return "Field report: no summaries yet (the live app sends one per game)."
+        return "Field report: no summaries yet."
     out.append(
-        f"Field report: {rows} summaries ({report['at_game_end']} at a game's end, the "
-        f"rest the play before a tab was hidden), {report['first'][:13]}h to "
+        f"Field report: {_many(rows, 'summary')} ({report['at_game_end']} at a game's end, the "
+        f"rest before disconnect or tab hide), {report['first'][:13]}h to "
         f"{report['last'][:13]}h (UTC){_filtered(report)}"
     )
     out.append(f"  builds: {_counts(report['commits'])}")
-    out.append(f"  phones: {_counts(report['devices'])}")
+    out.append(f"  summaries by device class: {_counts(report['devices'])}")
     out.extend(trouble(report))
+    out.extend(field_since_release.lines(report))
     out.append("")
     out.append("Taps, ms median/90th: " + " ".join(LEGS))
+    out.append("  Taps start at lift, holds at press. Screen ends at a Flutter frame.")
+    out.append("  Applied ends when the request finishes. Shown times the next Flutter")
+    out.append("  frame mark. Neither verifies a vote appeared on screen.")
     for tap in report["taps"]:
         legs = " ".join(_spread(tap["legs"].get(leg)) for leg in LEGS)
         idle = f" ({tap['idle']} started nothing)" if tap.get("idle") else ""
         out.append(f"  {tap['kind']} [{tap['device']}] x{tap['taps']}{idle}: {legs}")
     out.append("")
     out.append(
-        "Screens per phone, most long frames first: frames, over 50 ms, "
+        "Screens by device class, most long frames first: frames, over 50 ms, "
         "over 100 ms, worst"
     )
     for s in report["screens"][:16]:
@@ -292,7 +342,7 @@ def text(report: dict[str, Any]) -> str:
     out.append("")
     out.append(
         f"Cold starts seen: {cold['boot']} server starting, {cold['db_wake']} "
-        f"database waking, in {cold['summaries_with_any']} of {rows} summaries"
+        f"database waking, in {cold['summaries_with_any']} of {_many(rows, 'summary')}"
     )
     for one in cold["latest"]:
         gap = one.get("gap_s")
@@ -325,6 +375,19 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--groups", type=int, default=None, help="groups shown (6, at most 12)"
     )
+    parser.add_argument(
+        "--end",
+        choices=("end_board", "hidden", "disconnect"),
+        default="",
+        help="when the summary was sent. Game end may cover only play since the tab returned",
+    )
+    parser.add_argument(
+        "--evenings",
+        type=int,
+        default=0,
+        metavar="N",
+        help="instead: the newest N evenings as plain events (at most 20)",
+    )
     parser.add_argument("--api", default=LIVE_API, help="the server's origin")
     parser.add_argument("--json", action="store_true", help="the report as JSON")
     args = parser.parse_args(argv)
@@ -333,9 +396,18 @@ def main(argv: list[str] | None = None) -> int:
         print(CLOSED, file=sys.stderr)
         return 2
     try:
+        if args.evenings:
+            told = field_evenings.fetch(args.api, args.evenings, {KEY_HEADER: key})
+            print(
+                json.dumps(told, indent=2) if args.json else field_evenings.text(told)
+            )
+            return 0
         report = fetch(
-            args.api, args.last, key, args.commit, args.renderer, args.groups
+            args.api, args.last, key, args.commit, args.renderer, args.groups, args.end
         )
+        if args.end and report.get("filter", {}).get("end") != args.end:
+            print("field-report: server did not apply --end", file=sys.stderr)
+            return 2
     except urllib.error.HTTPError as error:
         print(
             CLOSED if error.code == 404 else f"field-report: answered {error.code}",

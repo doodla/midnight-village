@@ -72,7 +72,13 @@ class AuthenticatedClient {
 
   /// Lets requests under way finish, then closes every connection instead of
   /// keeping it for the next request (a kept one arms an idle timer).
-  void close() => _dio.close();
+  void close() {
+    for (final read in _readsOut) {
+      read.stopRetry();
+    }
+    _readsOut.clear();
+    _dio.close();
+  }
 
   /// How long a request waits to connect, and for its answer.
   static const timeout = Duration(seconds: 10);
@@ -83,19 +89,35 @@ class AuthenticatedClient {
 
   final _readsOut = <RepeatableRead<Object?>>{};
 
-  Future<Response<T>> get<T>(String path) {
+  Future<Response<T>> get<T>(String path, {bool retryOnSilence = true}) {
     final read = RepeatableRead<T>(
-      () => inThisTask(() => _dio.get<T>(path)),
+      (asking) => inThisTask(
+        () => _dio.get<T>(
+          path,
+          queryParameters: asking == 1 ? null : {'again': asking},
+        ),
+      ),
       _now,
     );
     _readsOut.add(read);
-    read.ask();
-    return read.answer.whenComplete(() => _readsOut.remove(read));
+    // A silent connection need not produce a resume or network event.
+    // Race the original once, without holding the screen until Dio times out.
+    if (retryOnSilence) {
+      read.start(healthyRead);
+    } else {
+      read.ask();
+    }
+    return read.answer.whenComplete(() {
+      read.stopRetry();
+      _readsOut.remove(read);
+    });
   }
 
   /// Every read out for longer than [healthyRead] is asked again, beside the
   /// first asking ([RepeatableRead]): whoever waits for it gets the first
-  /// answer. For when the connection it left on may be dead (the phone slept,
+  /// answer. A further asking has an address of its own (`?again=2`, which the
+  /// server ignores): Chrome holds a second read of one address back until the
+  /// first ends. For when the connection it left on may be dead (the phone slept,
   /// and the network does not say so): it would else be waited for until
   /// [timeout], and every newer read of the same thing behind it. By the wall
   /// clock: a phone's timers may not run while it sleeps. Never a write: the
@@ -143,20 +165,29 @@ class AuthenticatedClient {
     );
   }
 
+  static Options _through(Door door) =>
+      Options(extra: {AuthInterceptor.door: door});
+
   /// The writes take the [Door] (`core/requests/player_request.dart`): the
   /// one door every request a player's tap makes goes through.
   Future<Response<T>> post<T>(Door door, String path, {Object? data}) {
     door.require('POST $path');
-    return inThisTask(() => _dio.post<T>(path, data: data));
+    return inThisTask(
+      () => _dio.post<T>(path, data: data, options: _through(door)),
+    );
   }
 
   Future<Response<T>> patch<T>(Door door, String path, {Object? data}) {
     door.require('PATCH $path');
-    return inThisTask(() => _dio.patch<T>(path, data: data));
+    return inThisTask(
+      () => _dio.patch<T>(path, data: data, options: _through(door)),
+    );
   }
 
   Future<Response<T>> delete<T>(Door door, String path, {Object? data}) {
     door.require('DELETE $path');
-    return inThisTask(() => _dio.delete<T>(path, data: data));
+    return inThisTask(
+      () => _dio.delete<T>(path, data: data, options: _through(door)),
+    );
   }
 }

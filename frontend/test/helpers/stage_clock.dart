@@ -47,6 +47,11 @@ TimerShown clockOf(Length length) => switch (length) {
   Length.night || Length.doppelganger => const StageClock(AppScreen.nightBoard),
   Length.talk => const StageClock(AppScreen.talk),
   Length.vote => const StageClock(AppScreen.vote),
+  Length.nightExtra => const NoClock(
+    'not a clock of its own: a moment past the second turn\'s 0, for those '
+    'who still owe a choice; the deadline in /me/ stays where it was, the '
+    'clock stands at 0 and the board says so in words',
+  ),
   Length.nightMinimum => const NoClock(
     'not a clock of its own: the shortest a night window may run, folded '
     "into that window's deadline, which the night board counts",

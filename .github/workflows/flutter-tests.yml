@@ -29,7 +29,8 @@ name: Flutter Tests
 
 on:
   push:
-    branches: ["main", "spec/**"]
+    # release/<numbers>: approved changes joined and checked once (tool/release.py)
+    branches: ["main", "spec/**", "release/**"]
   pull_request:
     branches: ["main", "spec/**"]
     # No `edited`: editing the description reruns none of this (it is judged by "PR
@@ -42,17 +43,61 @@ on:
         type: boolean
         default: false
 
-# A newer push to the same pull request cancels the run still in progress (never on main).
+# A newer push to the same pull request, or a newer merge on main, cancels the run still in
+# progress: main's newest run holds every merge before it, and waiting for an older one only
+# delays the release. (A run started by hand cancels nothing.)
 concurrency:
   group: flutter-tests-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main') }}
+
+env:
+  # When GitHub's store of saved files refuses a download, the step waits this long before
+  # it goes on: 10 minutes unless told otherwise (#505).
+  SEGMENT_DOWNLOAD_TIMEOUT_MINS: "2"
 
 jobs:
+  # After a merge: did every required check already pass on exactly these files? Only a clear
+  # yes skips the jobs below; if this job fails, is cut off or says anything else, they all
+  # run. It is skipped itself on anything but a push to main, and on a second attempt: that
+  # one is full.
+  proof:
+    name: App files already passed
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && github.run_attempt == 1 }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    continue-on-error: true  # its own trouble costs a full round; it does not make main red
+    permissions:
+      contents: read
+      actions: read
+      issues: read
+      pull-requests: read
+    outputs:
+      proved: ${{ steps.ask.outputs.proved }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 0  # main's line back to the last full round
+          persist-credentials: false
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+        with:
+          version: "0.13.12"
+
+      - name: Proved by an earlier run, or not
+        id: ask
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: uv run tool/main_round.py
+
   # ─── Analyze and Format ────────────────────────────────────────────────────
   # The same two recipes the local commit gate runs for frontend changes, and the
   # generated-code check.
   static-checks:
     name: Analyze and Format
+    needs: [proof]
+    if: ${{ !cancelled() && (needs.proof.result != 'success' || needs.proof.outputs.proved != 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     defaults:
@@ -63,13 +108,13 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
-      - name: Install just
-        uses: extractions/setup-just@v4
-
       - name: Install uv
         uses: astral-sh/setup-uv@v10.4.2
         with:
           version: "0.13.12"
+
+      - name: Install just
+        uses: ./.github/actions/install-just
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
@@ -98,6 +143,8 @@ jobs:
   # fails if the /debug toolbar is in it: the behaviour, not a test of the source.
   release-check:
     name: Release has no debug toolbar
+    needs: [proof]
+    if: ${{ !cancelled() && (needs.proof.result != 'success' || needs.proof.outputs.proved != 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     defaults:
@@ -108,13 +155,13 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
-      - name: Install just
-        uses: extractions/setup-just@v4
-
       - name: Install uv
         uses: astral-sh/setup-uv@v10.4.2
         with:
           version: "0.13.12"
+
+      - name: Install just
+        uses: ./.github/actions/install-just
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
@@ -134,6 +181,8 @@ jobs:
   # The publish after a merge (android-download.yml) builds the same way.
   android-build:
     name: Android build
+    needs: [proof]
+    if: ${{ !cancelled() && (needs.proof.result != 'success' || needs.proof.outputs.proved != 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
     defaults:
@@ -147,36 +196,16 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
-      - name: Install just
-        uses: extractions/setup-just@v4
-
       - name: Install uv
         uses: astral-sh/setup-uv@v10.4.2
         with:
           version: "0.13.12"
 
-      - name: Setup Java
-        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880  # v6.3.0
-        with:
-          distribution: "temurin"
-          java-version: "17"
-          # Gradle's downloads (plugins, Kotlin, AndroidX) kept between runs, keyed on
-          # the Gradle files: a refused download (Maven Central's 429) holds no deploy.
-          cache: gradle
+      - name: Install just
+        uses: ./.github/actions/install-just
 
-      # The NDK and CMake the Android build installs into the SDK, kept between runs
-      # (about a gigabyte each run otherwise); keyed on what decides their versions.
-      - name: Where the Android SDK is
-        id: sdk
-        run: echo "home=$ANDROID_HOME" >> "$GITHUB_OUTPUT"
-
-      - name: Cache the NDK and CMake
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
-        with:
-          path: |
-            ${{ steps.sdk.outputs.home }}/ndk
-            ${{ steps.sdk.outputs.home }}/cmake
-          key: android-ndk-${{ runner.os }}-${{ hashFiles('frontend/pubspec.yaml', 'frontend/android/**/*.kts', 'frontend/android/gradle/wrapper/gradle-wrapper.properties') }}
+      - name: Set up the Android build's tools
+        uses: ./.github/actions/android-tools
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
@@ -196,6 +225,8 @@ jobs:
   # core. "Widget Tests" below is the check the ruleset requires.
   widget-tests-part:
     name: Widget Tests part ${{ matrix.part }} of 5
+    needs: [proof]
+    if: ${{ !cancelled() && (needs.proof.result != 'success' || needs.proof.outputs.proved != 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
@@ -219,13 +250,13 @@ jobs:
           deepen=$([ "$(git rev-parse --is-shallow-repository)" = true ] && echo --unshallow || true)
           git fetch --no-tags $deepen origin +refs/heads/main:refs/remotes/origin/main
 
-      - name: Install just
-        uses: extractions/setup-just@v4
-
       - name: Install uv
         uses: astral-sh/setup-uv@v10.4.2
         with:
           version: "0.13.12"
+
+      - name: Install just
+        uses: ./.github/actions/install-just
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
@@ -251,8 +282,8 @@ jobs:
   # which GitHub counts as passing).
   widget-tests:
     name: Widget Tests
-    needs: [widget-tests-part]
-    if: ${{ always() }}
+    needs: [proof, widget-tests-part]
+    if: ${{ always() && (needs.proof.result != 'success' || needs.proof.outputs.proved != 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -270,6 +301,8 @@ jobs:
   # looking at.
   screens:
     name: Screens strict at ${{ matrix.width }}
+    needs: [proof]
+    if: ${{ !cancelled() && (needs.proof.result != 'success' || needs.proof.outputs.proved != 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     strategy:
@@ -284,13 +317,13 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
-      - name: Install just
-        uses: extractions/setup-just@v4
-
       - name: Install uv
         uses: astral-sh/setup-uv@v10.4.2
         with:
           version: "0.13.12"
+
+      - name: Install just
+        uses: ./.github/actions/install-just
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
@@ -332,6 +365,8 @@ jobs:
   # ─── Golden Tests ──────────────────────────────────────────────────────────
   golden-tests:
     name: Golden Tests
+    needs: [proof]
+    if: ${{ !cancelled() && (needs.proof.result != 'success' || needs.proof.outputs.proved != 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
@@ -342,13 +377,13 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
-      - name: Install just
-        uses: extractions/setup-just@v4
-
       - name: Install uv
         uses: astral-sh/setup-uv@v10.4.2
         with:
           version: "0.13.12"
+
+      - name: Install just
+        uses: ./.github/actions/install-just
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
@@ -396,6 +431,8 @@ jobs:
   # ─── Integration Tests ─────────────────────────────────────────────────────
   integration-tests:
     name: Integration Tests
+    needs: [proof]
+    if: ${{ !cancelled() && (needs.proof.result != 'success' || needs.proof.outputs.proved != 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
@@ -406,13 +443,13 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
-      - name: Install just
-        uses: extractions/setup-just@v4
-
       - name: Install uv
         uses: astral-sh/setup-uv@v10.4.2
         with:
           version: "0.13.12"
+
+      - name: Install just
+        uses: ./.github/actions/install-just
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
@@ -480,6 +517,8 @@ jobs:
   # jobs run it, so a change to words or screens is only checked here.
   harness:
     name: End-to-end Harness
+    needs: [proof]
+    if: ${{ !cancelled() && (needs.proof.result != 'success' || needs.proof.outputs.proved != 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     services:
@@ -507,9 +546,6 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
-      - name: Install just
-        uses: extractions/setup-just@v4
-
       # The database's own log is dumped at the end of the job, errors our tests cause
       # on purpose included, and buried what failed. It keeps quiet here.
       - name: Quiet the database's own log
@@ -524,6 +560,9 @@ jobs:
           version: "0.13.12"
           enable-cache: true
           cache-dependency-glob: backend/uv.lock
+
+      - name: Install just
+        uses: ./.github/actions/install-just
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
@@ -567,6 +606,8 @@ jobs:
   # `just web-smoke` (frontend/tool/web_smoke/), the same recipe as local.
   web-smoke:
     name: Web page smoke
+    needs: [proof]
+    if: ${{ !cancelled() && (needs.proof.result != 'success' || needs.proof.outputs.proved != 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     defaults:
@@ -577,13 +618,13 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
-      - name: Install just
-        uses: extractions/setup-just@v4
-
       - name: Install uv
         uses: astral-sh/setup-uv@v10.4.2
         with:
           version: "0.13.12"
+
+      - name: Install just
+        uses: ./.github/actions/install-just
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2

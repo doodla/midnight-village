@@ -13,7 +13,6 @@ import secrets
 from typing import cast
 
 from django.conf import settings
-from django.core.exceptions import ValidationError
 from django.db import transaction
 
 from rest_framework import status
@@ -25,18 +24,17 @@ from rest_framework.views import APIView
 from apps.core import timers
 from apps.core.again import clear_marks
 from apps.core.effects import send_after_commit
-from apps.core.lobbies import bump_rev, ensure_tokens
+from apps.core.lobbies import ensure_tokens, set_in_game
 from apps.core.models import Lobby
 from apps.core.seed import BadSeedError, debug_seed, seeded_id
 
-from .deal import deal_refusal, dealt_settings
+from . import look_stage, me, presence
+from .deal import NOT_WAITING, deal_refusal, dealt_settings
 from .debug import ForcedAssignmentError, parse_forced_assignment
 from .engine.assignment import assign_roles
 from .engine.decks import auto_deck
-from .models import Game, Phase, PlayerRole
+from .models import Game, Phase
 from .night_flow import begin_night
-from .own_view import me_body
-from .repair import lazy_repair
 from .serializers import (
     GameStartResponseSerializer,
 )
@@ -95,15 +93,16 @@ class GameStartView(APIView):
             )
 
         # All players, in join order (their seat order).
-        members = list(lobby.players.all())
+        members = list(presence.with_at_the_table(lobby.players.select_related("user")))
         player_count = len(members)
 
         # Waiting, valid settings for this many players: the one rule the lobby
         # body's `deal.ok` reports too.
         refusal = deal_refusal(lobby, members)
         if refusal is not None:
+            code = {"code": "lobby_not_waiting"} if refusal == NOT_WAITING else {}
             return Response(
-                {"detail": refusal},
+                {"detail": refusal, **code},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
@@ -149,9 +148,7 @@ class GameStartView(APIView):
         # Everything is validated: from here on the deal writes (same transaction).
         ensure_tokens(lobby, members)  # a member made before tokens existed
         clear_marks(members)
-        lobby.status = Lobby.Status.IN_GAME
-        lobby.save(update_fields=["status", "updated_at"])
-        bump_rev(lobby)  # the table's body changed (status, the dealt deck)
+        set_in_game(lobby)
 
         # A seeded deal names its game's id too: the id is the game's look on every
         # phone (the card back), so two plays of one seeded table look alike.
@@ -166,7 +163,7 @@ class GameStartView(APIView):
                 )
             }
         )
-        game = Game.objects.create(
+        game = Game(
             **named,
             lobby=lobby,
             phase=Phase.NIGHT,
@@ -176,13 +173,15 @@ class GameStartView(APIView):
             # The night overwrites center_cards as cards are swapped.
             dealt_center_cards=list(center_cards),
         )
+        look_stage.set_look_clock(game)
+        game.save(force_insert=True)
 
-        _snapshot_player_roles(game, members, player_id_to_role)
+        dealt = _snapshot_player_roles(game, members, player_id_to_role)
 
         # Open the first window in the SAME transaction that creates the game,
         # so there is no committed night that never opened (an instance dying
         # between the two). Its sends and timers still run after the commit.
-        begin_night(game)
+        begin_night(game, dealt)
 
         return game
 
@@ -201,37 +200,18 @@ class GameMeView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request: Request, game_id: str) -> Response:
-        # Look up game
         try:
-            game = Game.objects.select_related("lobby").get(id=game_id)
-        except Game.DoesNotExist, ValueError, ValidationError:
+            return Response(me.read_me(game_id, request.user))
+        except me.NoSuchGameError:
             return Response(
                 {"detail": "Game not found."},
                 status=status.HTTP_404_NOT_FOUND,
             )
-
-        # Look up player role -- 403 if not in this game
-        try:
-            player_role = PlayerRole.objects.get(game=game, user=request.user)
-        except PlayerRole.DoesNotExist:
+        except me.NotAPlayerError:
             return Response(
                 {"detail": "You are not a player in this game."},
                 status=status.HTTP_403_FORBIDDEN,
             )
-
-        # Fetch all player roles for the players list (public info only)
-        all_player_roles = list(game.player_roles.select_related("user").all())
-
-        # The lazy repair (``repair.py``: a lost practice move, a lost or
-        # unregistered timer), also run by the game socket's heartbeat; this read
-        # shows the game after it.
-        reread = lazy_repair(game, all_player_roles)
-        if reread is not None:
-            player_role.refresh_from_db()
-            all_player_roles = reread
-
-        # The one builder of a player's view, the socket's own view too.
-        return Response(me_body(game, player_role, all_player_roles))
 
 
 class SweepTimersView(APIView):

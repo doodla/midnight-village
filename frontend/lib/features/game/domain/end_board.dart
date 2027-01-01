@@ -27,7 +27,8 @@ part 'end_board_pinned.dart';
 // night faces, hidden tags and the reveal never move a card. Nothing here
 // draws; `presentation/end/` does, from this plan.
 //
-// What it decides: the order (living winners, living losers, the dead, and
+// What it decides: the order (living winners, living losers, at a big table
+// the living Werewolves after them, the dead, and
 // No one's piece when a vote went to no one: in the hanged card's place when
 // nobody hanged, else last), rows
 // of two, a name too long for its slot alone on its row, sizes (a winner's
@@ -45,7 +46,8 @@ part 'end_board_pinned.dart';
 /// the foot's top). [measure] sets a text at this phone's size; [nameLine],
 /// [roleLine] and [wordLine] are how tall a line of a name, of a role and of
 /// a card's stamp are at it; [wordLeast], how much smaller a stamp may be set
-/// (the reading floor over this phone's text size).
+/// (the reading floor over this phone's text size); [nightMore], how much
+/// taller the window is at night on a board that scrolls.
 EndBoardPlan planEndBoard({
   required GameOutcome outcome,
   required int viewerId,
@@ -59,6 +61,7 @@ EndBoardPlan planEndBoard({
   double roleLine = 14.4,
   double wordLine = 14.4,
   double wordLeast = 1,
+  double nightMore = 0,
 }) {
   Size stampOf(String w) => Size(
     EndMetrics.stampAcross + measure(EndText.word, w),
@@ -81,12 +84,20 @@ EndBoardPlan planEndBoard({
   final tagHeight = EndMetrics.tagHeightFor(nameLine);
   final slot = (boardWidth - 2 * EndMetrics.insetX) / 2 - 2 * EndMetrics.clear;
 
-  // The order: living winners, living losers, then the dead.
+  // The order: living winners, living losers, then the dead. Where someone
+  // hanged at a table whose board scrolls (by its size, so the order is one
+  // on every phone), the living Werewolves are the last of the living.
+  final gotAway = <EndSeat>[
+    if (!nobody && seats.length > EndMetrics.fitsUpTo)
+      for (final s in seats)
+        if (!s.died && s.plays == RoleId.werewolf) s,
+  ];
   final living = [
     for (final s in seats)
-      if (!s.died && s.won) s,
+      if (!s.died && s.won && !gotAway.contains(s)) s,
     for (final s in seats)
-      if (!s.died && !s.won) s,
+      if (!s.died && !s.won && !gotAway.contains(s)) s,
+    ...gotAway,
   ];
   // No one (null in the order) is a piece only when a vote went to no one.
   final noOneVoters = [
@@ -95,8 +106,13 @@ EndBoardPlan planEndBoard({
   ];
   final noOne = noOneVoters.isNotEmpty;
   final dead = <EndSeat?>[...deaths.all, if (noOne && nobody) null];
-  // A single living card joins the dead in the last row, the dead on the left.
-  if (living.length.isOdd && dead.isNotEmpty) dead.add(living.removeLast());
+  // A single living card joins the dead in the last row, the dead on the left;
+  // a Werewolf only beside one of them, never on a row under their votes.
+  if (living.length.isOdd &&
+      dead.isNotEmpty &&
+      (gotAway.isEmpty || dead.length.isOdd)) {
+    dead.add(living.removeLast());
+  }
   final firstDead = living.length;
   final order = <EndSeat?>[...living, ...dead, if (noOne && !nobody) null];
   int idOf(EndSeat? s) => s?.seat.id ?? EndCard.noOneId;
@@ -115,7 +131,13 @@ EndBoardPlan planEndBoard({
   bool tagged(EndSeat? s) =>
       s == null || nobody || s.diedBy == EliminationReason.vote;
 
-  // A card with more than three tags beside one with none hangs its strand
+  // Short names share a line. A board of six or fewer hangs up to three tags
+  // one under the other while it fits; a larger one scrolls, so it shares
+  // lines wherever it can.
+  int acrossOf(EndFit fit) =>
+      seats.length > EndMetrics.fitsUpTo ? 1 : fit.across;
+
+  // A card with more tags than that beside one with none hangs its strand
   // across the whole row (set once the rows are known), unless the other is
   // the Hunter's pick. How hard the board works to fit is the fit (`EndFit`).
   // The most columns each wide strand takes.
@@ -153,7 +175,7 @@ EndBoardPlan planEndBoard({
       angle: EndMetrics.angleOf(idOf(s), hanged: s?.died ?? false),
       slot: isWide ? slot * 2 + 2 * EndMetrics.clear : slot,
       wideStrand: isWide,
-      across: fit.across,
+      across: acrossOf(fit),
       mostColumns: wide[index] ?? EndMetrics.mostTagColumns,
       measure: measure,
       stamp: word,
@@ -176,7 +198,7 @@ EndBoardPlan planEndBoard({
     final rows = packRows(cards, boardWidth, firstDead);
     for (final row in rows.rows) {
       // A card alone on its row has the row's width for its strand.
-      if (row.length == 1 && cards[row.first].tagNames.length > fit.across) {
+      if (row.length == 1 && cards[row.first].tagNames.length > acrossOf(fit)) {
         wide[row.first] = EndMetrics.mostTagColumns;
       }
       if (row.length != 2) continue;
@@ -188,8 +210,8 @@ EndBoardPlan planEndBoard({
       );
       if (pick && !fit.besidePick) continue;
       const most = EndMetrics.mostTagColumns;
-      final many = cards[a].tagNames.length > fit.across;
-      final manyB = cards[b].tagNames.length > fit.across;
+      final many = cards[a].tagNames.length > acrossOf(fit);
+      final manyB = cards[b].tagNames.length > acrossOf(fit);
       if (many && cards[b].tagNames.isEmpty) wide[a] = most;
       if (manyB && cards[a].tagNames.isEmpty) wide[b] = most;
     }
@@ -364,50 +386,55 @@ EndBoardPlan planEndBoard({
       return place(fit, refused, cut: false);
     }
 
-    EndBoardPlan planOf(List<EndCard> laid, {EndBoardPlan? nightOnly}) =>
-        EndBoardPlan(
-          banner: banner,
-          cards: laid,
-          rows: [
-            for (final row in rows.rows)
-              if (row.any((i) => laid.any((c) => c.id == cards[i].id)))
-                [
-                  for (final i in row)
-                    if (laid.indexWhere((c) => c.id == cards[i].id)
-                        case final at when at >= 0)
-                      at,
-                ],
-          ],
-          picks: picks,
-          centre: outcome.result.centerCards,
-          foot: EndFoot(
-            host: isHost,
-            whatHappened: outcome.timeline != null,
-            hostName: hostName,
-          ),
-          screen: screen,
-          boardWidth: boardWidth,
-          boardTop: boardTop,
-          viewHeight: view,
-          boardHeight: boardHeight,
-          scrolls: scrolls,
-          growth: growths.fold(1.0, math.max),
-          lantern: lantern,
-          light: light,
-          nobodyHanged: nobody,
-          initialScroll: opening,
-          fit: fit,
-          refused: refused,
-          nightOnly: nightOnly,
-        );
-    if (!noOne) return planOf(cardsInOrder);
+    EndBoardPlan planOf(
+      List<EndCard> laid, {
+      EndBoardPlan? nightOnly,
+      double more = 0,
+    }) => EndBoardPlan(
+      banner: banner,
+      cards: laid,
+      rows: [
+        for (final row in rows.rows)
+          if (row.any((i) => laid.any((c) => c.id == cards[i].id)))
+            [
+              for (final i in row)
+                if (laid.indexWhere((c) => c.id == cards[i].id) case final at
+                    when at >= 0)
+                  at,
+            ],
+      ],
+      picks: picks,
+      centre: outcome.result.centerCards,
+      foot: EndFoot(
+        host: isHost,
+        whatHappened: outcome.timeline != null,
+        hostName: hostName,
+      ),
+      screen: screen,
+      boardWidth: boardWidth,
+      boardTop: boardTop,
+      viewHeight: view + more,
+      nightMore: more,
+      boardHeight: boardHeight,
+      scrolls: scrolls,
+      growth: growths.fold(1.0, math.max),
+      lantern: lantern,
+      light: light,
+      nobodyHanged: nobody,
+      initialScroll: opening,
+      fit: fit,
+      refused: refused,
+      nightOnly: nightOnly,
+    );
+    final more = scrolls ? nightMore : 0.0;
+    if (!noOne && more == 0) return planOf(cardsInOrder);
     // The night replays the players' cards only; No one's place stays empty.
     return planOf(
       cardsInOrder,
       nightOnly: planOf([
         for (final c in cardsInOrder)
           if (!c.noOne) c,
-      ]),
+      ], more: more),
     );
   }
 

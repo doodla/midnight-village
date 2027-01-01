@@ -12,12 +12,14 @@ from datetime import timedelta
 from typing import Any
 from unittest.mock import patch
 
+from django.db.models import Value
 from django.utils import timezone
 
 import pytest
 
+from apps.core import timers
 from apps.core.models import ScheduledTimer
-from apps.onuw import game_presence, voting
+from apps.onuw import game_presence, recovery, voting
 from apps.onuw.consumers import GameConsumer
 from apps.onuw.models import Game, Phase, PlayerRole
 from tests.onuw.test_look_stage import deal
@@ -325,6 +327,25 @@ def test_a_read_before_the_windows_minimum_length_does_not_show_that_all_have_ch
     assert _plans(night) == {GONE: 0}
 
 
+@pytest.mark.parametrize(
+    ("delay", "left"), [(0, GRACE), (3, GRACE - 3), (GRACE + 1, 0)]
+)
+def test_grace_counts_from_the_drop_even_if_delivery_is_slow(
+    make_night, delay: int, left: int
+) -> None:
+    night = _at(make_night, "vote")
+    _forget(night)
+    user_id = night.users[GONE].id
+    dropped = timezone.now()
+    with patch.object(timezone, "now", return_value=dropped) as clock:
+        with night.committed():
+            game_presence.unregister_connection(night.game.id, user_id)
+            clock.return_value = dropped + timedelta(seconds=delay)
+
+    key = f"{night.game.id}:grace:{user_id}"
+    assert [wait for k, wait, _ in night.scheduled if k == key] == [left]
+
+
 @pytest.mark.parametrize("stage", STAGES)
 def test_a_second_drop_gets_a_full_grace_period_and_is_told_again(
     make_night, stage: str
@@ -335,7 +356,8 @@ def test_a_second_drop_gets_a_full_grace_period_and_is_told_again(
     connect(night, GONE)
     _forget(night)
 
-    drop(night, GONE)
+    with patch.object(timezone, "now", return_value=timezone.now()):
+        drop(night, GONE)
     ((_, delay, _),) = [t for t in night.scheduled if ":grace:" in t[0]]
     assert delay == GRACE
     night.scheduled.clear()  # lost, while it still runs
@@ -395,11 +417,71 @@ def test_the_note_keeps_the_phones_taps_and_is_not_made_for_a_player_who_is_back
 
 @pytest.mark.uses_timers
 @pytest.mark.django_db(transaction=True)
+def test_a_grace_timer_repaired_during_the_broadcast_keeps_its_message(
+    queue_night,  # noqa: F811
+    queue,  # noqa: F811
+) -> None:
+    n = queue_night(disconnect_grace_seconds=8)
+    n.start()
+    user = n.users["seer"].id
+    key = f"{n.game.id}:grace:{user}"
+    game_presence.register_connection(n.game.id, user, "seer")
+    dropped = timezone.now()
+    repaired = []
+
+    def read_during_send(*_):
+        clock.return_value = dropped + timedelta(seconds=3)
+        recovery.ensure_timers(n.game)
+        repaired.extend(queue.for_key(key))
+
+    with (
+        patch.object(timezone, "now", return_value=dropped) as clock,
+        patch("apps.core.effects._deliver", side_effect=read_during_send),
+    ):
+        game_presence.unregister_connection(n.game.id, user, "seer")
+
+    ((payload, delay),) = repaired
+    assert delay == 5
+    assert queue.for_key(key) == repaired
+    assert ScheduledTimer.objects.get(key=key).token == payload["token"]
+
+
+@pytest.mark.uses_timers
+@pytest.mark.django_db(transaction=True)
+def test_a_refused_personal_grace_message_is_repaired_after_publication_grace(
+    queue_night,  # noqa: F811
+    queue,  # noqa: F811
+) -> None:
+    night = queue_night(disconnect_grace_seconds=GRACE)
+    night.start()
+    connect(night, GONE)
+    key = f"{night.game.id}:grace:{night.users[GONE].id}"
+    with patch.object(timers, "send_message", side_effect=ConnectionError):
+        _leave(night)
+
+    row = ScheduledTimer.objects.get(key=key)
+    assert row.published_at is None
+    cutoff = row.scheduled_at + timedelta(seconds=timers.PUBLISH_GRACE_SECONDS)
+    with patch.object(timers, "Now", return_value=Value(cutoff)) as clock:
+        assert timers.sweep((key,)) == 0
+        clock.return_value = Value(cutoff + timedelta(seconds=1))
+        assert timers.sweep((key,)) == 1
+
+    ((payload, _),) = queue.for_key(key)
+    assert payload["token"] == row.token
+    queue.make_due(key)
+    assert queue.deliver(key) == "ran"
+    assert night.role_of(GONE).asked["gone"]
+    assert queue.deliver(key) == "stale"
+
+
+@pytest.mark.uses_timers
+@pytest.mark.django_db(transaction=True)
 def test_a_grace_message_lost_in_the_talk_is_sent_again_and_tells_the_table(
     queue_night,  # noqa: F811
     queue,  # noqa: F811
 ) -> None:
-    """The talk has no lazy repair of its own: the stored row is swept."""
+    """Its stored row is still there, so it is not planned anew: the sweep sends it."""
     night = queue_night(disconnect_grace_seconds=GRACE, discussion_seconds=0)
     night.start()
     for name in ROLES:

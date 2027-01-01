@@ -100,6 +100,7 @@ class _NightStoryViewState extends State<NightStoryView> {
                 child: StoryCardFace(
                   label: widget.story.cardAt(ref).label,
                   role: widget.story.cardAt(ref).role,
+                  face: widget.story.cardAt(ref).face,
                   width: rect.width,
                   windowHeight: plan.window,
                   headerHeight: plan.headers[ref.row],

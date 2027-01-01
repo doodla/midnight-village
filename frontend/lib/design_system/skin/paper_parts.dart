@@ -3,7 +3,6 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart' show immutable;
 import 'package:flutter/painting.dart';
 
-import 'ground.dart';
 import 'skin_tilt.dart';
 
 /// The paper parts' sizes, angles and edges.
@@ -42,16 +41,18 @@ class PaperParts {
     this.lockedDark = 0.72,
     this.lockedLift = 0.35,
     this.lockedShadow = 0.5,
+    this.down = const (0.9, 0.6),
+    this.downAgain = const (0.87, 0.45),
+    this.downLit = 0.5,
+    this.downInk = const Color(0xFF000000),
     this.villageTag = const Color(0xFF203660),
-    this.tannerTag = const Color(0xFF523714),
+    this.neutralTag = const Color(0xFF4A463D),
     this.werewolfTag = const Color(0xFF6E1D18),
     this.onTeamTag = const Color(0xFFE9E2D0),
     this.againStamp = const Color(0xFF24492F),
     this.goneStamp = const Color(0xFF4B2B57),
-    this.doneWax = const Color(0xFF2A7A42),
-    this.doneRelief = 2.2,
-    this.sealSquash = 0.8,
-    this.gonePaper = const Color(0xFF9D978A),
+    this.donePaper = const Color(0xFFA7A8BC),
+    this.gonePaper = const Color(0xFF3D4068),
     this.cardRim = const Color(0xFF080A1A),
     this.outSaturation = 0.15,
     this.holdBand = 0.07,
@@ -202,10 +203,6 @@ class PaperParts {
   final double waxDepth;
   final double waxStep;
 
-  /// An unlit progress dot: the ground's ink laid half-way into the ground,
-  /// so it keeps 3:1 against it.
-  Color pipUnlit(Ground ground) => Color.lerp(ground.ground, ground.text, 0.5)!;
-
   /// A locked piece (a button that cannot act yet) is the QUIETEST form of
   /// button, never the brightest: dark indigo paper, [lockedWell] of the way
   /// from the ground to the ground's panel (so it stands off the ground by
@@ -222,11 +219,24 @@ class PaperParts {
   final double lockedLift;
   final double lockedShadow;
 
+  /// Amber paper that stays pressed down (04's and 08's Ready), and under a
+  /// finger once more: how much of its light is left, on the paper and under
+  /// its top edge. The words on it are in [downInk], up and down, so no word
+  /// changes colour; no darker than keeps them at 7:1.
+  final (double, double) down;
+  final (double, double) downAgain;
+
+  /// Under the keyboard's focus: how far that paper is lit toward the
+  /// ground's bone. Pale, it is neither the one down nor the amber one up.
+  final double downLit;
+  final Color downInk;
+
   /// A team's tag, the same on every surface and ground (a tag is paper of
   /// its own colour, never the ground's): the Village's slate blue, the
-  /// Tanner's umber, the Werewolf team's red; words in [onTeamTag].
+  /// Werewolf team's red, and for a role on neither ("Alone", "Copies") a
+  /// stone of no team; words in [onTeamTag], 7:1 or more.
   final Color villageTag;
-  final Color tannerTag;
+  final Color neutralTag;
   final Color werewolfTag;
   final Color onTeamTag;
 
@@ -237,23 +247,14 @@ class PaperParts {
   final Color againStamp;
   final Color goneStamp;
 
-  /// The wax a player's seal is stamped to once they are done with a stage
-  /// (04, 08, 09): a green of [againStamp]'s family, lighter and fuller, so
-  /// done reads as good and stands off the board, never red (red says
-  /// something is wrong). The mean of the wax, its shading kept (`WaxSeal`)
-  /// and deepened by [doneRelief] so its rim catches the light and the
-  /// sigil pressed in the middle reads in bone (about 5:1).
-  final Color doneWax;
-  final double doneRelief;
+  /// The paper of a player's name once they are done with a stage (`NameTag`,
+  /// 04, 08): bone gone to dusk, so the ones still to go are the bright ones,
+  /// the name in the paper's own ink still over 7:1 on it.
+  final Color donePaper;
 
-  /// How far a player's seal squashes as it is stamped to wax
-  /// (`PlayerSeal`): its height at the stamp's middle, as a share of its own.
-  final double sealSquash;
-
-  /// The paper of a player who left while the table waited (their seal's
-  /// disc, the name tag a tap on it shows): bone gone to ash, its edge torn,
-  /// the sigil or the name kept in the paper's ink (6:1 on it). Torn and
-  /// grey is gone; wax is done.
+  /// The paper of a player who left while the table waited: torn, night-blue
+  /// like the board it lies on and a step off it, the name in the night's own
+  /// text (over 7:1). Done is a pale tag lying flat; gone is a dark one.
   final Color gonePaper;
 
   /// The paper a face-down card's navy layer lies on: a darker indigo, never
@@ -328,7 +329,7 @@ class PaperParts {
   final double squarePortraitStep;
 
   /// 08's spare height: the share above the deck (the rest is below it,
-  /// over the players' seals).
+  /// over the players' tags).
   final double squareSpareAbove;
 
   /// 08's one button's widest, on the cobbles, and the least height a
