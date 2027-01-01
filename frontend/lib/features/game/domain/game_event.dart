@@ -37,6 +37,7 @@ sealed class GameEvent {
     final event = decoded.cast<String, dynamic>();
     final type = event['type'];
     return switch (type) {
+      'actions' || 'action_reply' => ActionFrame(event),
       'progress' => ProgressEvent(StageProgress.fromJson(event)),
       'player_presence' => PresenceEvent(
         event['player_id'] as int,
@@ -103,6 +104,12 @@ sealed class GameEvent {
       return null;
     }
   }
+}
+
+/// Private transport messages, never changes to the table.
+final class ActionFrame extends GameEvent {
+  const ActionFrame(this.data);
+  final Map<String, dynamic> data;
 }
 
 /// The socket's heartbeat frame, with the table's token: where the game is

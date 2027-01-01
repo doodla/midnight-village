@@ -15,6 +15,7 @@ import '../test/helpers/test_fonts.dart';
 import 'harness/harness_config.dart';
 import 'harness/time_budget.dart';
 import 'harness/phone.dart';
+import 'harness/vote_wire.dart';
 
 /// UI runner: one phone plays a game through the REAL
 /// widget tree of the table's shell (`TableShell`, from the game's link), live
@@ -44,6 +45,78 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     await loadAppFonts();
   });
+
+  for (final fault in VoteFault.values) {
+    testWidgets('UI: vote socket reconnect with lost ${fault.name}', (
+      tester,
+    ) async {
+      final wire = VoteWire(fault);
+      await runPhone(tester, 'vote-socket-${fault.name}', (r) async {
+        final t = await r.open(
+          roleCounts: {
+            'Werewolf': 2,
+            'Villager': 3,
+            'Robber': 1,
+            'Troublemaker': 1,
+            'Seer': 1,
+            'Insomniac': 1,
+          },
+          roles: {
+            'Alice': 'Villager',
+            'Bob': 'Seer',
+            'Cara': 'Werewolf',
+            'Dan': 'Villager',
+            'Eve': 'Werewolf',
+            'Fox': 'Villager',
+          },
+          center: ['Robber', 'Troublemaker', 'Insomniac'],
+        );
+        final alice = t.player('Alice');
+        final cara = t.player('Cara');
+        final bob = t.player('Bob');
+        final peer = await r.api(() => t.connectGame(bob));
+        await r.api(() async {
+          for (final p in t.table.players) {
+            await r.staged(p, 'ready', {'ready': true});
+          }
+          await r.choose(bob, []);
+        });
+        await r.ui.pumpUntil(r.shows<TalkScreen>, reason: 'the talk');
+        await r.ui.pumpUntil(() => wire.offers > 0, reason: 'socket actions');
+        final before = wire.offers;
+        await r.api(wire.disconnect);
+        await r.ui.pumpUntil(
+          () => wire.offers > before,
+          reason: 'socket actions renegotiated after disconnect',
+        );
+        await r.ui.settle();
+        await r.talkAndVote(t, accuse: 'Cara');
+
+        // Only the affected tap should have gone over HTTP.
+        expect(wire.votes.values.map((v) => v['lock']), [false, true]);
+        final pick = wire.votes.keys.first;
+        final lock = wire.votes.keys.last;
+        expect(wire.votes[pick]!['asked'], isA<int>());
+        expect(wire.dropped, fault == VoteFault.pickReply ? pick : lock);
+        expect(wire.posts, [wire.votes[wire.dropped]]);
+        expect(wire.replayAnswered, isTrue);
+        expect(wire.replies[pick]!['body'], containsPair('status', 'picked'));
+        expect(wire.replies.values.map((r) => r['status']), everyElement(200));
+        if (fault == VoteFault.pickReply) {
+          expect(wire.replies[lock]!['body'], containsPair('locked', true));
+        } else {
+          expect(wire.replies.containsKey(lock), isFalse);
+        }
+        expect(peer.ofType('action_reply'), isEmpty);
+        final tally = {
+          for (final p in t.table.players)
+            '${p.userId}': p == alice ? cara.userId : alice.userId,
+        };
+        expect(peer.ofType('vote_reveal').single['votes'], tally);
+        expect((await r.api(r.oracle))['votes'], tally);
+      }, voteWire: wire);
+    });
+  }
 
   testWidgets('UI: the look, the board, Choose, then the talk', (tester) async {
     await runPhone(tester, 'p2-seer-look-to-talk', (r) async {
@@ -176,7 +249,7 @@ void main() {
             r.board.prompt.turn == 1 && r.button.phase != ButtonPhase.done,
       );
       await r.becomes('Seer');
-      expect(r.button.label, NightCopy.chooseNone);
+      expect(r.button.label, NightCopy.chooseCards);
       await r.shoot('follow-up');
       await r.holdThen(r.you, () async {
         expect(r.text(NightCopy.youAreNow), isTrue);

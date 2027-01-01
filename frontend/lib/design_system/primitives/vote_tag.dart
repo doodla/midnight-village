@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
 
+import '../layout/set_words.dart';
 import '../layout/space.dart';
 import '../skin/art_set.dart';
 import '../skin/dress.dart';
@@ -127,16 +128,15 @@ class VoteTag extends StatelessWidget {
 
   /// How wide the name is at the label floor: the least room it can be set in.
   double _widthAtFloor(BuildContext context, TextStyle style) {
-    final painter = TextPainter(
-      text: TextSpan(text: name, style: style),
-      textDirection: Directionality.of(context),
-      maxLines: 1,
-    )..layout();
+    final set = SetWords.line(
+      name,
+      style,
+      direction: Directionality.of(context),
+      scaler: TextScaler.noScaling,
+    );
     // Text is as wide as it is tall: its width at the floor is its width in
     // its own size, in the floor's share of that size.
-    final width = painter.width * ReadingFloor.caption / (style.fontSize ?? 16);
-    painter.dispose();
-    return width;
+    return set.width * ReadingFloor.caption / (style.fontSize ?? 16);
   }
 }
 

@@ -6,6 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/router/back_policy.dart';
 import '../../../core/requests/player_request.dart';
+import '../../../design_system/layout/set_words.dart';
+import '../../../design_system/primitives/retained_art.dart';
 import '../../../design_system/primitives/waiting_sign.dart';
 import '../../../design_system/primitives/pending.dart';
 import '../../../design_system/copy/copy.dart';
@@ -42,6 +44,7 @@ import 'deck_screen.dart'
 import 'seats_line.dart';
 import 'home_numbers.dart';
 import 'lobby_notifier.dart';
+import 'rename_sheet.dart';
 import 'table_sendings.dart';
 import 'table_sound_switch.dart';
 import 'where_am_i_provider.dart';
@@ -141,18 +144,18 @@ class _AtTableScreenState extends ConsumerState<AtTableScreen> {
       );
     }
     final code = table.lobbyCode;
-    ref.listen(lobbyProvider(code), _follow);
+    final provider = lobbyProvider(code);
+    ref.listen(provider, _follow);
     ref.listen(tableSendingsProvider, (was, now) => _goesAgain(was, now, code));
-    final read = ref.watch(lobbyProvider(code));
-    final lobby = read.value;
+    final (lobby, failing) = ref.watch(provider.select(lobbyReading));
     final viewer = _viewer;
     if (lobby == null || viewer == null) {
       return _Waiting(
-        offline: read.error != null,
-        onRetry: () => ref.invalidate(lobbyProvider(code)),
+        offline: failing,
+        onRetry: () => ref.invalidate(provider),
       );
     }
-    final notifier = ref.read(lobbyProvider(code).notifier);
+    final notifier = ref.read(provider.notifier);
     final origin = ref.watch(appOriginProvider);
     return EffectsAhead(
       stop: _dealing,
@@ -185,6 +188,7 @@ class _AtTableScreenState extends ConsumerState<AtTableScreen> {
         onDeal: () => unawaited(_deal(notifier)),
         onLeave: () => _leaveTable(code),
         onGoHome: () => ref.invalidate(myTableProvider),
+        onRename: (context) => unawaited(showRenameSheet(context, code: code)),
       ),
     );
   }

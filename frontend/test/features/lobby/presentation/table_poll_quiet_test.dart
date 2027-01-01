@@ -1,10 +1,16 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
+import 'package:midnight_village/design_system/layout/space.dart';
+import 'package:midnight_village/features/game/presentation/table_screen.dart';
 import 'package:midnight_village/features/lobby/presentation/at_table_screen.dart';
+import 'package:midnight_village/features/lobby/presentation/deck_screen.dart';
+import 'package:midnight_village/features/lobby/presentation/where_am_i_provider.dart';
 
 import '../../../helpers/finger.dart';
 import '../../../helpers/live_game_setup.dart' show testHealTiming;
+import '../../../helpers/said.dart';
+import '../../../helpers/still_screen.dart';
 import '../../../helpers/table_setup.dart';
 
 // A seated phone asks "where am I" again and again (the slow poll). An answer
@@ -28,6 +34,47 @@ Future<Map<String, int>> _rebuiltOver(WidgetTester tester, int polls) async {
 }
 
 void main() {
+  for (final deck in [false, true]) {
+    testWidgets(
+      '${deck ? '03' : '02'} retries the offline lobby without repainting',
+      (tester) async {
+        final setup = await TableSetup.pump(
+          tester,
+          lobby: v2Lobby('detail_auto_deck_5'),
+          viewer: 'Ana',
+          lobbyDown: true,
+        );
+        if (deck) {
+          final phone = setup.container(tester);
+          phone
+              .read(localStepsProvider.notifier)
+              .openDeck(phone.read(myTableProvider).requireValue!);
+        }
+        await setup.settle(tester);
+        // The unlit lantern sends up one curl before it is still.
+        await tester.pump(Motion.smoke);
+        expect(said(BannerCopy.offline), findsOneWidget);
+        final path = '/lobbies/${setup.code}/';
+        final before = setup.count('GET', path);
+        final work = await recordWork(() async {
+          for (var i = 0; i < 8; i++) {
+            await tester.pump(const Duration(seconds: 1));
+          }
+        });
+        expect(setup.count('GET', path), greaterThan(before + 1));
+        expect(work.painted, isEmpty);
+        expect(said(BannerCopy.offline), findsOneWidget);
+
+        setup.serverAt(setup.lobby!);
+        await pressLikeAFinger(tester, find.text(BannerCopy.tryAgain));
+        await setup.settle(tester);
+        expect(said(BannerCopy.offline), findsNothing);
+        expect(find.byType(deck ? DeckView : AtTableView), findsOneWidget);
+        await setup.close(tester);
+      },
+    );
+  }
+
   testWidgets('02: the poll answers the same ten times and the table is '
       'not rebuilt', (tester) async {
     final setup = await TableSetup.pump(

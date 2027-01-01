@@ -16,6 +16,7 @@ class CardFrame extends StatelessWidget {
   const CardFrame({
     super.key,
     this.dress,
+    this.title = CardCopy.headline,
     required this.countdown,
     required this.board,
     this.boardAt = Alignment.center,
@@ -24,6 +25,8 @@ class CardFrame extends StatelessWidget {
 
   /// `ScreenFrame.dress`; null: as the screen above it.
   final Dress? dress;
+
+  final Words title;
 
   /// Null: no number (no deadline is known).
   final Countdown? countdown;
@@ -37,6 +40,16 @@ class CardFrame extends StatelessWidget {
   final Alignment boardAt;
   final List<Widget> actions;
 
+  // The game's column is wider than it is tall, even after limiting
+  // its width. Give the card the spare margins without moving it into
+  // a scrollable or replacing its gesture detector on a resize.
+  static bool tight(BuildContext context) {
+    final window = MediaQuery.sizeOf(context);
+    return window.width > window.height &&
+        window.height - MediaQuery.paddingOf(context).vertical <
+            ScreenFrame.maxWidth;
+  }
+
   @override
   Widget build(BuildContext context) => ScreenFrame(
     ground: GroundKind.night,
@@ -46,7 +59,8 @@ class CardFrame extends StatelessWidget {
     topStands: true,
     fitsHeight: true,
     bodyOver: true,
-    topSlot: ClockBanner(title: CardCopy.headline, countdown: countdown),
+    tightMargins: actions.isNotEmpty && tight(context),
+    topSlot: ClockBanner(title: title, countdown: countdown),
     body: LayoutBuilder(
       builder: (context, room) => Align(
         alignment: boardAt,
