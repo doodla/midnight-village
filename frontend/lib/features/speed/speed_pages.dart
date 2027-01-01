@@ -180,6 +180,7 @@ class _SpeedResultPageState extends State<SpeedResultPage> {
           style: type.title,
         ),
         Text(
+          '${SpeedCopy.covers}\n'
           '${switch (result.run) {
             1 when result.gameKept => SpeedCopy.gameKept,
             1 => SpeedCopy.gameNew,

@@ -10,6 +10,8 @@ abstract final class SpeedCopy {
   static const smooth = Template('Smooth {n} of 100.');
   static const worst = Template('Worst: {moment}, {seconds} s.');
 
+  static const covers = Words._('Four moments only, not the whole game.');
+
   /// What was new to the phone as the run began.
   static const gameNew = Words._('First run. The game was new here.');
   static const gameKept = Words._('First run. The phone had the game.');

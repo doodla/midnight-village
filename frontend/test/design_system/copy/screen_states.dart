@@ -835,6 +835,7 @@ final screens = <String, Screen>{
         'result ($warm)': [
           headline(SpeedCopy.smooth),
           text(SpeedCopy.worst),
+          text(SpeedCopy.covers),
           text(warm),
           text(SpeedCopy.pictures),
           text(SpeedCopy.first),
