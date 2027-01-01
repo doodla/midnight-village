@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:midnight_village/core/config/env.dart';
 import 'package:midnight_village/core/storage/token_storage.dart';
 import 'package:midnight_village/core/websocket/open_socket.dart';
 import 'package:midnight_village/core/websocket/reconnecting_websocket.dart';
@@ -87,7 +88,10 @@ void main() {
       await setup.load();
       await setup.settle();
       await reopen(setup);
-      expect(opened.last.queryParameters, {'at': 'night.2'});
+      expect(opened.last.queryParameters, {
+        'at': 'night.2',
+        if (Env.gameSocketActions) 'actions': '1',
+      });
       expect(opened.last.path, '/ws/game/${setup.gameId}/');
     }
   });

@@ -12,10 +12,11 @@ import 'art_ahead.dart';
 /// front of that. One that was in a game asks for no emblem: its card comes
 /// first, with that game's card back, so a restart has it before the table is
 /// even named.
-Future<void> startArt({SkinLoader? loader}) {
+Future<void> startArt({SkinLoader? loader, Future<void>? opening}) {
   final skin = SkinId.fallback.skin;
   return (loader ?? SkinLoader()).prepare(
     skin,
+    opening: opening,
     back: CardBack.forGame(LastSeat.openingGame),
     wolf: WerewolfPortrait.forGame(LastSeat.openingGame),
     soon: LastSeat.openingGame == null

@@ -144,6 +144,21 @@ class HeldFace extends StatelessWidget {
     Space.lgPlus,
   );
 
+  /// The same sheet while an in-place face turns back to its cover.
+  /// Its size comes from the turn. Nothing here knows the role.
+  static const barePaper = IgnorePointer(
+    child: ExcludeSemantics(
+      child: GroundScope(
+        ground: GroundKind.night,
+        child: PaperCard(
+          lift: PaperLift.heroSlab,
+          padding: padding,
+          child: SizedBox.expand(),
+        ),
+      ),
+    ),
+  );
+
   /// The height, over the width, a face that opened by itself under a clock
   /// is given where the screen has it: its words at their size and its art.
   static const openShape = 1.3;

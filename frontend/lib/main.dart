@@ -7,10 +7,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_web_plugins/url_strategy.dart';
 
 import 'app.dart';
+import 'core/perf/on_glass.dart';
 import 'core/perf/vercel_insights.dart';
 import 'core/storage/refused_storage.dart';
+import 'core/web/name_page_stub.dart'
+    if (dart.library.js_interop) 'core/web/name_page_web.dart';
 import 'core/web/start_done_stub.dart'
     if (dart.library.js_interop) 'core/web/start_done_web.dart';
+import 'design_system/art_memory.dart';
 import 'design_system/feel/sounds.dart';
 import 'design_system/perf/field_start.dart';
 import 'design_system/skin/ground.dart';
@@ -21,7 +25,7 @@ import 'features/game/presentation/shell/start_art.dart';
 import 'features/game/presentation/table_screen.dart';
 
 Future<void> main() async {
-  WidgetsFlutterBinding.ensureInitialized();
+  WidgetsFlutterBinding.ensureInitialized().addObserver(ArtMemory());
   // A table's link is `<origin>/join/<code>`, with no `#` (nothing changes on
   // other platforms). The web host serves the app for it (`vercel.json`).
   usePathUrlStrategy();
@@ -42,10 +46,23 @@ Future<void> main() async {
   // Whether this phone had gone on from the count, so a restart lands there.
   await restoreLocalSteps();
   runApp(const ProviderScope(child: App()));
+  if (kIsWeb) {
+    unawaited(
+      waitForWebRaster(
+        WidgetsBinding.instance.waitUntilFirstFrameRasterized,
+      ).then((_) => webFirstPicture()),
+    );
+  }
   // Once the art is in, on the web, the page may install what serves the next
   // visits from the cache.
   unawaited(
-    startArt()
+    startArt(
+          // Leave the first Flutter picture alone on Skwasm. A browser
+          // name field can stay open with no Flutter picture beneath it.
+          opening: kIsWasm && openNamePage() == null
+              ? WidgetsBinding.instance.waitUntilFirstFrameRasterized
+              : null,
+        )
         .whenComplete(webStartDone)
         // Vercel's Speed Insights and Web Analytics, after the start (the live
         // app only).
