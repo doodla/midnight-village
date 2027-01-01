@@ -53,6 +53,27 @@ def test_the_recorded_report_prints_every_part() -> None:
     assert "build faf62a1 · canvaskit · android chrome: 1 summary" in printed
 
 
+def test_movement_says_pictures_a_second_late_and_which_side_was_slow() -> None:
+    printed = field_report.text(report.build([made_row("aaaaaaa", "skwasm", 1, 0)]))
+
+    talk = "57.1 a second, late 20 of 800 (97.5% on time), 5, 1, 180 ms; page 6, drawing 12"
+    assert f"  talk [android chrome]: {talk}" in printed
+    assert (
+        "  change vote_opens [android chrome]: 50.0 a second, late 8 of 50" in printed
+    )
+    assert f"\n    talk: {talk}" in printed, "and under its build"
+
+
+def test_a_report_with_no_movement_measured_says_nothing_of_it() -> None:
+    row = made_row("aaaaaaa", "skwasm", 1, 0)
+    del row.body["pace"]
+    from_an_older_server = report.build([row])
+    del from_an_older_server["pace"]
+
+    assert "Movement" not in field_report.text(report.build([row]))
+    assert "Movement" not in field_report.text(from_an_older_server)
+
+
 def test_the_29_nov_report_shows_no_minutes_long_change_and_no_timed_idle_tap() -> None:
     """The owner's 29 Nov report printed "nightBoard > yourCard (socket game_started)
     x6: 139305/398093" and "table tap other [android chrome] x18: 822/3132": an older

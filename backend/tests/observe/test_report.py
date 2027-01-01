@@ -95,6 +95,79 @@ def test_cold_starts_are_counted_with_the_latest_ones_listed() -> None:
     assert got["cold"]["latest"][0]["gap_s"] == 412.0
 
 
+def _gaps(**over) -> dict:
+    return {
+        "pictures": 100,
+        "ms": 2000.0,
+        "late": 4,
+        "over_50": 2,
+        "over_100": 1,
+        "worst": 120.0,
+        "page": 1,
+        "drawing": 3,
+        **over,
+    }
+
+
+def _moved(screens: dict, changes: dict | None = None) -> dict:
+    return summary(pace={"screens": screens, "changes": changes or {}})
+
+
+def test_gaps_between_pictures_add_up_per_screen_change_and_phone() -> None:
+    still = summary()
+    del still["pace"]
+    got = report.build(
+        [
+            row(_moved({"talk": _gaps()}, {"dawn": _gaps(late=0, over_50=0)})),
+            row(_moved({"talk": _gaps(pictures=300, ms=4000.0, worst=90.0, late=6)})),
+            row(_moved({"talk": _gaps(late=40)}), device="iphone safari"),
+            row(still),
+        ]
+    )
+
+    assert got["pace"]["screens"] == [
+        {
+            "screen": "talk",
+            "device": "iphone safari",
+            "per_second": 50.0,
+            "on_time": 0.6,
+            "pictures": 100,
+            "late": 40,
+            "over_50": 2,
+            "over_100": 1,
+            "page": 1,
+            "drawing": 3,
+            "worst": 120.0,
+        },
+        {
+            "screen": "talk",
+            "device": "android chrome",
+            "per_second": 66.7,
+            "on_time": 0.975,
+            "pictures": 400,
+            "late": 10,
+            "over_50": 4,
+            "over_100": 2,
+            "page": 2,
+            "drawing": 6,
+            "worst": 120.0,
+        },
+    ]
+    assert [c["change"] for c in got["pace"]["changes"]] == ["dawn"]
+    assert got["by"][0]["pace"]["screens"][0]["pictures"] == 400
+    assert got["by"][1]["pace"]["screens"][0]["pictures"] == 100
+
+
+def test_summaries_from_before_the_gaps_were_measured_have_none() -> None:
+    old = summary()
+    del old["pace"]
+
+    got = report.build([row(old)])
+
+    assert got["pace"] == {"screens": [], "changes": []}
+    assert got["screens"]
+
+
 def test_no_summaries_is_an_empty_report() -> None:
     got = report.build([])
 

@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/core/perf/field_beacon.dart';
 import 'package:midnight_village/core/perf/perf_records.dart';
 import 'package:midnight_village/features/game/domain/screen_table.dart';
+import 'package:midnight_village/features/game/presentation/shell/table_changes.dart';
 
 import 'perf_kit.dart';
 
@@ -30,6 +31,26 @@ void main() {
       ...places,
       'opening',
     });
+  });
+
+  test('every declared change of screen is one the server keeps', () {
+    final written = {
+      for (final file in Directory('lib').listSync(recursive: true))
+        if (file is File && file.path.endsWith('.dart'))
+          for (final m in RegExp(
+            r"\bPhaseChange\(\s*'(\w+)'",
+          ).allMatches(file.readAsStringSync()))
+            m.group(1)!,
+    };
+    expect(
+      written,
+      containsAll([
+        for (final change in TableChanges.declared) change.name,
+        TableChanges.ontoBoard.name,
+      ]),
+      reason: 'the scan found the declarations',
+    );
+    expect(quotedWords(vocabulary, 'CHANGES'), written);
   });
 
   test('every kind of control is one the server keeps', () {
@@ -78,6 +99,14 @@ void main() {
       'wait',
     });
     expect(quotedWords(summary, 'TAP_COUNTS'), {'idle'});
+    expect(quotedWords(summary, 'PACE_COUNTS'), {
+      'pictures',
+      'late',
+      'over_50',
+      'over_100',
+      'page',
+      'drawing',
+    });
     expect(quotedWords(summary, 'ENDS'), {
       FieldBeacon.endOfGame,
       'hidden',

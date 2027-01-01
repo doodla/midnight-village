@@ -149,6 +149,51 @@
       "why": "none"
     }
   ],
+  "pace": {
+    "screens": [
+      {
+        "screen": "talk",
+        "device": "android chrome",
+        "per_second": 57.1,
+        "on_time": 0.975,
+        "pictures": 800,
+        "late": 20,
+        "over_50": 5,
+        "over_100": 1,
+        "page": 6,
+        "drawing": 12,
+        "worst": 180.0
+      },
+      {
+        "screen": "vote",
+        "device": "android chrome",
+        "per_second": 60.0,
+        "on_time": 1.0,
+        "pictures": 120,
+        "late": 0,
+        "over_50": 0,
+        "over_100": 0,
+        "page": 0,
+        "drawing": 0,
+        "worst": 17.5
+      }
+    ],
+    "changes": [
+      {
+        "change": "vote_opens",
+        "device": "android chrome",
+        "per_second": 50.0,
+        "on_time": 0.84,
+        "pictures": 50,
+        "late": 8,
+        "over_50": 2,
+        "over_100": 0,
+        "page": 3,
+        "drawing": 7,
+        "worst": 84.0
+      }
+    ]
+  },
   "requests": [
     {
       "path": "POST /api/onuw/games/·/ready/",
@@ -436,6 +481,51 @@
           "why": "none"
         }
       ],
+      "pace": {
+        "screens": [
+          {
+            "screen": "talk",
+            "device": "android chrome",
+            "per_second": 57.1,
+            "on_time": 0.975,
+            "pictures": 800,
+            "late": 20,
+            "over_50": 5,
+            "over_100": 1,
+            "page": 6,
+            "drawing": 12,
+            "worst": 180.0
+          },
+          {
+            "screen": "vote",
+            "device": "android chrome",
+            "per_second": 60.0,
+            "on_time": 1.0,
+            "pictures": 120,
+            "late": 0,
+            "over_50": 0,
+            "over_100": 0,
+            "page": 0,
+            "drawing": 0,
+            "worst": 17.5
+          }
+        ],
+        "changes": [
+          {
+            "change": "vote_opens",
+            "device": "android chrome",
+            "per_second": 50.0,
+            "on_time": 0.84,
+            "pictures": 50,
+            "late": 8,
+            "over_50": 2,
+            "over_100": 0,
+            "page": 3,
+            "drawing": 7,
+            "worst": 84.0
+          }
+        ]
+      },
       "requests": [
         {
           "path": "POST /api/onuw/games/·/ready/",

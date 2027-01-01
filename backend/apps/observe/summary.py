@@ -26,6 +26,11 @@ and one on disconnect or tab hide. This keeps only:
   may land in this one). ``vote_transport`` counts pick and lock messages by
   transport and outcome. A late vote acknowledgement or a lost tap can be
   the only measurement since the previous report. Never what was picked.
+* ``pace``: per screen and per declared change of screen (``vocabulary.CHANGES``), the
+  gaps between pictures while something moved: how many (``pictures``), their sum
+  (``ms``), the ``worst``, how many were ``late`` (over 25 ms), ``over_50`` and
+  ``over_100``, and of the late ones how many had a slow ``page`` or a slow
+  ``drawing``. An entry that cannot be true is dropped whole;
 * ``errors``: per screen, how often the app broke there, by ``<where> <what>``
   (``vocabulary.ERROR_WHERE``, ``ERROR_WHAT``). Never the error's text. A summary of
   errors alone is kept: an app that breaks as it opens is tapped by nobody.
@@ -66,6 +71,7 @@ FALLBACKS = ("wasm_start_failed",)
 RESTARTS = ("died", "reloaded", "discarded")
 STALL_COUNTS = ("tasks", "frames")
 FAILED_COUNTS = ("no_answer", "server_error")
+PACE_COUNTS = ("pictures", "late", "over_50", "over_100", "page", "drawing")
 VOTE_COUNTS = ("socket", "accepted", "fallback", "http")
 LOST_COUNTS = ("lost", "landed")
 ENV_NUMBERS = (
@@ -170,6 +176,37 @@ def _frames(value: Any) -> dict[str, Any] | None:
     return kept
 
 
+def _pace_entry(value: Any) -> dict[str, Any] | None:
+    """One screen's or change's gaps, or None when a count is missing or impossible."""
+    if not isinstance(value, dict):
+        return None
+    counts = {name: value.get(name) for name in PACE_COUNTS}
+    if any(type(n) is not int or not 0 <= n <= MOST_MS for n in counts.values()):
+        return None
+    ms, worst = _number(value.get("ms")), _number(value.get("worst"))
+    if not ms or not worst or worst > ms:
+        return None
+    late = counts["late"]
+    if not (
+        0 < counts["pictures"]
+        and counts["over_100"] <= counts["over_50"] <= late <= counts["pictures"]
+        and counts["page"] <= late
+        and counts["drawing"] <= late
+    ):
+        return None
+    return {**counts, "ms": ms, "worst": worst}
+
+
+def _pace(raw: Any) -> dict[str, Any]:
+    if not isinstance(raw, dict):
+        return {}
+    parts = {
+        "screens": _map(raw.get("screens"), vocabulary.screen, _pace_entry),
+        "changes": _map(raw.get("changes"), vocabulary.change, _pace_entry),
+    }
+    return {name: part for name, part in parts.items() if part}
+
+
 def _cold(raw: Any) -> list[dict[str, Any]]:
     if not isinstance(raw, list):
         return []
@@ -260,6 +297,8 @@ def clean(raw: Any) -> tuple[dict[str, Any], str] | None:
         summary["lost_taps"] = lost
     if errors := _map(raw.get("errors"), vocabulary.screen, _errors):
         summary["errors"] = errors
+    if pace := _pace(raw.get("pace")):
+        summary["pace"] = pace
     if stalls := _stalls(raw.get("stalls")):
         summary["stalls"] = stalls
     if raw.get("restart") in RESTARTS:

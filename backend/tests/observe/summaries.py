@@ -59,6 +59,42 @@ def summary(seed: int = 7, **over: Any) -> dict[str, Any]:
             "vote": {"frames": 400, "over_50": 2, "over_100": 0, "worst": 70.0},
             "end": {"frames": 300, "over_50": 9, "over_100": 4, "worst": 240.0},
         },
+        "pace": {
+            "screens": {
+                "talk": {
+                    "pictures": 800,
+                    "ms": 14000.0,
+                    "late": 20,
+                    "over_50": 5,
+                    "over_100": 1,
+                    "worst": 180.0,
+                    "page": 6,
+                    "drawing": 12,
+                },
+                "vote": {
+                    "pictures": 120,
+                    "ms": 2000.0,
+                    "late": 0,
+                    "over_50": 0,
+                    "over_100": 0,
+                    "worst": 17.5,
+                    "page": 0,
+                    "drawing": 0,
+                },
+            },
+            "changes": {
+                "vote_opens": {
+                    "pictures": 50,
+                    "ms": 1000.0,
+                    "late": 8,
+                    "over_50": 2,
+                    "over_100": 0,
+                    "worst": 84.0,
+                    "page": 3,
+                    "drawing": 7,
+                }
+            },
+        },
         "screens": {
             "talk > vote (socket phase_change)": {
                 "n": 1,

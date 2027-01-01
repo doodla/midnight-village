@@ -16,13 +16,19 @@ started nothing, which have no times.
 ``by`` splits the same window per build (``commit``), renderer (``env.renderer``, or
 ``unknown`` for a build that sent none), phone, and, when a summary sent them, ``isolated`` and ``fallback``:
 each group holds the blocks of ``taps``, ``screens``, ``changes``,
-``uncaused``, ``requests``, ``failed``, ``lost_taps``, ``errors``, ``cold``, ``stalls`` and ``restarts`` over its own summaries.
+``uncaused``, ``pace``, ``requests``, ``failed``, ``lost_taps``, ``errors``, ``cold``, ``stalls`` and ``restarts`` over its own summaries.
 The totals above it are unchanged.
 
 ``stalls``: of the summaries that sent stalls (``measured``), how many had a task or a
 frame of a second or more (``with_any``), their totals and the ``worst`` (ms; None when
 none measured). ``restarts``: how many summaries came after a page that died, was
 reloaded or was discarded mid-game. Neither splits a group.
+
+``pace``: how steadily pictures came while something moved, per screen and per declared
+change of screen and phone, the most late first: how many a second (``per_second``), the
+share ``on_time`` (not ``late``: within 25 ms of the one before), ``over_50``,
+``over_100``, the ``worst`` gap, and of the late ones how many had a slow ``page`` or a
+slow ``drawing``. Empty lists for builds that sent none.
 
 ``errors``: how often the app itself broke, per screen and kind, the most first, and
 how many summaries had any (``summaries_with_any``).
@@ -42,6 +48,7 @@ from .summary import (
     FAILED_COUNTS,
     FALLBACKS,
     LOST_COUNTS,
+    PACE_COUNTS,
     REQUEST_LEGS,
     RESTARTS,
     STALL_COUNTS,
@@ -158,8 +165,35 @@ def _errors(rows: list[Any], most: int) -> dict[str, Any]:
     }
 
 
+def _pace(rows: list[Any], part: str, label: str, most: int) -> list[dict[str, Any]]:
+    """The gaps between pictures of ``part`` added up per name and phone."""
+    totals: dict[tuple[str, str], dict[str, Any]] = {}
+    for row in rows:
+        for name, entry in (row.body.get("pace") or {}).get(part, {}).items():
+            into = totals.setdefault(
+                (name, row.device),
+                {**dict.fromkeys(PACE_COUNTS, 0), "ms": 0, "worst": 0},
+            )
+            for count in (*PACE_COUNTS, "ms"):
+                into[count] += entry[count]
+            into["worst"] = max(into["worst"], entry["worst"])
+    out: list[dict[str, Any]] = [
+        {
+            label: name,
+            "device": device,
+            "per_second": round(t["pictures"] * 1000 / t["ms"], 1),
+            "on_time": round(1 - t["late"] / t["pictures"], 4),
+            **{count: t[count] for count in PACE_COUNTS},
+            "worst": t["worst"],
+        }
+        for (name, device), t in totals.items()
+    ]
+    out.sort(key=lambda r: (-r["late"], r["on_time"], r[label], r["device"]))
+    return out[:most]
+
+
 def _parts(rows: list[Any], most: int, latest: int) -> dict[str, Any]:
-    """The tap, screen, change, request and cold blocks over ``rows`` alone."""
+    """The tap, screen, change, pace, request and cold blocks over ``rows`` alone."""
     taps: dict[tuple[str, str], dict[str, Any]] = {}
     frames: dict[tuple[str, str], dict[str, float]] = {}
     changes: dict[tuple[str, str], dict[str, Any]] = {}
@@ -259,6 +293,10 @@ def _parts(rows: list[Any], most: int, latest: int) -> dict[str, Any]:
         "screens": screen_rows[:most],
         "changes": change_rows[:most],
         "uncaused": uncaused_rows[:most],
+        "pace": {
+            "screens": _pace(rows, "screens", "screen", most),
+            "changes": _pace(rows, "changes", "change", most),
+        },
         "requests": request_rows[:most],
         "cold": {**cold_counts, "latest": cold_latest},
         "failed": _tallies(rows, "failed", FAILED_COUNTS),

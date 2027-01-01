@@ -15,7 +15,8 @@ No game logic; imports `apps.core.throttles` and `apps.core.wire` only.
   hour enter the separate receipt table. Keyed requests prune receipts after 48 hours.
 - `summary.clean` accepts only known fields and labels in `vocabulary.py`. Requests have route templates.
   Device classes, renderer, isolation and fallback, tap and frame timings, failures, votes, late replies,
-  lost taps, disconnects, error counts, stalls and restarts can be measured without storing names,
+  lost taps, disconnects, error counts, stalls, restarts and `pace` (how steadily pictures came while
+  something moved, per screen and per named change of screen) can be measured without storing names,
   roles, targets, raw browser strings or exception text. Reports keep at most 16 samples per timing.
   Rows are stamped to the hour and pruned after 30 days or beyond the latest 2,000.
 - `GET /api/observe/report/?last=N[&commit=<hex>][&renderer=<name>][&groups=N]`
@@ -25,7 +26,8 @@ No game logic; imports `apps.core.throttles` and `apps.core.wire` only.
   90th percentile and worst, and `idle`; per phone the screens with most long frames and
   the screen changes timed from their cause (`uncaused` counts the rest); requests, with
   `setup`, `before` and `wait` where `Timing-Allow-Origin` allows; cold starts; `failed`, `lost_taps`, `errors`,
-  `stalls` and `restarts`; and `server`: the server's own counts over 30 days. `by` splits them per (commit,
+  `stalls` and `restarts`; `pace` (pictures a second, the share on time, the late ones and which side
+  was slow); and `server`: the server's own counts over 30 days. `by` splits them per (commit,
   renderer, device, `isolated`, `fallback`; none is "unknown"), newest first, `groups=N` of them
   (6; at most 12), `groups_left_out` the rest. `commit` and `renderer` pick the summaries before
   `last`; a bad value is 400. Allowance: `field_report`, 60 an hour.
