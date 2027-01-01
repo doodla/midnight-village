@@ -10,6 +10,48 @@ import 'package:midnight_village/design_system/primitives/deckle.dart';
 // lands tears nothing.
 
 void main() {
+  test('the fill and the edge bands use one set of torn points', () {
+    const edge = DeckleBorder(seed: 4103, grain: true);
+    const rect = Rect.fromLTWH(16, 32, 288, 44);
+    final canvas = TestRecordingCanvas();
+    final before = DeckleBorder.pointSets;
+    edge.paintInterior(canvas, rect, Paint());
+    edge.paint(canvas, rect);
+    expect(DeckleBorder.pointSets - before, 1);
+    expect(edge.partPaths(rect), hasLength(9));
+  });
+
+  test('a moving paper shadow draws the same four paths at each offset', () {
+    const edge = DeckleBorder(seed: 4104);
+    const rest = Rect.fromLTWH(16, 32, 288, 44);
+    final paint = Paint();
+    List<Path> paths(TestRecordingCanvas canvas) => [
+      for (final call in canvas.invocations)
+        if (call.invocation.memberName == #drawPath)
+          call.invocation.positionalArguments.first as Path,
+    ];
+
+    final first = TestRecordingCanvas();
+    edge.paintInterior(first, rest, paint);
+    final atRest = paths(first);
+    expect(atRest, hasLength(4));
+    DeckleBorder.whileMoving(() {
+      for (var i = 1; i <= 6; i++) {
+        final shift = Offset(-i * .2, i * .25);
+        final canvas = TestRecordingCanvas();
+        edge.paintInterior(canvas, rest.shift(shift), paint);
+        expect(paths(canvas), atRest);
+        final translation = canvas.invocations
+            .singleWhere((call) => call.invocation.memberName == #translate)
+            .invocation
+            .positionalArguments;
+        expect(translation[0], closeTo(shift.dx, 1e-6));
+        expect(translation[1], closeTo(shift.dy, 1e-6));
+        expect(canvas.getSaveCount(), 0);
+      }
+    });
+  });
+
   test('at rest an edge is cut where it lies and no moved copy is kept', () {
     const edge = DeckleBorder(seed: 4101, depth: 2.4, step: 6);
     final kept = DeckleBorder.movedKept;
