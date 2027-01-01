@@ -384,7 +384,7 @@ void main() {
         final before = discardThisRead(bundle, portrait.path);
         final result = _decode(portrait.decodedFor(held, 3), bundle);
         bool? shown;
-        result.then((value) => shown = value);
+        unawaited(result.then((value) => shown = value));
         await untilReal(
           tester,
           () => shown != null,

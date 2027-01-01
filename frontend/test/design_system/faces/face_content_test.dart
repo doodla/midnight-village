@@ -206,7 +206,8 @@ void main() {
         'card for anybody', () {
       FacePage alone(String prompt) {
         final me = recordedMe(prompt);
-        for (final entry in (me['night_results'] as List).cast<Map>()) {
+        for (final entry
+            in (me['night_results'] as List).cast<Map<dynamic, dynamic>>()) {
           (entry['revealed_info'] as Map)['teammate_names'] = <String>[];
         }
         return NightReport.fromMe(me).you(ChoosePrompt.fromMe(me)).pages.single;

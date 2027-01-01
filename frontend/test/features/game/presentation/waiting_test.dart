@@ -124,7 +124,8 @@ void main() {
       progress['done'] = (progress['done'] as int) - 1;
       if (told) {
         progress['gone'] = [
-          for (final player in (json['players'] as List).cast<Map>())
+          for (final player
+              in (json['players'] as List).cast<Map<dynamic, dynamic>>())
             if (player['display_name'] == sheet.esme.name) player['player_id'],
         ];
       } else {

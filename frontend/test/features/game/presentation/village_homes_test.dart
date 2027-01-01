@@ -39,7 +39,8 @@ void _lobby(ShellSetup s, int count, {Set<int> dropped = const {}}) {
 (Map<String, dynamic>, List<int>) _talkWithoutTheThird() {
   final talk = recordedMe('me_discussion_choose_seer');
   final ids = [
-    for (final player in (talk['players'] as List).cast<Map>())
+    for (final player
+        in (talk['players'] as List).cast<Map<dynamic, dynamic>>())
       player['player_id'] as int,
   ];
   final progress = talk['progress'] as Map<String, dynamic>;

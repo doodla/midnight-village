@@ -116,7 +116,8 @@ Map<String, dynamic> _long(Map<String, dynamic> me) {
     final List<Object?> all => [for (final v in all) renamed(v)],
     _ => value,
   };
-  for (final entry in (me['night_results'] as List).cast<Map>()) {
+  for (final entry
+      in (me['night_results'] as List).cast<Map<dynamic, dynamic>>()) {
     final info = entry['revealed_info'] as Map;
     for (final key in info.keys.toList()) {
       info[key] = renamed(info[key]);

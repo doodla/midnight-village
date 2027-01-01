@@ -182,9 +182,9 @@ Future<void> _pump(
       await pumpEndBoardOn(
         tester,
         body,
-        viewer: (body['players'] as List).cast<Map>().indexWhere(
-          (p) => p['player_id'] == seat,
-        ),
+        viewer: (body['players'] as List)
+            .cast<Map<dynamic, dynamic>>()
+            .indexWhere((p) => p['player_id'] == seat),
         host: journey.host,
       );
   }

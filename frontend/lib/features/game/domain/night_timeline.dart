@@ -158,7 +158,8 @@ class TimelineStep {
       team: ids('team'),
       copiedRole: copied == null ? null : serverRole(copied),
       moves: [
-        for (final move in (json['moves'] as List).cast<Map>())
+        for (final move
+            in (json['moves'] as List).cast<Map<dynamic, dynamic>>())
           CardMove.fromJson(move.cast<String, dynamic>()),
       ],
       positionsAfter: CardPositions.fromJson(

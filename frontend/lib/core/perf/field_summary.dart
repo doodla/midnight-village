@@ -140,11 +140,12 @@ Map<String, Object?>? fieldSummary(
         },
     },
     'frames': {
-      for (final MapEntry(key: screen, value: f) in _keepVotes(
-        byScreen,
-        entries,
-        (e) => e.key == 'vote',
-      ))
+      for (final MapEntry(key: screen, value: f)
+          in _keepVotes<MapEntry<String, FrameStats>>(
+            byScreen,
+            entries,
+            (e) => e.key == 'vote',
+          ))
         screen: {
           'frames': f.frames,
           'over_50': f.over50,

@@ -174,7 +174,8 @@ void main() {
     testWidgets('$name: the end board back to the table', (tester) async {
       await _phone(tester, size);
       final results = recordedResults(ofTen ? 'results_ten_moved' : 'results');
-      final players = (results['players'] as List).cast<Map>();
+      final players = (results['players'] as List)
+          .cast<Map<dynamic, dynamic>>();
       final names = [for (final p in players) p['display_name'] as String];
       final me = resultsMeFor(
         results,

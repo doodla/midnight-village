@@ -10,8 +10,9 @@ final _pages09 = <ScreenEntry>[
       _onItsWay,
       (tester) => pumpVoteTapped(tester, Sent.onItsWay),
     ),
-    '-vote-not-sent': (tester) => pumpVoteTapped(tester, Sent.lost),
-    '-10-long-vote-not-sent': (tester) =>
+    '-vote-not-sent': (WidgetTester tester) =>
+        pumpVoteTapped(tester, Sent.lost),
+    '-10-long-vote-not-sent': (WidgetTester tester) =>
         pumpVoteTapped(tester, Sent.lost, ten: true),
     '-offline': const _NoMain(_waits, pumpVoteOffline),
     '-10-long-offline': const _NoMain(_waits, pumpVoteTenLongOffline),
@@ -19,7 +20,7 @@ final _pages09 = <ScreenEntry>[
   }),
   ..._rebuilt('09-vote', '09-vote.png', {
     // "Pick a name" is the locked plaque: pressed, it nudges the slips.
-    '': (tester) => pumpVoteOpen(tester),
+    '': (WidgetTester tester) => pumpVoteOpen(tester),
     '-picked': pumpVotePicked,
     '-locked': const _NoMain(_done, pumpVoteLocked),
     '-no-one-picked': pumpVoteNoOnePicked,
@@ -29,7 +30,7 @@ final _pages09 = <ScreenEntry>[
     '-restart-picked': pumpVoteRestartPicked,
     '-restart-locked': const _NoMain(_done, pumpVoteRestartLocked),
     '-3': pumpVoteThree,
-    '-10-long': (tester) => pumpVoteTenLong(tester),
+    '-10-long': (WidgetTester tester) => pumpVoteTenLong(tester),
     '-10-long-x1.6': const _AtText(1.6, pumpVoteTenLong),
     '-practice': pumpVotePractice,
     '-locked-one-left': const _NoMain(_done, pumpVoteLockedOneLeft),

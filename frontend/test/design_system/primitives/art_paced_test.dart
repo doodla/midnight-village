@@ -99,7 +99,7 @@ void main() {
     });
     Future<void> frame() async {
       await tester.runAsync(
-        () => Future.delayed(const Duration(milliseconds: 100)),
+        () => Future<void>.delayed(const Duration(milliseconds: 100)),
       );
       await tester.pump();
       bundle.frame++;

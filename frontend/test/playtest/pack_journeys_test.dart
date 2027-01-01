@@ -73,13 +73,16 @@ void main() {
         // Every card of the game: in a hand or in the center at the end.
         final body = dealt.firstWhere((s) => s.screen == PackScreen.end).body!;
         final all = _count([
-          for (final p in (body['players'] as List).cast<Map>())
+          for (final p
+              in (body['players'] as List).cast<Map<dynamic, dynamic>>())
             p['final_role'] as String,
           ...(body['center_cards'] as List).cast<String>(),
         ]);
         for (final step in drawn.where((s) => s.isMe)) {
           final strip = {
-            for (final e in (step.body!['roles_in_game'] as List).cast<Map>())
+            for (final e
+                in (step.body!['roles_in_game'] as List)
+                    .cast<Map<dynamic, dynamic>>())
               e['role'] as String: e['count'] as int,
           };
           expect(strip, all, reason: step.sample);
@@ -124,16 +127,16 @@ void main() {
           final table = playersOf(results);
           final me = viewerIn(results, journey.viewer);
           String nameOf(int id) => table.firstWhere((p) => p.id == id).name;
-          final seat = (results['players'] as List).cast<Map>().firstWhere(
-            (p) => p['player_id'] == me,
-          );
+          final seat = (results['players'] as List)
+              .cast<Map<dynamic, dynamic>>()
+              .firstWhere((p) => p['player_id'] == me);
           expect(nameOf(seat['vote_target_id'] as int), journey.vote);
           // What the viewer's night acted on, in order: players by name, the
           // center by its caption (playtest: a journey that tapped one card
           // and showed another's result).
-          final log = (results['night_actions_log'] as List).cast<Map>().where(
-            (entry) => entry['player_id'] == me,
-          );
+          final log = (results['night_actions_log'] as List)
+              .cast<Map<dynamic, dynamic>>()
+              .where((entry) => entry['player_id'] == me);
           final tapped = [
             for (final entry in log)
               for (final MapEntry(:key, :value)

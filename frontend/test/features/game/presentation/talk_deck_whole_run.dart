@@ -91,7 +91,7 @@ Future<void> _night(
   for (var frame = 0; !done; frame++) {
     expect(frame, lessThan(2000), reason: 'the night\'s decodes never ended');
     await tester.runAsync(
-      () => Future.delayed(const Duration(milliseconds: 2)),
+      () => Future<void>.delayed(const Duration(milliseconds: 2)),
     );
     await tester.pump();
     expect(
@@ -217,7 +217,7 @@ void runTalkDeckWhole(int part) {
     expect(find.byType(NightBoard), findsOneWidget);
     for (var i = 0; i < 20 && started == 0; i++) {
       await tester.runAsync(
-        () => Future.delayed(const Duration(milliseconds: 5)),
+        () => Future<void>.delayed(const Duration(milliseconds: 5)),
       );
       await tester.pump();
     }
@@ -242,7 +242,7 @@ void runTalkDeckWhole(int part) {
       }
       expect(frame, lessThan(2000), reason: 'the talk never became whole');
       await tester.runAsync(
-        () => Future.delayed(const Duration(milliseconds: 2)),
+        () => Future<void>.delayed(const Duration(milliseconds: 2)),
       );
       await tester.pump();
     }

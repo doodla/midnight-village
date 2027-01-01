@@ -239,7 +239,12 @@ void main() {
 
     test('an endpoint with no recorded sample', () {
       expect(
-        () => checkHttpBody('GET', '/onuw/games/g/secrets/', 200, {}),
+        () => checkHttpBody(
+          'GET',
+          '/onuw/games/g/secrets/',
+          200,
+          <String, dynamic>{},
+        ),
         throwsA(isA<OffContractPayload>()),
       );
     });

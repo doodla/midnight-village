@@ -78,12 +78,12 @@ void main() {
         final raw =
             ContractSamples.map('http/game/$name')['night_timeline'] as Map;
         final roleOf = {
-          for (final c in (raw['cards'] as List).cast<Map>())
+          for (final c in (raw['cards'] as List).cast<Map<dynamic, dynamic>>())
             c['card_id'] as String: serverRole(c['role']),
         };
         const movers = {'Robber', 'Troublemaker', 'Drunk'};
         final rawSteps = [
-          for (final s in (raw['steps'] as List).cast<Map>())
+          for (final s in (raw['steps'] as List).cast<Map<dynamic, dynamic>>())
             if (s['action'] != 'skip' || movers.contains(s['role'])) s,
         ];
         // A role that moves cards, dealt to the middle, is told in a step
@@ -127,7 +127,11 @@ void main() {
             if (s.actors.isNotEmpty) s,
         ];
         RoleId? copied;
-        void matchesRecording(StoryFaces faces, Map at, String when) {
+        void matchesRecording(
+          StoryFaces faces,
+          Map<dynamic, dynamic> at,
+          String when,
+        ) {
           void check(StoryFace f, String card, {required bool held}) {
             final role = roleOf[card]!;
             final copy = held && role == RoleId.doppelganger ? copied : null;
