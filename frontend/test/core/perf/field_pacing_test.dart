@@ -1,10 +1,13 @@
 import 'dart:math';
 
-import 'package:flutter/gestures.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/core/perf/field_pacing.dart';
+import 'package:midnight_village/core/perf/field_recorder.dart';
+import 'package:midnight_village/core/perf/field_summary.dart';
+import 'package:midnight_village/core/perf/perf.dart';
+import 'package:midnight_village/design_system/primitives/scene_switcher.dart';
 
 const _step = 1000 / 60;
 
@@ -37,6 +40,26 @@ List<num> _counts(PaceStats p) => [
   p.page,
   p.drawing,
 ];
+
+class _SlowToOpen extends StatefulWidget {
+  const _SlowToOpen({super.key, required this.onOpen});
+
+  final VoidCallback onOpen;
+
+  @override
+  State<_SlowToOpen> createState() => _SlowToOpenState();
+}
+
+class _SlowToOpenState extends State<_SlowToOpen> {
+  @override
+  void initState() {
+    super.initState();
+    widget.onOpen();
+  }
+
+  @override
+  Widget build(BuildContext context) => const SizedBox.expand();
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -358,26 +381,58 @@ void main() {
     });
   });
 
-  group('on the app\'s own frames', () {
-    FieldPacing pacingOf(double Function() now) => FieldPacing(
-      now: now,
-      screenAt: (_) => 'talk',
-      movesAt: (_) => const [],
-    );
+  group('in the recorder', () {
+    FieldRecorder recorderOf(double Function() now) =>
+        FieldRecorder(now: now, controlAt: (_, _) => null);
+
+    void drawn(FieldRecorder r, int number, double finish) {
+      t = finish - 5;
+      r.pacing.frameEnded(number, wantsMore: true);
+      r.takeTimings([_picture(number, finish)]);
+    }
+
+    test('each change of screen counts its own pictures, and the screen all; '
+        'one still moving when a report goes out stays', () {
+      final recorder = recorderOf(() => t)..screen('talk');
+      drawn(recorder, 0, 90);
+      t = 100;
+      recorder.moving(#home, 'crossfade');
+      recorder.moving(#shell, 'dawn');
+      drawn(recorder, 1, 150);
+      t = 200;
+      recorder.moving(#home, null);
+      drawn(recorder, 2, 300);
+      recorder.clear(keepPending: true);
+      expect(recorder.pacing.screens, isEmpty);
+      drawn(recorder, 3, 390);
+      t = 400;
+      recorder.moving(#shell, null);
+      drawn(recorder, 4, 500);
+      expect(recorder.pacing.changes.keys, ['dawn']);
+      expect(recorder.pacing.changes['dawn']!.pictures, 1);
+      expect(recorder.pacing.screens['talk']!.pictures, 2);
+    });
+
+    test('two switchers moving at once: each settles only its own change', () {
+      final recorder = recorderOf(() => t);
+      drawn(recorder, 0, 90);
+      t = 100;
+      recorder.moving(#home, 'crossfade');
+      recorder.moving(#shell, 'dawn');
+      drawn(recorder, 1, 150);
+      t = 200;
+      recorder.moving(#home, null);
+      drawn(recorder, 2, 300);
+      expect(recorder.pacing.changes['crossfade']!.pictures, 1);
+      expect(recorder.pacing.changes['dawn']!.pictures, 2);
+    });
 
     testWidgets('it reads the app\'s own frames, finger and lifecycle, and '
         'asks for no frame', (tester) async {
       double clock() =>
           tester.binding.clock.now().microsecondsSinceEpoch / 1000;
-      final pacing = pacingOf(clock)..install();
-      addTearDown(pacing.uninstall);
-      void toPacing(PointerEvent event) {
-        if (event is PointerMoveEvent) pacing.pointerMoved(event);
-      }
-
-      final touches = GestureBinding.instance.pointerRouter
-        ..addGlobalRoute(toPacing);
-      addTearDown(() => touches.removeGlobalRoute(toPacing));
+      final recorder = recorderOf(clock)..install();
+      addTearDown(recorder.uninstall);
       int frame() => tester.platformDispatcher.frameData.frameNumber;
       final x = ValueNotifier<double>(0);
       addTearDown(x.dispose);
@@ -395,7 +450,7 @@ void main() {
         ),
       );
       expect(SchedulerBinding.instance.hasScheduledFrame, isFalse);
-      pacing.timings([_picture(frame(), clock())]);
+      recorder.takeTimings([_picture(frame(), clock())]);
 
       final finger = await tester.startGesture(const Offset(100, 100));
       Duration stamp() => Duration(microseconds: (clock() * 1000).round());
@@ -404,28 +459,78 @@ void main() {
       await finger.moveBy(const Offset(60, 0), timeStamp: stamp());
       final moved = clock();
       await tester.pump(const Duration(milliseconds: 16));
-      pacing.timings([_picture(frame() + 1, moved + 24)]);
-      expect(pacing.screens['talk']!.pictures, 1);
-      expect(pacing.screens['talk']!.ms, closeTo(24, 0.01));
+      recorder.takeTimings([_picture(frame() + 1, moved + 24)]);
+      expect(recorder.pacing.screens['opening']!.pictures, 1);
+      expect(recorder.pacing.screens['opening']!.ms, closeTo(24, 0.01));
       await finger.up();
 
-      pacing.clear();
+      recorder.pacing.clear();
       tester.binding
         ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
         ..handleAppLifecycleStateChanged(AppLifecycleState.hidden);
-      pacing.frameEnded(frame() + 1, wantsMore: true);
+      recorder.pacing.frameEnded(frame() + 1, wantsMore: true);
       await tester.pump(const Duration(seconds: 5));
       tester.binding
         ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
         ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
-      pacing.timings([_picture(frame() + 2, clock() + 20)]);
-      expect(pacing.screens, isEmpty);
+      recorder.takeTimings([_picture(frame() + 2, clock() + 20)]);
+      expect(recorder.pacing.screens, isEmpty);
+    });
+
+    testWidgets('a switcher\'s change counts its own opening picture, the '
+        'slowest of it', (tester) async {
+      t = 1000;
+      final recorder = recorderOf(() => t)..install();
+      Perf.recorder = recorder;
+      addTearDown(() {
+        Perf.recorder = const PerfOff();
+        recorder.uninstall();
+      });
+      Future<void> frame(String stage, {required int before}) async {
+        const raster = 5.0;
+        final start = t;
+        await tester.pumpWidget(
+          Directionality(
+            textDirection: TextDirection.ltr,
+            child: MediaQuery(
+              data: const MediaQueryData(size: Size(360, 800)),
+              child: SceneSwitcher<String>(
+                stage: stage,
+                changeBetween: (_, _) => PhaseChange.crossfade,
+                child: _SlowToOpen(
+                  key: ValueKey(stage),
+                  onOpen: () => t += stage == 'vote' ? 130 : 2,
+                ),
+              ),
+            ),
+          ),
+          duration: const Duration(milliseconds: 16),
+        );
+        // A test's frames all have one number.
+        final number = tester.platformDispatcher.frameData.frameNumber - before;
+        final page = t - start;
+        t += raster;
+        recorder.takeTimings([
+          _picture(number, t, build: page, raster: raster),
+        ]);
+      }
+
+      await frame('talk', before: 1);
+      expect(recorder.pacing.screens, isEmpty);
+      t = 5000;
+      await frame('vote', before: 0);
+      final change = recorder.pacing.changes['crossfade']!;
+      expect(_counts(change), [1, 1, 1, 1, 1, 0]);
+      expect(change.worst, closeTo(135, 0.01));
+      expect(change.missed, 7);
+      expect(recorder.pacing.screens['opening']!.pictures, 1);
+      await tester.pumpAndSettle();
     });
 
     testWidgets('a frame that leaves an animation running says it wants '
         'another', (tester) async {
-      final pacing = pacingOf(() => 0)..install();
-      addTearDown(pacing.uninstall);
+      final recorder = recorderOf(() => 0)..install();
+      addTearDown(recorder.uninstall);
       final controller = AnimationController(
         vsync: tester,
         duration: const Duration(milliseconds: 100),
@@ -433,9 +538,62 @@ void main() {
       controller.forward();
       await tester.pump();
       final number = tester.platformDispatcher.frameData.frameNumber;
-      pacing.timings([_picture(number, 100), _picture(number + 1, 116)]);
-      expect(pacing.screens['talk']!.pictures, 1);
+      recorder.takeTimings([_picture(number, 100), _picture(number + 1, 116)]);
+      expect(recorder.pacing.screens['opening']!.pictures, 1);
       controller.dispose();
     });
+  });
+
+  test('a summary sends the gaps per screen and change, keeping the vote when '
+      'it must cut; none moved, no key', () {
+    final recorder = FieldRecorder(now: () => t, controlAt: (_, _) => null)
+      ..voteRoute(VoteRoute.accepted, lock: true);
+    Map<String, Object?> sent({int entries = mostEntries}) => fieldSummary(
+      recorder,
+      commit: 'faf62a1',
+      end: 'hidden',
+      entries: entries,
+    )!;
+    expect(sent(), isNot(contains('pace')));
+
+    PaceStats some(int pictures) {
+      final stats = PaceStats();
+      for (var i = 0; i < pictures; i++) {
+        stats
+          ..add(i == 0 ? 60 : 16.66, build: 2, raster: i == 0 ? 40 : 4)
+          ..fill(PaceStats.sixty, i == 0 ? 4 : 1);
+      }
+      return stats;
+    }
+
+    recorder.pacing.screens.addAll({
+      for (final (i, name) in ['talk', 'table', 'vote'].indexed)
+        name: some(9 - i),
+    });
+    recorder.pacing.changes.addAll({
+      for (final (i, name) in [
+        'nightfall',
+        'dawn',
+        'vote_opens',
+        'vote_ends',
+      ].indexed)
+        name: some(9 - i),
+    });
+    final pace = sent(entries: 2)['pace']! as Map<String, Object?>;
+    final screens = pace['screens']! as Map<String, Object?>;
+    expect(screens.keys, unorderedEquals(['vote', 'talk']));
+    expect(screens['talk'], {
+      'pictures': 9,
+      'ms': 193.3,
+      'late': 1,
+      'over_50': 1,
+      'over_100': 0,
+      'worst': 60.0,
+      'page': 0,
+      'drawing': 1,
+      'due': 12,
+      'missed': 3,
+    });
+    expect((pace['changes']! as Map).keys, ['vote_opens', 'vote_ends']);
   });
 }
