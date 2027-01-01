@@ -100,7 +100,7 @@ async def evening(w, h, text, tag):
                 await asyncio.sleep(1.2)
                 await P.shot(k + "night-" + re.sub(r"\W+", "_", step))
             if mine == "Werewolf":
-                await P.tap("Who's with you")
+                await P.tap("^" + script.say("TalkCopy.myNight") + "$")
                 await asyncio.sleep(1)
                 await P.shot(k + "with-you")
             nt = t.night()
