@@ -77,6 +77,23 @@ const _sites = [
         'never under the reading floor)',
   ),
   _Site(
+    'design_system/board/board_type.dart',
+    'fontSize: size,',
+    'BoardType: a role at the size the painted board measured for its papers',
+  ),
+  _Site(
+    'design_system/board/board_sign.dart',
+    'return FittedBox(',
+    'the board clock\'s figure scaled down to its paper, as ClockFigure\'s',
+  ),
+  _Site(
+    'design_system/board/board_card.dart',
+    'child: FittedBox(',
+    'the open card\'s words where even the role\'s own size is too long for the '
+        'paper: whole and smaller, never cut (board_card_test.dart holds every '
+        'recorded turn over the reading floor)',
+  ),
+  _Site(
     'design_system/primitives/clock_banner.dart',
     'style: TextStyle(fontSize: size * unitShare),',
     'the clock\'s unit ("s") drawn at a share of its number',

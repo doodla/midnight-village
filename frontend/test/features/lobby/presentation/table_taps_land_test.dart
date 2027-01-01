@@ -131,7 +131,6 @@ void main() {
         String path,
         Future<void> Function() tap,
       ) async {
-        if (sign == _Sign.socket) await s.dropLobbySocket();
         final line = s.http.hold(method: 'POST', path: path);
         await tap();
         await tester.pump(const Duration(milliseconds: 50));
@@ -152,6 +151,9 @@ void main() {
             s.networkBack();
             await tester.pump(const Duration(milliseconds: 50));
           case _Sign.socket:
+            // Reconnect can now finish within the tap itself. Drop the line
+            // with the first sending outstanding or waiting to retry.
+            await s.dropLobbySocket();
             await _wait(tester, 4);
           case _Sign.backoff:
             await _wait(tester, hangs ? 12 : 2);

@@ -351,12 +351,15 @@ void main() {
       final s = open(control);
       channels.single.close();
       control.flushMicrotasks();
+      expect(s.states.last, _State.connected);
+      channels.last.close();
+      control.flushMicrotasks();
       expect(s.states.last, _State.reconnecting);
       s.ws.networkReturned();
       control.flushMicrotasks();
       expect(s.states.last, _State.connected);
       awake(control, const Duration(seconds: 5));
-      expect(channels, hasLength(2));
+      expect(channels, hasLength(3));
       s.ws.dispose();
     });
 

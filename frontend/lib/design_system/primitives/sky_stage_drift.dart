@@ -9,9 +9,7 @@ class _Drift extends SingleChildRenderObjectWidget {
     required this.at,
     required Widget child,
   }) : super(
-         child: RepaintBoundary(
-           child: SizedBox.fromSize(size: size, child: child),
-         ),
+         child: SizedBox.fromSize(size: size, child: child),
        );
 
   final Animation<double> clock;
@@ -36,36 +34,46 @@ class _RenderDrift extends RenderProxyBox {
   Animation<double> _clock;
   set clock(Animation<double> clock) {
     if (clock == _clock) return;
-    if (attached) _clock.removeListener(markNeedsPaint);
+    if (attached) _clock.removeListener(markNeedsCompositedLayerUpdate);
     _clock = clock;
-    if (attached) _clock.addListener(markNeedsPaint);
-    markNeedsPaint();
+    if (attached) _clock.addListener(markNeedsCompositedLayerUpdate);
+    markNeedsCompositedLayerUpdate();
   }
 
   Matrix4 Function(double t) _at;
   set at(Matrix4 Function(double t) at) {
     _at = at;
-    markNeedsPaint();
+    markNeedsCompositedLayerUpdate();
   }
 
-  final _layer = LayerHandle<TransformLayer>();
+  // The transform itself is the boundary. A tick changes just this layer,
+  // leaving both the stage around it and the picture in it intact.
+  @override
+  bool get isRepaintBoundary => true;
+
+  // The layer records the whole picture in local coordinates. A later
+  // transform can bring parts outside the stage into view.
+  @override
+  Rect get paintBounds => child!.paintBounds;
+
+  @override
+  TransformLayer updateCompositedLayer({
+    required covariant TransformLayer? oldLayer,
+  }) => (oldLayer ?? TransformLayer())..transform = _at(_clock.value);
 
   @override
   void attach(PipelineOwner owner) {
     super.attach(owner);
-    _clock.addListener(markNeedsPaint);
+    _clock.addListener(markNeedsCompositedLayerUpdate);
+    // The clock may have stopped at a new position while this layer was
+    // detached. No further tick would bring its transform up to date.
+    markNeedsCompositedLayerUpdate();
   }
 
   @override
   void detach() {
-    _clock.removeListener(markNeedsPaint);
+    _clock.removeListener(markNeedsCompositedLayerUpdate);
     super.detach();
-  }
-
-  @override
-  void dispose() {
-    _layer.layer = null;
-    super.dispose();
   }
 
   @override
@@ -81,16 +89,5 @@ class _RenderDrift extends RenderProxyBox {
   @override
   void applyPaintTransform(RenderBox child, Matrix4 transform) {
     transform.multiply(_at(_clock.value));
-  }
-
-  @override
-  void paint(PaintingContext context, Offset offset) {
-    _layer.layer = context.pushTransform(
-      needsCompositing,
-      offset,
-      _at(_clock.value),
-      super.paint,
-      oldLayer: _layer.layer,
-    );
   }
 }

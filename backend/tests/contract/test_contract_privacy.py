@@ -4,7 +4,7 @@ checked on the recorded samples.
 
 Every socket sample's index entry says which group delivered it and who got
 it (``recorder.Table.record_event``); ``test_contract_samples.py`` keeps the
-committed index equal to what the server sends. The only thing a seat's socket
+committed index equal to what the server sends. Apart from direct replies to commands, the only thing a seat's socket
 hears that another seat's does not is its own view (``me``, its own ``GET /me/``
 on its own group, at the same moments for every seat, whatever it was dealt);
 every other event, and the beat each socket sends its phone, is the same for
@@ -62,11 +62,39 @@ BEAT_KEYS = {
 }
 
 
-def test_what_a_socket_sends_its_own_phone_is_the_same_for_every_socket() -> None:
-    """The one frame a consumer sends its socket directly (``group: socket``) is
-    the beat, one shape per socket, exactly these keys; its values are the
-    table's, so every seat's beat is the same bytes."""
-    direct = [s for s in _socket_samples() if s["group"] == "socket"]
+def test_command_replies_are_private_and_match_the_http_contract() -> None:
+    frames = [s for s in _socket_samples() if s["type"] in {"actions", "action_reply"}]
+    assert {s["name"] for s in frames} == {
+        "ws/game/actions",
+        *(
+            f"ws/game/action_reply_{k}"
+            for k in ("vote", "ready", "action", "seen", "refused")
+        ),
+    }
+    index = json.loads((SAMPLES_DIR / "index.json").read_text(encoding="utf-8"))
+    by_name = {s["name"]: s for s in index["samples"]}
+    for frame in frames:
+        assert frame["socket"] == "game" and frame["group"] == "socket"
+        assert frame["recipients"] == ["requester"]
+        if frame["type"] == "actions":
+            assert _payload(frame) == {"type": "actions", "version": 1}
+        else:
+            answer = by_name[frame["answer"]]
+            assert answer["kind"] == "http" and answer["method"] == "POST"
+            assert _payload(frame) == {
+                "type": "action_reply",
+                "id": 1,
+                "status": answer["status"],
+                "body": _payload(answer),
+            }
+
+
+def test_every_other_direct_frame_is_a_public_beat() -> None:
+    direct = [
+        s
+        for s in _socket_samples()
+        if s["group"] == "socket" and s["type"] not in {"actions", "action_reply"}
+    ]
     assert sorted((s["socket"], s["type"]) for s in direct) == [
         ("game", "beat"),
         ("lobby", "beat"),

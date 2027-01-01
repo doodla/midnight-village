@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:midnight_village/core/config/env.dart';
 import 'package:midnight_village/core/healing/healing.dart';
 import 'package:midnight_village/core/websocket/reconnecting_websocket.dart';
 import 'package:midnight_village/features/game/domain/game_me.dart';
@@ -23,6 +24,9 @@ const _still = HealTiming(
   maxRetry: Duration(hours: 1),
   tablePoll: Duration(hours: 1),
 );
+
+/// The phone says it can send its taps on the line.
+const _offer = {if (Env.gameSocketActions) 'actions': '1'};
 
 void main() {
   late List<Uri> opened;
@@ -120,14 +124,14 @@ void main() {
     await opens(setup);
     await opens(setup);
     expect(opened.map((o) => o.queryParameters), [
-      {'at': 'none'}, // nothing loaded yet
-      {'at': 'none'},
-      {'at': 'none'},
+      {..._offer, 'at': 'none'}, // nothing loaded yet
+      {..._offer, 'at': 'none'},
+      {..._offer, 'at': 'none'},
     ]);
     serverSpeaks(_Server.sendsResults);
     await setup.settle();
     await opens(setup);
-    expect(opened.last.queryParameters, {'at': 'results.0'});
+    expect(opened.last.queryParameters, {..._offer, 'at': 'results.0'});
   });
 
   for (final (name, held) in [
@@ -278,7 +282,7 @@ void main() {
     expect(setup.game.outcome, isNotNull);
     final before = asked(setup);
     await opens(setup);
-    expect(opened.last.queryParameters, {'at': 'results.0'});
+    expect(opened.last.queryParameters, {..._offer, 'at': 'results.0'});
     serverSpeaks(_Server.sendsResults);
     await setup.settle();
     expect(since(before, setup), (me: 1, results: 1, table: 1));
@@ -288,7 +292,7 @@ void main() {
     final setup = await phone('me_choose_prompt_seer');
     final before = asked(setup);
     await opens(setup);
-    expect(opened.last.queryParameters, {'at': 'night.2'});
+    expect(opened.last.queryParameters, {..._offer, 'at': 'night.2'});
     channels.last.addServerEvent(GameEvents.beat(phase: 'night', window: 2));
     await setup.settle();
     expect(since(before, setup), (me: 1, results: 0, table: 1));

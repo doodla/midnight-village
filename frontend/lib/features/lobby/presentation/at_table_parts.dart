@@ -182,7 +182,8 @@ class _SetupPanel extends StatelessWidget {
     final cards = lobby.tableCards;
     // One way in: while the button says what to fix, the button is it.
     final edit = host && DealState.of(lobby) is! DeckDoesNotFit ? onEdit : null;
-    void read(RoleId role) => unawaited(showRoleSheet(context, role));
+    void read(RoleId role) =>
+        unawaited(showRoleSheet(context, role, deck: cards));
     // The panel's own room above and below the first line is the line's: the
     // sound switch's reach lies in it, so it makes the panel no taller.
     const reach = EdgeInsets.symmetric(vertical: Space.smPlus);
