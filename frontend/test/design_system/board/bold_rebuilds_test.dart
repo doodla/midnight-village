@@ -25,7 +25,10 @@ void main() {
       }
     }
 
-    await board.pump(tester);
+    await board.first(tester);
+    await board.readTogether(tester);
+    expect(board.asked.paths, isNotEmpty);
+    await board.unpack(tester);
     await board.settle(tester);
     done('the board came up, and the night');
     expect(board.asked.waiting, 1);

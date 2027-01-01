@@ -188,6 +188,20 @@ class BoldHarness {
     await unpack(tester);
   }
 
+  /// Draws a frame only once every picture asked for so far is read, until no
+  /// frame asks for more: a slow machine never spreads them over more frames
+  /// than a quick one.
+  Future<void> readTogether(WidgetTester tester) async {
+    bool reading() => PictureReader.underway.length > asked.waiting;
+    for (var i = 0; reading(); i++) {
+      if (i == _patience) fail('A picture is still on its way');
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 40)),
+      );
+      if (!reading()) await tester.pump();
+    }
+  }
+
   /// Lets pictures be read for real: the test clock never waits for a file. It
   /// goes on until the board is up and nothing is on its way.
   Future<void> unpack(WidgetTester tester) async {
