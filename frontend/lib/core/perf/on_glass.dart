@@ -2,6 +2,38 @@ import 'dart:async';
 
 import 'package:flutter/scheduler.dart';
 
+/// The web engine only flushes its timing batch on a draw more than 100 ms
+/// after the previous batch. A still page under the name field can wait
+/// forever. Ask for a later frame if there wasn't one already. The report
+/// itself is still the only signal that a picture has been rasterized.
+Future<void> waitForWebRaster(Future<void> rasterized) async {
+  final scheduler = SchedulerBinding.instance;
+  Timer? next;
+  var waiting = true;
+  void watch(int milliseconds) {
+    if (!waiting || milliseconds > 9600) return;
+    var drew = false;
+    scheduler.addPostFrameCallback((_) => drew = true);
+    next = Timer(Duration(milliseconds: milliseconds), () {
+      // Leave busy screens alone. Back off while a slow picture is drawing.
+      if (drew) {
+        watch(milliseconds * 2);
+      } else {
+        scheduler.addPostFrameCallback((_) => watch(milliseconds * 2));
+        scheduler.ensureVisualUpdate();
+      }
+    });
+  }
+
+  scheduler.addPostFrameCallback((_) => watch(150));
+  try {
+    await rasterized;
+  } finally {
+    waiting = false;
+    next?.cancel();
+  }
+}
+
 /// Done once the next frame is on the glass. [SchedulerBinding.endOfFrame] is
 /// earlier, by a third of a second for a new screen on the web: the frame is
 /// worked out, and its drawing still under way.

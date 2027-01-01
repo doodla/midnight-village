@@ -9,6 +9,7 @@ import 'deckle.dart';
 import 'paper_light.dart';
 import 'torn_paper.dart';
 import '../skin/dress.dart';
+import 'retained_art.dart';
 
 /// The sizes a token is drawn at: the mocks', shrunk with the names (the
 /// owner's type choice of 23 November 2026).
@@ -20,7 +21,7 @@ enum TokenSize {
   row(32),
 
   /// A row at the table (S02).
-  lobby(26),
+  lobby(PlayerToken.tableArt),
 
   /// A row in the vote (S09).
   vote(38),
@@ -41,7 +42,7 @@ enum TokenSize {
 /// words (first-time play spec, 02). The ring takes the ground's text colour
 /// unless [ringColor] says otherwise. A token this app does not know (null:
 /// a newer server's) is a plain disc.
-class PlayerToken extends StatelessWidget {
+class PlayerToken extends RetainedArt {
   const PlayerToken(
     this.token, {
     super.key,
@@ -58,6 +59,11 @@ class PlayerToken extends StatelessWidget {
       ringColor = null,
       _rope = true;
 
+  /// The size a table's emblem is decoded at before a game, whatever size it
+  /// is drawn at up to this: 02 draws the ones decoded ahead
+  /// (`ArtAhead.table`).
+  static const tableArt = 26.0;
+
   /// The rope's width on the disc, as a share of it.
   static const ropeShare = 0.8;
 
@@ -68,7 +74,15 @@ class PlayerToken extends StatelessWidget {
   final Color? ringColor;
 
   @override
-  Widget build(BuildContext context) {
+  bool sameDrawing(PlayerToken previous) =>
+      previous._rope == _rope &&
+      previous.token == token &&
+      previous.size == size &&
+      previous.away == away &&
+      previous.ringColor == ringColor;
+
+  @override
+  Widget draw(BuildContext context) {
     final skin = context.skin;
     final ground = context.ground;
     final side = size.size;

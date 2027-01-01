@@ -26,6 +26,7 @@ import '../domain/settings_lane.dart';
 import '../domain/where_am_i.dart';
 import 'deal_heard.dart';
 import 'deal_refusal.dart';
+import 'own_name.dart';
 import 'table_sendings.dart';
 import 'where_am_i_provider.dart';
 
@@ -71,6 +72,11 @@ LobbyWebSocketFactory lobbyWebSocketFactory(Ref ref) {
   return (lobbyCode) =>
       open(tokenStorage, SocketPath.lobby(lobbyCode), at: () => 'waiting');
 }
+
+/// The table and deck show the last lobby or a waiting lantern. An automatic
+/// retry can change the error or loading state while both stay the same.
+(LobbyState?, bool) lobbyReading(AsyncValue<LobbyState> read) =>
+    (read.value, read.value == null && read.hasError);
 
 /// Manages lobby state for a given lobby code.
 ///
@@ -169,13 +175,11 @@ class LobbyNotifier extends _$LobbyNotifier
   /// Whether a lobby the server sent is shown: not older than the newest
   /// shown ([SettingsLane.admit], the server's `rev`).
   bool _admit(LobbyState fresh) {
-    final (lane, shown) = _lane.admit(fresh.rev, table: _tableOf(fresh));
+    final (lane, shown) = _lane.admit(fresh.rev, table: fresh.tableId);
     _lane = lane;
+    if (shown) ref.read(ownNameProvider).shown(fresh);
     return shown;
   }
-
-  /// Which table a lobby is: its code with when it was opened.
-  static Object _tableOf(LobbyState lobby) => (lobby.code, lobby.createdAt);
 
   /// A lobby the server sent (an answer, a `lobby_update`) under the screen,
   /// unless it is older than the newest shown.
@@ -446,7 +450,7 @@ class LobbyNotifier extends _$LobbyNotifier
     // host back.
     final (lane, shown) = _lane.admit(
       message['rev'] as int?,
-      table: _tableOf(current),
+      table: current.tableId,
       lobby: false,
     );
     _lane = lane;

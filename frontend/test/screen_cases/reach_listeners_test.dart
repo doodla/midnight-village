@@ -29,6 +29,9 @@ void main() {
           'lib/design_system/night/night_board.dart':
               'the finger that put a result away lifts before the dawn; the '
               'page, no part',
+          'lib/design_system/board/bold_night.dart':
+              'a touch anywhere puts an open result away, as on the night '
+              'board; the page, no part',
         },
       ))
         if (listener.hasMatch(file.code)) file.path,

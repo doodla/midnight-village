@@ -1,8 +1,10 @@
 """The results of a finished game: ``GET .../results/``'s body.
 
 The same for every player (the game is over, nothing is hidden), so it is built
-once from the rows the caller read and sent as it is: by the results view, and
-with each player's own view on their socket when the game ends (``own_view``).
+once from the rows the caller read and sent as it is: by the results view, with
+each player's own view on their socket when the game ends (``own_view``), and to
+one phone whose socket opens behind the end (``GameConsumer._results_at_opening``).
+Who may read them is asked in one place for the view and that socket: ``refusal``.
 """
 
 from __future__ import annotations
@@ -13,9 +15,32 @@ from apps.core.models import LobbyMember
 from apps.core.wire import public_name
 
 from .engine.win_conditions import get_effective_team
-from .models import Game, PlayerRole
+from .models import Game, Phase, PlayerRole
 from .night_results import night_timeline_for
 from .serializers import player_identity
+
+
+def refusal(user: Any, game: Game, player_roles: list[PlayerRole]) -> str | None:
+    """Why ``user`` may not read the results of ``game``, or None when they may: a
+    player of this game, their account not switched off, the game truly over.
+    ``player_roles``: as for ``results_body``, read with or after ``game``."""
+    mine = next((pr for pr in player_roles if pr.user_id == user.id), None)
+    if mine is None or not mine.user.is_active:
+        return "You are not a player in this game."
+    if game.phase != Phase.RESULTS:
+        return "Game results are not available yet."
+    return None
+
+
+def results_news(game: Game, player_roles: list[PlayerRole]) -> dict[str, Any]:
+    """``game_results``'s ``data`` as the table heard it when ``game`` ended (the short
+    form older apps know, and ``results``), from its rows as they are now."""
+    short = {
+        "winning_teams": game.results.get("winning_teams", []),
+        "reason": game.results.get("reason", ""),
+        "eliminated_players": game.results.get("eliminated_players", []),
+    }
+    return {**short, "results": results_body(game, player_roles)}
 
 
 def results_body(game: Game, player_roles: list[PlayerRole]) -> dict[str, Any]:

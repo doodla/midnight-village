@@ -5,10 +5,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/api/api_exception.dart';
 import '../../../core/healing/healing.dart';
 import '../../../core/logging/app_logger.dart';
+import '../../../core/requests/line_signs.dart';
 import '../../../core/requests/player_request.dart';
 import '../../../core/requests/resending.dart';
 import '../../../core/websocket/reopen_on_network_return.dart';
-import '../../../core/websocket/socket_health.dart';
 import '../../../design_system/copy/copy.dart';
 import '../../../design_system/feel/control_taps.dart';
 import '../../auth/domain/auth_state.dart';
@@ -371,23 +371,7 @@ class TableSendings extends Notifier<TableSending?> {
     );
     _now = record;
     record.holds([
-      ref
-          .read(networkReturnsProvider)
-          .listen((_) => record.lineIsBack(sure: true))
-          .cancel,
-      ref
-          .read(socketHealthProvider)
-          .signs
-          .listen(
-            (sign) => switch (sign) {
-              SocketSign.opened => record.lineIsBack(sure: false),
-              SocketSign.spoke => record.heard(),
-            },
-          )
-          .cancel,
-      ref.listen(appResumesProvider, (_, next) {
-        if (next.hasValue) record.lineIsBack(sure: false);
-      }).close,
+      ...tellOfTheLine(ref, record),
       ref.listen(authProvider, (_, _) {
         if (_player != player) dropAll();
       }).close,
@@ -495,7 +479,9 @@ class TableSendings extends Notifier<TableSending?> {
   /// [_leftBy] as the server has it now; the one read a sending gets.
   Future<bool?> _hasLeft(TapRecord leave) async {
     leave.askedOf = leave.sent;
-    return _leftBy(leave, await ref.read(lobbyServiceProvider).fetchMyTable());
+    // Leave already owns its retry and moves on after doubtAfter.
+    final service = ref.read(lobbyServiceProvider);
+    return _leftBy(leave, await service.fetchMyTable(retryOnSilence: false));
   }
 
   /// What `/me/table/` saying [now] makes of a [leave] with no answer: true,

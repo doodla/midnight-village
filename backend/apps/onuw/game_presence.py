@@ -179,14 +179,21 @@ def register_connection(
         SocketPresence.objects.filter(game=game, user_id=user_id).exclude(
             last_seen__gte=presence.cutoff()
         ).delete()
-        SocketPresence.objects.update_or_create(
-            channel_name=channel_name,
-            defaults={
-                "user_id": user_id,
-                "game": game,
-                "connected_at": Now(),
-                "last_seen": Now(),
-            },
+        # A reconnect should not hold the vote's game lock through a
+        # lookup, nested savepoints and an insert. Channel names are unique.
+        SocketPresence.objects.bulk_create(
+            [
+                SocketPresence(
+                    channel_name=channel_name,
+                    user_id=user_id,
+                    game=game,
+                    connected_at=Now(),
+                    last_seen=Now(),
+                )
+            ],
+            update_conflicts=True,
+            unique_fields=["channel_name"],
+            update_fields=["user", "game", "connected_at", "last_seen"],
         )
         basics._after_commit(
             lambda: presence.ensure_check_timer("game", game_id, user_id)
@@ -303,7 +310,8 @@ def _game_went_offline(game: Game, pr: PlayerRole, user_id: int) -> None:
     """The player has no fresh socket left: stamp it, tell the table, start the
     grace timer. The ONE code path for a clean last-socket disconnect and for a
     silent death noticed by the presence check. Caller holds the locks."""
-    pr.disconnected_at = timezone.now()
+    dropped_at = timezone.now()
+    pr.disconnected_at = dropped_at
     pr.save(update_fields=["disconnected_at"])
     basics._send_after_commit(
         [
@@ -315,12 +323,20 @@ def _game_went_offline(game: Game, pr: PlayerRole, user_id: int) -> None:
     )
     grace = readiness._grace_seconds(game)
     if game.phase in readiness.GRACE_PHASES and grace > 0:
-        basics._schedule_after_commit(
-            readiness._grace_timer_key(game.id, user_id),
-            grace,
-            "grace_expired",
-            {"game_id": str(game.id), "user_id": user_id},
-        )
+
+        def start_grace() -> None:
+            # Commit and the presence broadcast can take time. A reader may
+            # even have repaired the timer while the broadcast was in flight.
+            elapsed = max(0.0, (timezone.now() - dropped_at).total_seconds())
+            timers.schedule(
+                readiness._grace_timer_key(game.id, user_id),
+                max(0.0, grace - elapsed),
+                "grace_expired",
+                {"game_id": str(game.id), "user_id": user_id},
+                unless_sooner=True,
+            )
+
+        basics._after_commit(start_grace)
 
 
 def unregister_connection(
@@ -351,7 +367,8 @@ def unregister_connection(
         if age is not None and age <= presence.stale_seconds():
             presence.look_again("game", game.id, user_id, age)
             return False
-        left.delete()
+        if age is not None:  # Only stale rows remain.
+            left.delete()
         basics._cancel_after_commit(presence.check_key("game", game.id, user_id))
         _game_went_offline(game, pr, user_id)
         return True
