@@ -7,21 +7,37 @@ import '../../core/perf/on_glass.dart';
 import '../../design_system/copy/copy.dart';
 import '../../design_system/night/night_board.dart';
 import '../../design_system/primitives/face_down_card.dart';
+import '../../design_system/primitives/panels.dart';
 import '../../design_system/primitives/primary_button.dart';
+import '../../design_system/primitives/vote_slip.dart';
+import '../game/presentation/end/end_board_view.dart';
+import '../game/presentation/end/end_night_foot.dart';
 import '../game/presentation/shell/talk_screen.dart';
+import '../game/presentation/shell/vote_screen.dart';
 import '../game/presentation/shell/your_card_screen.dart';
 import '../lobby/presentation/at_table_screen.dart';
+import '../lobby/presentation/deck_screen.dart';
 import 'hand.dart';
 import 'recorded_table.dart';
 
-/// What moves on its own in the run, in the order it is played.
+/// What is measured, in the order it is played: the [firstFour], then the rest
+/// in a game of its own, so that nothing comes before the four but the four.
 enum Moment {
   deal(SpeedCopy.deal),
   card(SpeedCopy.card),
   nightfall(SpeedCopy.nightfall),
-  dawn(SpeedCopy.dawn);
+  dawn(SpeedCopy.dawn),
+  scroll(SpeedCopy.scroll),
+  drag(SpeedCopy.drag),
+  choice(SpeedCopy.choice),
+  vote(SpeedCopy.vote),
+  change(SpeedCopy.change),
+  reveal(SpeedCopy.reveal),
+  board(SpeedCopy.board);
 
   const Moment(this.words);
+
+  static const firstFour = {deal, card, nightfall, dawn};
 
   final Words words;
 }
@@ -39,7 +55,7 @@ class SpeedHalt implements Exception {
   final Moment? moment;
 
   @override
-  String toString() => '$words $where';
+  String toString() => '$words $where ${moment?.name ?? ''}';
 }
 
 /// Plays the recorded game once on the real app: the finger, the rest of the
@@ -84,7 +100,7 @@ class SpeedScript {
     await _rest();
   }
 
-  Future<void> play() async {
+  Future<void> firstFour() async {
     await _moment(Moment.deal, () async {
       await _press(TableCopy.start);
       await _see<YourCardScreen>();
@@ -106,20 +122,118 @@ class SpeedScript {
     });
   }
 
-  Future<void> _moment(Moment moment, Future<void> Function() does) async {
+  Future<void> theRest() async {
+    await _tap<OutlinePanel>((p) => p.semanticLabel == TableCopy.editDeck);
+    await _see<DeckScreen>();
+    await _rest();
+    final deck = await _see<DeckScreen>();
+    await _moment(Moment.scroll, () async {
+      for (final way in const [-_far, _far]) {
+        await hand.stroke(
+          (part) => deck + Offset(0, way * (part * part - 0.5)),
+          const Duration(milliseconds: 250),
+        );
+        await _still();
+      }
+    });
+    await _moment(
+      Moment.drag,
+      () => hand.stroke(
+        (part) =>
+            deck + Offset(0, _far * ((part * 2 % 1 - 0.5).abs() * 2 - 0.5)),
+        const Duration(seconds: 3),
+      ),
+    );
+    await _press(DeckCopy.done);
+    await _see<AtTableView>();
+    await _rest();
+
+    table.advance('night');
+    await _see<NightBoard>();
+    await _rest();
+    await _moment(Moment.choice, () async {
+      await _tapEach<FaceDownCard>(Moment.choice, (card) => card.ownerName);
+      await _press();
+    });
+    // The card the answer opened, put away by a touch.
+    await hand.tap(await _see<NightBoard>());
+    await _rest();
+
+    table.advance('vote');
+    await _see<VoteScreen>();
+    await _rest();
+    for (final moment in const [Moment.vote, Moment.change]) {
+      await _moment(moment, () async {
+        await _tapEach<VoteSlip>(moment, (slip) => slip.name);
+        await _press();
+      });
+    }
+    await _moment(Moment.reveal, () async {
+      table.advance('results');
+      await _see<EndBoardView>();
+    }, within: const Duration(seconds: 20));
+    await _moment(Moment.board, () async {
+      await _tap<NightScrap>();
+      for (var i = 0; i < 3; i++) {
+        await _still();
+        final board = await _see<EndBoardView>();
+        await hand.stroke(
+          (part) => board - Offset(_far * (part - 0.5), 0),
+          const Duration(milliseconds: 200),
+        );
+      }
+    });
+  }
+
+  /// How far a finger goes over the glass.
+  static const _far = 240.0;
+
+  /// A tap on each of the recorded names of [moment], a beat between them.
+  Future<void> _tapEach<T extends Widget>(
+    Moment moment,
+    String? Function(T) nameOf,
+  ) async {
+    for (final name in table.recording.taps[moment.name] as List) {
+      await _tap<T>((one) => nameOf(one) == name);
+      await _wait(const Duration(milliseconds: 400));
+    }
+  }
+
+  Future<void> _moment(
+    Moment moment,
+    Future<void> Function() does, {
+    Duration within = _stillWithin,
+  }) async {
     _playing = (moment: moment, from: now());
     await does();
-    if (!await _still()) restless.add(moment);
+    if (!await _still(within)) restless.add(moment);
     _spans.add((moment: moment, from: _playing!.from, to: now()));
     _playing = null;
     await _rest();
   }
 
-  Future<void> _press(Words label) async => hand.tap(
+  /// The main button: the one that says [label], or whatever it says.
+  Future<void> _press([Words? label]) async => hand.tap(
     await _see<PrimaryButton>(
-      (button) => button.label == label && button.onPressed != null,
+      (button) =>
+          button.onPressed != null && (label == null || button.label == label),
     ),
   );
+
+  /// A tap on the middle of a [T], scrolled to where it is out of view.
+  Future<void> _tap<T extends Widget>([bool Function(T)? where]) async {
+    await _see<T>(where);
+    final box = boxOf<T>(where)!;
+    final middle = box.size.center(Offset.zero);
+    box.showOnScreen(
+      rect: Rect.fromCenter(center: middle, width: _thumb, height: _thumb),
+    );
+    final binding = SchedulerBinding.instance;
+    if (binding.hasScheduledFrame) await binding.endOfFrame;
+    await hand.tap(await _see<T>(where));
+  }
+
+  static const _thumb = 24.0;
 
   static const _look = Duration(milliseconds: 50);
 
@@ -139,10 +253,10 @@ class SpeedScript {
   static const _seenWithin = Duration(seconds: 15);
 
   /// Waits until nothing asks for a picture and none is being decoded; false
-  /// where a screen goes on moving past [_stillWithin].
-  Future<bool> _still() async {
+  /// where a screen goes on moving past [within].
+  Future<bool> _still([Duration within = _stillWithin]) async {
     var quiet = Duration.zero;
-    for (var waited = Duration.zero; waited < _stillWithin; waited += _look) {
+    for (var waited = Duration.zero; waited < within; waited += _look) {
       await _wait(_look);
       final moving =
           SchedulerBinding.instance.hasScheduledFrame ||

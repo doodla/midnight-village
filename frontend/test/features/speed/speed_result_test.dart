@@ -1,6 +1,7 @@
 import 'dart:ui' show FrameTiming;
 
-import 'package:flutter/widgets.dart' show Size;
+import 'package:flutter/rendering.dart' show RenderParagraph;
+import 'package:flutter/widgets.dart' show RichText, Size;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/core/perf/field_pacing.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
@@ -55,7 +56,11 @@ PaceStats _steady(double gap) {
   return pacing.screens['nightfall']!;
 }
 
-SpeedRound _round(Map<Moment, PaceStats> moments) => SpeedRound(
+SpeedRound _round(
+  Map<Moment, PaceStats> moments, {
+  List<bool> touched = const [false, false],
+}) => SpeedRound(
+  touched: touched,
   moments: moments,
   restless: const {},
   picturesReady: 12,
@@ -158,6 +163,7 @@ void main() {
 
     expect(result.worst!.moment, Moment.deal);
     expect(result.smooth, 100 * 3 ~/ 14);
+    expect(result.firstFour, result.smooth);
     expect(SpeedResult.seconds(200), '0.2');
     expect(result.gameKept, isTrue);
     expect(
@@ -172,15 +178,50 @@ void main() {
     );
   });
 
+  test('the first four have a score of their own, as before the rest', () {
+    final fast = _stats([16.7]);
+    final slow = _stats([33.4]);
+    SpeedResult of(PaceStats rest) => _result([
+      _round({
+        for (final moment in Moment.values)
+          moment: Moment.firstFour.contains(moment) ? fast : rest,
+      }),
+    ]);
+
+    expect(of(slow).firstFour, 100);
+    expect(of(slow).smooth, lessThan(70));
+    expect(of(PaceStats()).firstFour, 100);
+    expect(of(PaceStats()).smooth, isNull);
+    expect(of(slow).toJson(), containsPair('first_four', 100));
+  });
+
+  test('every moment in the JSON has a number for each column', () {
+    final json = _result([
+      _round({
+        Moment.deal: _stats([16.7]),
+      }),
+    ]).toJson();
+    final round = (json['rounds']! as List).single as Map;
+
+    expect(
+      (round['moments'] as Map)['deal'],
+      hasLength((json['columns']! as List).length),
+    );
+  });
+
   group('the result page', () {
     final steady = _stats([16.7, 16.7]);
     SpeedRound round({PaceStats? nightfall}) => _round({
       for (final moment in Moment.values) moment: steady,
       Moment.nightfall: ?nightfall,
     });
-    Future<void> show(WidgetTester tester, SpeedResult result) async {
+    Future<void> show(
+      WidgetTester tester,
+      SpeedResult result, {
+      Size size = const Size(1080 / 2.625, 2400 / 2.625),
+    }) async {
       tester.view
-        ..physicalSize = const Size(1080, 2400)
+        ..physicalSize = size * 2.625
         ..devicePixelRatio = 2.625;
       addTearDown(tester.view.reset);
       await storeInMemory();
@@ -198,6 +239,20 @@ void main() {
 
       expect(find.text('Smooth 100 of 100.'), findsOneWidget);
       expect(find.text(SpeedCopy.notMeasured), findsNothing);
+      expect(find.text(SpeedCopy.touched), findsNothing);
+    });
+
+    testWidgets('says that the screen was touched', (tester) async {
+      await show(
+        tester,
+        _result([
+          round(),
+          _round(round().moments, touched: const [false, true]),
+        ]),
+      );
+
+      expect(find.text('Smooth 100 of 100.'), findsOneWidget);
+      expect(find.text(SpeedCopy.touched), findsOneWidget);
     });
 
     testWidgets('shows no score when animations are off', (tester) async {
@@ -214,6 +269,8 @@ void main() {
         result.toJson(),
         allOf(
           containsPair('smooth', null),
+          containsPair('first_four', null),
+          containsPair('worst', null),
           containsPair('reduced_motion', true),
         ),
       );
@@ -227,6 +284,30 @@ void main() {
       expect(find.text(SpeedCopy.notEvery), findsOneWidget);
       expect(find.text(SpeedCopy.notMeasured), findsOneWidget);
       expect(find.textContaining('Smooth'), findsNothing);
+      expect(find.textContaining('First four:'), findsNothing);
+    });
+
+    testWidgets('no word is broken on a small phone with large text', (
+      tester,
+    ) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 1.6;
+      addTearDown(tester.platformDispatcher.clearAllTestValues);
+      await show(
+        tester,
+        _result([round(nightfall: PaceStats()), round()]),
+        size: const Size(360, 640),
+      );
+
+      expect(tester.takeException(), isNull);
+      for (final text in tester.renderObjectList<RenderParagraph>(
+        find.byType(RichText),
+      )) {
+        expect(
+          text.size.width,
+          greaterThanOrEqualTo(text.getMinIntrinsicWidth(double.infinity)),
+          reason: text.text.toPlainText(),
+        );
+      }
     });
 
     for (final (kept, words) in [
@@ -242,10 +323,7 @@ void main() {
           _result([round(), round()], visit: {'code_kept': kept}),
         );
 
-        expect(
-          find.textContaining('${SpeedCopy.covers}\n$words\n'),
-          findsOneWidget,
-        );
+        expect(find.textContaining('$words\n'), findsOneWidget);
       });
     }
   });

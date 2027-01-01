@@ -52,17 +52,7 @@ class SpeedApp extends StatelessWidget {
                 textDirection: TextDirection.ltr,
                 child: GroundScope(
                   ground: GroundKind.night,
-                  child: switch (state) {
-                    SpeedDone(:final result) => SpeedResultPage(
-                      result: result,
-                      onAgain: () => unawaited(run.start()),
-                    ),
-                    SpeedBroken(:final halt) => SpeedStartPage(
-                      broke: halt,
-                      onStart: () => unawaited(run.start()),
-                    ),
-                    _ => SpeedStartPage(onStart: () => unawaited(run.start())),
-                  },
+                  child: SpeedPage(state: state, onStart: run.start),
                 ),
               ),
             ),
@@ -73,170 +63,131 @@ class SpeedApp extends StatelessWidget {
   );
 }
 
-/// One sentence and one button. [broke]: why the last run has no result.
-class SpeedStartPage extends StatelessWidget {
-  const SpeedStartPage({super.key, required this.onStart, this.broke});
+/// The start, or why the last run has no result, or its result. The words stand
+/// on a panel of their own: the village's moon is as light as they are.
+class SpeedPage extends StatefulWidget {
+  const SpeedPage({super.key, required this.state, required this.onStart});
 
+  final SpeedState state;
   final VoidCallback onStart;
-  final SpeedHalt? broke;
 
   @override
-  Widget build(BuildContext context) => _Page(
-    words: [
-      _Headline(broke?.words ?? SpeedCopy.title),
-      if (broke?.moment case final moment?)
-        Text(
-          SpeedCopy.stoppedAt.fill({'moment': moment.words}),
-          textAlign: TextAlign.center,
-          style: context.skin.typography.body,
-        ),
-      Text(
-        SpeedCopy.lede,
-        textAlign: TextAlign.center,
-        style: context.skin.typography.lede,
-      ),
-    ],
-    actions: [
-      PrimaryButton(
-        label: SpeedCopy.start,
-        size: ButtonSize.large,
-        onPressed: onStart,
-      ),
-    ],
-  );
+  State<SpeedPage> createState() => _SpeedPageState();
 }
 
-/// [words] on a panel of their own: the village's moon is as light as they are.
-class _Page extends StatelessWidget {
-  const _Page({required this.words, required this.actions});
-
-  final List<Widget> words;
-  final List<Widget> actions;
-
-  @override
-  Widget build(BuildContext context) => ScreenFrame(
-    dress: Dress.paper,
-    ground: GroundKind.night,
-    body: OutlinePanel(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: Space.md,
-        children: words,
-      ),
-    ),
-    actions: actions,
-  );
-}
-
-class _Headline extends StatelessWidget {
-  const _Headline(this.words);
-
-  final String words;
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-    header: true,
-    child: FitWords(
-      words,
-      textAlign: TextAlign.center,
-      style: context.skin.typography.headline,
-    ),
-  );
-}
-
-class SpeedResultPage extends StatefulWidget {
-  const SpeedResultPage({
-    super.key,
-    required this.result,
-    required this.onAgain,
-  });
-
-  final SpeedResult result;
-  final VoidCallback onAgain;
-
-  @override
-  State<SpeedResultPage> createState() => _SpeedResultPageState();
-}
-
-class _SpeedResultPageState extends State<SpeedResultPage> {
+class _SpeedPageState extends State<SpeedPage> {
   var _copied = false;
 
-  Future<void> _copy() async {
-    await Clipboard.setData(
-      ClipboardData(text: jsonEncode(widget.result.toJson())),
-    );
+  Future<void> _copy(SpeedResult result) async {
+    await Clipboard.setData(ClipboardData(text: jsonEncode(result.toJson())));
     if (mounted) setState(() => _copied = true);
   }
 
   @override
   Widget build(BuildContext context) {
     final type = context.skin.typography;
-    final result = widget.result;
-    final scored = !result.reducedMotion;
-    final worst = scored ? result.worst : null;
-    final rounds = result.rounds;
-    return _Page(
-      words: [
-        _Headline(switch (result.smooth) {
-          final n? => SpeedCopy.smooth.fill({'n': n}),
-          _ when result.reducedMotion => SpeedCopy.animationsOff,
-          _ => SpeedCopy.notEvery,
-        }),
-        if (worst != null)
-          Text(
-            SpeedCopy.worst.fill({
-              'moment': worst.moment.words,
-              'n': SpeedResult.share(worst.stats)!,
-              'seconds': SpeedResult.seconds(worst.stats.worst),
-            }),
-            textAlign: TextAlign.center,
-            style: type.title,
-          ),
-        Text(
-          '${SpeedCopy.covers}\n'
-          '${switch (result.run) {
-            1 => switch (result.gameKept) {
-              true => SpeedCopy.gameKept,
-              false => SpeedCopy.gameNew,
-              null => SpeedCopy.firstRun,
-            },
-            final n => SpeedCopy.notFirst.fill({'n': n}),
-          }}\n'
-          '${SpeedCopy.pictures.fill({'n': rounds.first.picturesReady})}',
-          textAlign: TextAlign.center,
+    final state = widget.state;
+    final result = state is SpeedDone ? state.result : null;
+    final halt = state is SpeedBroken ? state.halt : result?.stopped;
+    return ScreenFrame(
+      dress: Dress.paper,
+      ground: GroundKind.night,
+      body: OutlinePanel(
+        child: DefaultTextStyle.merge(
           style: type.body,
+          textAlign: TextAlign.center,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: Space.md,
+            children: [
+              Semantics(
+                header: true,
+                child: FitWords(
+                  halt?.words ??
+                      switch (result?.smooth) {
+                        final n? => SpeedCopy.smooth.fill({'n': n}),
+                        _ when result == null => SpeedCopy.title,
+                        _ when result.reducedMotion => SpeedCopy.animationsOff,
+                        _ => SpeedCopy.notEvery,
+                      },
+                  textAlign: TextAlign.center,
+                  style: type.headline,
+                ),
+              ),
+              if (halt?.moment case final moment?)
+                Text(SpeedCopy.stoppedAt.fill({'moment': moment.words})),
+              if (result == null)
+                Text(SpeedCopy.lede, style: type.lede)
+              else
+                ..._told(result, type.title),
+            ],
+          ),
         ),
-        if (scored)
-          DefaultTextStyle.merge(
-            style: type.body,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _row('', SpeedCopy.first, SpeedCopy.second),
-                for (final moment in Moment.values)
-                  _row(
-                    moment.words,
-                    _cell(rounds.first, moment),
-                    _cell(rounds.last, moment),
-                  ),
-              ],
-            ),
-          ),
-        if (scored)
-          Text(
-            SpeedCopy.tooClose.fill({'n': SpeedResult.tooClose}),
-            textAlign: TextAlign.center,
-            style: type.body,
-          ),
-      ],
+      ),
       actions: [
-        PrimaryButton(
-          label: _copied ? BannerCopy.copied : SpeedCopy.copyResult,
-          onPressed: () => unawaited(_copy()),
-        ),
-        SecondaryButton(label: SpeedCopy.again, onPressed: widget.onAgain),
+        if (result == null)
+          PrimaryButton(
+            label: SpeedCopy.start,
+            size: ButtonSize.large,
+            onPressed: widget.onStart,
+          )
+        else ...[
+          PrimaryButton(
+            label: _copied ? BannerCopy.copied : SpeedCopy.copyResult,
+            onPressed: () => unawaited(_copy(result)),
+          ),
+          SecondaryButton(label: SpeedCopy.again, onPressed: widget.onStart),
+        ],
       ],
     );
+  }
+
+  static List<Widget> _told(SpeedResult result, TextStyle title) {
+    final rounds = result.rounds;
+    final scored = !result.reducedMotion;
+    return [
+      if (result.firstFour case final n?)
+        Text(SpeedCopy.firstFour.fill({'n': n}), style: title),
+      if (result.stopped?.words != SpeedCopy.touched &&
+          rounds.any((round) => round.touched.contains(true)))
+        const Text(SpeedCopy.touched),
+      if (result.worst case final worst?)
+        Text(
+          SpeedCopy.worst.fill({
+            'moment': worst.moment.words,
+            'n': SpeedResult.share(worst.stats)!,
+            'seconds': SpeedResult.seconds(worst.stats.worst),
+          }),
+        ),
+      Text(
+        '${switch (result.run) {
+          1 => switch (result.gameKept) {
+            true => SpeedCopy.gameKept,
+            false => SpeedCopy.gameNew,
+            null => SpeedCopy.firstRun,
+          },
+          final n => SpeedCopy.notFirst.fill({'n': n}),
+        }}\n'
+        '${SpeedCopy.pictures.fill({'n': rounds.first.picturesReady})}',
+      ),
+      if (scored) ...[
+        Column(
+          children: [
+            _row('', SpeedCopy.first, SpeedCopy.second),
+            for (final moment in Moment.values)
+              _row(
+                moment.words,
+                _cell(rounds.first, moment),
+                _cell(rounds.last, moment),
+              ),
+          ],
+        ),
+        Text(
+          '${SpeedCopy.tooClose.fill({'n': SpeedResult.tooClose})}\n'
+          '${SpeedCopy.momentTooClose.fill({'n': SpeedResult.momentTooClose})}',
+        ),
+      ],
+    ];
   }
 
   static Widget _row(String moment, String first, String second) => Row(

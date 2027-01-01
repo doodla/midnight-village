@@ -52,6 +52,9 @@ ROLES = [
     "Villager",
 ]
 CENTRE = ["Drunk", "Hunter", "Tanner"]
+# Whose card or slip the phone's finger taps: the night's first pick is changed before it is
+# sent, the vote after.
+TAPS = {"choice": [NAMES[5], NAMES[6]], "vote": [NAMES[3]], "change": [NAMES[1]]}
 SETTINGS = {
     "seats": 10,
     "deck": "custom",
@@ -213,7 +216,7 @@ class Game:
         )
         await self.step("night", self.each(others, "ready", {"ready": True}))
         choose = {"action_type": "choose", "chosen": 0}
-        pick = {**choose, "picks": [{"player_id": self.id(NAMES[6])}]}
+        pick = {**choose, "picks": [{"player_id": self.id(TAPS["choice"][-1])}]}
         await self.step(
             "chosen", self.staged(phone, "action", pick), by=self.at("action")
         )
@@ -229,10 +232,12 @@ class Game:
             by=self.at("ready"),
         )
         await self.step("vote", self.each(others, "ready", {"ready": True}))
+        [first], [then] = TAPS["vote"], TAPS["change"]
+        # A pick after a vote is not sent: only the change itself is.
         for name, target, lock in [
-            ("picked", NAMES[3], False),
-            ("changed", NAMES[1], False),
-            ("locked", NAMES[1], True),
+            ("picked", first, False),
+            ("voted", first, True),
+            ("changed", then, True),
         ]:
             vote = {"target_player_id": self.id(target), "lock": lock}
             await self.step(name, self.staged(phone, "vote", vote), by=self.at("vote"))
@@ -293,6 +298,7 @@ class Game:
             "me": {"id": self.id(NAMES[0]), "display_name": NAMES[0]},
             "code": self.code,
             "game": self.game,
+            "taps": TAPS,
             "steps": self.steps,
         }
 
