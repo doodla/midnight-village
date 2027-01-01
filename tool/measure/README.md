@@ -8,3 +8,5 @@ Read one before use: dates and pull request numbers are written inside.
 - `flow.py`, then `own2.py`: merged pull requests, and the time from their own first commit to merge.
 - `anatomy.py`: where the minutes of a session's helpers went (reads that session's own records).
 - `told.py WORD ...`: what this session was told about something, compactions included.
+- `week_marks.sh [hours]`: open pieces that clash with main, and player changes that went live.
+  On 1 January 2027, 09:10 UTC: 11 of 22 clash; 3 player changes live in 100 hours.
