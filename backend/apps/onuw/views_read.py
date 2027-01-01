@@ -17,9 +17,8 @@ from rest_framework.views import APIView
 from apps.core.practice import is_practice
 from apps.core.wire import wire_time
 
-from . import presence
+from . import presence, results
 from .models import Game, Phase, PlayerRole
-from .results import results_body
 from .serializers import (
     player_identity,
 )
@@ -188,25 +187,8 @@ class ResultsView(APIView):
                 status=status.HTTP_404_NOT_FOUND,
             )
 
-        # Check user is a player in this game
-        try:
-            PlayerRole.objects.get(game=game, user=request.user)
-        except PlayerRole.DoesNotExist:
-            return Response(
-                {"detail": "You are not a player in this game."},
-                status=status.HTTP_403_FORBIDDEN,
-            )
-
-        # Game must be in RESULTS phase
-        if game.phase != Phase.RESULTS:
-            return Response(
-                {"detail": "Game results are not available yet."},
-                status=status.HTTP_403_FORBIDDEN,
-            )
-
-        # Build full results response
-        player_roles_qs = list(
-            game.player_roles.select_related("user", "vote_target").all()
-        )
-
-        return Response(results_body(game, player_roles_qs))
+        player_roles = list(game.player_roles.select_related("user").all())
+        refused = results.refusal(request.user, game, player_roles)
+        if refused is not None:
+            return Response({"detail": refused}, status=status.HTTP_403_FORBIDDEN)
+        return Response(results.results_body(game, player_roles))

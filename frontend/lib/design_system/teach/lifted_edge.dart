@@ -4,6 +4,7 @@ import 'dart:ui' show lerpDouble;
 
 import 'package:flutter/widgets.dart';
 
+import '../feel/motion_transform.dart';
 import '../feel/phase_change.dart';
 import '../layout/space.dart';
 
@@ -119,18 +120,19 @@ class _LiftedEdgeState extends State<LiftedEdge>
     super.dispose();
   }
 
+  late final _rise = _clock.drive(_height);
+
+  static Matrix4 _tilt(double height) => Matrix4.identity()
+    ..setEntry(3, 2, 0.0018)
+    ..rotateX(-LiftedEdge.swing * height);
+
   @override
   Widget build(BuildContext context) => CustomPaint(
-    painter: _Shadow(_clock.drive(_height)),
-    child: AnimatedBuilder(
-      animation: _clock,
-      builder: (context, child) => Transform(
-        alignment: Alignment.topCenter,
-        transform: Matrix4.identity()
-          ..setEntry(3, 2, 0.0018)
-          ..rotateX(-LiftedEdge.swing * _height.evaluate(_clock)),
-        child: child,
-      ),
+    painter: _Shadow(_rise),
+    child: MotionTransform(
+      animation: _rise,
+      alignment: Alignment.topCenter,
+      matrix: _tilt,
       child: widget.child,
     ),
   );

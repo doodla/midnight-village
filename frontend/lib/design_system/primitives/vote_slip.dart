@@ -35,8 +35,8 @@ import 'you_tag.dart';
 /// - [stamped]: the vote is put on this row: a [PaperSeal] is pressed on the
 ///   sigil's lower corner. On bone it is given and on its way.
 /// - [sealed]: the server has it (the owner's red row and seal, 22 November
-///   2026): dried-blood red with bone words runs from the seal over the slip
-///   ([VoteStamp]). The one red here that is not the Werewolf team's.
+///   2026): the whole slip turns dried-blood red with bone words on the
+///   first confirmed frame, independently of the seal animation.
 /// - [dimmed]: lies down into the felt (the paper solid, its shadow gone)
 ///   and its sigil and name dim alike.
 /// - [practice]: "Practice" after the name, on its line.
@@ -144,7 +144,6 @@ class _VoteSlipState extends State<VoteSlip> with TickerProviderStateMixin {
   late final _stamp = VoteStamp(
     vsync: this,
     stamped: widget.stamped,
-    given: widget.sealed,
     onChanged: () => setState(() {}),
   );
 
@@ -158,11 +157,11 @@ class _VoteSlipState extends State<VoteSlip> with TickerProviderStateMixin {
   @override
   void didUpdateWidget(VoteSlip old) {
     super.didUpdateWidget(old);
-    if (old.stamped == widget.stamped && old.sealed == widget.sealed) return;
+    if (old.stamped == widget.stamped) return;
     _stamp.follow(
       stamped: widget.stamped,
-      given: widget.sealed,
-      still: Motion.within(context, Motion.quick) == Duration.zero,
+      still:
+          old.sealed || Motion.within(context, Motion.quick) == Duration.zero,
     );
   }
 
@@ -217,25 +216,8 @@ class _VoteSlipState extends State<VoteSlip> with TickerProviderStateMixin {
     return said.isEmpty ? null : said.join(', ');
   }
 
-  /// The seal's middle on a slip laid out as [slip]: where the red starts.
-  Offset _sealMiddle(Size slip) {
-    final sigil = widget.size.token.size;
-    final seal = sigil * VoteSlip.sealShare;
-    final inset = seal * (PaperSeal.tiltReach + 0.5);
-    return Offset(
-      Space.sm + sigil - inset,
-      (slip.height + sigil) / 2 - inset - PaperSeal.drop,
-    );
-  }
-
-  /// The slip's paper with all that is on it, whole in each of its two
-  /// colours: the red is cut over the bone, never blended from it (a grey
-  /// between them that neither ink reads on).
-  Widget _paper(
-    BuildContext context,
-    Animation<double> press, {
-    required bool red,
-  }) {
+  Widget _paper(BuildContext context, Animation<double> press) {
+    final red = _yours;
     final w = widget;
     final skin = context.skin;
     final ground = context.ground;
@@ -253,8 +235,7 @@ class _VoteSlipState extends State<VoteSlip> with TickerProviderStateMixin {
           PlayerToken(w.token, size: w.size.token, ringColor: ink),
         // Stamped inside the sigil's lower right corner, so it never hangs
         // below the paper or reaches the name.
-        // One seal: on the red as soon as there is any.
-        if (_stamp.hasSeal && red == _stamp.hasRed)
+        if (_stamp.hasSeal)
           Positioned(
             right: seal * PaperSeal.tiltReach,
             bottom: seal * PaperSeal.tiltReach + PaperSeal.drop,
@@ -303,6 +284,9 @@ class _VoteSlipState extends State<VoteSlip> with TickerProviderStateMixin {
       ),
     );
     return PaperPiece(
+      // Switch ink and fill in the same frame. Reusing the old decoration
+      // would interpolate the background under the already changed text.
+      key: ValueKey(red),
       part: part,
       id: (w.token, w.name),
       // Once locked, the others lie down into the felt: solid paper, never
@@ -375,25 +359,7 @@ class _VoteSlipState extends State<VoteSlip> with TickerProviderStateMixin {
         onTap: w.onTap,
       );
     }
-    Widget shown(Animation<double> press) => Stack(
-      fit: StackFit.passthrough,
-      clipBehavior: Clip.none,
-      children: [
-        if (!_stamp.allRed) _paper(context, press, red: false),
-        if (_stamp.hasRed)
-          ClipPath(
-            key: const ValueKey(VoteStamp),
-            clipper: RedReach(
-              run: _stamp.red,
-              seal: _stamp.seal,
-              from: _sealMiddle,
-              round: w.size.token.size * VoteSlip.sealShare * 0.7,
-            ),
-            clipBehavior: _stamp.allRed ? Clip.none : Clip.antiAlias,
-            child: _paper(context, press, red: true),
-          ),
-      ],
-    );
+    Widget shown(Animation<double> press) => _paper(context, press);
     return Semantics(
       label: w.name,
       value: _spoken,

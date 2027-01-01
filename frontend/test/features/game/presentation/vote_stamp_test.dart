@@ -17,9 +17,8 @@ import '../../../helpers/outcome_samples.dart';
 import '../../../helpers/sent_screens.dart';
 import '../../../helpers/shell_setup.dart';
 
-// 09, a vote landing: the seal is pressed on the slip at the tap; the red runs
-// from it once the server has the vote, never before, and never for a vote it
-// does not have. There is one seal on the board whatever is on its way.
+// 09, a vote landing: the seal is pressed on the slip at the tap; the row turns
+// red on the first frame with a confirmed vote. The board has one seal.
 
 /// The names whose slip has the seal, and those with any red on them.
 List<String> _with(WidgetTester tester, bool Function(Element slip) has) => [
@@ -99,21 +98,31 @@ void main() {
     });
   }
 
-  testWidgets('a quick answer: one press, no red until the seal is down, and '
-      'the seal never leaves the slip', (tester) async {
+  testWidgets('a quick answer colors the whole slip while the seal lands', (
+    tester,
+  ) async {
     final s = await open(tester);
     s.answerPost('/vote/', 'game/vote_locked');
     await pressLikeAFinger(tester, sentButton.last);
-    var down = false;
+    var confirmed = false;
     for (var i = 0; i < 40; i++) {
-      if (down) expect(_sealed(tester), ['Cleo'], reason: 'frame $i');
-      if (_red(tester).isNotEmpty) {
-        expect(_down(tester), isTrue, reason: 'frame $i');
+      final heard = _heard(tester);
+      expect(
+        _red(tester),
+        heard,
+        reason: 'visible and spoken vote on frame $i',
+      );
+      if (!confirmed && heard.isNotEmpty) {
+        expect(_down(tester), isFalse, reason: 'confirmation must not wait');
+        confirmed = true;
       }
-      down |= _sealed(tester).isNotEmpty && _down(tester);
+      if (confirmed) {
+        expect(_sealed(tester), ['Cleo']);
+        expect(_red(tester), ['Cleo']);
+      }
       await tester.pump(fingerFrame);
     }
-    expect(_red(tester), ['Cleo']);
+    expect(confirmed, isTrue);
     await s.settle(tester);
     await s.close(tester);
   });

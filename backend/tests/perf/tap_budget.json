@@ -258,7 +258,7 @@
       "own_views": 0
     },
     "GET /onuw/games/{game_id}/results/ [results]": {
-      "queries": 5,
+      "queries": 4,
       "lock_span": 0,
       "sends": 0,
       "redis_trips": 0,
@@ -346,7 +346,7 @@
       "own_views": 0
     },
     "POST /onuw/games/{game_id}/action/ [w1] (Doppelganger hand)": {
-      "queries": 20,
+      "queries": 19,
       "lock_span": 15,
       "sends": 0,
       "redis_trips": 0,
@@ -354,7 +354,7 @@
       "own_views": 0
     },
     "POST /onuw/games/{game_id}/action/ [w2]": {
-      "queries": 17,
+      "queries": 16,
       "lock_span": 7,
       "sends": 0,
       "redis_trips": 0,
@@ -362,7 +362,7 @@
       "own_views": 0
     },
     "POST /onuw/games/{game_id}/action/ [w2] (Doppelganger hand)": {
-      "queries": 17,
+      "queries": 16,
       "lock_span": 7,
       "sends": 0,
       "redis_trips": 0,
@@ -370,7 +370,7 @@
       "own_views": 0
     },
     "POST /onuw/games/{game_id}/action/ [w2] (one gone)": {
-      "queries": 12,
+      "queries": 11,
       "lock_span": 7,
       "sends": 0,
       "redis_trips": 0,
@@ -378,7 +378,7 @@
       "own_views": 0
     },
     "POST /onuw/games/{game_id}/action/ [w2] (one gone) closes": {
-      "queries": 38,
+      "queries": 37,
       "lock_span": 20,
       "sends": 2,
       "redis_trips": 2,
@@ -386,8 +386,8 @@
       "own_views": 10
     },
     "POST /onuw/games/{game_id}/action/ [w2] (pick)": {
-      "queries": 9,
-      "lock_span": 5,
+      "queries": 7,
+      "lock_span": 4,
       "sends": 0,
       "redis_trips": 0,
       "publishes": 0,
@@ -416,6 +416,22 @@
       "redis_trips": 2,
       "publishes": 1,
       "own_views": 10
+    },
+    "POST /onuw/games/{game_id}/knock/ [talk]": {
+      "queries": 10,
+      "lock_span": 6,
+      "sends": 1,
+      "redis_trips": 2,
+      "publishes": 0,
+      "own_views": 0
+    },
+    "POST /onuw/games/{game_id}/knock/ [vote]": {
+      "queries": 10,
+      "lock_span": 6,
+      "sends": 1,
+      "redis_trips": 2,
+      "publishes": 0,
+      "own_views": 0
     },
     "POST /onuw/games/{game_id}/ready/ [look]": {
       "queries": 10,
@@ -506,24 +522,24 @@
       "own_views": 10
     },
     "POST /onuw/games/{game_id}/vote/ [vote]": {
-      "queries": 11,
-      "lock_span": 7,
+      "queries": 9,
+      "lock_span": 6,
       "sends": 1,
       "redis_trips": 2,
       "publishes": 0,
       "own_views": 0
     },
     "POST /onuw/games/{game_id}/vote/ [vote] (Doppelganger hand)": {
-      "queries": 11,
-      "lock_span": 7,
+      "queries": 9,
+      "lock_span": 6,
       "sends": 1,
       "redis_trips": 2,
       "publishes": 0,
       "own_views": 0
     },
     "POST /onuw/games/{game_id}/vote/ [vote] closes": {
-      "queries": 20,
-      "lock_span": 11,
+      "queries": 18,
+      "lock_span": 10,
       "sends": 3,
       "redis_trips": 4,
       "publishes": 0,
@@ -666,48 +682,48 @@
       "own_views": 0
     },
     "socket opens (game) [look]": {
-      "queries": 36,
-      "lock_span": 16,
+      "queries": 31,
+      "lock_span": 11,
       "sends": 1,
       "redis_trips": 2,
       "publishes": 1,
       "own_views": 0
     },
     "socket opens (game) [look] (Doppelganger hand)": {
-      "queries": 35,
-      "lock_span": 14,
+      "queries": 32,
+      "lock_span": 11,
       "sends": 1,
       "redis_trips": 2,
       "publishes": 1,
       "own_views": 0
     },
     "socket opens (game) [look] (one gone)": {
-      "queries": 34,
-      "lock_span": 14,
+      "queries": 31,
+      "lock_span": 11,
       "sends": 1,
       "redis_trips": 2,
       "publishes": 1,
       "own_views": 0
     },
     "socket opens (game) [talk] (one gone)": {
-      "queries": 37,
-      "lock_span": 16,
+      "queries": 32,
+      "lock_span": 11,
       "sends": 2,
       "redis_trips": 4,
       "publishes": 1,
       "own_views": 0
     },
     "socket opens (game) [vote] (one gone)": {
-      "queries": 39,
-      "lock_span": 18,
+      "queries": 34,
+      "lock_span": 13,
       "sends": 2,
       "redis_trips": 4,
       "publishes": 1,
       "own_views": 0
     },
     "socket opens (game) [w2] (one gone)": {
-      "queries": 37,
-      "lock_span": 16,
+      "queries": 32,
+      "lock_span": 11,
       "sends": 1,
       "redis_trips": 2,
       "publishes": 1,

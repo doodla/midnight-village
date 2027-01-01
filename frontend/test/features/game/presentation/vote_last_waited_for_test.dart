@@ -217,6 +217,23 @@ void main() {
     },
   );
 
+  testWidgets('the lines on who dies come and go on the board that stands', (
+    tester,
+  ) async {
+    _phone(tester, const Size(412, 915));
+    final me = _table(4, voted: false);
+    final lines = [
+      find.textContaining(VoteCopy.rule.split('. ').last),
+      find.text(VoteCopy.noOneRule),
+    ];
+    for (final rule in [false, true, false]) {
+      await _show(tester, me, rule: rule);
+      for (final line in lines) {
+        expect(line, rule ? findsOneWidget : findsNothing);
+      }
+    }
+  });
+
   for (final size in sweepSizes) {
     for (final scale in sweepScales) {
       testWidgets('09 at ten, ${size.width.round()}x${size.height.round()} '

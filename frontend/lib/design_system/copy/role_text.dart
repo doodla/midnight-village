@@ -24,7 +24,9 @@ class RoleText {
     required this.night,
     required this.wins,
     required this.morning,
+    this.inGame,
     this.vote,
+    this.became = false,
   });
 
   /// The text for [role]: the one table every screen reads. [inGame]: the
@@ -33,6 +35,7 @@ class RoleText {
   /// Null where there is no game to go by: the whole text.
   factory RoleText.of(RoleId role, {Set<RoleId>? inGame}) => RoleText._(
     role,
+    inGame: inGame,
     night: RolePart(RoleCopy.tonight, _night(role)),
     vote: role == RoleId.hunter
         ? const RolePart(RoleCopy.vote, [RoleCopy.hunterVote])
@@ -76,13 +79,16 @@ class RoleText {
       RoleId.insomniac => RoleCopy.copiedInsomniacMorning,
       _ => null,
     };
-    if (morning == null) return text;
     return RoleText._(
       role,
+      became: true,
+      inGame: inGame,
       night: text.night,
       vote: text.vote,
       wins: text.wins,
-      morning: RolePart(text.morning.label, [morning]),
+      morning: morning == null
+          ? text.morning
+          : RolePart(text.morning.label, [morning]),
     );
   }
 
@@ -104,8 +110,15 @@ class RoleText {
 
   static const _question = '? ';
 
-  RoleText _nightAs(RolePart night) =>
-      RoleText._(role, night: night, vote: vote, wins: wins, morning: morning);
+  RoleText _nightAs(RolePart night) => RoleText._(
+    role,
+    became: became,
+    inGame: inGame,
+    night: night,
+    vote: vote,
+    wins: wins,
+    morning: morning,
+  );
 
   static List<String> _night(RoleId role) => switch (role) {
     RoleId.werewolf => const [RoleCopy.werewolfNight],
@@ -166,6 +179,12 @@ class RoleText {
   };
 
   final RoleId role;
+
+  /// The set the text was made for; null: none known.
+  final Set<RoleId>? inGame;
+
+  /// Whether a Doppelganger holds it ([RoleText.copied]).
+  final bool became;
 
   /// "Tonight" ("At night" on the sheet).
   final RolePart night;
