@@ -36,5 +36,11 @@
       if (used != null) { if (picture) picture.used.add(used); programs[used].blend ??= blends ? blend : 'off'; }
       return timed(real, this, a);
     });
+  // Ends once no picture has begun for `ms`.
+  self.__pfQuiet = async (ms) => {
+    for (let left = ms; left > 0; left = (pictures.at(-1)?.at ?? 0) + ms - now())
+      await new Promise((done) => setTimeout(done, left));
+    return pictures.length;
+  };
   self.__pfTold = () => pictures.length && ({programs, pictures: pictures.map((p) => ({...p, used: [...p.used]}))});
 })();

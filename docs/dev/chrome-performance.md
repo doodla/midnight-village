@@ -100,7 +100,7 @@ time content before lift. Add `--vitals-js` for page metrics. Failed runs,
 missing evidence or missed candidate limits fail the check.
 
 `just deal-effects [--guest]` names the graphics programs the deal still builds as it moves,
-with and without the moments the table draws ahead.
+with and without what the table draws ahead.
 
 For names, set `PHONE_FRAMES_FLAGS=--no-strip-wasm` and add `--trace t.json`. Run
 `tool/chrome_bench/causes.py f.raw.json t.json --wasm-symbols <build>/canvaskit/skwasm.js.symbols`.

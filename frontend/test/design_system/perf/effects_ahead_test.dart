@@ -1,12 +1,21 @@
 import 'dart:async';
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/perf/effects_ahead.dart';
 import 'package:midnight_village/design_system/perf/off_page.dart';
 
 const _moments = [0.2, 0.6, 1.0];
+
+/// Each moment once for each of its pieces.
+final _all = _pieces(_moments);
+
+List<double> _pieces(List<double> moments) => [
+  for (final moment in moments)
+    for (var i = 0; i < EffectsAhead.pieces; i++) moment,
+];
 
 /// What was drawn off the page; it times nothing.
 class _Drawings {
@@ -43,6 +52,20 @@ class _Scene extends StatelessWidget {
   );
 }
 
+class _Late extends ImageProvider<_Late> {
+  final read = Completer<ImageInfo>();
+
+  @override
+  Future<_Late> obtainKey(ImageConfiguration configuration) =>
+      SynchronousFuture(this);
+
+  @override
+  ImageStreamCompleter loadImage(_Late key, ImageDecoderCallback decode) =>
+      OneFrameImageStreamCompleter(read.future);
+}
+
+final _scene = find.byType(_Scene, skipOffstage: false);
+
 void main() {
   setUp(EffectsAhead.forget);
 
@@ -51,13 +74,17 @@ void main() {
     bool ready = true,
     bool? supported = true,
     Widget child = const SizedBox.expand(),
+    Widget? picture,
+    Key? key,
   }) => MaterialApp(
     home: EffectsAhead(
+      key: key,
       ready: ready,
       supported: supported,
       moments: _moments,
       draw: drawings.draw,
-      scene: (context, clock) => _Scene(clock, drawings.clock),
+      scene: (context, clock) =>
+          Stack(children: [_Scene(clock, drawings.clock), ?picture]),
       child: child,
     ),
   );
@@ -76,14 +103,14 @@ void main() {
     final drawings = _Drawings();
     await tester.pumpWidget(page(drawings));
     await wait(tester);
-    expect(drawings.done, _moments);
-    expect(find.byType(OffPage), findsNothing);
+    expect(drawings.done, _all);
+    expect(_scene, findsNothing);
     expect(drawings.images.every((image) => image.debugDisposed), isTrue);
 
     await tester.pumpWidget(const SizedBox());
     await tester.pumpWidget(page(drawings));
     await wait(tester);
-    expect(drawings.done, _moments);
+    expect(drawings.done, _all);
   });
 
   testWidgets('none in a gap of an arrival: the page stands still a whole '
@@ -109,7 +136,73 @@ void main() {
     expect(drawings.images.length, 0, reason: 'a frame as the second ends');
 
     await wait(tester);
-    expect(drawings.done, _moments);
+    expect(drawings.done, _all);
+  });
+
+  testWidgets('the page is not drawn for it: not one frame, to lay the scene '
+      'out, move its clock or take it down', (tester) async {
+    final drawings = _Drawings();
+    await tester.pumpWidget(page(drawings));
+    await tester.pump();
+    var frames = 0;
+    tester.binding.addPersistentFrameCallback((_) => frames++);
+    final asked = <bool>[];
+    for (var i = 0; i < 40; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+      asked.add(tester.binding.hasScheduledFrame);
+    }
+    expect(drawings.done, _all);
+    expect(asked, everyElement(isFalse));
+    expect(frames, 0);
+  });
+
+  testWidgets('a picture of the scene that is still being read is waited for, '
+      'and asks the page for no frame as it comes', (tester) async {
+    final drawings = _Drawings();
+    final picture = _Late();
+    final image = (await tester.runAsync(createTestImage))!;
+    await tester.pumpWidget(page(drawings, picture: Image(image: picture)));
+    await wait(tester);
+    expect(drawings.images, isEmpty);
+    expect(_scene, findsNothing);
+
+    picture.read.complete(ImageInfo(image: image));
+    await tester.idle();
+    expect(tester.binding.hasScheduledFrame, isFalse);
+    await wait(tester);
+    await wait(tester);
+    expect(drawings.done, _all);
+    expect(tester.binding.hasScheduledFrame, isFalse);
+  });
+
+  testWidgets('a touch or an arrival stops it after the piece it is at, until '
+      'the page has been still for a second again', (tester) async {
+    final seat = ValueNotifier(0);
+    addTearDown(seat.dispose);
+    final table = ListenableBuilder(
+      listenable: seat,
+      builder: (context, _) => Text('seats ${seat.value}'),
+    );
+    final arrives = [
+      () async => seat.value++,
+      () async => (await tester.startGesture(const Offset(200, 200))).up(),
+    ];
+    for (final (i, arrive) in arrives.indexed) {
+      EffectsAhead.forget();
+      final drawings = _Drawings()..then = arrive;
+      await tester.pumpWidget(page(drawings, child: table, key: ValueKey(i)));
+      await wait(tester);
+      expect(drawings.images, hasLength(1));
+      expect(tester.hasRunningAnimations, isFalse);
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(drawings.images, hasLength(1));
+      await wait(tester);
+      expect(drawings.done, _all);
+
+      seat.value++;
+      await wait(tester);
+      expect(drawings.done, _all, reason: 'once, whoever sits down after');
+    }
   });
 
   testWidgets('a page drawn on its own thread has its child alone', (
@@ -122,7 +215,7 @@ void main() {
     expect(
       find.descendant(
         of: find.byType(EffectsAhead),
-        matching: find.byType(Stack),
+        matching: find.byType(OffPage),
       ),
       findsNothing,
     );
@@ -143,7 +236,7 @@ void main() {
 
     await second.up();
     await wait(tester);
-    expect(drawings.done, _moments);
+    expect(drawings.done, _all);
   });
 
   testWidgets('a finger put down between two moments holds back the next', (
@@ -159,7 +252,7 @@ void main() {
     expect(drawings.done, [0.2]);
     await finger.up();
     await wait(tester);
-    expect(drawings.done, _moments);
+    expect(drawings.done, _all);
   });
 
   testWidgets('none while a list still scrolls after the finger', (
@@ -183,7 +276,7 @@ void main() {
     }
     expect(moved, greaterThan(5));
     await wait(tester);
-    expect(drawings.done, _moments);
+    expect(drawings.done, _all);
   });
 
   testWidgets('not ready, it stops; ready again, the rest are drawn', (
@@ -196,14 +289,82 @@ void main() {
     await wait(tester);
     expect(drawings.images, hasLength(1));
     await tester.pumpWidget(page(drawings, ready: false));
-    expect(find.byType(OffPage), findsNothing);
     first.complete();
     await wait(tester);
+    expect(_scene, findsNothing);
     expect(drawings.done, [0.2]);
+
+    final next = Completer<void>();
+    drawings.then = () => next.future;
+    await tester.pumpWidget(page(drawings));
+    await wait(tester);
+    tester.binding.scheduleFrame();
+    await tester.pump();
+    next.complete();
+    await tester.pump();
+    await tester.pump();
+    expect(_scene, findsOneWidget, reason: 'it waits for a still second');
+    await tester.pumpWidget(page(drawings, ready: false));
+    await tester.pump();
+    expect(_scene, findsNothing, reason: 'and not once it is not wanted');
 
     await tester.pumpWidget(page(drawings));
     await wait(tester);
-    expect(drawings.done, _moments);
+    expect(drawings.done, _all);
+  });
+
+  testWidgets('the pieces of a moment are the whole page, in reading order', (
+    tester,
+  ) async {
+    final colors = [
+      for (var i = 0; i < EffectsAhead.pieces; i++) Color(0xFF000000 + i * 3),
+    ];
+    final images = <ui.Image>[];
+    await tester.pumpWidget(
+      MaterialApp(
+        home: EffectsAhead(
+          ready: true,
+          supported: true,
+          moments: const [1],
+          draw: (image) async => images.add(image.clone()),
+          scene: (context, clock) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (var row = 0; row < EffectsAhead.down; row++)
+                Expanded(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (var at = 0; at < EffectsAhead.across; at++)
+                        Expanded(
+                          child: ColoredBox(
+                            color: colors[row * EffectsAhead.across + at],
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+          child: const SizedBox.expand(),
+        ),
+      ),
+    );
+    await wait(tester);
+    await tester.runAsync(() async {
+      final seen = [
+        for (final image in images)
+          (await image.toByteData())!.getUint32(
+            (image.height ~/ 2 * image.width + image.width ~/ 2) * 4,
+          ),
+      ];
+      expect(seen, [
+        for (var i = 0; i < EffectsAhead.pieces; i++) i * 3 * 256 + 255,
+      ]);
+    });
+    for (final image in images) {
+      image.dispose();
+    }
   });
 
   testWidgets('ready again while the last drawing still runs, it goes on', (
@@ -218,7 +379,7 @@ void main() {
     await tester.pumpWidget(page(drawings));
     first.complete();
     await wait(tester);
-    expect(drawings.done, _moments);
+    expect(drawings.done, _all);
   });
 
   testWidgets('a drawing that fails is not counted, its picture is let go, '
@@ -230,12 +391,12 @@ void main() {
     expect(tester.takeException(), isStateError);
     expect(drawings.done, isEmpty);
     expect(drawings.images.single.debugDisposed, isTrue);
-    expect(find.byType(OffPage), findsNothing);
+    expect(_scene, findsNothing);
 
     await tester.pumpWidget(page(drawings, ready: false));
     await tester.pumpWidget(page(drawings));
     await wait(tester);
-    expect(drawings.done, _moments);
+    expect(drawings.done, _all);
   });
 
   testWidgets('after the page was away they are all drawn again, one that '
@@ -258,7 +419,7 @@ void main() {
     life(away);
     life(back);
     await wait(tester);
-    expect(drawings.done, [..._moments, ..._moments]);
+    expect(drawings.done, [..._all, ..._all]);
 
     EffectsAhead.forget();
     drawings.done.clear();
@@ -271,7 +432,7 @@ void main() {
     life(back);
     first.complete();
     await wait(tester);
-    expect(drawings.done, [0.2, ..._moments]);
+    expect(drawings.done, [0.2, ..._all]);
   });
 
   testWidgets('left while a drawing runs, nothing more is drawn or thrown', (

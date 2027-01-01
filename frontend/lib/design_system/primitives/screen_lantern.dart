@@ -78,7 +78,7 @@ class _ScreenLanternState extends State<ScreenLantern> {
     super.initState();
     ScreenLantern.lost.addListener(_later);
     ScreenLantern.owned.addListener(_later);
-    _later();
+    if (ScreenLantern.lost.value.isNotEmpty) _later();
   }
 
   void _later() {

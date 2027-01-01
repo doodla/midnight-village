@@ -3,48 +3,133 @@ import 'dart:ui' as ui;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
-/// [child], laid out where it stands and never drawn on the page: no finger,
-/// no screen reader, no focus and no clock of its own reaches it.
-/// [RenderOffPage.draw] draws it where nobody sees it.
-class OffPage extends StatelessWidget {
-  const OffPage({super.key, required this.child});
+/// A place beside the page, for the `view` of a [ViewAnchor], where a widget is
+/// laid out and drawn with no frame of the page: a frame draws the whole page
+/// again. It has the page's theme, words and sizes; no finger, screen reader,
+/// focus or clock of its own reaches it. Empty until [OffPageElement.show].
+class OffPage extends RenderObjectWidget {
+  const OffPage({super.key, required this.view});
 
-  final Widget child;
+  final ui.FlutterView view;
 
   @override
-  Widget build(BuildContext context) => _OffPage(
-    child: RepaintBoundary(
-      child: TickerMode(enabled: false, child: ExcludeFocus(child: child)),
-    ),
-  );
+  OffPageElement createElement() => OffPageElement(this);
+
+  @override
+  RenderView createRenderObject(BuildContext context) => RenderView(view: view);
 }
 
-class _OffPage extends SingleChildRenderObjectWidget {
-  const _OffPage({required super.child});
+/// Everything here is asked for between two frames, never in one.
+class OffPageElement extends RenderTreeRootElement {
+  OffPageElement(OffPage super.widget);
+
+  final _pipeline = PipelineOwner();
+  Element? _child;
+  var _begun = false;
+
+  /// What changes in here waits for the next [show]; no frame builds it.
+  @override
+  final BuildScope buildScope = BuildScope();
 
   @override
-  RenderOffPage createRenderObject(BuildContext context) => RenderOffPage();
-}
+  RenderView get renderObject => super.renderObject as RenderView;
 
-class RenderOffPage extends RenderProxyBox {
-  @override
-  void paint(PaintingContext context, Offset offset) {}
-
-  @override
-  bool hitTest(BoxHitTestResult result, {required Offset position}) => false;
-
-  @override
-  void visitChildrenForSemantics(RenderObjectVisitor visitor) {}
-
-  /// A picture of the child as it is laid out now, at the phone's own
-  /// [pixelRatio]: an effect is built for the size it has on the glass. Asked
-  /// between two frames, never in one.
-  ui.Image draw(double pixelRatio) {
-    final page = child! as RenderRepaintBoundary;
-    page.markNeedsPaint();
-    PaintingContext.repaintCompositedChild(page, debugAlsoPaintedParent: true);
-    return page.toImageSync(pixelRatio: pixelRatio);
+  /// Builds [child] anew and lays it out at [size] on a glass of [pixelRatio].
+  void show(Widget child, {required Size size, required double pixelRatio}) {
+    clear();
+    renderObject.configuration = ViewConfiguration(
+      physicalConstraints: BoxConstraints.tight(size * pixelRatio),
+      logicalConstraints: BoxConstraints.tight(size),
+      devicePixelRatio: pixelRatio,
+    );
+    if (!_begun) renderObject.prepareInitialFrame();
+    _begun = true;
+    _put(
+      _Sheet(
+        child: TickerMode(enabled: false, child: ExcludeFocus(child: child)),
+      ),
+    );
+    _pipeline
+      ..flushLayout()
+      ..flushCompositingBits()
+      ..flushPaint();
   }
+
+  /// Takes down what stands here.
+  void clear() {
+    if (_child == null) return;
+    _put(null);
+    owner!.finalizeTree();
+  }
+
+  /// A build asked for in here, unlike any other, asks for no frame.
+  void _put(Widget? child) =>
+      owner!.buildScope(this, () => _child = updateChild(_child, child, null));
+
+  /// A picture of [part] of what stands here, as large as it is on the glass:
+  /// an effect is built for its size there.
+  ui.Image draw(Rect part) => (_child!.renderObject! as _RenderSheet).draw(
+    part,
+    renderObject.configuration.devicePixelRatio,
+  );
+
+  @override
+  void mount(Element? parent, Object? newSlot) {
+    super.mount(parent, newSlot);
+    _pipeline.rootNode = renderObject;
+  }
+
+  @override
+  void activate() {
+    super.activate();
+    _pipeline.rootNode = renderObject;
+  }
+
+  @override
+  void deactivate() {
+    _pipeline.rootNode = null;
+    super.deactivate();
+  }
+
+  @override
+  void unmount() {
+    _pipeline.dispose();
+    super.unmount();
+  }
+
+  @override
+  void visitChildren(ElementVisitor visitor) {
+    if (_child case final child?) visitor(child);
+  }
+
+  @override
+  void forgetChild(Element child) {
+    _child = null;
+    super.forgetChild(child);
+  }
+
+  @override
+  void insertRenderObjectChild(RenderBox child, Object? slot) =>
+      renderObject.child = child;
+
+  @override
+  void moveRenderObjectChild(RenderBox child, Object? from, Object? to) {}
+
+  @override
+  void removeRenderObjectChild(RenderBox child, Object? slot) =>
+      renderObject.child = null;
+}
+
+class _Sheet extends SingleChildRenderObjectWidget {
+  const _Sheet({required super.child});
+
+  @override
+  _RenderSheet createRenderObject(BuildContext context) => _RenderSheet();
+}
+
+class _RenderSheet extends RenderRepaintBoundary {
+  ui.Image draw(Rect part, double pixelRatio) =>
+      (layer! as OffsetLayer).toImageSync(part, pixelRatio: pixelRatio);
 }
 
 /// Has [image] drawn by the page's drawing thread and ends once it is. A

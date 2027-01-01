@@ -109,9 +109,10 @@ its line out.
 - A change moves only what is painted: a slide, a fold, one fade of a layer. No blur, filter, saveLayer, new
   full-screen layer, or clip, mask or path per frame; a fold never takes a picture of the screen.
 - A carried card is face down in every frame; what a change brings is decoded while the screen before it is up (`ArtAhead`).
-- A few moments of the deal are drawn once, off the page, when a full table has stood still for a second with no finger
-  down, so its effects are built before it moves (`EffectsAhead`, `DealAhead`): the app's own pieces, the card face
-  down, nothing of the game. Only where the page is drawn on a thread of its own. Draw the deal, 02 or 04 another way: `just deal-effects`.
+- A few moments of the deal are drawn once, off the page and with no frame of it, when a full table has stood still for a
+  second, so its effects are built before it moves (`EffectsAhead`, `DealAhead`): the app's own pieces, the card face
+  down, nothing of the game. A touch or an arrival stops it after the small piece it is at. Only where the page is drawn
+  on a thread of its own. Draw the deal, 02 or 04 another way: `just deal-effects`.
 - A screen marks its parts (`ChangePart`); the rest is the ground, faded in its own paint (`ScreenPart.ground`).
 - The dawn's sky takes the dawn's time and the paper stays quick: the sky's stretches are fractions of `Motion.dawn`.
 - The nightfall is the same stage the other way (`SkyTurn.nightfall`), no sun: the table's evening drains behind the

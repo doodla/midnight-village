@@ -89,6 +89,11 @@ void main() {
         unlocked: CardCopy.ready,
         why: 'names what unlocks it',
       ),
+      'features/game/presentation/shell/deal_ahead.dart': (
+        says: CardCopy.readyLocked,
+        unlocked: CardCopy.ready,
+        why: '04\'s own button, drawn off the page before the deal',
+      ),
       'design_system/night/night_board_button.dart': (
         says: NightCopy.chooseNone,
         unlocked: null,

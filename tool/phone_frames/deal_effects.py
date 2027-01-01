@@ -6,11 +6,12 @@ picture waits for it. The app draws a few moments of the deal off the page while
 table stands still (frontend/lib/features/game/presentation/shell/deal_ahead.dart), so
 the deal finds them built. This plays phone-frames' game to the deal, notes which
 programs drew each picture (programs_worker.js), and prints the deal's programs built
-too late with and without the moments drawn ahead. Run it when the deal, the table or 04 is drawn
-another way, and after a Flutter upgrade.
+too late with and without what the table draws ahead. Run it when the deal, the table or 04 is drawn
+another way, and after a Flutter upgrade. The deal waits until the table has drawn all it
+draws ahead: a host who starts sooner finds fewer programs built.
 
-Exit 0: the deal built none. 1: programs are missing (named). 2 or 3: not played. A
-moment that adds nothing is said, not failed: a play shows only the frames it drew.
+Exit 0: the deal built none. 1: programs are missing (named). 2 or 3: not played. The
+pictures drawn ahead are counted, and those that gave the deal a program named.
 
 run.sh starts it, with the build players get. With `--out f.json` all it noted is in
 f.programs.json. Not in the required checks: it needs Chrome and a web build.
@@ -24,6 +25,8 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 DEAL = {"host": "deal -> 04", "guest": "the host deals -> 04"}
+# Longer than the still second the app waits for before it draws.
+QUIET_MS = 3000
 
 # What a program is, as far as its text tells: (the word, what is in the text).
 SHAPES = (
@@ -56,8 +59,8 @@ def kind(program):
 def read(told, dealt, ended=float("inf")):
     """The deal's programs, from what the drawing thread told and when the deal began
     and ended: `need`, those of them `had` anyway (the page had drawn with them), `late`
-    (built in the deal), and for each moment drawn ahead what it `adds` (needed, not had,
-    not in a moment before it)."""
+    (built in the deal), and for each picture drawn ahead what it `adds` (needed, not had,
+    not in a picture before it)."""
     before = [p for p in told["pictures"] if p["at"] < dealt]
     deal = [p for p in told["pictures"] if p["page"] and dealt <= p["at"] < ended]
     need = {n for p in deal for n in p["used"]}
@@ -85,18 +88,30 @@ def said(told, found):
         f"[deal-effects] the deal draws with {len(found['need'])} graphics programs;"
         f" {len(found['had'])} were built by the pages before it",
         f"  built in the deal: {len(late)} ({found['late_ms']:.0f} ms in those pictures'"
-        f" graphics calls); without the moments drawn ahead: {without}",
+        f" graphics calls); without what was drawn ahead: {without}",
     ]
     lines += [f"    missing: {kind(programs[n])}" for n in late]
-    for i, added in enumerate(found["adds"], 1):
-        lines.append(f"  moment {i} drawn ahead: {len(added)} the deal needs")
-        lines += [f"    {kind(programs[n])}" for n in added]
-    if not found["adds"]:
-        lines.append("  nothing was drawn ahead")
+    gave = [(i, added) for i, added in enumerate(found["adds"], 1) if added]
+    lines.append(
+        f"  drawn ahead: {len(found['adds'])} pictures, {len(gave)} with what the deal needs"
+    )
+    for i, added in gave:
+        lines += [f"    picture {i}: {kind(programs[n])}" for n in added]
     return "\n".join(lines), int(bool(late))
 
 
-def watch(phone_frames, result):
+def after_quiet(act, quiet, deal):
+    """`act` (a run's `tap` or `event`), which for the deal first awaits `quiet`."""
+
+    async def acting(name, *args, **kwargs):
+        if deal in name:
+            await quiet()
+        return await act(name, *args, **kwargs)
+
+    return acting
+
+
+def watch(phone_frames, result, deal):
     """phone_frames' phone, its drawing thread watched; `result` gets what it told."""
     phone, leg = phone_frames.phone, phone_frames.leg
     page = (HERE / "programs_page.js").read_text()
@@ -123,6 +138,14 @@ def watch(phone_frames, result):
                     )
             await close()
 
+        async def quiet():
+            for w in run.P.page.workers:
+                ask = w.evaluate(f"self.__pfQuiet ? self.__pfQuiet({QUIET_MS}) : null")
+                await asyncio.wait_for(ask, 60)
+
+        if run.measuring:
+            run.tap = after_quiet(run.tap, quiet, deal)
+            run.event = after_quiet(run.event, quiet, deal)
         ctx.close = closing
         return await leg(run, ctx, play_it)
 
@@ -136,7 +159,7 @@ def main():
     deal = DEAL["guest" if "--guest" in sys.argv else "host"]
     sys.argv[1:1] = ["--moments", deal, "--games", "1", "--cpu", "1"]
     result = {}
-    watch(phone_frames, result)
+    watch(phone_frames, result, deal)
     try:
         phone_frames.main()
     except SystemExit as e:

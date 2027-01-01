@@ -12,12 +12,13 @@ import 'off_page.dart';
 /// its own) once, off the page, while [child] stands still. A browser builds
 /// each effect as it is first drawn, which would stop the change as it moves.
 ///
-/// It begins once the page has stood still for a second: an arrival has still
-/// gaps of its own. One at a time, and none while a finger is down, anything
-/// moves or a picture is still being read. Not [ready], it stops; ready again,
-/// it goes on. Each is drawn once, and again after the page was away: the
-/// browser may have dropped what was built. What fails is left for the next
-/// time it is ready.
+/// It draws only while the page has stood still for a second with no finger
+/// down: a touch, an arrival or any other frame stops it after the one small
+/// piece it is at, and it goes on a still second later. The page itself is not
+/// drawn for it. Not [ready], it stops; ready again, it goes on. What was
+/// drawn is not drawn again, whoever sits down, until the page was away: the
+/// browser may then have dropped what was built. What fails is left for the
+/// next time it is ready.
 ///
 /// Only where a thread of its own draws the page ([drawsOnItsOwnThread]):
 /// elsewhere it would stop the page's own, and is [child] alone.
@@ -41,15 +42,31 @@ class EffectsAhead extends StatefulWidget {
   final bool? supported;
   final Future<void> Function(ui.Image image) draw;
 
+  /// A moment is drawn in [pieces], [down] rows of [across]: a tap waits for
+  /// the one being drawn, never for a whole screen.
+  static const across = 4, down = 16, pieces = across * down;
+
   /// Forgets what was drawn, as the page being away does.
   @visibleForTesting
-  static void forget() => _Drawn.instance.moments = {};
+  static void forget() => _Drawn.instance.pieces = {};
 
   @override
   State<EffectsAhead> createState() => _EffectsAheadState();
 }
 
-/// The moments drawn since the page was last away, for as long as the app is
+/// A clock that stands. Were its status `forward`, `PartedScreen` would take
+/// each part of the next screen for one just arrived, and not draw it.
+class _Still extends AlwaysStoppedAnimation<double> {
+  const _Still(super.value);
+
+  @override
+  AnimationStatus get status => AnimationStatus.completed;
+}
+
+/// One of a moment's pieces, as one reads a page.
+typedef _Piece = (double moment, int place);
+
+/// The pieces drawn since the page was last away, for as long as the app is
 /// open. One begun before that is told to the set it began with.
 class _Drawn with WidgetsBindingObserver {
   _Drawn._() {
@@ -58,18 +75,17 @@ class _Drawn with WidgetsBindingObserver {
 
   static final instance = _Drawn._();
 
-  var moments = <double>{};
+  var pieces = <_Piece>{};
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.hidden) moments = {};
+    if (state == AppLifecycleState.hidden) pieces = {};
   }
 }
 
 class _EffectsAheadState extends State<EffectsAhead>
-    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
+    with WidgetsBindingObserver {
   late final bool _supported = widget.supported ?? drawsOnItsOwnThread;
-  late final _clock = AnimationController(vsync: this);
   final _page = GlobalKey();
 
   final _fingers = <int>{};
@@ -78,12 +94,17 @@ class _EffectsAheadState extends State<EffectsAhead>
   Completer<void>? _paused;
   Timer? _pausing;
 
-  /// The scene is laid out, off the page.
-  var _up = false;
+  /// The last frame and touch when the page was last found still.
+  (Duration, int)? _seenStill;
+
+  /// The moment laid out off the page.
+  double? _up;
+
+  /// The moment last taken down for its pictures.
+  double? _unread;
   var _running = false;
 
   static const _rest = Duration(seconds: 1);
-  static const _readAgain = Duration(milliseconds: 200);
 
   @override
   void initState() {
@@ -97,7 +118,8 @@ class _EffectsAheadState extends State<EffectsAhead>
   @override
   void didUpdateWidget(EffectsAhead old) {
     super.didUpdateWidget(old);
-    if (_supported && widget.ready && !old.ready) unawaited(_run());
+    if (!_supported || widget.ready == old.ready) return;
+    widget.ready ? unawaited(_run()) : _wake();
   }
 
   @override
@@ -112,11 +134,8 @@ class _EffectsAheadState extends State<EffectsAhead>
       WidgetsBinding.instance.removeObserver(this);
       _lifted?.complete();
       _lifted = null;
-      _pausing?.cancel();
-      _paused?.complete();
-      _paused = null;
+      _wake();
     }
-    _clock.dispose();
     super.dispose();
   }
 
@@ -136,25 +155,39 @@ class _EffectsAheadState extends State<EffectsAhead>
 
   bool get _wanted => mounted && widget.ready;
 
-  double? get _next => widget.moments
-      .where((moment) => !_Drawn.instance.moments.contains(moment))
-      .firstOrNull;
+  _Piece? get _next {
+    for (final moment in widget.moments) {
+      for (var place = 0; place < EffectsAhead.pieces; place++) {
+        final piece = (moment, place);
+        if (!_Drawn.instance.pieces.contains(piece)) return piece;
+      }
+    }
+    return null;
+  }
+
+  OffPageElement get _offPage => _page.currentContext! as OffPageElement;
 
   Future<void> _run() async {
     if (_running) return;
     _running = true;
     try {
-      if (!await _rested()) return;
-      while (await _still()) {
-        final moment = _next;
-        if (moment == null) break;
-        if (!_up) setState(() => _up = true);
-        _clock.value = moment;
-        await SchedulerBinding.instance.endOfFrame;
-        if (!await _still(reading: true)) break;
-        final drawn = _Drawn.instance.moments;
-        await _draw();
-        drawn.add(moment);
+      while (_next != null && await _rested()) {
+        final piece = _next;
+        if (piece == null) break;
+        if (_up != piece.$1) {
+          _lay(piece.$1);
+          if (_unread != piece.$1 && _reading) {
+            // A picture read while it is shown would ask for a frame.
+            _unread = piece.$1;
+            _takeDown();
+          }
+          // A touch waiting its turn is heard before the first piece.
+          await _pause(Duration.zero);
+          continue;
+        }
+        final drawn = _Drawn.instance.pieces;
+        await _draw(piece.$2);
+        drawn.add(piece);
       }
     } catch (error, stack) {
       FlutterError.reportError(
@@ -167,13 +200,36 @@ class _EffectsAheadState extends State<EffectsAhead>
       );
     } finally {
       _running = false;
-      if (mounted && _up) setState(() => _up = false);
+      if (mounted && _up != null) _takeDown();
     }
   }
 
-  Future<void> _draw() async {
-    final page = _page.currentContext!.findRenderObject()! as RenderOffPage;
-    final image = page.draw(MediaQuery.devicePixelRatioOf(context));
+  bool get _reading =>
+      PaintingBinding.instance.imageCache.pendingImageCount > 0;
+
+  void _takeDown() {
+    _offPage.clear();
+    _up = null;
+  }
+
+  Size get _size => (context.findRenderObject()! as RenderBox).size;
+
+  void _lay(double moment) {
+    _offPage.show(
+      widget.scene(context, _Still(moment)),
+      size: _size,
+      pixelRatio: MediaQuery.devicePixelRatioOf(context),
+    );
+    _up = moment;
+  }
+
+  Future<void> _draw(int place) async {
+    const across = EffectsAhead.across;
+    final piece = Size(_size.width / across, _size.height / EffectsAhead.down);
+    final image = _offPage.draw(
+      Offset(place % across * piece.width, place ~/ across * piece.height) &
+          piece,
+    );
     try {
       await widget.draw(image);
     } finally {
@@ -184,36 +240,33 @@ class _EffectsAheadState extends State<EffectsAhead>
   /// Waits until the page has stood still, untouched, for [_rest]. False:
   /// nothing more is wanted.
   Future<bool> _rested() async {
-    final scheduler = SchedulerBinding.instance;
     while (await _still()) {
-      final (drawn, touched) = (_lastFrame, _touches);
+      final seen = (
+        SchedulerBinding.instance.currentSystemFrameTimeStamp,
+        _touches,
+      );
+      if (seen == _seenStill) return true;
+      _seenStill = seen;
       await _pause(_rest);
-      if (!_wanted) return false;
-      if (drawn == _lastFrame &&
-          touched == _touches &&
-          !scheduler.hasScheduledFrame) {
-        return true;
-      }
     }
     return false;
   }
 
-  Duration get _lastFrame =>
-      SchedulerBinding.instance.currentSystemFrameTimeStamp;
-
-  /// Ends after [time], or as this is taken down.
+  /// Ends after [time], or as nothing more is wanted.
   Future<void> _pause(Duration time) {
-    final paused = _paused = Completer<void>();
-    _pausing = Timer(time, () {
-      _paused = null;
-      paused.complete();
-    });
-    return paused.future;
+    _pausing = Timer(time, _wake);
+    return (_paused = Completer<void>()).future;
   }
 
-  /// Waits until nothing on the page moves and no finger is on it, and while
-  /// pictures are [reading]. False: nothing more is wanted.
-  Future<bool> _still({bool reading = false}) async {
+  void _wake() {
+    _pausing?.cancel();
+    _paused?.complete();
+    _paused = null;
+  }
+
+  /// Waits until nothing on the page moves, no finger is on it and every
+  /// picture is read. False: nothing more is wanted.
+  Future<bool> _still() async {
     final scheduler = SchedulerBinding.instance;
     while (_wanted) {
       if (_fingers.isNotEmpty) {
@@ -222,9 +275,8 @@ class _EffectsAheadState extends State<EffectsAhead>
       } else if (scheduler.hasScheduledFrame ||
           scheduler.transientCallbackCount > 0) {
         await scheduler.endOfFrame;
-      } else if (reading &&
-          PaintingBinding.instance.imageCache.pendingImageCount > 0) {
-        await _pause(_readAgain);
+      } else if (_reading) {
+        await _pause(_rest);
       } else {
         return true;
       }
@@ -235,16 +287,9 @@ class _EffectsAheadState extends State<EffectsAhead>
   @override
   Widget build(BuildContext context) {
     if (!_supported) return widget.child;
-    return Stack(
-      fit: StackFit.passthrough,
-      children: [
-        widget.child,
-        if (_up && widget.ready)
-          OffPage(
-            key: _page,
-            child: Builder(builder: (context) => widget.scene(context, _clock)),
-          ),
-      ],
+    return ViewAnchor(
+      view: OffPage(key: _page, view: View.of(context)),
+      child: widget.child,
     );
   }
 }
