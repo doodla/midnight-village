@@ -1,7 +1,7 @@
 """A phone's speed summary, cut to what may be kept.
 
 The app sends one (``frontend/lib/core/perf/field_summary.dart``) at the end of a game,
-and one of the play before its tab was hidden. This keeps only:
+and one on disconnect or tab hide. This keeps only:
 
 * the keys named here, at the depth named here; anything else is dropped;
 * labels made only of the closed lists' words (``vocabulary.py``): a label with any
@@ -25,7 +25,10 @@ and one of the play before its tab was hidden. This keeps only:
   ``lost`` and how many of those ``landed`` later, by themselves or by Try again (one
   lost in the summary before may land in this one). A pick is a ``vote``, given or not;
   the same name again while the first is unanswered is one loss, another name is a
-  second. An ``ack`` counts only for a player with night results. Never what was picked.
+  second. An ``ack`` counts only for a player with night results. ``vote_transport``
+  counts pick and lock messages by transport and outcome. A late vote acknowledgement
+  or a lost tap can be the only measurement since the previous report. Never what was
+  picked.
 * ``errors``: per screen, how often the app broke there, by ``<where> <what>``
   (``vocabulary.ERROR_WHERE``, ``ERROR_WHAT``). Never the error's text. A summary of
   errors alone is kept: an app that breaks as it opens is tapped by nobody.
@@ -59,13 +62,14 @@ CHANGE_LEGS = ("first", "content")
 # setup: a new connection (DNS, TCP, TLS; 0 reused); before: the app sending it to the
 # request going, less setup (a CORS preflight, the queue); wait: to the first byte.
 REQUEST_LEGS = ("round", "server", "connect", "outside", "setup", "before", "wait")
-ENDS = ("end_board", "hidden")
+ENDS = ("end_board", "hidden", "disconnect")
 COLD_KINDS = ("boot", "db_wake")
 RENDERERS = ("canvaskit", "skwasm")
 FALLBACKS = ("wasm_start_failed",)
 RESTARTS = ("died", "reloaded", "discarded")
 STALL_COUNTS = ("tasks", "frames")
 FAILED_COUNTS = ("no_answer", "server_error")
+VOTE_COUNTS = ("socket", "accepted", "fallback", "http")
 LOST_COUNTS = ("lost", "landed")
 ENV_NUMBERS = (
     "pixel_ratio",
@@ -148,15 +152,20 @@ def _errors(value: Any) -> dict[str, int]:
     )
 
 
-def _frames(value: Any) -> dict[str, Any] | None:
+def valid_frames(value: Any) -> bool:
+    """A missing counter cannot establish that all frames were fast."""
     if not isinstance(value, dict):
+        return False
+    frames, slow, severe = (value.get(k) for k in ("frames", "over_50", "over_100"))
+    if any(type(count) is not int for count in (frames, slow, severe)):
+        return False
+    return 0 < frames <= MOST_MS and 0 <= severe <= slow <= frames
+
+
+def _frames(value: Any) -> dict[str, Any] | None:
+    if not valid_frames(value):
         return None
-    frames = _count(value.get("frames"))
-    if not frames:
-        return None
-    kept: dict[str, Any] = {"frames": frames}
-    for name in ("over_50", "over_100"):
-        kept[name] = _count(value.get(name)) or 0
+    kept = {name: value[name] for name in ("frames", "over_50", "over_100")}
     for name in ("worst", "median"):
         number = _number(value.get(name))
         if number is not None:
@@ -244,6 +253,12 @@ def clean(raw: Any) -> tuple[dict[str, Any], str] | None:
     }
     if failed := _map(raw.get("failed"), vocabulary.request, _tally(FAILED_COUNTS)):
         summary["failed"] = failed
+    if routes := _map(
+        raw.get("vote_transport"),
+        lambda name: name in ("pick", "lock"),
+        _tally(VOTE_COUNTS),
+    ):
+        summary["vote_transport"] = routes
     if lost := _map(raw.get("lost_taps"), vocabulary.lost_tap, _tally(LOST_COUNTS)):
         summary["lost_taps"] = lost
     if errors := _map(raw.get("errors"), vocabulary.screen, _errors):
@@ -252,7 +267,16 @@ def clean(raw: Any) -> tuple[dict[str, Any], str] | None:
         summary["stalls"] = stalls
     if raw.get("restart") in RESTARTS:
         summary["restart"] = raw["restart"]
-    if not (summary["taps"] or summary["requests"] or errors):
+    # A vote acknowledgement or a late landing can follow the tab hiding
+    # and sending the interaction that started it.
+    if not (
+        summary["taps"]
+        or summary["requests"]
+        or errors
+        or routes
+        or lost
+        or summary["socket"]["dropped"]
+    ):
         return None
     agent = env.get("agent")
     return summary, device(agent if isinstance(agent, str) else "")

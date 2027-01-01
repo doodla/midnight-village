@@ -56,7 +56,7 @@ def test_what_is_not_errors_is_left_out_and_the_summary_kept(bad: object) -> Non
 
 
 def test_a_phone_that_broke_before_any_tap_is_heard() -> None:
-    nothing: dict[str, Any] = {"taps": {}, "requests": {}}
+    nothing: dict[str, Any] = {"taps": {}, "requests": {}, "lost_taps": {}}
     got = clean(summary(**nothing, errors={"opening": {"widgets type": 1}}))
 
     assert got is not None

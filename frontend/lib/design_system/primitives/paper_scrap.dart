@@ -95,6 +95,7 @@ class PaperScrap extends StatelessWidget {
       excludeSemantics: true,
       onTap: tap,
       child: Pressable(
+        contactEnabled: tap != null,
         builder: (context, press, _) => GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: tap,

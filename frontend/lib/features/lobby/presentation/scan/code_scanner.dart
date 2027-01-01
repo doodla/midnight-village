@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
@@ -23,9 +25,9 @@ enum ScanProblem {
 /// The light a camera has, if it has one.
 enum LightState { unavailable, off, on }
 
-/// A camera that reads QR codes: one per opening of the scanner, made when
-/// the player taps scan (the camera is not touched before) and disposed the
-/// moment the scanner leaves (the camera stops with it). The screen talks to
+/// A camera that reads QR codes while the scanner is visible. Only a tap
+/// opens the scanner. The camera is released while the scanner is away
+/// and a new one takes its place on return. The screen talks to
 /// this, never to a plugin, so a test or a picture brings its own.
 abstract class CodeScanner {
   /// The live camera, filling its room: starts the camera when it is built,
@@ -35,6 +37,9 @@ abstract class CodeScanner {
     required ValueChanged<String> onText,
     required ValueChanged<ScanProblem> onProblem,
   });
+
+  /// Permission can resolve after focus was lost, without another frame.
+  ValueListenable<bool> get running;
 
   /// Stops the camera now (a code was read); [dispose] ends the scanner.
   Future<void> stop();
@@ -62,7 +67,7 @@ class MobileCodeScanner implements CodeScanner {
         formats: const [BarcodeFormat.qrCode],
         facing: CameraFacing.back,
       ) {
-    _controller.addListener(_lightChanged);
+    _controller.addListener(_changed);
     // Browsers with no built-in barcode detector decode with zxing-wasm: from
     // this app's own files, never a CDN.
     final decoder = ownDecoderUrl();
@@ -73,13 +78,28 @@ class MobileCodeScanner implements CodeScanner {
 
   final MobileScannerController _controller;
   final _light = ValueNotifier(LightState.unavailable);
+  final _running = ValueNotifier(false);
+  ValueChanged<ScanProblem>? _onProblem;
 
-  void _lightChanged() {
-    _light.value = switch (_controller.value.torchState) {
+  void _changed() {
+    final state = _controller.value;
+    _running.value = state.isRunning;
+    _light.value = switch (state.torchState) {
       TorchState.on => LightState.on,
       TorchState.off => LightState.off,
       _ => LightState.unavailable,
     };
+    // Remember a refusal even if the page hides before errorBuilder runs.
+    // The callback can dispose this controller. Let notification finish.
+    final error = state.error;
+    final report = _onProblem;
+    if (error == null || report == null) return;
+    _onProblem = null;
+    logger.d('No camera (${error.errorCode})');
+    final problem = error.errorCode == MobileScannerErrorCode.permissionDenied
+        ? ScanProblem.refused
+        : ScanProblem.unavailable;
+    scheduleMicrotask(() => report(problem));
   }
 
   @override
@@ -89,26 +109,25 @@ class MobileCodeScanner implements CodeScanner {
   Widget view({
     required ValueChanged<String> onText,
     required ValueChanged<ScanProblem> onProblem,
-  }) => MobileScanner(
-    controller: _controller,
-    // The camera stops with the app in the background and starts with it.
-    useAppLifecycleState: true,
-    onDetect: (capture) {
-      for (final code in capture.barcodes) {
-        final text = code.rawValue;
-        if (text != null) onText(text);
-      }
-    },
-    errorBuilder: (context, error) {
-      logger.d('No camera (${error.errorCode})');
-      final problem = error.errorCode == MobileScannerErrorCode.permissionDenied
-          ? ScanProblem.refused
-          : ScanProblem.unavailable;
-      // After this frame: the screen changes while it builds otherwise.
-      WidgetsBinding.instance.addPostFrameCallback((_) => onProblem(problem));
-      return const SizedBox.shrink();
-    },
-  );
+  }) {
+    _onProblem = onProblem;
+    return MobileScanner(
+      controller: _controller,
+      // The plugin observes lifecycle only for controllers it creates.
+      // ScanView owns this one, including a start still awaiting permission.
+      useAppLifecycleState: false,
+      onDetect: (capture) {
+        for (final code in capture.barcodes) {
+          final text = code.rawValue;
+          if (text != null) onText(text);
+        }
+      },
+      errorBuilder: (_, _) => const SizedBox.shrink(),
+    );
+  }
+
+  @override
+  ValueListenable<bool> get running => _running;
 
   @override
   Future<void> stop() async {
@@ -128,11 +147,22 @@ class MobileCodeScanner implements CodeScanner {
     }
   }
 
+  Future<void> _close() async {
+    try {
+      await _controller.dispose();
+    } on Object catch (error) {
+      // The platform owns the camera. Its failure cannot prove a stop.
+      // A retry here could close a new session after the player returns.
+      logger.w('Camera release failed (${error.runtimeType})');
+    }
+  }
+
   @override
   void dispose() {
-    _controller
-      ..removeListener(_lightChanged)
-      ..dispose();
+    _onProblem = null;
+    _controller.removeListener(_changed);
+    unawaited(_close());
+    _running.dispose();
     _light.dispose();
   }
 }

@@ -97,6 +97,8 @@ SOCKET_EVENTS = frozenset(
         # (which the phone swallows: it never names it, but the server sends it)
         "me",
         "beat",
+        "actions",
+        "action_reply",
         # the recorder's word for a message with no type it knows
         "message",
     }

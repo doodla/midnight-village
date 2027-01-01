@@ -117,6 +117,25 @@ class TapHoldParts(unittest.TestCase):
         ]
         self.assertEqual(gone, [], "\n".join(gone))
 
+    def test_a_part_behind_a_switch_is_touched_in_a_build_with_it_on(self):
+        self.assertEqual(parts.switches("")[0], "", "the app as it is, first")
+        played = [p for s in parts.switches("") for p in parts.wanted("", s)]
+        self.assertEqual(
+            sorted(p.name for p in played), sorted(p.name for p in parts.PARTS)
+        )
+        bold = next(p for p in parts.PARTS if p.file.endswith("board/bold_night.dart"))
+        self.assertEqual(parts.switches(bold.name), [bold.switch])
+        self.assertNotIn(bold, parts.wanted("", ""))
+        self.assertEqual(check_args("--api", "a", "--app", "b").switch, "")
+        script = (ROOT / "tool" / "tap_hold" / "run.sh").read_text()
+        self.assertIn("--dart-define=$switch", script)
+        self.assertIn('--switch "$switch"', script)
+
+    def test_every_part_is_reached_by_the_game_the_check_plays(self):
+        check = (ROOT / "tool" / "tap_hold" / "check.py").read_text()
+        for p in parts.PARTS:
+            self.assertIn(f'"{p.name}"', check)
+
     def test_hold_times_come_from_the_code(self):
         for p in parts.PARTS:
             if not p.hold[0].startswith("flutter:"):

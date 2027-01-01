@@ -40,6 +40,9 @@ const noLine = NetworkException('no line');
 class SendingsPhone {
   SendingsPhone() {
     when(
+      () => service.fetchMyTable(retryOnSilence: false),
+    ).thenAnswer((_) async => MyTable.parse(serverMyTable(code: sendingsCode)));
+    when(
       () => service.fetchMyTable(),
     ).thenAnswer((_) async => MyTable.parse(serverMyTable(code: sendingsCode)));
     when(

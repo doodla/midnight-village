@@ -490,7 +490,9 @@ void main() {
   test('off the table by where the server says this phone sits: left, though '
       'every copy hangs', () {
     onSendingsPhone((phone) {
-      when(() => phone.service.fetchMyTable()).thenAnswer((_) async => null);
+      when(
+        () => phone.service.fetchMyTable(retryOnSilence: false),
+      ).thenAnswer((_) async => null);
       phone
         ..line = (() => Completer<void>().future)
         ..leave()
