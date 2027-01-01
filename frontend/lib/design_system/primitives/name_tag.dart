@@ -161,7 +161,9 @@ class NameTag extends RetainedArt {
       previous.token == token &&
       previous.state == state &&
       previous.you == you &&
-      previous.size == size;
+      previous.size == size &&
+      previous.knocks == knocks &&
+      (previous.onKnock == null) == (onKnock == null);
 
   @override
   Widget draw(BuildContext context) {
