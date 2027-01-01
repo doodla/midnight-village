@@ -23,10 +23,6 @@ mixin _LobbyTaps on _$LobbyNotifier, _LobbyOffTable {
   Future<void> chooseChip(DeckChip chip) =>
       _changeSettings(LobbyService.deckChip(chip));
 
-  /// The host's own card list (the server's `deal` says whether it fits).
-  Future<void> useCustomDeck(Map<String, int> roles) =>
-      _changeSettings(LobbyService.customDeck(roles));
-
   /// The host sets how many players the game is for (3 to 10), or opens the
   /// table to whoever comes (null; offered only with an automatic deck, so a
   /// deck of the host's own is never quietly dropped).

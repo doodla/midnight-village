@@ -3,8 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 
 /// The small rotations a skin gives some shapes, in radians (positive is
-/// clockwise), by role. A skin that sets everything straight uses
-/// [SkinTilt.none]. Primitives take a [Tilt] and look its angle up here.
+/// clockwise), by role. Primitives take a [Tilt] and look its angle up here.
 @immutable
 class SkinTilt {
   const SkinTilt({
@@ -17,15 +16,6 @@ class SkinTilt {
     this.seededCard = 0,
     this.seededRow = 0,
   });
-
-  static const none = SkinTilt(
-    card: 0,
-    stamp: 0,
-    badge: 0,
-    scatter: [0],
-    thumb: 0,
-    hero: 0,
-  );
 
   /// One degree, so a skin can write `-4 * SkinTilt.degree` as its mock does.
   static const degree = math.pi / 180;

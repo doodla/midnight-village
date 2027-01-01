@@ -91,9 +91,6 @@ class StoryLink {
   /// For [StoryLinkKind.act]: the other card of the swap [to] is in.
   final StoryRef? pair;
 
-  /// A gapped thread (a look), else a solid one (a move).
-  bool get gapped => kind == StoryLinkKind.look || kind == StoryLinkKind.see;
-
   @override
   bool operator ==(Object other) =>
       other is StoryLink &&

@@ -21,10 +21,6 @@ enum SkinId {
 
   /// The skin a new device starts in.
   static SkinId get fallback => values.first;
-
-  /// The skin saved as [name], or null when there is none by that name (a
-  /// skin since removed).
-  static SkinId? byName(String? name) => values.asNameMap()[name];
 }
 
 Skin _shadowPaper() => shadow_paper.shadowPaper;

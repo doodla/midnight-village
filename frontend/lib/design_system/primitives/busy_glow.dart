@@ -29,9 +29,6 @@ class BusyGlow extends StatelessWidget {
   /// The words it lights round, when it is an edge light.
   final Widget? child;
 
-  /// Pressed in while busy: how far the control sinks.
-  static const pressed = 0.96;
-
   /// How wide an edge light's band is.
   static const reach = Space.sm;
 

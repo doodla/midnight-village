@@ -111,14 +111,14 @@ void main() {
       });
     }
 
-    test('setCustomDeck sends the cards as the custom deck', () async {
+    test('patchSettings sends the cards as the custom deck', () async {
       final roles = {'Werewolf': 2, 'Seer': 1};
       http.answer('PATCH', '/lobbies/ABC123/', _lobby());
 
-      final lobby = await service.setCustomDeck(
+      final lobby = await service.patchSettings(
         Door.forTest(),
         'ABC123',
-        roles,
+        LobbyService.customDeck(roles),
       );
 
       expect(sent().$1, 'PATCH');
@@ -137,7 +137,11 @@ void main() {
       );
 
       await expectLater(
-        service.setCustomDeck(Door.forTest(), 'ABC123', {'Werewolf': 2}),
+        service.patchSettings(
+          Door.forTest(),
+          'ABC123',
+          LobbyService.customDeck({'Werewolf': 2}),
+        ),
         throwsA(
           isA<UnhandledHttpException>()
               .having((e) => e.statusCode, 'status', 409)

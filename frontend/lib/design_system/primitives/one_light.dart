@@ -4,7 +4,6 @@ import 'package:flutter/widgets.dart';
 
 import '../skin/elevation.dart';
 import '../skin/end_art.dart';
-import '../skin/mood_palette.dart';
 import 'paper_light.dart';
 
 /// The one light of a board that has a light point, not just a side: where it
@@ -30,17 +29,6 @@ class OneLight {
           EndArt.lanternLight.dx * box.width,
           EndArt.lanternLight.dy * box.height,
         ),
-  );
-
-  /// A mood's lantern (`MoodKind.lantern`: where `MoodPalette.lanternAt`
-  /// puts its pool) on a screen of [size]: the same light a screen without a
-  /// board is lit by, as a point.
-  factory OneLight.ofMood(
-    Size size,
-    MoodPalette palette, {
-    bool high = false,
-  }) => OneLight(
-    (high ? palette.lanternHighAt : palette.lanternAt).alongSize(size),
   );
 
   /// Where the light stands.

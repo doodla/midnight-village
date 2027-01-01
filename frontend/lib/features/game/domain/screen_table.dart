@@ -2,7 +2,6 @@ import 'package:flutter/foundation.dart';
 
 import '../../../core/router/back_rule.dart';
 
-import '../../lobby/domain/lobby_state.dart';
 import '../../lobby/domain/where_am_i.dart';
 import 'game_me.dart';
 
@@ -33,8 +32,8 @@ enum AppScreen {
   final String briefName;
 }
 
-/// Where the server says this player is, from `/me/table/` or a lobby body:
-/// the input the screen table needs when there is no `/me/` (yet).
+/// Where the server says this player is, from `/me/table/`: the input the
+/// screen table needs when there is no `/me/` (yet).
 @immutable
 class TableView {
   const TableView._({
@@ -65,24 +64,6 @@ class TableView {
           gamePhase: table.gamePhase,
         );
 
-  /// A lobby body as [viewerId] sees it. A lobby does not say its game's
-  /// phase, nor whether the viewer plays in it: only a game this phone knows
-  /// it started ([LobbyState.startedGameId]) is named; a finished one is over
-  /// (results), a running one's phase is read from `/me/`.
-  factory TableView.fromLobby(LobbyState lobby, {required int viewerId}) {
-    final status = TableStatus.fromServer(lobby.status);
-    final gameId = lobby.startedGameId;
-    return TableView._(
-      atTable: lobby.players.any((p) => p.id == viewerId),
-      status: status,
-      isHost: lobby.hostId == viewerId,
-      gameId: gameId,
-      gamePhase: gameId != null && status == TableStatus.finished
-          ? GamePhase.results
-          : null,
-    );
-  }
-
   final bool atTable;
   final TableStatus? status;
   final bool isHost;
@@ -103,10 +84,10 @@ class LocalSteps {
 }
 
 /// THE server state -> screen table: exactly one screen for what the server
-/// says (`/me/table/` or the lobby, and `/me/` of the table's game) and the
-/// local steps. Nothing else goes in: no socket event, no timer, no
-/// screen history, so a phone that restarts or reconnects lands where every
-/// other phone is from its fetches alone.
+/// says (`/me/table/`, and `/me/` of the table's game) and the local
+/// steps. Nothing else goes in: no socket event, no timer, no screen history,
+/// so a phone that restarts or reconnects lands where every other phone is
+/// from its fetches alone.
 ///
 /// | Server says | Screen |
 /// |---|---|

@@ -1,7 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/features/game/domain/game_me.dart';
 import 'package:midnight_village/features/game/domain/screen_table.dart';
-import 'package:midnight_village/features/lobby/domain/lobby_state.dart';
 
 import '../../../helpers/contract/contract_samples.dart';
 import '../../../helpers/contract/from_sample.dart';
@@ -81,28 +80,16 @@ void main() {
     expect(of('results'), AppScreen.end);
   }
 
-  void everyLobbyBodyMapsToItsScreen() {
-    for (final (name, body) in lobbyBodies()) {
-      final lobby = LobbyState.fromJson(body);
-      for (final viewer in lobby.players) {
-        final table = TableView.fromLobby(lobby, viewerId: viewer.id);
-        final host = viewer.id == lobby.hostId;
-        // A lobby body names no game of the viewer's (only a game this
-        // phone saw start does): the table, never a board that waits.
-        final expected = switch (lobby.status) {
-          'waiting' || 'in_game' || 'finished' => AppScreen.table,
-          _ => fail('$name: unknown status'),
-        };
-        expect(screen(table), expected, reason: name);
-        if (lobby.status == 'waiting') {
-          expect(
-            screen(table, local: const LocalSteps(editingDeck: true)),
-            host ? AppScreen.deck : AppScreen.table,
-            reason: '$name, ${viewer.displayName}',
-          );
-        }
-      }
-    }
+  void theHostsWaitingTableMapsToItsScreen() {
+    // Every recorded answer is a guest's: the host's is one with `is_host` on.
+    final table = TableView.fromMyTable(
+      FromSample.myTable(serverMyTable(code: 'K7QX4M', isHost: true)),
+    );
+    expect(screen(table), AppScreen.table);
+    expect(
+      screen(table, local: const LocalSteps(editingDeck: true)),
+      AppScreen.deck,
+    );
   }
 
   test('every recorded /me/ maps to the screen stated for it', () {
@@ -111,17 +98,17 @@ void main() {
   test('every recorded where-am-I answer maps to its one screen', () {
     everyWhereAmIMapsToItsScreen();
   });
-  test('every recorded lobby body maps to its one screen', () {
-    everyLobbyBodyMapsToItsScreen();
+  test('the host at a waiting table: the table, or the deck they opened', () {
+    theHostsWaitingTableMapsToItsScreen();
   });
 
-  test('every screen is reached by at least one recorded state', () {
+  test('every screen is reached by at least one of these states', () {
     // Walks the three above itself: it does not lean on tests that ran
     // before it, so any order (--test-randomize-ordering-seed) is the same.
     reached.clear();
     everyMeMapsToItsScreen();
     everyWhereAmIMapsToItsScreen();
-    everyLobbyBodyMapsToItsScreen();
+    theHostsWaitingTableMapsToItsScreen();
     final shown = AppScreen.values.toSet();
     expect(
       reached,
