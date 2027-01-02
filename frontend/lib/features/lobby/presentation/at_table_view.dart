@@ -15,6 +15,7 @@ class AtTableView extends StatelessWidget {
     this.link,
     this.away = const {},
     this.dealing = false,
+    this.still,
     this.leaving = false,
     this.notSent = false,
     this.leaveFailure,
@@ -23,6 +24,7 @@ class AtTableView extends StatelessWidget {
     this.onShare,
     this.onEditDeck,
     this.onPlayWith,
+    this.onUseOffer,
     this.onDeal,
     this.onLeave,
     this.onGoHome,
@@ -43,6 +45,10 @@ class AtTableView extends StatelessWidget {
   final Uri? link;
   final Set<int> away;
   final bool dealing;
+
+  /// Whether the finger at work is the second half of a double tap that used
+  /// the offered cards: it opens nothing in the deck.
+  final ValueGetter<bool>? still;
   final bool leaving;
   final bool notSent;
 
@@ -55,6 +61,9 @@ class AtTableView extends StatelessWidget {
 
   /// Fewer came: the host plays with who is here ("Play with {n}").
   final ValueChanged<int>? onPlayWith;
+
+  /// The cards the server offers, used in one tap ([DeckDoesNotFit.offer]).
+  final ValueChanged<CardOffer>? onUseOffer;
   final VoidCallback? onDeal;
   final VoidCallback? onLeave;
   final VoidCallback? onGoHome;
@@ -190,7 +199,13 @@ class AtTableView extends StatelessWidget {
                       ),
                     ),
                   // The game as set up, face up for everyone; the host's opens 03.
-                  _SetupPanel(lobby: lobby, host: host, onEdit: onEditDeck),
+                  _SetupPanel(
+                    lobby: lobby,
+                    host: host,
+                    still: still ?? () => false,
+                    onEdit: onEditDeck,
+                    onUseOffer: onUseOffer,
+                  ),
                   // A guest has no main button: Leave is a quiet word right under
                   // what there is to see, not alone at the foot of an empty screen.
                   if (!host)
@@ -249,7 +264,7 @@ class AtTableView extends StatelessWidget {
                       ? null
                       : () => unawaited(_confirmLeave(context)),
                 ),
-                Expanded(child: _dealButton()),
+                Expanded(child: _dealButton(context)),
               ],
             ),
           ),
@@ -290,7 +305,8 @@ class AtTableView extends StatelessWidget {
     CanDeal() || CanDealSoon() || CannotDeal() => TableCopy.start,
     NeedPlayers() => TableCopy.needPlayers,
     WaitingFor(:final missing) => TableCopy.needMore.fill({'n': missing}),
-    DeckDoesNotFit(:final off) => deckFixWords(off),
+    DeckDoesNotFit(:final off, :final offer) =>
+      offer?.words ?? deckFixWords(off),
   };
 
   /// "Start the game", amber, only when the server says the deal would go.
@@ -298,9 +314,10 @@ class AtTableView extends StatelessWidget {
   /// does it. "Need 3 players" and "Need {n} more" share the table's link (the
   /// code is above; the places are drawn there); "Add 1 card" and "Remove 2
   /// cards" are the fix itself, a tap away: they open 03 where the count shows.
+  /// "Take out a Villager" does it: the server's offer, lifted in the deck.
   /// A refusal this phone cannot name leaves it live: the deal's own answer
   /// says why.
-  Widget _dealButton() {
+  Widget _dealButton(BuildContext context) {
     final label = _dealWords();
     void deal() => onDeal?.call();
     if (dealing) {
@@ -310,6 +327,10 @@ class AtTableView extends StatelessWidget {
     final share = onShare;
     return switch (DealState.of(lobby)) {
       CanDeal() || CannotDeal() => PrimaryButton(label: label, onPressed: deal),
+      DeckDoesNotFit(:final offer?) => PrimaryButton(
+        label: label,
+        onPressed: () => onUseOffer?.call(offer),
+      ),
       DeckDoesNotFit() => PrimaryButton(
         label: label,
         onPressed: () => onEditDeck?.call(),
