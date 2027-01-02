@@ -111,20 +111,24 @@ class BoldHarness {
               padding: EdgeInsets.only(top: inset),
               textScaler: TextScaler.linear(textScale),
             ),
-            child: BoardHost(child: child!),
+            child: child!,
           ),
-          home: StatefulBuilder(
-            builder: (_, again) {
-              _again = again;
-              return CardBackScope(
-                back: back,
-                child: away
-                    ? const SizedBox()
-                    : waiting
-                    ? _wait()
-                    : _night(),
-              );
-            },
+          // Inside the page, as in the app: a page hides what lies under it
+          // from a screen reader.
+          home: BoardHost(
+            child: StatefulBuilder(
+              builder: (_, again) {
+                _again = again;
+                return CardBackScope(
+                  back: back,
+                  child: away
+                      ? const SizedBox()
+                      : waiting
+                      ? _wait()
+                      : _night(),
+                );
+              },
+            ),
           ),
         ),
       ),

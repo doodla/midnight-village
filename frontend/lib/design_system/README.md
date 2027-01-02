@@ -59,7 +59,7 @@ its line out.
   10. A test puts a `BoardHost` over it, as `bold_harness.dart` does.
 - A lost picture is asked for again until it comes (`PictureReader`, by `AskedAgain`'s own waits);
   a paper that is not here is plain. The board comes up without what is lost or hangs, and an hour waits for its own pictures.
-- The ground is one painting in bands (`BoardBands`): a short phone gives up cobbles first, then roof; nothing is squeezed.
+- The ground is one painting in bands (`BoardBands`): a short phone gives up cobbles first, then roof; only the cloth between the title and its foot gives way under a notch.
 - `BoardPlaces` takes the place for "You" that leaves the largest cards. All three center cards are seen whole on every phone
   (`board_places_test.dart`); "Center" stays away where it has no room.
 - A sign is as wide as its name is written (`NameFit.widest`). One name over 12 letters with a space puts each such name on two lines. The

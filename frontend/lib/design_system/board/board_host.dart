@@ -371,7 +371,8 @@ class _BoardHostState extends State<BoardHost> {
               ),
             ),
           ),
-        KeyedSubtree(key: _screens, child: widget.child),
+        // A clock that ticks or a card that moves draws nothing under it anew.
+        RepaintBoundary(key: _screens, child: widget.child),
       ],
     ),
   );

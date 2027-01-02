@@ -165,4 +165,40 @@ void main() {
     await board.unpack(tester);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('the phone is turned in the night and the painting of the new '
+      'shape is slow: the old one stays until it comes', (tester) async {
+    final board = BoldHarness(seer());
+    await board.pump(tester);
+    await board.settle(tester);
+    board.asked.late = 'board/night_360x640';
+    tester.view.physicalSize = const Size(360, 640);
+    for (var i = 0; i < 40; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+      await board.landed(tester);
+      expect(light(tester).now.plate?.width, 822, reason: '$i');
+    }
+    board.asked.letCome();
+    await board.unpack(tester);
+    expect(light(tester).now.plate!.width, 720);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the night is still to come, the first painting hangs and the '
+      'phone is turned: the lantern goes as the new painting is in', (
+    tester,
+  ) async {
+    final board = BoldHarness(seer(), waiting: true, hour: BoardHour.dusk)
+      ..asked.late = 'board/dusk_411x915';
+    await board.first(tester);
+    await goesBy(tester, board);
+    expect(find.byType(HangingLantern), findsOneWidget);
+    tester.view.physicalSize = const Size(360, 640);
+    await goesBy(tester, board);
+    expect(light(tester).now.plate!.width, 720);
+    expect(find.byType(HangingLantern), findsNothing);
+    board.asked.letCome();
+    await board.landed(tester);
+    expect(tester.takeException(), isNull);
+  });
 }

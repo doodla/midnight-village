@@ -115,8 +115,10 @@ class _BoardGroundState extends State<BoardGround>
   /// slow picture.
   Timer? _hidden;
 
-  /// Ends the wait for another shape's pictures ([_atMost]).
+  /// Ends the wait for another shape's pictures ([_atMost]); and it has lasted
+  /// as long as anything here waits for a slow picture.
   VoidCallback? _enough;
+  var _slow = false;
 
   /// [BoardGround.onReady] was told.
   var _ready = false;
@@ -149,7 +151,7 @@ class _BoardGroundState extends State<BoardGround>
       _made = made;
       unawaited(first ? _comeUp() : _reshape());
     } else if (_turn == _beginning) {
-      return;
+      if (_slow && widget.hour != _shown) _enough?.call();
     } else if (widget.hour != _shown) {
       unawaited(_go(widget.hour));
     } else if (_asked) {
@@ -267,14 +269,14 @@ class _BoardGroundState extends State<BoardGround>
     if (mounted && turn == _turn) await _ahead();
   }
 
-  /// The board in another shape: in the one it has until all of that is in, or
-  /// was waited for long enough.
+  /// The board in another shape: in the one it has until all of that is in. Of
+  /// a slow one the painting is enough, or an hour that waits for it.
   Future<void> _reshape() async {
     final turn = _beginning = ++_turn;
     _asked = false;
     final light = _readLight(_shown);
     final moon = _readMoon();
-    await _atMost(Future.wait([...light, moon]));
+    await _atMost(Future.wait([...light, moon]), painting: light.first);
     if (!mounted || turn != _turn) {
       for (final reading in [...light, moon]) {
         unawaited(
@@ -298,15 +300,22 @@ class _BoardGroundState extends State<BoardGround>
       _moonPicture = null;
       _from = _shown;
     });
-    _putLight(light);
+    final [plate, ...] = _putLight(light);
+    // Nobody was let see the board yet: its first painting hangs.
+    unawaited(
+      plate.then((_) {
+        if (mounted) _seen();
+      }),
+    );
     unawaited(moon.then(_putMoon));
     await (widget.hour != _shown ? _go(widget.hour) : _ahead());
   }
 
-  /// Until [reads] are all in, and no longer than anything here waits for a
-  /// slow picture.
-  Future<void> _atMost(Future<void> reads) {
+  /// Until [reads] are all in. Once that takes longer than anything here waits
+  /// for a slow picture, until the [painting] was tried or another hour waits.
+  Future<void> _atMost(Future<void> reads, {required Future<void> painting}) {
     _enough?.call();
+    _slow = false;
     final over = Completer<void>();
     late final Timer slow;
     void enough() {
@@ -314,7 +323,11 @@ class _BoardGroundState extends State<BoardGround>
       if (!over.isCompleted) over.complete();
     }
 
-    slow = Timer(const HealTiming().firstRetry, enough);
+    slow = Timer(const HealTiming().firstRetry, () {
+      _slow = true;
+      if (widget.hour != _shown) return enough();
+      unawaited(painting.then((_) => enough()));
+    });
     _enough = enough;
     unawaited(reads.then((_) => enough()));
     return over.future;
