@@ -29,6 +29,11 @@ import '../layout/space.dart';
 /// As long, no tap presses anything of the arriving screen where a button of the
 /// last one's foot was ([ButtonMark]): a finger on its way to Ready ticked the centre card
 /// that came in its place. A hold and a scroll are nobody's mistake.
+///
+/// A finger that goes on tapping was not meant for the new screen either: a
+/// press that soon follows one let go, on the same spot, is let go too, until
+/// [Motion.tapsRunOn] of the change are over. Anywhere else it is heard.
+///
 /// The rest of the screen answers from the first frame, and so does all of it
 /// after a screen that had no foot, once a half second begun is over.
 ///
@@ -121,7 +126,28 @@ class FootGuard with WidgetsBindingObserver {
 
   /// Whether a finger landing [at] was on its way to a button that has just
   /// gone.
-  bool lastButton(Offset at) => asleep && _last.any((was) => was.contains(at));
+  bool lastButton(Offset at) =>
+      _last.any((was) => was.contains(at)) && letsGo(at);
+
+  /// Whether the foot lets a press [at] go: it sleeps, or the press is one more
+  /// of those it let go.
+  bool letsGo(Offset at) => asleep || _runsOn(at);
+
+  /// The last press let go: where it was, and since when.
+  Offset? _spot;
+  Stopwatch? _wasLetGo;
+
+  bool _runsOn(Offset at) {
+    final (spot, letGo, began) = (_spot, _wasLetGo, _began);
+    if (spot == null || letGo == null || began == null) return false;
+    if ((at - spot).distance > Sizes.finger) return false;
+    if (began.elapsed - _Fingers.late >= Motion.tapsRunOn) return false;
+    final lifted = _lifted?.elapsed;
+    // From its lift, as a double tap; still down, it has not ended yet.
+    return lifted == null ||
+        lifted > letGo.elapsed ||
+        lifted - _Fingers.late < kDoubleTapTimeout;
+  }
 
   bool _inFoot(RenderObject button) {
     for (RenderObject? at = button; at != null; at = at.parent) {
@@ -258,7 +284,15 @@ class FootGuard with WidgetsBindingObserver {
     return landed < glass + again;
   }
 
-  void drop(PointerDownEvent event) => _dropped = event.pointer;
+  void drop(PointerDownEvent event) {
+    _dropped = event.pointer;
+    _letGo(event);
+  }
+
+  void _letGo(PointerDownEvent event) {
+    _spot = event.position;
+    _wasLetGo = _start();
+  }
 
   /// Whether a foot let [event]'s press go: whoever hears every touch on the
   /// screen asks this first (the foot hears it before they do).
@@ -402,10 +436,7 @@ class _RenderButtonMark extends RenderProxyBox {
   @override
   bool hitTest(BoxHitTestResult result, {required Offset position}) {
     final guard = _guard;
-    if (!takes ||
-        guard == null ||
-        !guard.asleep ||
-        !guard.lastButton(localToGlobal(position))) {
+    if (!takes || guard == null || !guard.lastButton(localToGlobal(position))) {
       return super.hitTest(result, position: position);
     }
     if (!super.hitTest(BoxHitTestResult(), position: position)) return false;
@@ -415,7 +446,9 @@ class _RenderButtonMark extends RenderProxyBox {
 
   @override
   void handleEvent(PointerEvent event, BoxHitTestEntry entry) {
-    if (entry is LetGo && event is PointerDownEvent) _nothing.addPointer(event);
+    if (entry is! LetGo || event is! PointerDownEvent) return;
+    _guard?._letGo(event);
+    _nothing.addPointer(event);
   }
 
   @override
