@@ -7,7 +7,7 @@ pass. These files make GitHub hold that, not only our own code.
 
 | File | What it does | Who imports it |
 |---|---|---|
-| `live-branches-step1.json` | Nobody deletes or rewinds a live branch. No way through, not even for the release job. | The owner, already. |
+| `live-branches-step1.json` | Nobody deletes or rewinds a live branch. No way through, not even for the release job. | The owner, before the steps below: Settings, Rules, Rulesets, New, Import. |
 | `live-rehearsal.json` | Step 2, aimed at the scratch branch `live-rehearsal`. | The owner, step 5 below. |
 | `live-branches-step2.json` | Nobody but the release job's key moves a live branch at all. | The owner, step 7 below, after the rehearsal passed. |
 | `spec-branches.json` | A `spec/<name>` moves by green pull request. | The owner, as step 5. |
