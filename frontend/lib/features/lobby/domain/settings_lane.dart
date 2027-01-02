@@ -1,3 +1,4 @@
+import 'card_offer.dart';
 import 'lobby_state.dart';
 
 /// The host's settings lane (settings and practice in ONE queue) as a value:
@@ -296,10 +297,24 @@ final class SettingsLane {
     ],
   );
 
-  Set<String> _newestOf(LaneChange change) => {
-    for (final key in change.keys)
-      if (_askedAt[key] == change.number) key,
-  };
+  Set<String> _newestOf(LaneChange change) {
+    final keep = {
+      for (final key in change.keys)
+        if (_askedAt[key] == change.number) key,
+    };
+    // An offer goes whole or not at all.
+    final part = change is OfferChange && keep.length < change.keys.length;
+    return part ? const {} : keep;
+  }
+
+  /// The server's lobby shown offers [now]: a lost offer that is not it was
+  /// used after all, or the table moved: nothing is left to send of it.
+  SettingsLane offered(CardOffer? now) => _with(
+    unsent: List.unmodifiable([
+      for (final c in unsent)
+        if (c is! OfferChange || c.offer == now) c,
+    ]),
+  );
 
   /// The deal waits behind the changes on the lane (asked just before it):
   /// no longer "Not sent.".
@@ -346,6 +361,8 @@ final class SettingsLane {
     for (final change in layers) {
       switch (change) {
         case SettingsChange(:final patch):
+          shown = _merged(shown, patch);
+        case OfferChange(:final patch):
           shown = _merged(shown, patch);
         case PracticeChange(:final ask):
           practice = (practice ?? const PracticeAsk()).then(ask);
@@ -401,6 +418,32 @@ final class SettingsChange extends LaneChange {
     for (final MapEntry(:key, :value) in patch.entries)
       if (keep.contains(key)) key: value,
   }, number);
+}
+
+/// A `POST /lobbies/<code>/use-offer/` of [offer], shown as the settings it
+/// makes ([patch]). It goes whole or not at all: a newer change of one of its
+/// keys leaves nothing of it.
+final class OfferChange extends LaneChange {
+  const OfferChange(
+    this.offer,
+    this.patch,
+    super.number, {
+    required this.asked,
+  });
+
+  final CardOffer offer;
+
+  /// When it was tapped, the same on every copy: a copy of a tap that worked
+  /// changes nothing, though the same offer may stand again.
+  final int asked;
+  final Map<String, Object?> patch;
+
+  @override
+  Set<String> get keys => patch.keys.toSet();
+
+  @override
+  LaneChange only(Set<String> keep, int number) =>
+      OfferChange(offer, patch, number, asked: asked);
 }
 
 /// A `POST /lobbies/<code>/practice/` of [ask].

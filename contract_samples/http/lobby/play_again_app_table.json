@@ -21,6 +21,10 @@
       "Insomniac": 1,
       "Troublemaker": 1
     },
+    "by_hand": {
+      "Drunk": 1,
+      "Minion": 1
+    },
     "deck_chip": "simple",
     "card_look_seconds": 30
   },
@@ -97,7 +101,8 @@
     "ok": true,
     "need": 9,
     "have": 9,
-    "seats": null
+    "seats": null,
+    "offer": null
   },
   "seats_range": [
     6,
