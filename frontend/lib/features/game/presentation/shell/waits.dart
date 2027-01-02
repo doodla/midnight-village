@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../design_system/copy/copy.dart';
 import '../../../../design_system/feel/phase_change.dart';
+import '../../../../design_system/layout/space.dart';
 import '../../../../design_system/primitives/screen_frame.dart';
 import '../../../../design_system/primitives/sliced_art.dart';
 import '../../../../design_system/primitives/clock_banner.dart';
@@ -187,7 +188,13 @@ class EndWaiting extends StatelessWidget {
             LanternEdge(child: SizedBox(height: band)),
             ChangePart(
               name: ScreenPart.board,
-              child: Waiting(failing: failing, centred: true),
+              child: Waiting(
+                failing: failing,
+                centred: true,
+                after: ChangeScope.maybeOf(context)?.change == null
+                    ? Motion.signAfter
+                    : Motion.voteEnds,
+              ),
             ),
           ],
         ),
