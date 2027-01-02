@@ -19,6 +19,7 @@ from django.utils import timezone
 
 import psycopg
 import pytest
+from channels.db import database_sync_to_async
 from channels.testing import WebsocketCommunicator
 
 from apps.core import failures, queue_worker, timers
@@ -237,6 +238,33 @@ class TestASocket:
         add.assert_called_once_with("socket_failed")
 
 
+def test_counts_that_hang_leave_the_heartbeats_their_threads() -> None:
+    let_go, started = threading.Event(), []
+
+    def hangs(word: str) -> None:
+        started.append(word)
+        let_go.wait(10)
+
+    async def play() -> None:
+        try:
+            for _ in range(40):
+                failures.tell_beside("socket_failed", RuntimeError())
+            while not started:
+                await asyncio.sleep(0.01)
+            beat = database_sync_to_async(lambda: "beat", thread_sensitive=False)
+            assert await asyncio.wait_for(beat(), 1.5) == "beat"
+        finally:
+            let_go.set()
+        await asyncio.gather(*failures._telling)
+        assert len(started) == failures.AT_ONCE, "those above it are lost"
+        failures.tell_beside("socket_failed", RuntimeError())
+        await asyncio.gather(*failures._telling)
+        assert len(started) == failures.AT_ONCE + 1, "once they end it counts again"
+
+    with patch.object(counts, "add", hangs):
+        asyncio.run(play())
+
+
 def test_a_tap_over_the_game_socket_that_fails_counts_as_a_request() -> None:
     told: list[tuple[str, BaseException]] = []
     ours = RuntimeError("ours")
@@ -255,6 +283,15 @@ def test_a_tap_over_the_game_socket_that_fails_counts_as_a_request() -> None:
     failed = ask(ours)
     assert (failed["id"], failed["status"]) == (7, 500)
     assert told == [("request_failed", ours)]
+
+
+@pytest.mark.django_db
+def test_a_count_older_than_30_days_is_not_in_the_30_days() -> None:
+    for days, n in ((29, 2), (31, 5)):
+        ServerCount.objects.create(
+            word="timer_failed", hour=timezone.now() - timedelta(days=days), n=n
+        )
+    assert counts.totals() == {"last_day": {}, "last_30_days": {"timer_failed": 2}}
 
 
 @pytest.mark.django_db

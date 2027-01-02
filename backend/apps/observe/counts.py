@@ -2,7 +2,7 @@
 
 ``add(word)`` is one statement: this hour's row of ``word`` (the database's clock)
 made or raised by one. Only words of ``vocabulary.SERVER_COUNTS``; no ids. Rows
-older than 30 days go with the next count of their word.
+older than 30 days go with the next count of their word, and are never reported.
 """
 
 from __future__ import annotations
@@ -98,12 +98,12 @@ def _unreachable(error: BaseException | None) -> bool:
 
 def totals() -> dict[str, dict[str, int]]:
     """Each word's count: the last 24 hours or so (whole hours), and the 30 days kept."""
-    day = timezone.now() - timedelta(hours=24)
+    now = timezone.now()
+    day = now - timedelta(hours=24)
+    kept = ServerCount.objects.filter(hour__gte=now - timedelta(days=KEEP_DAYS))
     last_day: dict[str, int] = {}
     last_30_days: dict[str, int] = {}
-    for word, hour, n in ServerCount.objects.order_by("word").values_list(
-        "word", "hour", "n"
-    ):
+    for word, hour, n in kept.order_by("word").values_list("word", "hour", "n"):
         last_30_days[word] = last_30_days.get(word, 0) + n
         if hour >= day:
             last_day[word] = last_day.get(word, 0) + n

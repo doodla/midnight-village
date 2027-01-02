@@ -49,7 +49,8 @@ No game logic; imports `apps.core.throttles` and `apps.core.wire` only.
   see beyond the logs' one hour. A game app calls it (`repair_failed`,
   `backend/apps/onuw/repair.py`); `apps.core.failures` tells `counts.on_failure` of `request_failed`
   (a 500, which waits at most 0.3 s for it; not an unknown address), `timer_failed` (each failed
-  delivery) and `socket_failed`. A database down or full counts none.
+  delivery) and `socket_failed` (also a game socket closed with 4011). From a socket at most four are told at
+  once, the rest lost. A database down or full counts none.
 
 Samples: `contract_samples/http/observe/` (`backend/tests/contract/observe_scenarios.py`),
 `contract_samples/app/field_summary.json`. Tests: `backend/tests/observe`, `backend/tests/core/test_open_routes.py`.
