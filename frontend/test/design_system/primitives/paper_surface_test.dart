@@ -223,7 +223,7 @@ void main() {
       expect(PaperSurface.limitFor(gb), 12 * mib, reason: '$gb GB');
     }
     for (final gb in [4.0, 8.0, 32.0]) {
-      expect(PaperSurface.limitFor(gb), 32 * mib, reason: '$gb GB');
+      expect(PaperSurface.limitFor(gb), 48 * mib, reason: '$gb GB');
     }
   });
 

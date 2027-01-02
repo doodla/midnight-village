@@ -61,10 +61,14 @@ Future<void> pumpSpeedUntil(WidgetTester tester, bool Function() over) async {
   }
 }
 
-void asAPhone(WidgetTester tester, [Size size = const Size(411, 914)]) {
+void asAPhone(
+  WidgetTester tester, [
+  Size size = const Size(411, 914),
+  double ratio = 2.625,
+]) {
   tester.view
-    ..physicalSize = size * 2.625
-    ..devicePixelRatio = 2.625;
+    ..physicalSize = size * ratio
+    ..devicePixelRatio = ratio;
   addTearDown(tester.view.reset);
 }
 
