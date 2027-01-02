@@ -94,17 +94,20 @@ def sent(settings, monkeypatch):
 
     class Sent(list):
         refuse: dict
+        held: list
 
         def keys(self):
             return [key for _token, key in self]
 
     out = Sent()
     out.refuse = {}
+    out.held = []
 
     def network(request):
         token = request.headers["authorization"].removeprefix("Bearer ")
         if token in out.refuse:
             return httpx2.Response(out.refuse[token], json={})
+        out.held.append(request.headers.get("vqs-retention-seconds"))
         out.append((token, json.loads(request.content)["key"]))
         return httpx2.Response(201, json={"messageId": "m"})
 
@@ -376,13 +379,13 @@ class TestTheKeptToken:
         newer, older = host_token(HOUR, "n"), host_token(HOUR / 2, "o")
         queue_send.keep(newer)
         queue_send.keep(older)
-        assert queue_send.newest() == newer
+        assert queue_send.usable()[0] == newer
         queue_send.let_go(older)
-        assert queue_send.newest() == newer
+        assert queue_send.usable()[0] == newer
 
     def test_one_made_for_another_project_is_not_kept(self, sent):
         queue_send.keep(host_token(HOUR, project="prj_theirs"))
-        assert queue_send.newest() is None
+        assert queue_send.usable() == []
 
     def test_nor_is_it_sent_with_when_there_is_no_other(self, sent):
         """The library by itself would take it from the request it came with."""
@@ -411,7 +414,40 @@ class TestTheKeptToken:
 
         assert sent == [(ours, "game:1:x")]
         assert ScheduledTimer.objects.get().published_at is not None
-        assert queue_send.newest() == ours
+        assert queue_send.usable()[-1] == ours
+
+    def test_a_message_the_queue_will_not_have_costs_no_token(self, sent):
+        ours = host_token(HOUR)
+        queue_send.keep(ours)
+        sent.refuse[ours] = 400
+        timers.schedule("game:1:x", 60, "presence_check", {})
+        assert timer_threads.armed("game:1:x")
+        assert queue_send.usable() == [ours]
+
+    @pytest.mark.parametrize("unnamed", ["by the host", "in the token"])
+    def test_with_no_project_to_compare_it_is_kept_and_said_once(
+        self, unnamed, sent, monkeypatch, caplog
+    ):
+        """Better than a table whose clocks, set from an open socket, never fire."""
+        queue_send._say_nothing_to_compare.cache_clear()
+        if unnamed == "by the host":
+            monkeypatch.delenv("VERCEL_PROJECT_ID")
+        named = "prj_ours" if unnamed == "by the host" else ""
+        token = host_token(HOUR, project=named)
+        for _ in range(2):
+            queue_send.let_go()
+            queue_send.keep(token)
+        timers.schedule("game:1:x", 60, "presence_check", {})
+        assert sent == [(token, "game:1:x")]
+        said = [r.message for r in caplog.records if "VERCEL_PROJECT_ID" in r.message]
+        assert len(said) == 1 and token not in caplog.text
+
+    def test_a_far_off_timer_is_held_until_it_is_due(self, sent):
+        queue_send.keep(host_token(HOUR))
+        day = 24 * HOUR
+        for delay in (60, 6 * day):
+            timers.send_message("k", "t", delay)
+        assert sent.held == [None, str(7 * day)]
 
     def test_a_busy_queue_costs_no_token(self, sent):
         ours = host_token(HOUR)
@@ -420,7 +456,7 @@ class TestTheKeptToken:
             sent.refuse[ours] = trouble
             timers.schedule("game:1:x", 60, "presence_check", {})
             assert timer_threads.armed("game:1:x")
-            assert queue_send.newest() == ours
+            assert queue_send.usable()[-1] == ours
 
     def test_one_with_little_time_left_is_still_used(self, sent):
         """The library by itself gives up a quarter of an hour early."""
@@ -431,7 +467,7 @@ class TestTheKeptToken:
     @pytest.mark.parametrize("odd", ["", "a.b", "a.!.c", "a.e30.c", "a.bnVsbA.c"])
     def test_what_is_no_token_is_not_kept(self, odd, sent):
         queue_send.keep(odd)
-        assert queue_send.newest() is None
+        assert queue_send.usable() == []
 
     def test_one_the_queue_refuses_is_let_go_and_named_nowhere(self, sent, caplog):
         refused = host_token(HOUR)
@@ -441,7 +477,7 @@ class TestTheKeptToken:
 
         timers.schedule("game:1:x", 60, "presence_check", {})
 
-        assert queue_send.newest() is None
+        assert queue_send.usable() == []
         assert "Could not send timer game:1:x" in caplog.text
         assert refused not in caplog.text and "signature" not in caplog.text
         assert timer_threads.armed("game:1:x")
