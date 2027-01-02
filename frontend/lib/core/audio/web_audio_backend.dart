@@ -15,8 +15,8 @@ import 'sound_set.dart';
 /// (`loop`, with the file's loop points when it has them: a sample-exact
 /// loop with no gap) through its own gain, crossfaded with gain ramps.
 ///
-/// Pure `package:web`, no Flutter, so `tool/audio_proof/` compiles the same
-/// code for a real browser. [open] may make an `OfflineAudioContext` there.
+/// Pure `package:web`, no Flutter. With `create`, [open] may make an
+/// `OfflineAudioContext`, to measure without a speaker.
 class WebAudioBackend implements AudioBackend {
   WebAudioBackend({
     required String Function(String path) urlOf,
@@ -32,7 +32,7 @@ class WebAudioBackend implements AudioBackend {
   final _fetched = <String, Future<JSArrayBuffer>>{};
   web.HTMLAudioElement? _probe;
 
-  /// The context, once open (for the proof's measurements).
+  /// The context, once open (for measurements).
   web.BaseAudioContext? get context => _context;
 
   web.AudioContext? get _live {

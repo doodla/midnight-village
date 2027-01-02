@@ -34,7 +34,7 @@ function storage(blocked) {
 
 async function open({
   worker = false, launch = true, fails = 0, engine = 'starts', wasm = true, store = storage(), version = '1234',
-  hints = [], phone = {}, opened = 'https://x.test/', loaded = [], tells = false, observes = true, namePage, then, beforeStart = () => {},
+  hints = [], phone = {}, opened = 'https://x.test/', loaded = [], tells = false, observes = true, namePage, at = '/', then, beforeStart = () => {},
 } = {}) {
   const told = [];
   let takesOver;
@@ -67,7 +67,7 @@ async function open({
         },
       },
     },
-    location: { origin: 'https://x.test' },
+    location: { origin: 'https://x.test', pathname: at.split('?')[0], search: at.slice(at.split('?')[0].length) },
     performance: {
       getEntriesByType: (type) => (type === 'navigation' ? [{ name: opened }] : [...list]),
     },
@@ -405,4 +405,15 @@ test('a return names nothing: its files came through the worker', async () => {
 
 test('nothing waits: no timer is set', () => {
   assert.doesNotMatch(BOOTSTRAP, /setTimeout|setInterval/);
+});
+
+test('/speed?renderer=js starts the JavaScript build for that visit alone', async () => {
+  const js = [{ renderer: 'canvaskit' }];
+  const store = storage();
+  for (const [at, config] of [
+    ['/speed?renderer=js', js], ['/speed/?auto=1&renderer=js', js], ['/speed?auto=1', [{}]], ['/?renderer=js', [{}]],
+  ]) {
+    assert.deepStrictEqual((await open({ at, store })).started, config, at);
+  }
+  assert.strictEqual(store.kept.size, 0);
 });

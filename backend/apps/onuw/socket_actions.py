@@ -18,7 +18,7 @@ from django.core.handlers.asgi import ASGIRequest
 from channels.db import database_sync_to_async
 from rest_framework.response import Response
 
-from apps.core import frames, timers
+from apps.core import failures, frames, timers
 from apps.core.asked import MOST
 from apps.core.channel_layer import RequestAllowanceMiddleware
 from apps.core.middleware import socket_pool
@@ -76,10 +76,11 @@ async def reply(text: str | None, game_id: str, token: str) -> dict[str, Any] | 
         status, body = await database_sync_to_async(
             _post, thread_sensitive=False, executor=socket_pool("actions", 6)
         )(game_id, token, kind, data)
-    except Exception:
+    except Exception as error:
         # No request body, credential or internal exception on the wire. The
         # phone can still retry the identical action via HTTP.
         logger.exception("Game socket action failed")
+        failures.tell_beside("request_failed", error)  # as an HTTP 500 counts
         return envelope(request_id, 500, {"detail": "Action failed."})
     return envelope(request_id, status, body)
 

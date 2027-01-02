@@ -41,12 +41,11 @@ class FrameMark extends InheritedWidget {
 
 /// A whole screen, laid out as a stack.
 ///
-/// Design brief section 3, rule 6: an optional top (a picture behind the body's start, or a band in
-/// [topSlot]), the [body] (scrolling when it does not fit, with the ground
-/// fading in over its lower edge while there is more below), and [actions]
-/// pinned to the bottom. Each part starts where the one above ends, so larger
-/// text pushes things down instead of overlapping. On a wide screen the phone
-/// layout is centred and the ground fills the rest.
+/// Design brief section 3, rule 6: an optional top (a picture behind the
+/// body's start, or a band in [topSlot]), the [body] (scrolling when it does
+/// not fit, the ground fading in over its lower edge while more is below), and
+/// [actions] pinned to the bottom. Each part starts where the one above ends,
+/// so larger text pushes down. On a wide screen the phone layout is centred.
 ///
 /// Screens never build their own Scaffold: anything that must run edge to
 /// edge at the top (the sun, the vote's band, the count's band) goes in
@@ -77,6 +76,7 @@ class ScreenFrame extends StatelessWidget {
     this.actionsFollow = false,
     this.footAir = 0,
     this.actionsUnderKeyboard = false,
+    this.actionsAir,
     this.bodyOver = false,
     this.tightMargins = false,
   }) : assert(
@@ -210,11 +210,15 @@ class ScreenFrame extends StatelessWidget {
   /// are reached by scrolling, and moves the body only when it reaches it.
   final bool actionsUnderKeyboard;
 
+  /// The air the pinned [actions] bring under them, down to the screen's edge:
+  /// a list among them is touched that far. Null: the frame's.
+  final double? actionsAir;
+  double get _underActions => tightMargins ? Space.sm : Space.screenBottom;
+
   /// Between the foot of a body that [fitsHeight] and the [actions].
   static const overActions = Space.md + Space.xs;
 
-  /// A short, fixed layout (04). Keep the horizontal gutters and safe
-  /// areas, but spend less height on the gaps around the body and foot.
+  /// A short, fixed layout (04): less height on the gaps round body and foot.
   final bool tightMargins;
 
   /// The body is painted over the [actions], where a part of it comes down
@@ -523,21 +527,19 @@ class ScreenFrame extends StatelessWidget {
           !(actionsFollow && topArtLayout == TopArtLayout.fill))
         SafeArea(
           top: false,
+          bottom: actionsAir == null,
           child: Padding(
-            padding: tightMargins
-                ? const EdgeInsets.fromLTRB(
-                    Space.gutter,
-                    Space.xs,
-                    Space.gutter,
-                    Space.sm,
-                  )
-                : const EdgeInsets.fromLTRB(
-                    Space.gutter,
-                    Space.xs,
-                    Space.gutter,
-                    Space.screenBottom,
-                  ),
-            child: ChangePart(name: ScreenPart.foot, child: _actions),
+            padding: EdgeInsets.fromLTRB(
+              Space.gutter,
+              Space.xs,
+              Space.gutter,
+              actionsAir != null ? 0 : _underActions,
+            ),
+            child: ChangePart(
+              name: ScreenPart.foot,
+              air: actionsAir ?? 0,
+              child: _actions,
+            ),
           ),
         ),
     ];

@@ -97,16 +97,20 @@ class EndOwnLine extends StatelessWidget {
           : revealFade(driver, RevealBeat.grow, piece),
     );
     if (line.kind != OwnLineKind.folded) return shown;
-    // Outside what hides it, which lets no touch through.
-    return Pressable(
-      enabled: takes,
-      builder: (context, press, child) =>
-          PressFade(press: press, to: context.skin.dimmed, child: child),
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        excludeFromSemantics: true,
-        onTap: takes ? onTell : null,
-        child: shown,
+    // Outside what hides it, which lets no touch through. At night the page
+    // under it takes the touch.
+    return IgnorePointer(
+      ignoring: night,
+      child: Pressable(
+        enabled: takes,
+        builder: (context, press, child) =>
+            PressFade(press: press, to: context.skin.dimmed, child: child),
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          excludeFromSemantics: true,
+          onTap: takes ? onTell : null,
+          child: shown,
+        ),
       ),
     );
   }

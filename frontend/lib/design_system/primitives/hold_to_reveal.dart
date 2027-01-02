@@ -6,6 +6,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/scheduler.dart';
 
 import '../copy/copy.dart';
+import '../feel/leaving.dart';
 import '../feel/press.dart';
 import '../feel/press_paint.dart';
 import '../faces/face_content.dart';
@@ -52,9 +53,9 @@ enum _Shown { held, activated, opened }
 ///   Activate to show."
 /// - Each new showing shows the face's next page.
 ///
-/// A face shown in any way still hides by itself when focus moves away from
-/// it, when another route covers its screen (a dialog's scrim never has the
-/// secret faintly behind it), and when the app leaves the foreground.
+/// A face shown in any way still hides by itself when focus moves away, when
+/// another route covers its screen (no secret behind a dialog's scrim), when
+/// its screen gives way to the next, and when the app is left.
 ///
 /// Nothing about the hidden state depends on the secret: the face is built
 /// only while shown (it is not in the tree, or read out, otherwise), and the
@@ -215,10 +216,8 @@ class _HoldToRevealState extends State<HoldToReveal>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    // Another route over this one (a dialog, a sheet, the next screen).
-    if (ModalRoute.of(context)?.isCurrent == false && _visible) {
-      _hideQuietly();
-    }
+    // Another route over this one (a dialog, a sheet), or its screen going.
+    if (_covered && _visible) _hideQuietly();
   }
 
   @override
@@ -234,7 +233,8 @@ class _HoldToRevealState extends State<HoldToReveal>
     if (state != AppLifecycleState.resumed) _hide();
   }
 
-  bool get _covered => ModalRoute.of(context)?.isCurrent == false;
+  bool get _covered =>
+      ModalRoute.of(context)?.isCurrent == false || LeavingScope.now(context);
 
   void _show(_Shown how, Offset anchor) {
     if (_covered || widget.face == null) return;
@@ -404,6 +404,8 @@ class _HoldToRevealState extends State<HoldToReveal>
 
   @override
   Widget build(BuildContext context) {
+    // Only with a face up; one opened in the frame its screen goes hides now.
+    if (_visible && LeavingScope.of(context)) _hideQuietly();
     final theme = Theme.of(context).extension<Skin>();
     final skin = theme != null && context.dress.isPaper
         ? theme.dressedUp ?? theme

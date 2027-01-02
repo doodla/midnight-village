@@ -29,6 +29,9 @@ void main() {
           'lib/features/lobby/presentation/at_table_screen.dart':
               'which cards were offered when the finger came down; the page, '
               'the controls take the tap',
+          'lib/features/game/presentation/shell/waits.dart':
+              'a finger that lands while the talk loads is told to the '
+              'night\'s card still open over it; the page, no part',
           'lib/design_system/night/night_board.dart':
               'the finger that put a result away lifts before the dawn; the '
               'page, no part',

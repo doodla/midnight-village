@@ -135,7 +135,7 @@ def test_a_failing_repair_still_refreshes_the_row_and_is_counted(make_night) -> 
     with patch("apps.onuw.repair.ensure_timers", side_effect=RuntimeError("down")):
         _beat(night, name)
     assert SocketPresence.objects.get(channel_name=name).last_seen > old
-    assert counts.totals() == {"repair_failed": 1}
+    assert counts.totals()["last_30_days"] == {"repair_failed": 1}
 
 
 def test_at_the_results_a_beat_elects_and_repairs_nothing(make_night) -> None:
