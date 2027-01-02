@@ -105,6 +105,15 @@ class DrawnShapes extends AutomatedTestWidgetsFlutterBinding {
       : super.createCanvas(recorder);
 }
 
+/// Draws on [real]; [count] tells how many shapes so far.
+({Canvas canvas, int Function() count}) countingCanvas(Canvas real) {
+  final canvas = _Counting(real);
+  return (
+    canvas: canvas,
+    count: () => canvas.shapes.fold(0, (sum, part) => sum + part.count),
+  );
+}
+
 class _Recorder implements ui.PictureRecorder {
   _Recorder(this.real);
 

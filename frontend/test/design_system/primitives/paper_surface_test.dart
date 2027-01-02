@@ -10,6 +10,8 @@ import 'package:midnight_village/design_system/primitives/paper_surface.dart';
 import 'package:midnight_village/design_system/primitives/torn_paper.dart';
 import 'package:midnight_village/design_system/skin/elevation.dart';
 
+import '../../helpers/drawn_shapes.dart';
+
 const _box = Size(166, 58);
 const _at = Offset(25.375, 11.125);
 final _paper = TornPaper(
@@ -311,6 +313,68 @@ void main() {
     expect(PaperSurface.pixels, 0, reason: 'the idle plan was invalidated');
     await tester.pumpWidget(const SizedBox.shrink());
     expect(TornPaper.kept, isEmpty);
+  });
+
+  group('the outline is drawn once for all steps of its shadow', () {
+    late List<int Function()> counts;
+    setUp(() {
+      counts = [];
+      TornPaper.watch = (canvas) {
+        final (canvas: watched, :count) = countingCanvas(canvas);
+        counts.add(count);
+        return watched;
+      };
+      addTearDown(() => TornPaper.watch = null);
+    });
+
+    // The drawings made for the kept picture, past the one in shapes that
+    // each paper has beside it.
+    int shapes() => counts.skip(1).fold(0, (sum, count) => sum + count());
+
+    test('when its picture is made', () {
+      expect(_paper.shadows, hasLength(6));
+      final box = _paper.createBoxPainter();
+      addTearDown(box.dispose);
+      _frame(box).dispose();
+      expect(PaperSurface.pixels, greaterThan(0));
+      // The outline for the steps, the fill, the grain and the edge line.
+      expect(shapes(), 4, reason: 'of ${counts.first()} in shapes');
+      final made = counts.length;
+      _frame(box).dispose();
+      expect(counts, hasLength(made), reason: 'and nothing when it is shown');
+    });
+
+    test('when it takes another size, and after a press let it go', () {
+      final box = _paper.createBoxPainter();
+      addTearDown(box.dispose);
+      _frame(box).dispose();
+      counts.clear();
+      _frame(box, size: const Size(180, 58)).dispose();
+      expect(shapes(), 4);
+      TornPaper.releaseSurface(box);
+      expect(PaperSurface.pixels, 0);
+      final made = shapes();
+      _frame(box, size: const Size(180, 58)).dispose();
+      expect(PaperSurface.pixels, greaterThan(0));
+      expect(shapes() - made, 4);
+    });
+
+    test('and is not tried again in every picture where there is no room', () {
+      final usual = PaperSurface.limit;
+      addTearDown(() => PaperSurface.limit = usual);
+      final box = _paper.createBoxPainter();
+      addTearDown(box.dispose);
+      final other = _paper.createBoxPainter();
+      addTearDown(other.dispose);
+      _frame(other).dispose();
+      PaperSurface.limit = PaperSurface.pixels * 3 ~/ 2;
+      _frame(box).dispose();
+      final made = counts.length;
+      for (var i = 0; i < 5; i++) {
+        _frame(box).dispose();
+      }
+      expect(counts, hasLength(made));
+    });
   });
 
   test('all mounted screens share the same pixel budget', () {

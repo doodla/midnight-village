@@ -54,7 +54,9 @@ class TornPaper extends ShapeDecoration {
   /// A box with several states can keep a hidden state's recorded paths
   /// without reserving a second image while the box is at rest.
   static void releaseSurface(BoxPainter? painter) {
-    if (painter is _TornPaperPainter) painter._surface?.release();
+    if (painter is! _TornPaperPainter) return;
+    painter._surface?.release();
+    painter._cut = false;
   }
 
   @override
@@ -131,6 +133,11 @@ class _TornPaperPainter extends BoxPainter {
   PaperSurface? _surface;
   double? _ratio;
 
+  /// Whether [_surface] was offered the drawing with one outline. Where it had
+  /// no room for it, it is offered [_picture] from then on, which costs nothing
+  /// to make again.
+  var _cut = false;
+
   @override
   void paint(Canvas canvas, Offset offset, ImageConfiguration configuration) {
     if (!TornPaper.keeps) {
@@ -154,6 +161,7 @@ class _TornPaperPainter extends BoxPainter {
     if (ratio != _ratio) {
       _surface?.dispose();
       _surface = null;
+      _cut = false;
       _ratio = ratio;
       // Only flat offset copies have known bounds. A blurred or
       // spread shadow always uses the vector drawing.
@@ -165,7 +173,19 @@ class _TornPaperPainter extends BoxPainter {
         _surface = PaperSurface.plan(bounds.inflate(edge!.reach), ratio);
       }
     }
-    if (_surface?.draw(canvas, picture) != true) canvas.drawPicture(picture);
+    final surface = _surface;
+    if (surface == null) {
+      canvas.drawPicture(picture);
+      return;
+    }
+    var drawing = picture;
+    if (!_cut && shadows.length > 1) {
+      _cut = true;
+      drawing = _recordCut(rect, ratio!, offset, configuration);
+    }
+    final shown = surface.draw(canvas, drawing);
+    if (drawing != picture) drawing.dispose();
+    if (!shown) canvas.drawPicture(picture);
   }
 
   void _draw(Canvas canvas, Offset offset, ImageConfiguration configuration) {
@@ -194,9 +214,58 @@ class _TornPaperPainter extends BoxPainter {
     return picture;
   }
 
+  /// The same drawing for [_surface], made with less work: the outline is drawn
+  /// once, in white, and every step of the shadow is that image in its own ink
+  /// and place.
+  ui.Picture _recordCut(
+    Rect rect,
+    double ratio,
+    Offset offset,
+    ImageConfiguration configuration,
+  ) {
+    Canvas watched(Canvas canvas) => TornPaper.watch?.call(canvas) ?? canvas;
+    final room = rect.inflate(edge!.reach);
+    final left = (room.left * ratio).floorToDouble();
+    final top = (room.top * ratio).floorToDouble();
+    final width = (room.right * ratio - left).ceil();
+    final height = (room.bottom * ratio - top).ceil();
+
+    final outlined = ui.PictureRecorder();
+    final sheet = Canvas(outlined)
+      ..translate(-left, -top)
+      ..scale(ratio);
+    edge!.paintInterior(
+      watched(sheet),
+      rect,
+      Paint()..color = const Color(0xFFFFFFFF),
+    );
+    final outline = outlined.endRecording();
+    final image = outline.toImageSync(width, height);
+    outline.dispose();
+
+    final recorder = ui.PictureRecorder();
+    final canvas = Canvas(recorder);
+    final from = Offset.zero & Size(width.toDouble(), height.toDouble());
+    final to = Offset(left, top) / ratio & from.size / ratio;
+    for (final (by, paint) in shadows) {
+      canvas.drawImageRect(
+        image,
+        from,
+        to.shift(by),
+        Paint()
+          ..filterQuality = FilterQuality.low
+          ..colorFilter = ColorFilter.mode(paint.color, BlendMode.srcIn),
+      );
+    }
+    _paper.paint(watched(canvas), offset, configuration);
+    image.dispose();
+    return recorder.endRecording();
+  }
+
   void _letGo() {
     _surface?.dispose();
     _surface = null;
+    _cut = false;
     _ratio = null;
     final picture = _picture;
     if (picture == null) return;
