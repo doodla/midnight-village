@@ -54,6 +54,9 @@ LOBBY_CODES = (
     # The take-off table (takeoff_scenarios): its run.table() slot, and the code
     # the generator gives it.
     "Q6TB4R",
+    # The run.table() slot (never a lobby's code) of the table that is offered cards
+    # (offer_scenarios, last), which the generator gives this one or an earlier one.
+    "Q5TC7E",
 )
 # Stand-ins for the game ids, in the order the games are dealt.
 GAME_IDS = (

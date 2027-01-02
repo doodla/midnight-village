@@ -135,7 +135,8 @@ def note_life(game: Game, pr: PlayerRole) -> list[str]:
     and its grace period starts. Written at most once a beat, so a beat is added: no
     phone gets less than that after its last read. Not in window 1, where only the
     Doppelganger's phone reads after its choice: a read counts there once the one
-    before has run out, whatever the card."""
+    before has run out, whatever the card. A night choice is no sign of life either: only
+    some cards have one, and the table is told who is gone."""
     if pr.disconnected_at is None or not _no_socket_yet(game, pr):
         return []
     now = timezone.now()

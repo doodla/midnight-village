@@ -58,12 +58,10 @@ calls them inside pytest's transaction uses `django_capture_on_commit_callbacks(
 - `backend/tests/perf/test_header_hides_play.py`: the live `Server-Timing` header does not vary
   with what the caller cannot see, nor does `Server-Now` with how long the work took.
 - `backend/tests/privacy/test_two_deals.py` (a guard): two seeded games differing only in what the viewer (seat 1) must
-  not know tell it the same bytes; its cases are main's, kept as they were. `test_two_deals_viewers.py` beside it (a
-  guard) adds the host and seat 1, each holding every role, a seat past them at ten seats, and every place each may not
-  know (`cases.py`, made from the role registry); every route and socket frame reaches a viewer or is listed with its
-  reason, and each refusal is asked at every stage. What a seat may rightly learn: `plan.py`. A no-leak test asks
-  `seen_by(seat)` (`two_deals_viewers.py`) for both games' every byte, never a word scan. The leaks they must catch are
-  recorded breaks (`tool/breaks_leaks.py`, `just prove-guards`).
+  not know tell it the same bytes. `test_two_deals_viewers.py` (a guard) adds the host, a seat past them at ten seats,
+  every role and every place each may not know (`cases.py`); every route and socket frame reaches a viewer or is listed
+  with its reason. What a seat may rightly learn: `plan.py`. A no-leak test asks `seen_by(seat)` for both games' every
+  byte, never a word scan. The leaks they must catch: `tool/breaks_leaks.py`, `just prove-guards`.
 - `backend/tests/privacy/test_main_privacy_tests_run.py` (a guard): every privacy test main ran
   (`main_privacy_tests.txt`, node ids) is still collected and not skipped. A wider test replaces
   one only with proof that it catches what the old one caught (issue #317), and takes its line off.

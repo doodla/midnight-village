@@ -245,6 +245,7 @@ NO_CARD = {
     # no game here knocks: tests/onuw/test_knock.py asks it with every pair of cards
     "POST api/onuw/games/<str:game_id>/knock/": "whether it went out: from who is done",
     "game.knock": "who is knocked: an id, the one the count already names",
+    "POST api/lobbies/<code:code>/use-offer/": "refused once dealt; before, no card is",
     # sent when the host's phone drops, which no game here plays (core/host._announce)
     "lobby.host_changed": "who hosts now: an id, a name, why, from the lobby's seats",
     "game.host_changed": "who hosts now: an id, a name, why, from the lobby's seats",

@@ -33,12 +33,13 @@ like is its picture (`just look <state>`, `just screens`); what it says is the c
    never red. It never covers a letter, and a name is never cut.
    - **08:** every player's tag (`NameTag`, `TagState`) lies on the board between the deck and My night. Still to go:
      bright, raised, the hourglass at its end. Done: pressed flat and dimmed. Phone silent past the grace period
-     (`progress.gone`; most often locked, its player still there): dark and whole, never torn, `CommonCopy.away` at its end, smaller than the name. The lines are filled in seat order; to save a line, a
+     (`progress.gone`; most often locked, its player still there): dark and whole, never torn, their sigil kept, a small
+     phone face down (`PhoneMark`) at its end and no word; a screen reader says `SpokenCopy.away`. The lines are filled in seat order; to save a line, a
      short name goes up into an earlier gap. Where names need more room the deck's portraits are smaller, then My night is
      a lower note (`SealedNote.low`, whatever the role), then the tags are smaller; only then are the deck's cards
      names alone, and last the deck scrolls. The tags never scroll, fade or shrink under 14 px.
    - **04:** under the button, a tag for each player still to go.
-   - **09:** the row of a player still to vote ends in the hourglass, of one whose phone is away in `CommonCopy.away`. Your own
+   - **09:** the row of a player still to vote ends in the hourglass, of one whose phone is silent in the phone face down. Your own
      name is on no row, and the plaque asks for your vote. The rows never change places. Where they do not all
      fit, whoever is still to vote is on screen without a scroll:
      once you have voted, their tags stand over the plaque, from when they fit on two lines to the vote's end; one
@@ -257,6 +258,8 @@ The faces: `frontend/lib/design_system/faces/face_content.dart`.
   players before the deck. The phone holds no deck-size rule.
 - **The deck is always face up** (owner, 21 November 2026: everybody sees which characters
   are selected), for host and guests; a deck that does not fit is said once, by the main button.
+- When friends go or come, a host's own deck changes only by the host's tap: the server offers the cards (`deal.offer`),
+  they stand lifted, and one tap on them or the button uses them. No offer: the button opens 03.
 - Guest: waiting is said by the shape, not a sentence.
 - A dropped member's token dims, with no words; a host handover changes that phone's layout, with no words.
 - A tap on your own name opens the sheet you change it on (issue #34), until a game starts; nothing on the screen

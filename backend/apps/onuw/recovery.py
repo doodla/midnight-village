@@ -228,10 +228,13 @@ def _drops_to_time(game: Game, prs: list[PlayerRole]) -> list[PlayerRole]:
     ]
     if not dropped or readiness._grace_seconds(game) <= 0:
         return []
-    # One held is due at once: now that somebody reads or beats, its time starts again,
-    # not when the next tap asks whether the stage can end.
+    # One held is due as soon as somebody is there (not a read beside a dead socket): its
+    # time starts again then, not when the next tap asks whether the stage can end.
+    somebody = len(dropped) < len(prs)
     due = [
-        pr for pr in dropped if not readiness.drop_is_told(pr) or readiness.is_held(pr)
+        pr
+        for pr in dropped
+        if not readiness.drop_is_told(pr) or (somebody and readiness.is_held(pr))
     ]
     if len(due) < len(dropped):
         for pr in prs:

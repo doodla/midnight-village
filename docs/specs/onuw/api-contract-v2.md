@@ -56,36 +56,42 @@ commit.
   hand-chosen cards stay; `deal` counts the missing. `400 lobby_full`: `max_players` are seated, or a
   practice player would pass the number. Nobody's leaving lowers it. The host sets it, never below the people here.
 - **A browser that keeps nothing** (a new guest after every reload) says `"keeps_nothing": true` as it makes or joins a
-  table. At a waiting table a guest who joins so gets the earliest guest's seat that said it too, of the same name (case and
+  table. At a waiting table such a guest gets the earliest seat of a guest who said it too, of the same name (case and
   spaces aside), whose phone is gone (line closed, or silent or never opened for 40 s): same place, token and host role,
-  "Play again" mark cleared, no free seat needed, the number unmoved. Else it is an ordinary join, and so are the answer and what the table
-  hears (`host_changed` too if that seat was the host's, `player_left` on an open
-  end board). The old account counts as one that left: its lines here (lobby, newest game) close
-  with **4004**. A phone that never said the word keeps its seat however long it sleeps.
+  "Play again" mark cleared, no free seat needed, the number unmoved. Else, and in the answer and what the table hears,
+  it is an ordinary join (`host_changed` too if that seat was the host's, `player_left` on an open end board). The old
+  account has left: its lines here (lobby, newest game) close with **4004**. A phone that never said the word keeps its seat.
 - **Renaming yourself.** `POST /lobbies/<code>/rename/`, `{"display_name"}`, by a new guest's rules, answers the lobby
   body; the table and the caller's other waiting tables hear `lobby_update`. The same name again is a `200` at any
   time and tells nobody. `400 bad_request` (no name, or a bad one), `403 not_in_lobby`, `404 lobby_not_found`, `409
   lobby_in_game` (this table is dealt), `409 in_another_game` (the caller plays in a running game elsewhere).
 - **The host takes a friend off.** `POST /lobbies/<code>/take-off/`, `{"user_id", "joined_at"}` (as the lobby body gives
-  it: that one stay; if it is over, a plain `200`), in the lobby or on the end board. It answers the
-  lobby body and is else a leave in all it does (section 9),
-  but an absent owner taken off passes the table for good to the host who tapped. Everyone hears `lobby_update`, then
-  `player_left`; then the friend's sockets here, lobby and games, close with **4010**. A phone that was asleep learns it
-  from `players`, `GET /me/table/` or its lobby socket's `4004`. No ban: the code lets them in again
-  once the table waits. `400 bad_request`
-  (the host, a practice player), `403 not_in_lobby`, `403 not_host`, `404 lobby_not_found`, `409 lobby_in_game`.
+  it: that one stay; if it is over, a plain `200`), in the lobby or on the end board. It answers the lobby body and is
+  else a leave (section 9), but an absent owner taken off passes the table for good to the host who tapped. Everyone
+  hears `lobby_update`, then `player_left`; then the friend's sockets here, lobby and games, close with **4010** (a
+  sleeping phone: `players`, `GET /me/table/` or `4004`).
+  No ban: the code lets them in again. `400 bad_request` (the host, a practice player), `403 not_in_lobby`, `403 not_host`, `404 lobby_not_found`,
+  `409 lobby_in_game`.
 - **Practice players** (seats the server plays): host-only, waiting tables only; named for village things; never
   host and never drop; a person has them at one table at a time. In a game the server plays them through the same
   requests a phone sends.
 - **Settings** are merged per key and only the keys given are validated, so a stored value nobody touches never
   blocks a change. A deck being built is stored card by card; `deal` reports whether it fits.
 - **The host moves the game on** (`host_moves_on`, a setting; absent is false). While true, from the look to the vote:
-  - The clock is shown, and `deadline` ends nothing, sends nothing and gives no new time; taps after it count. A stage
-    ends when everyone present is done, as ever, or when the host moves on (`advance-wave`, `end-discussion`,
-    `reveal-votes`), which does all a deadline does. Window 1 always waits for the host,
-    also with the Doppelganger done, gone or in the center; nobody is told which.
+  - The clock is shown, but `deadline` does nothing and taps after it count. A stage ends when everyone present is done,
+    or when the host moves on (`advance-wave`, `end-discussion`, `reveal-votes`), which does all a deadline does. Window
+    1 always waits for the host, also with the Doppelganger done, gone or in the center; nobody is told which.
   - `lengths` and `/me/` show what is played: `night_extra_seconds` 0, and a `disconnect_grace_seconds` or
     `host_handover_seconds` of 0 ("never") as its default, so a lost phone never holds the table for good.
+- **The cards the game offers (`deal.offer`).** While the table waits with an own set that does not fit: `{"seats",
+  "out", "in"}`, the cards to take out or put in so that the deal is accepted, else null. For the table's number,
+  or who is here at an open table; with fewer here than the number but enough to play, for them, and `seats` is that
+  count. Never a Werewolf, nor one Mason alone; cards the host put in one by one go last (`settings.by_hand`, the
+  server's own note; a phone never sends it).
+- **Using the offer.** `POST /lobbies/<code>/use-offer/`, `{"offer", "asked"}`, the offer as it was shown (the app always
+  sends `asked`), host-only: all of it is applied if the game still offers the same. Answers the lobby body.
+  `409 offer_moved` (another offer now, or none), `409 lobby_in_game`, `409 stale_request`, `400 bad_request`, `403`,
+  `404 lobby_not_found`: nothing changes.
 - **Tokens** come from a permutation seeded by the table code, kept across play again.
 
 ## 3. The deal
@@ -142,19 +148,17 @@ its deadline is over; until then `deadline` stays and nothing is sent. Window 1 
 host may close any window. With `host_moves_on` no deadline closes one (section 2).
 
 **A look at who is with you holds the early end.** `POST .../asks/` `{"open": true}` says the player has still to look,
-`{"open": false}`, once, that they did; in the look stage the same word is `"asks": true` in `POST .../ready/` (a look
-ended by its timer: `open: true` as window 2 opens). Every
-phone says both, whatever its card; the answer is always `200 {"status": "ok"}`, and nothing anywhere says who
-has a look open or is waited for.
+`{"open": false}`, once and final, that they did; in the look stage the same word is `"asks": true` in `POST .../ready/`
+(a look ended by its timer: `open: true` as window 2 opens). Every phone says both, whatever its card; the answer is
+always `200 {"status": "ok"}`, and nothing anywhere says who has a look open or is waited for.
 With every choice made, window 2 still waits for an open look of a Mason, the Minion, a werewolf who is not alone or a
 Doppelganger who became one: until the answer, the end of that phone's grace or `deadline`, never into the extra night
-time (with no timer, or with `host_moves_on`, until the answer). A phone that said nothing is not waited for. The first
-`open: false` is final for the night. `true` is taken in the look and the night, `false` in the night; else `409
-wrong_stage`.
+time (with no timer, or with `host_moves_on`, until the answer). A phone that said nothing is not waited for. `true` is
+taken in the look and the night, `false` in the night; else `409 wrong_stage`.
 
 **The first phone back.** With nobody there, no stage goes on without a friend. When one comes back, everyone else who had
-opened the game (socket or read) gets the whole grace again (three times at most), whatever cards anyone holds; the stage waits for those who
-still owe their part, never past its own end. The night sends nothing.
+opened the game (socket or read) gets the whole grace again (three times at most), whatever cards anyone holds; the
+stage waits for those who still owe their part, never past its own end. The night sends nothing.
 
 **Own results.** Role names are canonical; a center look names each card's place (`center_indices`); a default
 because nothing chosen meant anything carries `nothing_chosen`. **A settled result is listed before the close**,
@@ -293,7 +297,8 @@ A phone whose answer is lost sends the request again; the game ends as if sent o
 answers `false`, or knocks again once 5 s have passed. After its
 first copy ended the stage it is `409 wrong_stage`. A second `join` is `400 already_in_lobby` (also at a full or dealt
 table), a `leave` `400 not_in_lobby` (`404` once the table is gone), a `start` `400 lobby_not_waiting`: the app counts
-its resend as done and rereads the table. A second `play-again` is 200 and changes nothing (409 once a game runs).
+its resend as done and rereads the table. A second `play-again` is 200 and changes nothing (409 once a game runs); so
+is a second `use-offer` with the same `asked`; a new tap `409 offer_moved`.
 Very late is a new tap: after "Play again" a `start` deals (403 if the host role moved), after the next game a
 `play-again` reopens the table, unless it carries `after_game`.
 
@@ -301,15 +306,14 @@ Very late is a new tap: after "Play again" a `start` deals (403 if the host role
 player is not in it. If no longer so, nothing changes: `409 game_dealt` (`404`, `not_in_lobby` and the host's `403`
 come first). Left out, nothing is asked.
 
-**Past another stay (`joined_at`).** A `leave` may carry the caller's own `joined_at` (section 2). If they sat down anew
-since, nothing changes: `400 not_in_lobby`. Left out, nothing is asked.
+**Past another stay (`joined_at`).** So with the caller's own `joined_at`: sat down anew since, `400 not_in_lobby`.
 
-**A late request (`asked`).** A settings `PATCH`, `practice`, `vote` and `ready` may, and a night `pick` must, carry
+**A late request (`asked`).** A settings `PATCH`, `use-offer`, `practice`, `vote` and `ready` may, and a night `pick` must, carry
 `asked`: when the tap was made, by that phone's own clock, always rising. The server compares it only with the highest
 it judged for the same thing (in a game: and stage; a `pick`: and `chosen`) from the same player, not counting one
 refused for another reason. An older one changes nothing: `409 stale_request` with `newest`, the caller's own number.
-An equal one is the same tap and gets the same answer. A phone whose NEWEST tap is answered stale may send it again
-above `newest` (the app does, once), as a player's second phone with a clock behind must.
+An equal one is the same tap and gets the same answer. A phone whose NEWEST tap is stale (a second phone with a clock
+behind) sends it again above `newest`, once.
 
 **A request every phone has given up on.** `POST /auth/guest/` and `POST /lobbies/`, of which a second one makes a
 second guest or table, change nothing 18.5 s after they arrived and answer 503, the app's "Not sent." with "Try again"

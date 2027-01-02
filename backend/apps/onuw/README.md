@@ -41,6 +41,7 @@ imports only the ones before it (`backend/tests/onuw/test_module_directions.py`)
 
 The engine (`engine/`) is pure Python with no Django; `backend/apps/onuw/engine/choose.py` reads a `choose`,
 `backend/apps/onuw/engine/timeline.py` builds the end board's night, `backend/apps/onuw/engine/decks.py` the automatic decks,
+`backend/apps/onuw/engine/offer.py` the cards offered (`deal.offer`),
 `backend/apps/onuw/engine/validation.py` is the one rule table for every length and seat count.
 
 ## Rules that bite here
@@ -60,10 +61,9 @@ The engine (`engine/`) is pure Python with no Django; `backend/apps/onuw/engine/
 - **"Gone" starts at the last sign of a phone, and the first one is the deal**, which stamps every person as away
   (`readiness.deal_stamp`); opening the game's socket clears it. Who never opens it is gone
   `disconnect_grace_seconds` after the deal, or `ONUW_PRESENCE_STALE_SECONDS` later if a line of theirs was fresh then.
-  A phone with no socket yet that reads `GET /me/`, taps
-  Ready or votes is here for now (`readiness.note_life`). A night choice is no such sign, as only some cards have one and
-  the table is told who is gone; nor, in window 1, a read while that stamp runs, as only the Doppelganger's phone reads
-  after its choice. A tool whose players open no socket sets the grace period to 0.
+  A phone with no socket yet that reads `GET /me/`, taps Ready or votes is here for now (`readiness.note_life`, which
+  says why a night choice, or a read in window 1, is no such sign). A tool whose players open no socket sets the grace
+  period to 0.
 - **A tapped card counts at the close, and nobody can tell before it.** `night_picks.count_at_close` is the
   one reader of a stored pick, and writes every row whoever tapped. A pick sets no `has_acted`, sends
   nothing, logs nothing and is no sign of life. One stored for an earlier `chosen` is never read: a build
@@ -87,11 +87,8 @@ The engine (`engine/`) is pure Python with no Django; `backend/apps/onuw/engine/
   timer only when `card_look_seconds > 0`), so an old instance never gets one it cannot run.
 - **A stage every phone had left waits for those behind** (`readiness.nobody_here`, `first_one_back`), whoever owes what:
   at night a wait given only when needed would tell a card (contract, section 5, "The first phone back").
-- **A finished grace period is dealt with once.** After its timer has fired and the count was
-  sent, `PlayerRole.asked["gone"]` holds that drop's `disconnected_at`, and `ensure_timers` plans
-  no timer for it again; a firing that was lost, failed or could not send leaves no such note and
-  is planned at the next read or beat. A stage that should have ended is still closed
-  (`recovery._drops_to_time`).
+- **A finished grace period is dealt with once** (`readiness.GONE_TOLD`): no timer is planned for that drop again,
+  unless the firing was lost or failed, or the stage should have ended (`recovery._drops_to_time`).
 - **Practice players** are played through the functions a phone's request calls
   (`practice.py`), never make anyone wait, and nothing they pick is sent to anyone.
 - **Leaks**: `backend/tests/privacy/test_two_deals.py` and `test_two_deals_viewers.py` play two

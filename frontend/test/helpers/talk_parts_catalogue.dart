@@ -5,6 +5,8 @@ import 'package:midnight_village/design_system/primitives/deck_pile.dart';
 import 'package:midnight_village/design_system/primitives/name_tag.dart';
 import 'package:midnight_village/design_system/primitives/night_rail.dart';
 import 'package:midnight_village/design_system/primitives/paper_mark.dart';
+import 'package:midnight_village/design_system/primitives/phone_mark.dart';
+import 'package:midnight_village/design_system/skin/skin.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/design_system/primitives/sealed_note.dart';
 import 'package:midnight_village/design_system/primitives/square_foot.dart';
@@ -75,6 +77,15 @@ final List<PartSample> talkPartsCatalogue = [
     ),
   ),
   PartSample('WaitingMark', PartState.rest, (c) => const WaitingMark(size: 26)),
+  PartSample(
+    'PhoneMark',
+    PartState.rest,
+    (c) => PhoneMark(
+      height: 26,
+      ink: c.skin.night.text,
+      paper: c.skin.parts.awayPaper,
+    ),
+  ),
   // The vote's board (09) shares the square's parts.
   PartSample(
     'VoteSlip',

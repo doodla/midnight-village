@@ -382,6 +382,27 @@ final screens = <String, Screen>{
           button(fix),
           button(CommonCopy.leave),
         ],
+      // The game offers the cards that make it fit: the button names them
+      // ("Take out a Villager") and does it; "Edit" stays.
+      for (final (fix, cards) in <(Object, Object)>[
+        for (final cards in <Object>[
+          DeckCopy.aOf,
+          DeckCopy.anOf,
+          DeckCopy.manyOf,
+          DeckCopy.someCards,
+        ]) ...[(DeckCopy.takeOut, cards), (DeckCopy.putIn, cards)],
+      ])
+        'host, the cards offered: $fix, $cards': [
+          headline(TableCopy.scan),
+          text(JoinCopy.codeHint),
+          text(TableCopy.seated),
+          text(DeckCopy.talk),
+          text(DeckCopy.minutes),
+          button(TableCopy.editDeck),
+          button(fix),
+          text(cards),
+          button(CommonCopy.leave),
+        ],
       // The host's "Leave" asks first, in a sheet over the table.
       'host: leave asked': [button(TableCopy.stay), button(CommonCopy.leave)],
       // Practice players seated (the host switched them on with a hold on
@@ -638,7 +659,6 @@ final screens = <String, Screen>{
         headline(TalkCopy.headline),
         text(TalkCopy.myNight),
         text(TalkCopy.deckCount),
-        text(CommonCopy.away),
         text(CommonCopy.progress),
         button(TalkCopy.readyToVote),
       ],
@@ -687,7 +707,6 @@ final screens = <String, Screen>{
         headline(VoteCopy.headline),
         button(VoteCopy.voteFor),
         text(VoteCopy.progress),
-        text(CommonCopy.away),
         text(VoteCopy.noOne),
       ],
       // Practice players among the rows, each tagged.
@@ -1010,6 +1029,7 @@ final spoken = [
   EndCopy.middle,
   // A player the table still waits on (04, 08, 09).
   SpokenCopy.stillToGo,
+  SpokenCopy.away,
   // 09's given row, and its button's name when it is no one.
   SpokenCopy.yourVote,
   // A lost Ready, vote or Choose (04, 06, 08, 09): what "Try again" tries.
