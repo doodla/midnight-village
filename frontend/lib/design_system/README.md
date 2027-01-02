@@ -106,6 +106,10 @@ its line out.
   A boundary saves Flutter paint work. Skwasm can still replay its paths on every frame.
   `TornPaper` owns the optional image of a static decoration and drops it on movement or memory pressure.
   Text, game information and controls stay outside that image.
+- A small still sign that several places show at once (the hourglass on each waiting player's tag) is a `SharedSign` with a
+  `SignPainter`: it is shown from a finished picture, held once per look, size and place between two dots, in the same
+  memory as the papers. Turned signs are still drawn from their shapes. `still_signs_test.dart` fails a small sign that is
+  drawn from its shapes in every picture while the card turns.
 - Add a catalogue example. Use `recordWork` from `frontend/test/helpers/still_screen.dart` around the update
   or animation in a widget test. Check the changed state, a tap during movement and an unchanged update.
   Compare a real release in Chrome using the [phone bench](../../../docs/dev/chrome-performance.md).

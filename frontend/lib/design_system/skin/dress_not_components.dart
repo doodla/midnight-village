@@ -26,6 +26,8 @@ const notAComponent = <String, String>{
   'primitives/broken_part.dart':
       'what stands where a widget broke: the ground and a LostSign',
   'primitives/retained_art.dart': 'reuses a drawing and has no look of its own',
+  'primitives/shared_sign.dart':
+      'shows one finished picture of a small sign everywhere; PaperMark, WaitingMark and CoiledRope have the look',
   'primitives/asked_again.dart':
       'asks again for a picture that did not load; its caller draws it',
   'primitives/card_back_paper.dart':
