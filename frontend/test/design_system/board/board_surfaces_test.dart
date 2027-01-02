@@ -45,8 +45,8 @@ void main() {
   }
 
   testWidgets(
-    'with ten friends the night, from dusk to the own card, takes a surface of its '
-    'own',
+    'with ten friends the night, from dusk to the own card, takes no surface of '
+    'its own',
     (tester) async {
       final me = tenLong(recordedMe('me_choose_prompt_seer'));
       final board = BoldHarness(me, hour: BoardHour.dusk);
