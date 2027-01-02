@@ -105,6 +105,8 @@ its line out.
 - Wrap a changing layer in a `RepaintBoundary` when a repaint would spread to a large still area.
   A boundary saves Flutter paint work. Skwasm can still replay its paths on every frame.
   `TornPaper` owns the optional image of a static decoration and drops it on movement or memory pressure.
+  All of them share one limit (`PaperSurface.limit`): 48 MiB, or 12 MiB on a phone with under 4 GB of memory.
+  First come, first served: a paper there is no room for is drawn as shapes, in every picture.
   Text, game information and controls stay outside that image.
 - A small still sign that several places show at once (the hourglass on each waiting player's tag) is a `SharedSign` with a
   `SignPainter`: it is shown from a finished picture, held once per look, size and place between two dots, in the same

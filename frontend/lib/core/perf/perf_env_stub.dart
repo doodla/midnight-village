@@ -8,6 +8,8 @@ double perfNow() => _clock.elapsedMicroseconds / 1000;
 
 Map<String, Object?> perfEnvironment() => const {};
 
+double? deviceMemoryGb() => null;
+
 void perfPrepare() {}
 
 NetTiming? perfResourceTiming(String url, double after) => null;
