@@ -266,6 +266,23 @@ class TestReadyRightAfterComingBackToTheTalk:
         t.passes(2 * STEP)
         assert t.stage() == STAGES["talk"][1]
 
+    def test_one_away_for_a_moment_waits_for_them_too(self, table: Any) -> None:
+        t = table("talk")
+        t.open(*PEOPLE)
+        reach(t, "talk")
+        for name in BEHIND:
+            t.drop(name)
+        t.passes(60)
+        t.drop("ana")
+        t.passes(10)
+
+        t.open("ana")
+        t.ready("ana")
+        assert t.stage() == STAGES["talk"][0], "ended for everyone"
+
+        t.passes(GRACE + STEP)
+        assert t.stage() == STAGES["talk"][1]
+
 
 class TestTheOthersFollow:
     @pytest.mark.parametrize("stage", WAITS)

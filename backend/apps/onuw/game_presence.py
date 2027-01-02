@@ -175,7 +175,7 @@ def register_connection(
     before, this is "coming back": it cancels any grace timer, tells the table
     the player is back, and re-checks whether the game can now proceed (at night
     the player no longer holds the window open by being inside their grace period;
-    in the talk only one who was gone changes who it waits for). The first one back at
+    in the talk only one who was away). The first one back at
     a table nobody was at gives everyone else their grace period again
     (``readiness._wait_again_for_those_behind``). Also makes sure a presence check is pending for
     this player. Returns True if the player just went from offline to online.
@@ -232,11 +232,11 @@ def register_connection(
             ]
         )
         if game.phase in (Phase.NIGHT, Phase.VOTING) or (
-            game.phase == Phase.DISCUSSION and was_gone
+            game.phase == Phase.DISCUSSION and was_away
         ):
             try:
                 with transaction.atomic():  # a savepoint: never costs the connect
-                    if game.phase == Phase.DISCUSSION:
+                    if game.phase == Phase.DISCUSSION and was_gone:
                         _back_at_the_talk(game, user_id)
                     else:
                         _back_at_a_stage(
@@ -250,8 +250,8 @@ def register_connection(
 def _back_at_a_stage(
     game: Game, user_id: int, *, was_gone: bool, was_away: bool
 ) -> None:
-    """A phone is back at the look, the night or the vote: go on if nothing holds the
-    stage any more. Caller holds the Game lock.
+    """A phone is back at the look, the night or the vote, or at the talk inside its own
+    grace period: go on if nothing holds the stage any more. Caller holds the Game lock.
 
     At a table where nobody else was here, everyone gone who had opened the game is
     waited for again first, whether or not anyone owes anything: at night that would
