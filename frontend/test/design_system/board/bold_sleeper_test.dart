@@ -4,7 +4,7 @@ import 'package:midnight_village/design_system/board/board_hour.dart';
 import 'package:midnight_village/design_system/board/board_places.dart';
 import 'package:midnight_village/design_system/board/bold_night.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
-import 'package:midnight_village/design_system/faces/face_content.dart';
+import 'package:midnight_village/design_system/night/choose_prompt.dart';
 import 'package:midnight_village/design_system/primitives/paper_mark.dart';
 
 import '../../helpers/sheet/sheet_data.dart';
@@ -12,9 +12,10 @@ import 'bold_harness.dart';
 
 /// The painted night on the phone of a player it asks nothing of.
 void main() {
+  final mason = ChoosePrompt.fromMe(recordedMe('me_choose_prompt_mason'));
   for (final (sample, title, mark, words) in [
     ('me_choose_prompt_window1_sleeper', NightCopy.nightFalls, 1, 0),
-    ('me_choose_prompt_mason', NightPrompt.noChoice.title, 0, 1),
+    ('me_choose_prompt_mason', mason.kind.title, 0, 1),
   ]) {
     testWidgets('$sample: what the title and the foot say', (tester) async {
       final handle = tester.ensureSemantics();

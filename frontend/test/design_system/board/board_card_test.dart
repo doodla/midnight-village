@@ -21,6 +21,8 @@ void main() {
       hour: BoardHour.night,
     );
     await board.pump(tester);
+    // The next hour's pictures are in: they build the ground once as they come.
+    await board.settle(tester);
     var built = 0;
     debugOnRebuildDirtyWidget = (_, _) => built++;
     addTearDown(() => debugOnRebuildDirtyWidget = null);
