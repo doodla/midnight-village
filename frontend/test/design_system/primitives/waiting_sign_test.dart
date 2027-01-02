@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
+import 'package:midnight_village/design_system/feel/leaving.dart';
 import 'package:midnight_village/design_system/layout/space.dart';
 import 'package:midnight_village/design_system/primitives/busy_glow.dart';
 import 'package:midnight_village/design_system/primitives/hanging_lantern.dart';
@@ -48,6 +49,34 @@ void main() {
     await tester.pump(Motion.signAfter - const Duration(milliseconds: 1));
     expect(drop(tester), -1);
     expect(find.byType(PaperLantern), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('a wait that is leaving lets no lantern down, and once it stays '
+      'after all the lantern comes', (tester) async {
+    late StateSetter change;
+    var leaving = false;
+    await pumpSkinned(
+      tester,
+      StatefulBuilder(
+        builder: (context, setState) {
+          change = setState;
+          return LeavingScope(leaving: leaving, child: const Waiting());
+        },
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 200));
+    change(() => leaving = true);
+    await tester.pump();
+    await tester.pump(Motion.signAfter);
+    await tester.pump(Motion.settle);
+    expect(drop(tester), -1);
+    expect(find.byType(PaperLantern), findsNothing);
+    change(() => leaving = false);
+    await tester.pump();
+    await tester.pump(Motion.settle);
+    await tester.pump(Motion.settle);
+    expect(drop(tester), 0);
     await tester.pumpWidget(const SizedBox());
   });
 
