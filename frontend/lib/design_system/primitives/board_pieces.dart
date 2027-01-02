@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 
 import '../models/role.dart';
 import '../skin/dress.dart';
+import '../skin/elevation.dart';
 import '../skin/end_art.dart';
 import '../skin/werewolf_portrait.dart';
 import '../skin/skin.dart';
@@ -25,6 +26,18 @@ export 'board_light.dart';
 // Sizes are the caller's (the layout is `features/game/domain/end_board.dart`);
 // every colour, alpha and shadow is the skin's (`PaperParts`) or the one
 // light's (`OneLight`).
+
+/// Whether the board's two upward shadows are the stepped paper shadow in place
+/// of a blurred one. Only `/speed?trial=1` sets it.
+var steppedBoardShadows = false;
+
+List<BoxShadow> _castUp(double rise, Color ink, {required double blur}) => [
+  if (steppedBoardShadows)
+    for (final step in PaperShadow.of(Offset(0, rise), ink))
+      BoxShadow(color: step.color, offset: -step.offset)
+  else
+    BoxShadow(color: ink, blurRadius: blur, offset: Offset(0, -rise)),
+];
 
 /// Which paper a board card is cut from.
 enum BoardPaper {
@@ -245,13 +258,7 @@ class BoardCard extends RetainedArt {
             color: fill,
             boxShadow: nameOnly
                 ? null
-                : [
-                    BoxShadow(
-                      color: parts.boardShade.withValues(alpha: 0.35),
-                      blurRadius: 2,
-                      offset: const Offset(0, -1),
-                    ),
-                  ],
+                : _castUp(1, parts.boardShade.withValues(alpha: 0.35), blur: 2),
           ),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: stripPad),
@@ -420,13 +427,11 @@ class BoardFoot extends StatelessWidget {
                   decoration: TornPaper(
                     shape: shape,
                     color: context.ground.ground,
-                    shadows: [
-                      BoxShadow(
-                        color: parts.boardShade.withValues(alpha: 0.55),
-                        blurRadius: 10,
-                        offset: const Offset(0, -3),
-                      ),
-                    ],
+                    shadows: _castUp(
+                      3,
+                      parts.boardShade.withValues(alpha: 0.55),
+                      blur: 10,
+                    ),
                   ),
                 ),
                 DeckleClip(
