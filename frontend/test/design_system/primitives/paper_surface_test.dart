@@ -115,6 +115,145 @@ void main() {
     expect(PaperSurface.pixels, 0, reason: 'do not refill under pressure');
   });
 
+  group('a paper that changes size', () {
+    // The paper's width follows [width]; the blink beside it asks for pictures
+    // that do not paint the paper.
+    Future<void> show(
+      WidgetTester tester,
+      ValueNotifier<double> width, {
+      Listenable? blink,
+    }) => tester.pumpWidget(
+      Directionality(
+        textDirection: TextDirection.ltr,
+        child: Column(
+          children: [
+            if (blink != null)
+              RepaintBoundary(child: CustomPaint(painter: _Ticking(blink))),
+            RepaintBoundary(
+              child: ValueListenableBuilder(
+                valueListenable: width,
+                builder: (context, width, _) => DecoratedBox(
+                  decoration: _paper,
+                  child: SizedBox(width: width, height: 58),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    late int images;
+    setUp(() {
+      images = 0;
+      final created = ui.Image.onCreate;
+      ui.Image.onCreate = (image) {
+        created?.call(image);
+        images++;
+      };
+      addTearDown(() => ui.Image.onCreate = created);
+    });
+
+    testWidgets('once is kept again in the same picture', (tester) async {
+      final width = ValueNotifier(166.0);
+      final blink = ValueNotifier(0);
+      addTearDown(width.dispose);
+      addTearDown(blink.dispose);
+      await show(tester, width, blink: blink);
+      final small = PaperSurface.pixels;
+      expect(small, greaterThan(0));
+
+      width.value = 180;
+      await tester.pump();
+      expect(images, 2, reason: 'the old size and the new');
+      expect(PaperSurface.pixels, greaterThan(small));
+      expect(tester.binding.hasScheduledFrame, isFalse);
+
+      // A while later, after pictures that had no cause to paint it.
+      for (var i = 0; i < 3; i++) {
+        blink.value++;
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      width.value = 166;
+      await tester.pump();
+      expect(images, 3);
+      expect(PaperSurface.pixels, small);
+      await tester.pumpWidget(const SizedBox.shrink());
+      expect(PaperSurface.pixels, 0);
+      expect(TornPaper.kept, isEmpty);
+    });
+
+    test('is, pixel for pixel, as if it had always had its size', () async {
+      for (final ratio in [1.0, 2.0, 2.625, 3.0]) {
+        final resized = _paper.createBoxPainter();
+        addTearDown(resized.dispose);
+        _frame(resized, ratio: ratio, size: const Size(163, 55.7)).dispose();
+        final now = await _capture(_frame(resized, ratio: ratio));
+        expect(PaperSurface.pixels, greaterThan(0));
+        final always = _paper.createBoxPainter();
+        addTearDown(always.dispose);
+        expect(
+          now,
+          await _capture(_frame(always, ratio: ratio)),
+          reason: 'at $ratio',
+        );
+      }
+    });
+
+    testWidgets('in every picture is drawn straight until it stops, then kept '
+        'in the next picture there is', (tester) async {
+      final width = ValueNotifier(166.0);
+      final blink = ValueNotifier(0);
+      addTearDown(width.dispose);
+      addTearDown(blink.dispose);
+      await show(tester, width, blink: blink);
+      for (var i = 1; i <= 30; i++) {
+        width.value = 166 + i / 2;
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      expect(images, 2, reason: 'none is made while it changes');
+      expect(PaperSurface.pixels, 0);
+
+      // It stands still, and no picture is asked for to keep it.
+      expect(tester.binding.hasScheduledFrame, isFalse);
+
+      blink.value++;
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(images, 3);
+      expect(PaperSurface.pixels, greaterThan(0));
+      expect(tester.binding.hasScheduledFrame, isFalse);
+
+      final drawn = TornPaper.drawnCount;
+      for (var i = 0; i < 5; i++) {
+        blink.value++;
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      expect(images, 3, reason: 'kept once');
+      expect(TornPaper.drawnCount, drawn);
+      await tester.pumpWidget(const SizedBox.shrink());
+      expect(PaperSurface.pixels, 0);
+      expect(TornPaper.kept, isEmpty);
+    });
+
+    testWidgets('and leaves the screen while it changes keeps nothing', (
+      tester,
+    ) async {
+      final width = ValueNotifier(166.0);
+      addTearDown(width.dispose);
+      await show(tester, width);
+      for (var i = 1; i <= 3; i++) {
+        width.value = 166.0 + i;
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(images, 2);
+      expect(PaperSurface.pixels, 0);
+      expect(TornPaper.kept, isEmpty);
+      expect(tester.binding.transientCallbackCount, 0);
+    });
+  });
+
   testWidgets('a settled press returns only its pressed pixels', (
     tester,
   ) async {

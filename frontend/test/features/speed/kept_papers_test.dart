@@ -20,6 +20,9 @@ const _most = {
   'card': (half: 98, any: 110),
   'nightfall': (half: 10, any: 95),
   'dawn': (half: 30, any: 125),
+  'vote': (half: 110, any: 120),
+  'change': (half: 110, any: 130),
+  'reveal': (half: 15, any: 115),
 };
 
 void main() {
@@ -37,8 +40,9 @@ void main() {
   testWidgets('a large phone at density 3 has room for every paper', (
     tester,
   ) async {
-    final seen = await _play(tester, const Size(430, 932), 3);
-    for (final moment in _most.keys) {
+    // The fullest is the nightfall.
+    final seen = await _play(tester, const Size(430, 932), 3, last: 'dawn');
+    for (final moment in const ['card', 'nightfall', 'dawn']) {
       expect(seen[moment]?.length ?? 0, greaterThan(9), reason: moment);
     }
     final refused = {
@@ -49,12 +53,13 @@ void main() {
   });
 }
 
-/// The shapes of each picture of each moment, from the deal to the dawn.
+/// The shapes of each picture of each moment, from the deal to the [last].
 Future<Map<String, List<List<Shapes>>>> _play(
   WidgetTester tester,
   Size size,
-  double ratio,
-) async {
+  double ratio, {
+  String last = 'reveal',
+}) async {
   final (limit, whole) = (PaperSurface.limit, DeckleBorder.whole);
   final drawn = DrawnShapes.ensureInitialized();
   addTearDown(() {
@@ -81,7 +86,7 @@ Future<Map<String, List<List<Shapes>>>> _play(
   final ended = run.start();
   await pumpSpeedUntil(
     tester,
-    () => over() || seen.containsKey('dawn') && now != 'dawn',
+    () => over() || seen.containsKey(last) && now != last,
   );
   // A run breaks itself off when its tab is hidden.
   run.didChangeAppLifecycleState(AppLifecycleState.hidden);
@@ -116,15 +121,16 @@ String? _tooMany(
   final refused = _refused(pictures, ratio);
   debugPrint('$moment: $half shapes in half its pictures, $any in one');
   if (half <= most.half && any <= most.any && refused.isEmpty) return null;
-  final parts = [
-    for (final part in sorted.last)
-      if (part.count > 0)
-        (
-          part.count,
-          '  ${part.count}: ${part.owner}'
-              '${part.refused == false ? ' (a paper on its way)' : ''}',
-        ),
-  ]..sort((a, b) => b.$1 - a.$1);
+  final parts = <String, ({int boxes, int shapes})>{};
+  for (final part in sorted.last.where((part) => part.count > 0)) {
+    final owner =
+        '${part.owner}'
+        '${part.refused == false ? ' (a paper on its way)' : ''}';
+    final was = parts[owner] ?? (boxes: 0, shapes: 0);
+    parts[owner] = (boxes: was.boxes + 1, shapes: was.shapes + part.count);
+  }
+  final fullest = parts.entries.toList()
+    ..sort((a, b) => b.value.shapes - a.value.shapes);
   return [
     '$moment draws $half shapes in half its pictures (at most ${most.half}) '
         'and $any in one (at most ${most.any}).',
@@ -132,6 +138,9 @@ String? _tooMany(
       'Papers drawn as shapes for want of room (`PaperSurface.limit`):',
     ...refused.take(20),
     'Most of the fullest picture:',
-    for (final (_, line) in parts.take(12)) line,
+    for (final MapEntry(key: owner, value: (:boxes, :shapes)) in fullest.take(
+      12,
+    ))
+      '  $shapes in $boxes: $owner',
   ].join('\n');
 }
