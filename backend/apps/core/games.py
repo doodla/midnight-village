@@ -39,6 +39,8 @@ class SeatInPlay:
     """Whether they left the table during this game and are not back."""
     token: str
     """Their sign in this game ("" for a game dealt before signs)."""
+    group: str
+    """The socket group this game's phones listen on."""
 
     def leave(self) -> None:
         """They left the table: the game stops waiting for them, and tells it."""

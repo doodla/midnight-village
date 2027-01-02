@@ -107,20 +107,23 @@ class Cost:
 
     @property
     def lock_span(self) -> int:
-        """Round trips from the first row lock to the end of its transaction (the
-        commit releases it): how long another tap on the same row waits."""
-        depth = 0
+        """Round trips from a transaction's first row lock to its end (the commit
+        releases it), in the transaction that holds one longest: how long another tap
+        on the same row waits."""
+        depth = longest = 0
         start = None
         for index, query in enumerate(self.sql):
             if query.startswith("SAVEPOINT"):
                 depth += 1
-            elif query.startswith(("RELEASE SAVEPOINT", "ROLLBACK TO SAVEPOINT")):
+            # A transaction rolled back is released after it, too.
+            elif query.startswith("RELEASE SAVEPOINT"):
                 depth -= 1
                 if depth == 0 and start is not None:
-                    return index - start + 1
+                    longest = max(longest, index - start + 1)
+                    start = None
             elif start is None and ROW_LOCK.search(query):
                 start = index
-        return 0 if start is None else len(self.sql) - start
+        return longest if start is None else max(longest, len(self.sql) - start)
 
 
 WRITES = ("INSERT", "UPDATE", "DELETE")
@@ -352,7 +355,8 @@ def _deck(players: int) -> dict[str, int]:
 
 def play(run: Recording, players: int) -> list[Cost]:
     """One game at ``players`` seats, from the guests' sign-in to play again,
-    two more on it, two who leave and one the host takes off."""
+    two more on it, two who leave, one the host takes off, and a last game in which
+    one leaves every stage as the only one it waits for."""
     names = list(NAMES[:players])
     with metered(run) as t:
         for name in names:
@@ -430,6 +434,7 @@ def play(run: Recording, players: int) -> list[Cost]:
         t.call("POST", names[-1], "/lobbies/{code}/join/")
         t.call("POST", names[-1], LEAVE)
         _one_taken_off(t, names[0], names[-1])
+        _hand_with_goodbyes(t, names)
         return t.costs
 
 
@@ -532,6 +537,48 @@ def _hand_with_one_gone(t: MeteredTable, names: list[str]) -> None:
     _everyone(t, here, READY, {"ready": True})
     t.connect(gone)
     leaves()
+
+
+def _hand_with_goodbyes(t: MeteredTable, names: list[str]) -> None:
+    """The last game: in every stage the others are done and the Robber, whom it waits
+    for, leaves the table, which ends it; then they are back in the next. Only those
+    taps are counted: the others were."""
+    players, goes = len(names), names[1]
+    stay = [name for name in names if name != goes]
+    counted = list(t.costs)
+
+    def goodbye(last: bool = False) -> None:
+        t.costs[:] = counted
+        t.call("POST", goes, LEAVE)
+        if not last:
+            t.call("POST", goes, "/lobbies/{code}/join/")
+        counted[:] = t.costs
+        if not last:
+            t.connect(goes)
+
+    for name in names[-2:]:
+        t.call("POST", name, "/lobbies/{code}/join/")
+    deck = {"deck": "custom", "roles": _deck(players), "discussion_seconds": 240}
+    t.call("PATCH", names[0], LOBBY, {"settings": deck})
+    t.clock.advance(30)
+    dealt = dict(zip(names, DEALT[players], strict=True))
+    t.start(dealt, CENTRE[players])
+    for name in names:
+        t.connect(name)
+    _everyone(t, stay, READY, {"ready": True})
+    goodbye()
+    for seat, name in enumerate(names):
+        if name != goes and _choose_left(t, name):
+            picks = _picks(t, names, seat, dealt[name])
+            t.call("POST", name, ACTION, {"action_type": "choose", "picks": picks})
+    t.clock.advance(15)  # past the window's shortest length
+    goodbye()
+    _everyone(t, stay, READY, {"ready": True})
+    goodbye()
+    for index, name in enumerate(stay):
+        target = t.pid(stay[(index + 1) % len(stay)])
+        t.call("POST", name, VOTE, {"target_player_id": target, "lock": True})
+    goodbye(last=True)
 
 
 def worst(costs: list[Cost]) -> dict[str, Cost]:

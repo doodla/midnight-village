@@ -12,13 +12,14 @@ from __future__ import annotations
 from apps.core.games import SeatInPlay
 from apps.core.timers import Plan
 
-from . import game_presence
+from . import game_presence, groups
 from .models import Game, Phase, PlayerRole
 
 
 class _Seat(SeatInPlay):
     def __init__(self, game: Game, player: PlayerRole) -> None:
         self.game, self.player = game, player
+        self.group = groups.game_group(game.id)
         self.is_left, self.token = player.has_left, player.token
 
     def leave(self) -> None:

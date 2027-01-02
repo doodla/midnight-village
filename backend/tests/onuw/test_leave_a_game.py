@@ -33,6 +33,7 @@ from apps.core.models import Lobby, LobbyMember, LobbySocket, User
 from apps.observe.models import ServerCount
 from apps.onuw import game_presence, voting
 from apps.onuw.consumers import GameConsumer
+from apps.onuw.engine.roles import ROLE_REGISTRY
 from apps.onuw.models import Game, Phase, PlayerRole, SocketPresence
 from apps.onuw.protocol import stage_token
 from tests.core.test_take_off import (
@@ -258,6 +259,44 @@ class TestTheGameGoesOnWithoutThem:
 
         assert logs[0] == logs[1]
         assert logs[1][0] == ["Robber", "Villager", "Werewolf", "Seer"]
+
+    @pytest.mark.parametrize("card", ["Robber", "Troublemaker", "Drunk"])
+    def test_the_night_ends_as_the_last_with_a_choice_leaves(
+        self, stages: Any, card: str
+    ) -> None:
+        """At once, with the choice the clock would have made for them, and nothing said
+        of either: what the table hears is what it hears of any night's end."""
+        told, chosen = {}, {}
+        spare = [c for c in ("Robber", "Troublemaker", "Drunk") if c != card]
+        for ends in ("by the clock", "by the leave"):
+            t: Stages = stages().dealt(
+                "Seer", "Villager", "Werewolf", card, center=[*spare, "Hunter"]
+            )
+            t.open(*PEOPLE)
+            t.everyone_else("night")
+            assert t.stage() == STAGES["night"][0], "it waits for them alone"
+            t.recorder.events.clear()
+            if ends == "by the leave":
+                leaves(t, "dov")
+            else:
+                t.fire(":wave:2")
+            assert t.stage() == STAGES["night"][1]
+            # Each player's own view is theirs; the lobby's body names the whole deck.
+            told[ends] = [
+                event
+                for group, event in t.recorder.events
+                if group == f"game_{t.gid}" and event["type"] != "player.left_table"
+            ]
+            chosen[ends] = [entry["action_type"] for entry in t.log_of(t.dov)]
+            assert (t.row("dov").current_role != card) == (card == "Drunk")
+
+        assert chosen["by the leave"] == chosen["by the clock"]
+        left, clock = told["by the leave"], told["by the clock"]
+        assert left[0]["type"] == "player.presence"
+        # Who left the table is in the count, by name (``progress.left``).
+        assert [sorted({*e} - {"left"}) for e in left[1:]] == [sorted(e) for e in clock]
+        assert [e["type"] for e in left[1:]] == [e["type"] for e in clock]
+        assert not [role for role in ROLE_REGISTRY if role in repr(left)]
 
     def test_a_vote_they_gave_counts(self, stages: Any) -> None:
         t = everyone_at(stages, "vote")

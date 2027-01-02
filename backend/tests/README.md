@@ -52,8 +52,8 @@ calls them inside pytest's transaction uses `django_capture_on_commit_callbacks(
 
 - `backend/tests/perf/test_tap_query_budget.py`: nothing costs more at ten seats than at three,
   and at ten each kind of request costs exactly what `tap_budget.json` says (never over 40 round
-  trips). A change that adds or removes a query fails until `just tap-budget` re-records it:
-  review its diff as you would a sample's. With a player gone past the grace period (the hand
+  trips, 56 for a leave that ends the stage). A change that adds or removes a query fails until
+  `just tap-budget` re-records it: review its diff as you would a sample's. With a player gone past the grace period (the hand
   tagged `(one gone)`) a read or a beat costs exactly what it costs with everyone here. `just server-timing` prints the table.
 - `backend/tests/perf/test_header_hides_play.py`: the live `Server-Timing` header does not vary
   with what the caller cannot see, nor does `Server-Now` with how long the work took.
@@ -61,7 +61,8 @@ calls them inside pytest's transaction uses `django_capture_on_commit_callbacks(
   not know tell it the same bytes; its cases are main's, kept as they were. `test_two_deals_viewers.py` beside it (a
   guard) adds the host and seat 1, each holding every role, a seat past them at ten seats, and every place each may not
   know (`cases.py`, made from the role registry); every route and socket frame reaches a viewer or is listed with its
-  reason, and each refusal is asked at every stage. What a seat may rightly learn: `plan.py`. A no-leak test asks
+  reason, and each refusal is asked at every stage; in some games the last with a choice leaves, which ends
+  the night. What a seat may rightly learn: `plan.py`. A no-leak test asks
   `seen_by(seat)` (`two_deals_viewers.py`) for both games' every byte, never a word scan. The leaks they must catch are
   recorded breaks (`tool/breaks_leaks.py`, `just prove-guards`).
 - `backend/tests/privacy/test_main_privacy_tests_run.py` (a guard): every privacy test main ran

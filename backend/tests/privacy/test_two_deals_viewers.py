@@ -207,6 +207,36 @@ def test_a_hidden_card_never_changes_what_a_seat_is_told(
     assert difference is None, f"seat {viewer} learns {what}: {difference}"
 
 
+LEAVER = 5
+LEFT_BEHIND = {"Seer": 2, "Troublemaker": 3, "Drunk": "c0"}
+
+
+@pytest.mark.privacy_wide
+@pytest.mark.parametrize("card", LEFT_BEHIND)
+@pytest.mark.parametrize("seat", sorted(VIEWERS.values()))
+def test_a_leave_that_ends_the_night_tells_nothing_of_the_card_left_behind(
+    seat: int, card: str, seen_by: Callable[[int], Seat]
+) -> None:
+    """The others have chosen and the last with a choice leaves: a Robber in one game,
+    ``card`` in the other, and a werewolf's seat moves too. That they still had a choice
+    to make is what the night's end says, in both games alike."""
+    dealt = ["Hunter", "Seer", "Troublemaker", "Werewolf", "Robber", "Tanner"]
+    dealt.insert(seat, "Villager")
+    cycles = ((LEAVER, LEFT_BEHIND[card]), (4, 6))
+
+    seen = seen_by(seat).games(
+        tuple(dealt), ("Drunk", "Werewolf", "Insomniac"), cycles=cycles, leaver=LEAVER
+    )
+
+    first, second = _places(seen.first_facts), _places(seen.second_facts)
+    script_check(
+        (first[LEAVER], second[LEAVER]) == ("Robber", card),
+        f"the leaver held {first[LEAVER]}, then {second[LEAVER]}",
+    )
+    assert seen.difference is None, f"seat {seat} learns a card: {seen.difference}"
+    assert seen.first_facts["closed_by_leaving"], "the night went on without them"
+
+
 @pytest.mark.privacy_wide
 @pytest.mark.parametrize("seat", sorted(VIEWERS.values()))
 def test_the_comparison_sees_what_the_viewer_may_know(

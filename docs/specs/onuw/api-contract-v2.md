@@ -56,7 +56,8 @@ commit.
   still count. Their sockets here close with **4012**, and that game answers them `403`. While it runs, a join gives
   them their seat and card back, with `game` (`contract_samples/http/lobby/join_back_in_game.json`).
   A server from before this, beside a new one during a deploy, takes only the seat at the table: the game waits for them
-  as for a dropped phone, a join back is `400 lobby_closed`, and their lines there stay open.
+  as for a dropped phone, a join back is `400 lobby_closed`, and their lines there stay open; a leave taken by a new
+  server while their line is on an old one leaves that line open, and its beat may show them as here until it closes.
 - **The table's number** (`settings.seats`; null or absent: open) is a target. A person who joins
   past it takes a practice player's seat; with none there, they sit down and `seats` becomes the number here. The
   answer and `lobby_update` carry it, with `deal.seats`, `seats_range` and the automatic deck for one more;
@@ -145,7 +146,8 @@ life, no earlier close.
 
 **Closing.** Window 2 closes when every present phone WITH a choice has chosen (one inside its grace holds it),
 never before the minimum, else when the table's extra night time (`night_extra_seconds`: 0 to 60, default 10) after
-its deadline is over; until then `deadline` stays and nothing is sent. Window 1 keeps its fixed length. The
+its deadline is over; until then `deadline` stays and nothing is sent. So a night that ends as someone leaves, or as
+their grace does, says they still had a choice to make: accepted. Window 1 keeps its fixed length. The
 host may close any window. With `host_moves_on` no deadline closes one (section 2).
 
 **A look at who is with you holds the early end.** `POST .../asks/` `{"open": true}` says the player has still to look,

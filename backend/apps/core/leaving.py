@@ -109,10 +109,10 @@ def leave(
             if lobby.status == Lobby.Status.IN_GAME and seat is None and not is_last:
                 plays_at = lobby
                 continue
-            told = _goes(lobby, member)
+            told = _goes(lobby, member, seat=seat)
             if seat is not None:
                 seat.leave()
-                _close_lines(lobby, user_id, "player.left_table")
+                _close_lines(lobby, user_id, "player.left_table", seat)
                 seat.go_on()
             break
     return "Lobby deleted." if told is None else "Left lobby."
@@ -167,9 +167,13 @@ def take_off(code: str, caller_id: int, user_id: int, stay: datetime) -> dict[st
 
 
 def _goes(
-    lobby: Lobby, member: LobbyMember, heir_id: int | None = None
+    lobby: Lobby,
+    member: LobbyMember,
+    heir_id: int | None = None,
+    seat: games.SeatInPlay | None = None,
 ) -> dict[str, Any] | None:
     """``member`` is off the table and everyone is told; returns the told lobby body.
+    ``seat``: theirs in the game that runs, if one does: there is no end board to tell.
 
     The owner's going moves the ownership for good, to ``heir_id`` if given; with nobody
     else there but practice players the table closes instead, and None is returned."""
@@ -184,13 +188,16 @@ def _goes(
         host.member_leaving(lobby, user_id)
     keeps_nothing.forget(lobby, seat_id)
     body = announce_lobby(lobby)
-    again.tell_left(lobby, user_id)
+    if seat is None:
+        again.tell_left(lobby, user_id)
     left = {"type": "player.left", "username": member.user.username}
     send_after_commit([(f"lobby_{lobby.code}", left)])
     return body
 
 
-def _close_lines(lobby: Lobby, user_id: int, why: str) -> None:
+def _close_lines(
+    lobby: Lobby, user_id: int, why: str, seat: games.SeatInPlay | None = None
+) -> None:
     """The last thing they hear: their own lines close, with the code ``why`` stands for
     (``consumers.player_taken_off``, ``player_left_table``), on the lobby, its newest
     game and every older one they still have a line on. Their game sockets' rows go
@@ -198,7 +205,8 @@ def _close_lines(lobby: Lobby, user_id: int, why: str) -> None:
     hooks = games.hooks_for(lobby)
     older = hooks.forget_sockets(lobby, user_id)
     off = {"type": why, "player_id": user_id, "lobby_code": lobby.code}
-    groups = [f"lobby_{lobby.code}", hooks.newest_game_group(lobby), *older]
+    newest = hooks.newest_game_group(lobby) if seat is None else seat.group
+    groups = [f"lobby_{lobby.code}", newest, *older]
     each = dict.fromkeys(group for group in groups if group is not None)
     send_after_commit([(group, dict(off)) for group in each])
 

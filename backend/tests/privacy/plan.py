@@ -93,13 +93,16 @@ class Plan:
     """One table: the cards by seat, the centre, the viewer's seat, and what the second
     game changes: the cards of places, each cycle turned by one (``cycles``; a cycle of
     two is a swap), or one seat's first vote (``wavering``, onto the viewer in one game
-    and elsewhere in the other)."""
+    and elsewhere in the other). In both games ``leaver`` leaves the table as the last
+    the night waits for: a seat with a choice in both (that it had one still to make may
+    be learnt), neither the host nor the viewer."""
 
     dealt: tuple[str, ...]
     centre: tuple[str, ...]
     viewer: int
     cycles: tuple[tuple[Place, ...], ...] = ()
     wavering: int | None = None
+    leaver: int | None = None
     second: bool = False
 
     @property
