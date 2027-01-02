@@ -8,6 +8,7 @@ import 'package:midnight_village/design_system/primitives/name_tag.dart';
 import 'package:midnight_village/design_system/primitives/paper_mark.dart';
 import 'package:midnight_village/design_system/primitives/paper_surface.dart';
 
+import '../../../helpers/drawn_shapes.dart';
 import '../../../helpers/sheet/sheet_data.dart' as sheet;
 import '../../../helpers/shell_setup.dart';
 
@@ -20,39 +21,29 @@ import '../../../helpers/shell_setup.dart';
 /// The widest thing that counts as a small sign.
 const _small = 48.0;
 
-typedef _Sign = ({String name, Matrix4 at, int shapes});
-
-/// The painted signs on the screen, each with the shapes it is drawn from now.
-Map<RenderObject, _Sign> _signs(WidgetTester tester) {
+/// The small painted signs of the picture on the screen now that are drawn from
+/// shapes, each with where it lies and how many.
+Map<RenderObject, _Sign> _signs(DrawnShapes drawn) {
   final found = <RenderObject, _Sign>{};
-  void walk(RenderObject at) {
-    if (at is RenderAnimatedOpacity && at.opacity.value == 0) return;
-    if (at is RenderOpacity && at.opacity == 0) return;
-    if (at is RenderCustomPaint &&
-        at.child == null &&
-        (at.painter ?? at.foregroundPainter) != null &&
-        at.size.longestSide <= _small) {
-      final canvas = TestRecordingCanvas();
-      at.paint(TestRecordingPaintingContext(canvas), Offset.zero);
-      found[at] = (
-        name: _named(at),
-        at: at.getTransformTo(null),
-        shapes: canvas.invocations
-            .where(
-              (call) => const {
-                #drawPath,
-                #drawPicture,
-              }.contains(call.invocation.memberName),
-            )
-            .length,
+  for (final part in drawn.onScreen()) {
+    final by = part.by;
+    final shapes = part.count + part.simple;
+    if (shapes > 0 &&
+        by is RenderCustomPaint &&
+        by.attached &&
+        by.child == null &&
+        by.size.longestSide <= _small) {
+      found[by] = (
+        name: _named(by),
+        at: by.getTransformTo(null),
+        shapes: shapes + (found[by]?.shapes ?? 0),
       );
     }
-    at.visitChildren(walk);
   }
-
-  walk(tester.binding.renderViews.first);
   return found;
 }
+
+typedef _Sign = ({String name, Matrix4 at, int shapes});
 
 String _named(RenderObject sign) {
   final element = (sign.debugCreator! as DebugCreator).element;
@@ -77,6 +68,8 @@ void main() {
     PaperSurface.enabled = true;
     addTearDown(() => PaperSurface.enabled = false);
     final me = sheet.tenLong(sheet.recordedMe('me_look_stage'));
+    final drawn = DrawnShapes.ensureInitialized()..start();
+    addTearDown(drawn.stop);
     final shell = await ShellSetup.pump(
       tester,
       sheet.pendingOnly(me, {for (final (name, _) in sheet.tenNames) name}),
@@ -91,7 +84,7 @@ void main() {
     await tester.pump(HoldToReveal.holdDelay);
     final dear = <String, (int signs, int shapes)>{};
     var pictures = 0;
-    var before = _signs(tester);
+    var before = _signs(drawn);
     for (
       var turned = Duration.zero;
       turned < HoldToReveal.flip;
@@ -99,7 +92,7 @@ void main() {
     ) {
       await tester.pump(const Duration(milliseconds: 16));
       pictures++;
-      final now = _signs(tester);
+      final now = _signs(drawn);
       final seen = <String, List<int>>{};
       for (final MapEntry(key: sign, value: (:name, :at, :shapes))
           in now.entries) {

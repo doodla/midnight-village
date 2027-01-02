@@ -34,10 +34,11 @@ class PaperSurface {
   @visibleForTesting
   static int limit = limitFor(deviceMemoryGb());
 
-  /// 48 MiB holds every paper of a game: 31 at most at 411 x 915 and 2.625, 43
-  /// at 430 x 932 and 3, both at nightfall. A ceiling: a screen keeps only what
-  /// it shows. 12 MiB on a phone with less than 4 GB of memory, or one that does
-  /// not say.
+  /// 48 MiB held every paper of a game on the screens measured: 31 at most at
+  /// 411 x 915 and 2.625, 43 at 430 x 932 and 3, both at nightfall. At 412 x 915
+  /// and 3.5 a few pictures of a game still have a paper refused. A ceiling: a
+  /// screen keeps only what it shows. 12 MiB on a phone with less than 4 GB of
+  /// memory, or where the browser does not say.
   @visibleForTesting
   static int limitFor(double? memoryGb) =>
       (memoryGb != null && memoryGb >= 4 ? 12 : 3) * 1024 * 1024;
@@ -84,6 +85,10 @@ class PaperSurface {
   final double _ratio;
   final Rect _place;
   int? _planned = _generation;
+
+  /// Thrown away ([forget], [dispose]): it will never draw again.
+  bool get forgotten => _planned != _generation;
+
   ui.Image? _image;
 
   // During a transition, the outgoing screen can still own most of the
@@ -91,7 +96,7 @@ class PaperSurface {
   ui.Image? _make(ui.Picture picture) {
     final width = _bounds.width.toInt();
     final height = _bounds.height.toInt();
-    if (_planned != _generation || _pixels + width * height > limit) {
+    if (forgotten || _pixels + width * height > limit) {
       return null;
     }
     final recorder = ui.PictureRecorder();

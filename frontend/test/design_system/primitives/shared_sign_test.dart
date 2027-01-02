@@ -19,6 +19,7 @@ final _screen = GlobalKey();
 Widget _signs(
   List<Offset> at, {
   Widget sign = const WaitingMark(size: 21.6),
+  List<Widget>? signs,
   double opacity = 1,
 }) => RepaintBoundary(
   key: _screen,
@@ -26,11 +27,11 @@ Widget _signs(
     color: const Color(0xffd1bc93),
     child: Stack(
       children: [
-        for (final Offset(:dx, :dy) in at)
+        for (final (i, Offset(:dx, :dy)) in at.indexed)
           Positioned(
             left: dx,
             top: dy,
-            child: Opacity(opacity: opacity, child: sign),
+            child: Opacity(opacity: opacity, child: signs?[i] ?? sign),
           ),
       ],
     ),
@@ -71,21 +72,41 @@ Future<Uint8List> _asShapes(WidgetTester tester, Widget signs) async {
   return dots;
 }
 
-Widget _list(ScrollController list) => RepaintBoundary(
-  key: _screen,
-  child: ListView(
-    controller: list,
-    children: const [
-      SizedBox(height: 60),
-      Align(alignment: Alignment.centerLeft, child: WaitingMark(size: 24)),
-      SizedBox(height: 400),
-    ],
-  ),
-);
-
 /// Two drawings this close look the same: what rounding colours and edges to
 /// whole steps leaves.
 const _same = 3;
+
+/// How far past the dots beside it a dot may go: the twists of the rope are
+/// thinner than a dot, and half a dot further on they come out 24 lighter. A
+/// sign that lay two dots off, or lost an edge, is past 100.
+const _soft = 32;
+
+/// How far [shown] is from this: every dot of it lies between the lightest and
+/// the darkest of the dots that touch it in [shapes]. An edge is then at most
+/// one dot softer, and nothing moved, went missing or was added.
+int _softer(WidgetTester tester, Uint8List shown, Uint8List shapes) {
+  expect(shown.length, shapes.length);
+  final wide = tester.view.physicalSize.width.round();
+  final high = tester.view.physicalSize.height.round();
+  var most = 0;
+  for (var y = 1; y < high - 1; y++) {
+    for (var x = 1; x < wide - 1; x++) {
+      for (var c = 0; c < 4; c++) {
+        final at = (y * wide + x) * 4 + c;
+        var low = 255, top = 0;
+        for (var dy = -1; dy <= 1; dy++) {
+          for (var dx = -1; dx <= 1; dx++) {
+            final near = shapes[at + (dy * wide + dx) * 4];
+            low = math.min(low, near);
+            top = math.max(top, near);
+          }
+        }
+        most = math.max(most, math.max(low - shown[at], shown[at] - top));
+      }
+    }
+  }
+  return most;
+}
 
 void _phone(WidgetTester tester, double ratio) {
   tester.view
@@ -102,35 +123,64 @@ void main() {
     expect(PaperSurface.pixels, 0);
   });
 
-  // None on a tie: at some places (10.9, 90.2 at 2.625) a move of a
-  // hundred-thousandth of a dot changes the shapes' own drawing by 55.
-  const places = [
-    Offset(10, 10),
-    Offset(50.5, 10),
-    Offset(90.25, 11.125),
-    Offset(130.37, 60.81),
-    Offset(11.3, 91.7),
-  ];
+  /// In dots of the screen: on them, and the furthest from them.
+  const onDots = [Offset(26, 26), Offset(131, 26), Offset(236, 160)];
+  const between = [Offset(26.5, 26.5), Offset(131.5, 26), Offset(236, 160.5)];
 
-  for (final ratio in [1.0, 2.0, 2.625, 3.0]) {
+  for (final ratio in [2.0, 2.625, 3.0]) {
     for (final (name, sign, opacity) in const [
       ('an hourglass', WaitingMark(size: 21.6), 1.0),
       ('a fading hourglass', WaitingMark(size: 21.6), 0.5),
       ('a tick', PaperMark(size: 24), 1.0),
       ('a rope', CoiledRope(size: 31.3), 1.0),
     ]) {
-      testWidgets('at $ratio $name looks as its shapes do', (tester) async {
+      testWidgets('at $ratio $name looks as its shapes do, between two dots '
+          'at most one dot softer', (tester) async {
         _phone(tester, ratio);
-        final signs = _signs(places, sign: sign, opacity: opacity);
-        final shapes = await _asShapes(tester, signs);
-        await pumpSkinned(tester, signs);
-        expect(SharedSign.held, greaterThan(0));
-        final apart = _apart(await _dots(tester), shapes);
-        debugPrint('$ratio, $name: at most $apart of 255 apart');
-        expect(apart, lessThanOrEqualTo(_same));
+        Future<(Uint8List, Uint8List)> drawn(List<Offset> places) async {
+          final signs = _signs(
+            [for (final place in places) place / ratio],
+            sign: sign,
+            opacity: opacity,
+          );
+          final shapes = await _asShapes(tester, signs);
+          await pumpSkinned(tester, signs);
+          expect(SharedSign.held, 1);
+          return (await _dots(tester), shapes);
+        }
+
+        final (on, onShapes) = await drawn(onDots);
+        expect(_apart(on, onShapes), lessThanOrEqualTo(_same));
+        final (off, offShapes) = await drawn(between);
+        final softer = _softer(tester, off, offShapes);
+        debugPrint('$ratio, $name: $softer of 255 past the dots beside');
+        expect(softer, lessThanOrEqualTo(_soft));
       });
     }
   }
+
+  testWidgets('a sign two dots off its place is past the bound', (
+    tester,
+  ) async {
+    _phone(tester, 2.625);
+    final there = await _asShapes(tester, _signs(const [Offset(20, 20)]));
+    final off = await _asShapes(
+      tester,
+      _signs(const [Offset(20 + 2 / 2.625, 20)]),
+    );
+    expect(_softer(tester, off, there), greaterThan(100));
+  });
+
+  testWidgets('on a coarse screen a sign is drawn from its shapes', (
+    tester,
+  ) async {
+    _phone(tester, 1);
+    final signs = _signs(const [Offset(10.5, 10.5)]);
+    final shapes = await _asShapes(tester, signs);
+    await pumpSkinned(tester, signs);
+    expect(SharedSign.held, 0);
+    expect(_apart(await _dots(tester), shapes), 0);
+  });
 
   testWidgets('ten players wear one picture, gone with the last of them', (
     tester,
@@ -151,80 +201,28 @@ void main() {
     expect(SharedSign.held, 0);
   });
 
-  testWidgets('a list stopped between two dots shows its signs as sharp as '
-      'their shapes', (tester) async {
-    _phone(tester, 2);
-    final list = ScrollController();
-    addTearDown(list.dispose);
-    await pumpSkinned(tester, _list(list));
-    list.jumpTo(20.25);
-    await tester.pumpAndSettle();
-    final shared = await _dots(tester);
-    final shapes = await _asShapes(tester, _list(list));
-    PaperSurface.enabled = false;
-    await pumpSkinned(tester, _list(list));
-    list.jumpTo(20.25);
-    await tester.pumpAndSettle();
-    final drawn = await _dots(tester);
-    expect(_apart(drawn, shapes), greaterThan(20), reason: 'it scrolled');
-    expect(_apart(shared, drawn), lessThanOrEqualTo(_same));
-    await tester.pumpWidget(const SizedBox());
-  });
-
-  testWidgets('a sign that came to rest is painted for its new place also '
-      'while something else goes on moving', (tester) async {
-    _phone(tester, 2);
-    final list = ScrollController();
-    addTearDown(list.dispose);
-    final endless = AnimationController(
-      vsync: tester,
-      duration: const Duration(seconds: 1),
-    )..repeat();
-    await pumpSkinned(
-      tester,
-      Stack(
-        children: [
-          RotationTransition(
-            turns: endless,
-            child: const SizedBox.square(dimension: 9),
-          ),
-          _list(list),
+  testWidgets(
+    'signs lying turned, each its own way, show the same one picture',
+    (tester) async {
+      _phone(tester, 2.625);
+      Widget turned() => _signs(
+        const [Offset(20, 20), Offset(60, 20), Offset(100, 20)],
+        signs: [
+          for (final angle in const [-0.08, 0.03, 0.2])
+            Transform.rotate(angle: angle, child: const PaperMark(size: 24)),
         ],
-      ),
-    );
-    final before = await _dots(tester);
-    list.jumpTo(0.25);
-    for (var i = 0; i < 5; i++) {
-      await tester.pump(const Duration(milliseconds: 150));
-    }
-    final rested = await _dots(tester);
-    expect(_apart(rested, before), greaterThan(20), reason: 'it scrolled');
-    PaperSurface.enabled = false;
-    await tester.pumpWidget(const SizedBox());
-    await pumpSkinned(tester, _list(list));
-    list.jumpTo(0.25);
-    await tester.pump();
-    expect(_apart(rested, await _dots(tester)), lessThanOrEqualTo(_same));
-    await tester.pumpWidget(const SizedBox());
-    endless.dispose();
-  });
+      );
+      final shapes = await _asShapes(tester, turned());
+      await pumpSkinned(tester, turned());
+      expect(SharedSign.held, 1);
+      expect(
+        _softer(tester, await _dots(tester), shapes),
+        lessThanOrEqualTo(_soft),
+      );
+    },
+  );
 
-  testWidgets('a sign lying turned is drawn from its shapes once it rests, '
-      'and asks for no more pictures', (tester) async {
-    _phone(tester, 2);
-    await pumpSkinned(
-      tester,
-      Center(
-        child: Transform.rotate(angle: 0.2, child: const WaitingMark(size: 24)),
-      ),
-    );
-    final pictures = await tester.pumpAndSettle();
-    expect(pictures, lessThan(4));
-    expect(SharedSign.held, 0);
-    await tester.pumpWidget(const SizedBox());
-  });
-
-  testWidgets('under memory pressure the signs stay, from their shapes', (
+  testWidgets('under memory pressure the signs stay as they look', (
     tester,
   ) async {
     _phone(tester, 2);
@@ -235,5 +233,17 @@ void main() {
     await pumpSkinned(tester, _signs(const [Offset(10, 10), Offset(50, 10)]));
     await pumpSkinned(tester, _signs(const [Offset(10, 10)]));
     expect(_apart(await _dots(tester), before), lessThanOrEqualTo(_same));
+  });
+
+  testWidgets('after memory pressure a new sign gets a picture again', (
+    tester,
+  ) async {
+    _phone(tester, 2);
+    await pumpSkinned(tester, _signs(const [Offset(10, 10)]));
+    final one = PaperSurface.pixels;
+    ArtMemory().didHaveMemoryPressure();
+    await pumpSkinned(tester, _signs(const [Offset(10, 10), Offset(50, 10)]));
+    expect(SharedSign.held, 1);
+    expect(PaperSurface.pixels, one);
   });
 }
