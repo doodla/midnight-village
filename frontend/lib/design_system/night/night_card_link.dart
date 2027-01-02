@@ -34,18 +34,27 @@ class NightCardLink {
     if (shown) finger.opened();
   }
 
+  /// Where "You" lies, once a finger was on it: as the talk comes, one there
+  /// is still meant for the card it opened.
+  var own = Rect.zero;
+
   /// The finger on the own card, told past the board's own end.
   final finger = NightFinger();
 
-  Rect? get place {
-    final box = face.currentContext?.findRenderObject();
-    if (box is! RenderBox || !box.hasSize) return null;
-    return box.localToGlobal(Offset.zero) & box.size;
-  }
+  Rect? get place => rectOf(face);
+}
+
+/// Where [key] lies on the screen. [whole]: its own box, whatever is done to it.
+Rect? rectOf(GlobalKey key, {bool whole = false}) {
+  final box = key.currentContext?.findRenderObject();
+  if (box is! RenderBox || !box.hasSize) return null;
+  if (whole) return Offset.zero & box.size;
+  return box.localToGlobal(Offset.zero) & box.size;
 }
 
 /// The own card on the board: open as the talk comes, it alone does not close
-/// as its screen goes ([LeavingScope]), so that it stays under the finger.
+/// as its screen goes ([LeavingScope]), so that it stays under the finger,
+/// until an early one puts it away ([NightFinger.early]).
 /// Shut, it opens no more: a hold already begun is the talk's ([HoldToCome]).
 class OwnCardAtDawn extends StatelessWidget {
   const OwnCardAtDawn({super.key, required this.link, required this.child});
@@ -55,9 +64,11 @@ class OwnCardAtDawn extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: Listenable.merge([link?.stays]),
+    listenable: Listenable.merge([link?.stays, link?.finger]),
     builder: (context, child) {
-      final stays = link != null && link!.stays.value && link!.up;
+      final link = this.link;
+      final stays =
+          link != null && link.stays.value && link.up && !link.finger.putAway;
       return LeavingScope(
         leaving: LeavingScope.of(context) && !stays,
         child: child!,
@@ -139,7 +150,21 @@ class NightFinger extends ValueNotifier<int?> {
   }
 
   void down(PointerDownEvent event, {required bool open}) {
-    if (value != null) return;
+    if (value == null) _lands(event, open: open);
+  }
+
+  /// One that lands on the open card while the talk loads decides from now on,
+  /// whatever finger was there. It keeps the card, and its lift puts it away
+  /// unless the card was [told].
+  void early(PointerDownEvent event, {required bool told}) {
+    if (value case final before?) {
+      GestureBinding.instance.pointerRouter.removeRoute(before, _moves);
+    }
+    _lands(event, open: true);
+    _told = told;
+  }
+
+  void _lands(PointerDownEvent event, {required bool open}) {
     _landed = event.timeStamp;
     _onOpen = open;
     _told = false;
@@ -153,8 +178,12 @@ class NightFinger extends ValueNotifier<int?> {
     value = event.pointer;
   }
 
-  /// Slid as far as ends a press ([FingerTimedLongPress]).
+  /// Slid as far as ends a press ([FingerTimedLongPress]). An [early] one's
+  /// end is heard here alone.
   void _moves(PointerEvent event) {
+    if (event is PointerUpEvent || event is PointerCancelEvent) {
+      return up(event);
+    }
     if ((event.position - _at).distance > kTouchSlop) noHold();
   }
 

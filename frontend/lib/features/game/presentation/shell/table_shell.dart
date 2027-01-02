@@ -578,7 +578,7 @@ class _TableShellState extends ConsumerState<TableShell>
       // comes in in place.
       AppScreen.talk => (
         key,
-        TalkWait(failing: failing, onRetry: onRetry),
+        TalkWait(failing: failing, onRetry: onRetry, onDown: _turn.early),
         true,
       ),
       // 09 while its `/me/` loads: its own frame, the band and the headline;
