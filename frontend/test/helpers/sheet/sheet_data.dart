@@ -200,6 +200,32 @@ Map<String, dynamic> tenLong(Map<String, dynamic> me) {
   return me;
 }
 
+/// The first and last names of ten at one table, as long as the server takes
+/// them (20 characters): on a phone each name's tag has a row of its own.
+const tenFullNames = [
+  'Bartholomew Nightjar',
+  'Christopher Ashcombe',
+  'Maximiliano Ferreira',
+  'Esmeralda Blackwood',
+  'Wolfgang Hohenstein',
+  'Penelope Ravenscroft',
+  'Rosalind Fairweather',
+  'Sebastiana Mortimer',
+  'Theodora Winterborne',
+  'Alexandrina Hawthorn',
+];
+
+/// [tenLong]'s table under [tenFullNames], its first [count] players there and
+/// all still to go.
+Map<String, dynamic> tenFull(Map<String, dynamic> me, {int count = 10}) {
+  tableOf(tenLong(me), leave: {for (final n in tenNames.skip(count)) n.$1});
+  final players = (me['players'] as List).cast<Map<String, dynamic>>();
+  for (final (seat, player) in players.indexed) {
+    player['display_name'] = tenFullNames[seat];
+  }
+  return pendingOnly(me, tenFullNames.toSet());
+}
+
 /// Game 7's deck, as the strips and the builder count it.
 final deckCounts = deckOf(recordedMe('me_choose_prompt_seer'));
 
