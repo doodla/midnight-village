@@ -341,9 +341,10 @@ class _NightCardOverState extends State<NightCardOver>
     _stands ? _tuck() : _gone();
   }
 
+  /// The envelope reaches over where "You" lay: a touch there is its own.
   void _downBeside(PointerDownEvent event) {
-    final own = _own!.own;
-    if (!_answers && own != null && own.contains(event.position)) _down(event);
+    bool on(Rect? place) => place?.contains(event.position) ?? false;
+    if (!_answers && on(_card?.own) && !on(rectOf(widget.note))) _down(event);
     if (!_answers || _away || _card?.waits != true) return;
     _besides.add(event.pointer);
   }
