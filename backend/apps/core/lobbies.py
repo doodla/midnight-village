@@ -8,11 +8,11 @@ from typing import Any
 
 from django.conf import settings
 from django.db import transaction
-from django.db.models import F
+from django.db.models import F, Q
 from django.utils import timezone
 
-from apps.core import after_game, games, presence, tokens
-from apps.core.effects import send_after_commit
+from apps.core import after_game, games, keeps_nothing, presence, tokens
+from apps.core.effects import schedule_all_after_commit, send_after_commit
 from apps.core.models import Lobby, LobbyMember
 
 logger = logging.getLogger(__name__)
@@ -59,22 +59,34 @@ def add_member(lobby: Lobby, user_id: int, token: str | None = None) -> LobbyMem
     return member
 
 
+def one_more_seat(lobby: Lobby) -> bool:
+    """Raise the table's own number (``GameHooks.seat_limit``) by one for a person who
+    joins. False, with nothing stored, when the table holds no more people.
+
+    The caller holds the Lobby row lock and has been refused by ``add_member``.
+    """
+    present = lobby.players.count()
+    if present >= min(lobby.max_players, tokens.MAX_TABLE_SIZE):
+        return False
+    games.hooks_for(lobby).one_more_seat(lobby, present)
+    return True
+
+
 def current_table(user_id: int) -> dict[str, Any] | None:
     """The table the user is seated at now, for the app to resume (None = none).
 
-    Starts from membership: the user's newest-joined lobby with activity within
+    Starts from membership: the lobby the user sat down at last, with activity within
     ``CORE_TABLE_RESUME_HOURS`` (``Lobby.updated_at``: created, joined, left,
     settings, dealt, finished, played again). A table left last week, or a game
     nobody finished, does not pull them back. ``game`` is the lobby's newest game
     when the user plays in it, as the game app's hook reports it; the client
     routes on ``game.phase`` and ``status``.
     """
-    member = (
-        LobbyMember.objects.filter(user_id=user_id)
-        .filter(lobby__updated_at__gte=resume_cutoff())
-        .select_related("lobby")
-        .order_by("-joined_at", "-id")
-        .first()
+    seats = LobbyMember.objects.filter(
+        user_id=user_id, lobby__updated_at__gte=resume_cutoff()
+    ).select_related("lobby")
+    member = max(
+        seats, key=lambda seat: (keeps_nothing.sat_down(seat), seat.pk), default=None
     )
     if member is None:
         return None
@@ -119,12 +131,14 @@ def other_active_table(user_id: int, exclude_lobby_id: int) -> Lobby | None:
 def connected_members(lobby: Lobby) -> set[int]:
     """Members shown as connected at the table: a fresh lobby socket or a socket
     on the lobby's newest game, or a phone that went away less than the game's
-    ``presence_grace_seconds`` ago (so a blip is not shown). A member never seen
-    with a socket is not connected.
+    ``presence_grace_seconds`` ago (so a blip is not shown), or who sat down less
+    than that ago and whose first socket is still to come (``line_awaited``).
+    The table's picture only: whether a phone is here for the host's role, a
+    take-over or the game is asked elsewhere.
 
     The grace is measured on the instance clock (``timezone.now()``), as
-    ``LobbyMember.disconnected_at`` is written with it (like the game's own
-    grace); socket freshness itself is on the database clock."""
+    ``LobbyMember.disconnected_at`` and ``joined_at`` are written with it (like the
+    game's own grace); socket freshness itself is on the database clock."""
     hooks = games.hooks_for(lobby)
     connected = presence.connected_user_ids(
         lobby_id=lobby.pk
@@ -132,12 +146,29 @@ def connected_members(lobby: Lobby) -> set[int]:
     grace = hooks.presence_grace_seconds(lobby)
     if grace > 0:
         recent = timezone.now() - timedelta(seconds=grace)
-        connected |= set(
-            LobbyMember.objects.filter(
-                lobby=lobby, disconnected_at__gt=recent
-            ).values_list("user_id", flat=True)
+        seats = lobby.players.filter(
+            Q(disconnected_at__isnull=True) | Q(disconnected_at__gt=recent)
         )
+        connected |= {
+            seat.user_id
+            for seat in seats
+            if seat.disconnected_at or keeps_nothing.sat_down(seat) > recent
+        }
     return connected
+
+
+def line_awaited(lobby: Lobby, user_id: int) -> None:
+    """The member has just sat down and their first socket is still to come: if none
+    came when the grace period ends, the presence check armed here tells the table
+    (``host._announce_if_dropped``). Nothing is stored on the member: for the host's
+    role they are neither here nor gone."""
+    hooks = games.hooks_for(lobby)
+    grace = hooks.presence_grace_seconds(lobby)
+    if grace > 0 and hooks.shows_table_extras(lobby):
+        # One statement for the row: ``timers.schedule`` reads it first.
+        schedule_all_after_commit(
+            [presence.check_plan("lobby", lobby.pk, user_id, grace)]
+        )
 
 
 def bump_rev(lobby: Lobby) -> int:

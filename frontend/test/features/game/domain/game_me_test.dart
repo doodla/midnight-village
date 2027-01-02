@@ -42,10 +42,18 @@ void main() {
 
   test('a missing always-sent key is a broken payload, never a default', () {
     final json = recordedMe('me_voting_picked');
-    for (final key in json.keys.where((k) => k != 'has_voted')) {
+    // Sent, and not read by this app: the host's switch has no screen yet. A key
+    // that comes to be needed leaves this list, or the test says so.
+    const notRead = {'host_moves_on'};
+    for (final key in json.keys) {
       final broken = Map<String, dynamic>.of(json)..remove(key);
-      expect(() => GameMe.fromJson(broken), throwsA(anything), reason: key);
+      expect(
+        () => GameMe.fromJson(broken),
+        notRead.contains(key) ? returnsNormally : throwsA(anything),
+        reason: key,
+      );
     }
+    expect(json.keys, containsAll(notRead));
   });
 
   group('the look stage', () {
