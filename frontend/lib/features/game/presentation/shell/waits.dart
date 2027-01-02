@@ -80,26 +80,38 @@ class CardWait extends StatelessWidget {
 /// banner with no number yet (no deadline is known, and none is assumed).
 /// The wait is where the board will be.
 class TalkWait extends StatelessWidget {
-  const TalkWait({super.key, required this.failing, required this.onRetry});
+  const TalkWait({
+    super.key,
+    required this.failing,
+    required this.onRetry,
+    required this.onDown,
+  });
 
   final bool failing;
   final VoidCallback onRetry;
 
+  /// Every finger that lands, the button's too.
+  final PointerDownEventListener onDown;
+
   @override
-  Widget build(BuildContext context) => ScreenFrame(
-    ground: GroundKind.night,
-    dress: Dress.paper,
-    bleed: true,
-    topSlot: const ClockBanner(title: TalkCopy.headline, countdown: null),
-    fitsHeight: true,
-    minBodyHeight: context.skin.parts.squareLeastBody,
-    // On the board, where the square will be.
-    body: ChangePart(
-      name: ScreenPart.board,
-      child: BoardFrame(
-        child: Align(
-          alignment: Alignment.topCenter,
-          child: Waiting(failing: failing, onRetry: onRetry, centred: true),
+  Widget build(BuildContext context) => Listener(
+    behavior: HitTestBehavior.translucent,
+    onPointerDown: onDown,
+    child: ScreenFrame(
+      ground: GroundKind.night,
+      dress: Dress.paper,
+      bleed: true,
+      topSlot: const ClockBanner(title: TalkCopy.headline, countdown: null),
+      fitsHeight: true,
+      minBodyHeight: context.skin.parts.squareLeastBody,
+      // On the board, where the square will be.
+      body: ChangePart(
+        name: ScreenPart.board,
+        child: BoardFrame(
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: Waiting(failing: failing, onRetry: onRetry, centred: true),
+          ),
         ),
       ),
     ),

@@ -29,6 +29,7 @@ import re
 import subprocess
 import sys
 from collections import defaultdict
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -279,47 +280,38 @@ def others_in(files: set[str]) -> dict[str, list[str]]:
         subprocess.run(["git", "-C", ROOT, *fetch], capture_output=True, timeout=20)
     except subprocess.TimeoutExpired:
         print("brief: GitHub did not answer: who else is as of before", file=sys.stderr)
-    refs = subprocess.run(
-        [
-            "git",
-            "-C",
-            str(ROOT),
-            "for-each-ref",
-            "--format=%(refname:short)",
-            "--no-merged",
-            MAIN,
-            "refs/remotes/origin",
-        ],
-        capture_output=True,
-        text=True,
-    ).stdout.split()
-    mine = subprocess.run(
-        ["git", "-C", str(ROOT), "rev-parse", "--abbrev-ref", "HEAD"],
-        capture_output=True,
-        text=True,
-    ).stdout.strip()
-    found = {}
-    for ref in refs:
-        if ref in ("origin/HEAD", f"origin/{mine}") or ref.startswith(
-            ("origin/live-",)
-        ):
-            continue
-        changed = subprocess.run(
-            [
-                "git",
-                "-C",
-                str(ROOT),
-                "diff",
-                "--name-only",
-                f"{base_ref(ROOT, ref)}...{ref}",
-            ],
-            capture_output=True,
-            text=True,
-        ).stdout.split()
-        both = sorted(files & set(changed))
-        if both:
-            found[ref.removeprefix("origin/")] = both
-    return found
+
+    def git(*args: str) -> list[str]:
+        command = ["git", "-C", str(ROOT), *args]
+        return subprocess.run(command, capture_output=True, text=True).stdout.split()
+
+    remote, short = "refs/remotes/origin", "--format=%(refname:short)"
+    refs = git("for-each-ref", short, "--no-merged", MAIN, remote)
+    mine = "".join(git("rev-parse", "--abbrev-ref", "HEAD"))
+
+    # Only a branch that holds the first commit a spec branch made can be cut from it.
+    # Asking base_ref of every branch took a brief 26 s.
+    tickets: set[str] = set()
+    for spec in (ref for ref in refs if ref.startswith("origin/spec/")):
+        own = git("rev-list", "--first-parent", spec, f"^{MAIN}")
+        if own:
+            holds = f"--contains={own[-1]}"
+            tickets |= set(git("for-each-ref", short, holds, remote))
+
+    def touched(ref: str) -> list[str]:
+        base = base_ref(ROOT, ref) if ref in tickets else MAIN
+        return sorted(files & set(git("diff", "--name-only", f"{base}...{ref}")))
+
+    # a release/ branch only joins others, in the list themselves or already merged
+    skip = ("origin/live-", "origin/release/")
+    refs = [
+        ref
+        for ref in refs
+        if ref not in ("origin/HEAD", f"origin/{mine}") and not ref.startswith(skip)
+    ]
+    with ThreadPoolExecutor() as pool:
+        both = zip(refs, pool.map(touched, refs), strict=True)
+        return {ref.removeprefix("origin/"): hits for ref, hits in both if hits}
 
 
 # What each list a screen's brief makes from code may cost, in tokens: the budget
