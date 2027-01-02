@@ -128,6 +128,77 @@ def back(t: Slow, name: str, how: str) -> None:
     t.me(name) if how == "read" else t.open(name)
 
 
+class TestATapBeforeTheSocketOfOneAwayForAMoment:
+    """Everyone else is gone; the last one dropped seconds ago, and its tap arrives
+    before its socket is open again."""
+
+    TAPPED = ["look", "talk", "vote"]  # a choice at night waits for the socket anyway
+
+    def tapped(self, table: Any, stage: str, *done: str, **settings: Any) -> Slow:
+        t = table(stage, **settings)
+        t.open(*PEOPLE)
+        reach(t, stage)
+        part(t, stage, *done)
+        for name in BEHIND:
+            t.drop(name)
+        t.passes(60)
+        t.drop("ana")
+        t.passes(STEP)
+        t.recorder.events.clear()
+        part(t, stage, "ana")
+        return t
+
+    @pytest.mark.parametrize("stage", TAPPED)
+    def test_the_stage_waits_one_grace_period_for_the_others(
+        self, table: Any, stage: str
+    ) -> None:
+        t = self.tapped(table, stage)
+        assert t.stage() == STAGES[stage][0], "ended without the others"
+        assert t.told()[-1]["gone"] == []
+
+        t.open("ana")
+        t.passes(GRACE - STEP)
+        assert t.stage() == STAGES[stage][0]
+
+        t.passes(2 * STEP)
+        assert t.stage() == STAGES[stage][1]
+
+    @pytest.mark.parametrize("stage", TAPPED)
+    def test_a_friend_who_comes_back_in_time_has_their_say(
+        self, table: Any, stage: str
+    ) -> None:
+        t = self.tapped(table, stage, "ben", "cleo")
+        t.open("ana", "dov")
+        t.passes(100)
+        assert t.stage() == STAGES[stage][0]
+
+        part(t, stage, "dov")
+
+        assert t.stage() == STAGES[stage][1]
+
+    def test_coming_and_going_with_a_tap_each_time_gives_it_once(
+        self, table: Any
+    ) -> None:
+        t = self.tapped(table, "talk")
+        for ready in (False, True, False, True):
+            t.open("ana")
+            t.passes(STEP)
+            t.drop("ana")
+            sent = {"ready": ready, "stage": stage_token(t.refresh())}
+            assert t.post("ana", t.url("ready"), sent).status_code == 200
+        t.passes(2 * STEP)
+        assert t.clock >= GRACE
+        assert t.stage() == STAGES["talk"][1]
+
+    def test_the_night_waits_as_well(self, table: Any) -> None:
+        """Ana (who chooses) is heard before her socket; dov still owes his choice."""
+        t = self.tapped(table, "night", "ben", "cleo")
+        assert t.stage() == STAGES["night"][0]
+        t.open("ana")
+        t.passes(GRACE - STEP)
+        assert t.stage() == STAGES["night"][0]
+
+
 class TestTheFirstOneBack:
     @pytest.mark.parametrize("how", HOW)
     @pytest.mark.parametrize("stage", STAGES)

@@ -229,13 +229,14 @@ def submit_vote(
         voter_pr.has_acted = lock
         noted = [] if asked is None else ["asked"]
         was_gone = readiness.grace_is_over(game, voter_pr.disconnected_at)
+        was_away = readiness.was_away(game, voter_pr)
         heard = readiness.note_life(game, voter_pr)
         if same_pick and not heard:
             return []
         noted += heard
         voter_pr.save(update_fields=["vote_target", "vote_no_one", "has_acted", *noted])
-        if was_gone and heard:
-            readiness.first_one_back(game, voter_id)
+        if (was_gone and heard) or (was_away and not was_gone and lock):
+            readiness.first_one_back(game, voter_id, once=not was_gone)
         if not lock or given:
             # Nobody hears of a pick or a changed vote. That a player who was gone is
             # back, the table is told, as when their phone reads.
@@ -349,10 +350,11 @@ def set_ready(
             pr.phase_ready = ready
             pr.asked = noted
             was_gone = readiness.grace_is_over(game, pr.disconnected_at)
+            was_away = readiness.was_away(game, pr)
             heard = readiness.note_life(game, pr)
             pr.save(update_fields=[*changed, *heard])
-            if was_gone and heard:
-                readiness.first_one_back(game, user_id)
+            if (was_gone and heard) or (was_away and not was_gone and ready):
+                readiness.first_one_back(game, user_id, once=not was_gone)
         progress = readiness.stage_progress(game)
         if progress is not None:  # looking or in the talk: both have a count
             if told is not None:
