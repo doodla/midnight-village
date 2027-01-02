@@ -55,7 +55,7 @@ logger = logging.getLogger(__name__)
 
 def _game_and_membership(game_id: str, user_id: int) -> tuple[Game, bool]:
     # Distinguish 404 and 403 in one trip. Services reread the game under lock.
-    seats = PlayerRole.objects.filter(game_id=OuterRef("pk"), user_id=user_id)
+    seats = PlayerRole.at_the_table().filter(game_id=OuterRef("pk"), user_id=user_id)
     game = Game.objects.only("id").annotate(is_player=Exists(seats)).get(id=game_id)
     return game, game.is_player  # ty: ignore[missing-attribute]
 
@@ -160,7 +160,7 @@ class NightAsksView(APIView):
         is_open = body.get("open")
         if type(is_open) is not bool:
             return _bad_request("open must be true or false")
-        if not PlayerRole.objects.filter(game=game, user=request.user).exists():
+        if not PlayerRole.at_the_table().filter(game=game, user=request.user).exists():
             return Response(
                 {"detail": "You are not a player in this game."},
                 status=status.HTTP_403_FORBIDDEN,
@@ -421,7 +421,7 @@ class ReadyView(APIView):
         if type(asks) is not bool:
             return _bad_request("asks must be true or false")
 
-        if not PlayerRole.objects.filter(game=game, user=request.user).exists():
+        if not PlayerRole.at_the_table().filter(game=game, user=request.user).exists():
             return Response(
                 {"detail": "You are not a player in this game."},
                 status=status.HTTP_403_FORBIDDEN,
@@ -468,7 +468,7 @@ class KnockView(APIView):
         if type(player_id) is not int:
             return _bad_request("player_id must be a whole number")
 
-        if not PlayerRole.objects.filter(game=game, user=request.user).exists():
+        if not PlayerRole.at_the_table().filter(game=game, user=request.user).exists():
             return Response(
                 {"detail": "You are not a player in this game."},
                 status=status.HTTP_403_FORBIDDEN,

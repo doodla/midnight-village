@@ -22,6 +22,7 @@ imports only the ones before it (`backend/tests/onuw/test_module_directions.py`)
 | `game_presence.py` | phones coming and going during a game, the grace period |
 | `services.py` | the top: the timer jobs (registered from it by name), the game's presence check and the lobby's current game |
 | `knock.py` | a knock on the phone of the only one the talk or the vote still waits for |
+| `seats_in_play.py` | a player's seat while the game runs: left, taken again |
 | `night_results.py` | what a player is shown of the night afterwards |
 | `recovery.py` | rebuilding timers that were lost |
 | `repair.py`, `beat.py` | the lazy repair (a lost practice move, lost timers, the sweep), run by `GET /me/` and by the socket's heartbeat; the heartbeat's one statement (row, election, the table's token) |
@@ -62,11 +63,10 @@ The engine (`engine/`) is pure Python with no Django; `backend/apps/onuw/engine/
   `disconnect_grace_seconds` after the deal (`ONUW_PRESENCE_STALE_SECONDS` later if a line was fresh then).
   A phone with no socket yet that reads `GET /me/`, taps Ready or votes is here for now (`readiness.note_life`, which
   says why a night choice, or a read in window 1, is no such sign). A tool whose players open no socket sets the grace
-  period to 0.
+  period to 0. One who leaves the table is gone at once (`PlayerRole.at_the_table`).
 - **A tapped card counts at the close, and nobody can tell before it.** `night_picks.count_at_close` is the
   one reader of a stored pick, and writes every row whoever tapped. A pick sets no `has_acted`, sends
-  nothing, logs nothing and is no sign of life. One stored for an earlier `chosen` is never read: a build
-  without picks takes a choose and leaves the pick in the row.
+  nothing, logs nothing and is no sign of life. One stored for an earlier `chosen` is never read.
 - **A look at who is with you is the same work for every card**, and a request that settles nothing never sets the
   window's timer again (a sleeper could tell that from a slow choice).
 - **Nothing per player goes on the game's group.** A window opens with one group event; each
@@ -75,9 +75,7 @@ The engine (`engine/`) is pure Python with no Django; `backend/apps/onuw/engine/
   still pending (`progress`), never whom anyone chose.
 - **Every caller does the same work.** A refusal never depends on the role, and
   `choose_night.submit_choose` runs the same steps for every role (the Doppelganger's look
-  resolving in her request is the one difference: an accepted tell, contract section 10). The
-  live `Server-Timing` header carries no counts and a rounded total
-  (`SERVER_TIMING_DETAIL` off in `backend/config/settings/base.py`) for this reason.
+  resolving in her request is the one difference: an accepted tell, contract section 10). 
 - **Randomness is seeded from the game seed** (the server's Drunk swap; by seat, so a replay with
   other accounts draws the same: the Doppelganger look and practice players' picks) and logged.
 - **Timer job names never change** (`night_window`, `card_look`, `discussion_deadline`,
@@ -90,10 +88,8 @@ The engine (`engine/`) is pure Python with no Django; `backend/apps/onuw/engine/
   unless the firing was lost or failed, or the stage should have ended (`recovery._drops_to_time`).
 - **Practice players** are played through the functions a phone's request calls
   (`practice.py`), never make anyone wait, and nothing they pick is sent to anyone.
-- **Leaks**: `backend/tests/privacy/test_two_deals.py` and `test_two_deals_viewers.py` play two
-  games that differ only in what a seat must not know and compare every byte that seat is told
-  (`seen_by(seat)` in `two_deals_viewers.py`); `backend/tests/onuw/test_payloads_no_leak.py`
-  sweeps five seats' payloads for foreign role names; `test_module_directions.py` holds the
+- **Leaks**: the two-deals tests (`backend/tests/README.md`);
+  `backend/tests/onuw/test_payloads_no_leak.py` sweeps five seats' payloads for foreign role names; `test_module_directions.py` holds the
   layer order above.
 
 ## Debug affordances (DEBUG only)

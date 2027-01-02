@@ -31,7 +31,7 @@ from typing import Any
 
 import pytest
 
-from apps.core.consumers import LobbyConsumer
+from apps.core.consumers import LobbyConsumer, TolerantJsonWebsocketConsumer
 from apps.onuw.consumers import GameConsumer
 from apps.onuw.engine.roles import ROLE_REGISTRY
 from apps.onuw.engine.validation import MAX_SEATS, MIN_SEATS
@@ -207,6 +207,36 @@ def test_a_hidden_card_never_changes_what_a_seat_is_told(
     assert difference is None, f"seat {viewer} learns {what}: {difference}"
 
 
+LEAVER = 5
+LEFT_BEHIND = {"Seer": 2, "Troublemaker": 3, "Drunk": "c0"}
+
+
+@pytest.mark.privacy_wide
+@pytest.mark.parametrize("card", LEFT_BEHIND)
+@pytest.mark.parametrize("seat", sorted(VIEWERS.values()))
+def test_a_leave_that_ends_the_night_tells_nothing_of_the_card_left_behind(
+    seat: int, card: str, seen_by: Callable[[int], Seat]
+) -> None:
+    """The others have chosen and the last with a choice leaves: a Robber in one game,
+    ``card`` in the other, and a werewolf's seat moves too. That they still had a choice
+    to make is what the night's end says, in both games alike."""
+    dealt = ["Hunter", "Seer", "Troublemaker", "Werewolf", "Robber", "Tanner"]
+    dealt.insert(seat, "Villager")
+    cycles = ((LEAVER, LEFT_BEHIND[card]), (4, 6))
+
+    seen = seen_by(seat).games(
+        tuple(dealt), ("Drunk", "Werewolf", "Insomniac"), cycles=cycles, leaver=LEAVER
+    )
+
+    first, second = _places(seen.first_facts), _places(seen.second_facts)
+    script_check(
+        (first[LEAVER], second[LEAVER]) == ("Robber", card),
+        f"the leaver held {first[LEAVER]}, then {second[LEAVER]}",
+    )
+    assert seen.difference is None, f"seat {seat} learns a card: {seen.difference}"
+    assert seen.first_facts["closed_by_leaving"], "the night went on without them"
+
+
 @pytest.mark.privacy_wide
 @pytest.mark.parametrize("seat", sorted(VIEWERS.values()))
 def test_the_comparison_sees_what_the_viewer_may_know(
@@ -249,6 +279,9 @@ NO_CARD = {
     # sent when the host's phone drops, which no game here plays (core/host._announce)
     "lobby.host_changed": "who hosts now: an id, a name, why, from the lobby's seats",
     "game.host_changed": "who hosts now: an id, a name, why, from the lobby's seats",
+    # a seat changes hands only at a waiting table (apps.core.take_over)
+    "lobby.seat_lost": "closes the old account's line, before any deal or after the end",
+    "game.seat_lost": "closes the old account's line, before any deal or after the end",
 }
 # Answered or sent only at the reveal or after, when every card is public: the games
 # stop before the vote's last lock.
@@ -264,6 +297,8 @@ AFTER_THE_END = {
     "game.play_again": "the table's next game",
     "game.again_mark": "a mark on the end board",
     "game.player_left": "a leave from the end board",
+    "lobby.player_taken_off": "closes the line of one the host took off: never in a game",
+    "game.player_taken_off": "closes the line of one the host took off: never in a game",
 }
 CONSUMERS = {"lobby": LobbyConsumer, "game": GameConsumer}
 # receive and receive_json handle input from one phone. The private replies
@@ -281,11 +316,12 @@ NOT_FRAMES = {
 
 def _frames() -> set[str]:
     """Every channel message a viewer's consumer has a handler for (its public
-    coroutines: the layer calls one by the message's type)."""
+    coroutines, its own and those both consumers share: the layer calls one by the
+    message's type)."""
     return {
         f"{kind}.{name}"
         for kind, cls in CONSUMERS.items()
-        for name, fn in vars(cls).items()
+        for name, fn in {**vars(TolerantJsonWebsocketConsumer), **vars(cls)}.items()
         if inspect.iscoroutinefunction(fn)
         and not name.startswith("_")
         and name not in NOT_FRAMES

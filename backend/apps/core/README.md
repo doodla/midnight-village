@@ -14,6 +14,7 @@ durable timers: the parts any game uses. What each request and event carries:
 | `keeps_nothing.py`, `take_over.py` | the same seat after a reload, for a browser that keeps nothing (contract, section 2) |
 | `rename.py` | a player's own new name at a waiting table |
 | `leaving.py` | a member goes: their own Leave or the host's take-off, one shared body |
+| `coming_back.py` | the way back into a running game they left |
 | `use_offer.py` | the host's tap on the game's offer (`GameHooks.apply_offer`) |
 | `host.py` | host handover and the owner leaving |
 | `again.py` | the end board's "Play again" marks and leaves, told on the finished game's socket (`GameHooks.end_board`) |
@@ -32,8 +33,8 @@ durable timers: the parts any game uses. What each request and event carries:
 - **Core imports no game app** (`backend/tests/core/test_core_stays_game_agnostic.py`).
 - **Lock order**: Game, PlayerRole, Lobby, LobbyMember; a join and a rename take the User row (`no_key`) before
   Lobby. Host code takes Lobby then LobbyMember, never a Game or PlayerRole lock while holding
-  them, and runs after the game's presence transaction commits. Only a table that
-  closes locks its games after the Lobby, and a take-off deletes the friend's game socket rows
+  them, and runs after the game's presence transaction commits. A Leave during a game, and the way back, lock the
+  game first (`seats_in_play.py`). Only a table that closes locks its games after the Lobby, and a take-off deletes the friend's game socket rows
   under it: the games are all over.
 - **Who shows as here at a table** (`lobbies.connected_members`) is the picture only: a friend who has just sat down
   shows as here before their line opens; the host's role and a take-over ask for a line.
@@ -61,8 +62,8 @@ durable timers: the parts any game uses. What each request and event carries:
   so a renewal whose answer was lost works when sent again; an account that is gone is 401
   everywhere, the refresh included (`backend/tests/core/test_auth.py`).
 - **Practice players** are accounts whose username starts with `practice-` (no phone can sign in
-  as one). They never host or hold a table open alone, and a person has practice players at one
-  table at a time (`practice.clear_elsewhere`), so accounts never pile up with no sweep.
+  as one). They never host or hold a table open alone, and a person has them at one
+  table at a time (`practice.clear_elsewhere`).
   `settings.practice` is written only by `POST .../practice/`.
 - The players-online number counts sockets, so it is "players at tables", not people on the
   home screen.

@@ -49,7 +49,7 @@ class PlayerListView(APIView):
             )
 
         # Check caller is a player in this game
-        if not PlayerRole.objects.filter(game=game, user=request.user).exists():
+        if not PlayerRole.at_the_table().filter(game=game, user=request.user).exists():
             return Response(
                 {"detail": "You are not a player in this game."},
                 status=status.HTTP_403_FORBIDDEN,
@@ -89,7 +89,8 @@ class CurrentGameView(APIView):
     def get(self, request: Request) -> Response:
         # Find the user's most recent active game (phase != results)
         active_pr = (
-            PlayerRole.objects.filter(user=request.user)
+            PlayerRole.at_the_table()
+            .filter(user=request.user)
             .exclude(game__phase=Phase.RESULTS)
             .select_related("game", "game__lobby")
             .order_by("-game__created_at")
@@ -128,10 +129,10 @@ def _recent_games_limit(raw: str | None) -> int:
 class RecentGamesView(APIView):
     """The caller's finished games, newest first, with just enough for a list.
 
-    Only games in ``results`` in which the caller played: an unfinished game holds
-    live hidden information and "where am I" covers it. Nothing about anyone
-    else's role, and no lobby code (it would let anyone read the lobby). The full
-    detail stays behind ``results/``, which checks membership.
+    Only games in ``results`` which the caller played and did not leave: an
+    unfinished game holds live hidden information and "where am I" covers it.
+    Nothing about anyone else's role, and no lobby code (it would let anyone read
+    the lobby). The full detail stays behind ``results/``, which checks membership.
     """
 
     permission_classes = [IsAuthenticated]
@@ -139,7 +140,8 @@ class RecentGamesView(APIView):
     def get(self, request: Request) -> Response:
         limit = _recent_games_limit(request.query_params.get("limit"))
         mine = (
-            PlayerRole.objects.filter(user=request.user, game__phase=Phase.RESULTS)
+            PlayerRole.at_the_table()
+            .filter(user=request.user, game__phase=Phase.RESULTS)
             .select_related("game")
             .annotate(player_count=Count("game__player_roles"))
             .order_by("-game__updated_at", "-game_id")[:limit]

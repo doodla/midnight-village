@@ -11,6 +11,7 @@ from __future__ import annotations
 import logging
 import uuid
 from collections.abc import Callable
+from datetime import timedelta
 from typing import Any
 
 from django.db import transaction
@@ -23,13 +24,17 @@ from apps.core import timers
 from apps.onuw import presence
 
 from . import basics, night_flow, readiness, voting
-from .models import Game, Phase, PlayerRole, SocketPresence
+from .models import LEFT_THE_TABLE, Game, Phase, PlayerRole, SocketPresence
 from .protocol import (
     NIGHT_WINDOWS,
     in_look_stage,
 )
 
 logger = logging.getLogger(__name__)
+
+
+class NoSeatError(Exception):
+    """The player left the table during this game: no socket of theirs is counted."""
 
 
 def _evaluate_presence(
@@ -186,13 +191,16 @@ def register_connection(
     in the talk only one who was away). The first one back at
     a table nobody was at gives everyone else their grace period again
     (``readiness._wait_again_for_those_behind``). Also makes sure a presence check is pending for
-    this player. Returns True if the player just went from offline to online.
+    this player. Returns True if the player just went from offline to online. Raises
+    NoSeatError, with nothing changed, for one who left the table during this game.
     """
     channel_name = channel_name or _new_channel_name()
     with transaction.atomic():
         game, pr = _lock_game_and_player(game_id, user_id)
         if game is None or pr is None:
             return False
+        if pr.has_left:
+            raise NoSeatError
         newest = presence.sweep(
             SocketPresence.objects.filter(game=game, user_id=user_id)
         )
@@ -365,7 +373,7 @@ def _back_by_reading(
             # Under the Game lock a row with a stamp has no socket.
             row.is_connected = row.disconnected_at is None
         mine = next((row for row in prs if row.pk == pr.pk), None)
-        if mine is None:
+        if mine is None or mine.has_left:
             return None
         was_gone = noted or readiness.grace_is_over(locked, mine.disconnected_at)
         heard = noted or _note_read(locked, mine)
@@ -396,14 +404,7 @@ def _game_went_offline(game: Game, pr: PlayerRole, user_id: int) -> None:
     dropped_at = timezone.now()
     pr.disconnected_at = dropped_at
     pr.save(update_fields=["disconnected_at"])
-    basics._send_after_commit(
-        [
-            (
-                f"game_{game.id}",
-                {"type": "player.presence", "player_id": user_id, "connected": False},
-            )
-        ]
-    )
+    _tell_gone(game, user_id)
     grace = readiness._grace_seconds(game)
     if game.phase in readiness.GRACE_PHASES and grace > 0:
 
@@ -420,6 +421,46 @@ def _game_went_offline(game: Game, pr: PlayerRole, user_id: int) -> None:
             )
 
         basics._after_commit(start_grace)
+
+
+def _tell_gone(game: Game, user_id: int) -> None:
+    gone = {"type": "player.presence", "player_id": user_id, "connected": False}
+    basics._send_after_commit([(f"game_{game.id}", gone)])
+
+
+def leave_the_game(game: Game, pr: PlayerRole) -> None:
+    """The player left the table: gone at once, as if their grace period had just run
+    out and been told. The caller holds the locks, then calls ``_evaluate_presence``."""
+    # A timer of the deal's is for everyone in its group: it stays.
+    if not readiness._never_opened(game, pr):
+        basics._cancel_after_commit(readiness._grace_timer_key(game.id, pr.user_id))
+    gone_since = timezone.now() - timedelta(seconds=readiness._grace_seconds(game))
+    pr.disconnected_at = gone_since
+    pr.asked = {**pr.asked, LEFT_THE_TABLE: True, **readiness.drop_mark(gone_since)}
+    pr.save(update_fields=["disconnected_at", "asked"])
+    _tell_gone(game, pr.user_id)
+
+
+def back_in_the_game(game: Game, pr: PlayerRole) -> list[timers.Plan]:
+    """One who left the table sits there again: waited for from now on, as one whose
+    phone was gone and dropped again just now, and here by its reads until its socket
+    opens, as after the deal. Returns the timer of that wait, where a
+    stage can wait for them: theirs alone, as the leave cancelled the one before. Caller
+    holds the locks."""
+    now = timezone.now()
+    pr.asked = {k: v for k, v in pr.asked.items() if k != LEFT_THE_TABLE}
+    pr.save(update_fields=readiness.away_from(pr, now))
+    grace = readiness._grace_seconds(game)
+    timed = game.phase in readiness.GRACE_PHASES and grace > 0
+    if game.phase == Phase.DISCUSSION:
+        _back_at_the_talk(game, pr.user_id)
+    elif game.phase in readiness.GRACE_PHASES:
+        _back_at_a_stage(game, pr.user_id, was_gone=True, was_away=True)
+    if not timed:
+        return []
+    key = readiness._grace_timer_key(game.id, pr.user_id)
+    params = {"game_id": str(game.id), "user_id": pr.user_id}
+    return [timers.Plan(key, grace, "grace_expired", params)]
 
 
 def unregister_connection(
@@ -468,6 +509,8 @@ def refresh_connection(game_id: Any, user_id: int, channel_name: str) -> bool:
         if not updated:
             return register_connection(game_id, user_id, channel_name)
         presence.ensure_check_timer("game", game_id, user_id)
+        return False
+    except NoSeatError:
         return False
     finally:
         timers.release_connections()

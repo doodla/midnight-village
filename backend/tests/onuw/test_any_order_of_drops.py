@@ -3,6 +3,7 @@
 Seeded walks over the real code (the models in ``docs/dev/models`` drop one phone only).
 A stage goes on without a friend only while somebody is there, and only once that friend
 had a whole grace period, counted from the first return to a table they all had left.
+Who leaves the table is waited for no more, and is nobody who is there.
 And it does go on: one phone that is there is enough.
 """
 
@@ -11,6 +12,8 @@ from __future__ import annotations
 import os
 import random
 from typing import Any
+
+from django.urls import reverse
 
 import pytest
 
@@ -35,6 +38,7 @@ class Walk:
         self.here, self.done = set(PEOPLE), set()
         self.waited_from: dict[str, int] = {}  # whose wait began when
         self.renewed: set[str] = set()
+        self.left: set[str] = set()  # the table, for good
         self.silent: set[str] = set()  # dead lines the server has not given up yet
         self.story: list[str] = []
 
@@ -58,7 +62,7 @@ class Walk:
     def back(self, name: str) -> None:
         self.story.append(f"{name} back")
         if not self.here:
-            for other in set(PEOPLE) - {name} - self.renewed - self.silent:
+            for other in set(PEOPLE) - {name} - self.renewed - self.silent - self.left:
                 self.waited_from[other] = self.t.clock
                 self.renewed.add(other)
         self.here.add(name)
@@ -72,14 +76,23 @@ class Walk:
         else:
             self.t.open(name)
 
+    def leave(self, name: str) -> None:
+        door = reverse("core:lobby-leave", kwargs={"code": self.t.code})
+        away = self.t.post(name, door, {})
+        if away.status_code == 409:
+            return  # the host stays
+        self.story.append(f"{name} leaves")
+        self.here.discard(name)
+        self.left.add(name)
+
     def act(self, name: str) -> None:
         self.story.append(f"{name} done")
         self.done.add(name)
         part(self.t, self.stage, name)
 
     def step(self) -> None:
-        name = self.dice.choice(PEOPLE)
-        does = self.dice.choice(["time", "time", "line", "line", "hush", "part"])
+        name = self.dice.choice([p for p in PEOPLE if p not in self.left])
+        does = self.dice.choice([*2 * ["time", "line", "hush", "part"], "leave"])
         if does == "time":
             does = str(seconds := STEP * self.dice.randint(1, 4))
             self.story.append(f"{does} s")
@@ -91,19 +104,22 @@ class Walk:
             return
         if does == "part" and (name in self.done or name not in self.here):
             return
+        if does == "leave" and name not in self.here:
+            return
         if does == "hush" and name not in self.here:
             does = "drop" if name in self.silent else "back"
         if does == "line":
             does = "drop" if name in self.here else "back"
         moves = {"drop": self.drop, "back": self.back, "hush": self.hush}
-        moves.get(does, self.act)(name)
+        moves = {**moves, "leave": self.leave, "part": self.act}
+        moves[does](name)
         self.judge()
 
     def judge(self) -> None:
         if self.open():
             return
         story = ", ".join(self.story)
-        for name in set(PEOPLE) - self.done:
+        for name in set(PEOPLE) - self.done - self.left:
             assert self.here, f"ended with nobody there: {story}"
             assert name not in self.here, f"ended before {name}: {story}"
             assert name not in self.silent, f"ended before {name} was missed: {story}"
@@ -135,7 +151,7 @@ def test_any_order_keeps_every_vote_and_ends(
             return
 
     if not walk.here:
-        walk.back(walk.dice.choice(PEOPLE))
+        walk.back(walk.dice.choice([p for p in PEOPLE if p not in walk.left]))
     for name in sorted(walk.here - walk.done):
         walk.act(name)
     for name in sorted(walk.silent):
