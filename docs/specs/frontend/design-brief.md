@@ -57,7 +57,7 @@ one illustrator tidies the set so they look like one hand made them.
 1. **A player sees only what their role allows.** The host sees nothing extra.
 2. **Every phone looks the same until held.** Secret information (your card, what you saw, your teammates) is behind press-and-hold and hides on release.
 3. **Nobody stands out at night.** Every phone has the same board; only a phone with a choice sends a `choose`, and a
-   sleeper is never waited for (`first-time-play.md`, section 8). No sound or vibration may play on only the acting
+   sleeper is never waited for to choose (`first-time-play.md`, section 8). No sound or vibration may play on only the acting
    player's phone.
 4. **Use the game's own words.** "Center" cards. Players "die". Masons are added as a pair. Nobody can choose not to vote.
 5. **Errors say what happened in plain words.** A themed headline is fine if a plain second line follows.
