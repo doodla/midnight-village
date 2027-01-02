@@ -376,9 +376,14 @@ class _DeckStripState extends State<_DeckStrip>
           else if (stood(role, null, 0) case final from?)
             (role: role, lifted: false, from: from),
     ];
+    // A card that stands there never leaves: one more of its kind changes its
+    // number, and the offered one is the one that stays.
     _coming = {
       for (final MapEntry(key: role, value: now) in widget.cards.entries)
-        if (now > (old.cards[role] ?? 0)) role,
+        if (now > 0 &&
+            (old.cards[role] ?? 0) == 0 &&
+            (old.offer?.add[role] ?? 0) == 0)
+          role,
     };
     _moves.forward(from: 0);
   }

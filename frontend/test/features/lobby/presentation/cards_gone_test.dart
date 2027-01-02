@@ -1,3 +1,6 @@
+import 'dart:math' as math;
+
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/models/role.dart';
 import 'package:midnight_village/design_system/primitives/role_card.dart';
@@ -5,8 +8,8 @@ import 'package:midnight_village/features/lobby/domain/cards_gone.dart';
 
 import '../../../helpers/table_setup.dart';
 
-// No card leaves the table unseen: the app's own cards lift too before they
-// go, and every phone says which of the last game's cards are missing.
+// No card leaves the table unseen, and every phone says which of the last
+// game's cards are missing.
 
 const _dealt = {
   'Werewolf': 2,
@@ -15,8 +18,6 @@ const _dealt = {
   'Insomniac': 1,
   'Villager': 3,
 };
-
-/// The app's Classic for six with five here: the Drunk and the Insomniac come.
 
 void main() {
   String? gone(Map<RoleId, int> cards) => cardsGone(_dealt, cards)?.toString();
@@ -44,7 +45,12 @@ void main() {
     expect(gone({...all, RoleId.villager: 1}), isNull, reason: 'its number');
     expect(gone({...all, RoleId.villager: 0}), 'No Villager this time');
     expect(gone({...all, RoleId.hunter: 1}), isNull, reason: 'one came');
-    expect(gone(const {}), isNull, reason: 'another set');
+    expect(
+      cardsGone(const {'Seer': 1, 'Villager': 3}, const {}),
+      isNull,
+      reason: 'no cards yet',
+    );
+    expect(gone({RoleId.hunter: 9}), isNull, reason: 'another set');
     expect(cardsGone(const {}, all), isNull, reason: 'no game before');
   });
 
@@ -117,5 +123,47 @@ void main() {
       }
       await setup.close(tester);
     }
+  });
+
+  testWidgets('02: a friend joins and a second Villager comes: the one on the '
+      'table stays in sight; a card of a new kind drops in', (tester) async {
+    final after = v2Lobby('use_offer');
+    final all = {
+      ...after['deck_cards'] as Map<String, dynamic>,
+      'Villager': 2,
+      'Drunk': 1,
+    };
+    Map<String, dynamic> setOf(Map<String, dynamic> roles, int rev) => {
+      ...after,
+      'rev': (after['rev'] as int) + rev,
+      'settings': {...after['settings'] as Map, 'roles': roles},
+      'deck_cards': roles,
+    };
+    final setup = await TableSetup.pump(
+      tester,
+      lobby: setOf({...all, 'Villager': 1}..remove('Drunk'), 0),
+      viewer: 'Ben',
+    );
+    Finder card(RoleId role) =>
+        find.byWidgetPredicate((w) => w is RoleCard && w.role == role);
+    double seen(RoleId role) => tester
+        .widgetList<FadeTransition>(
+          find.ancestor(of: card(role), matching: find.byType(FadeTransition)),
+        )
+        .fold(1, (least, fade) => math.min(least, fade.opacity.value));
+    expect(seen(RoleId.villager), 1);
+    expect(card(RoleId.drunk), findsNothing);
+
+    setup.event({'type': 'lobby_update', 'data': setOf(all, 1)});
+    await tester.pump();
+    for (var ms = 0; ms <= 480; ms += 80) {
+      expect(seen(RoleId.villager), 1, reason: 'at $ms ms');
+      if (ms <= 160) expect(seen(RoleId.drunk), 0, reason: 'at $ms ms');
+      await tester.pump(const Duration(milliseconds: 80));
+    }
+    expect(tester.widget<RoleCard>(card(RoleId.villager)).count, 2);
+    await setup.settle(tester);
+    expect(seen(RoleId.drunk), 1);
+    await setup.close(tester);
   });
 }

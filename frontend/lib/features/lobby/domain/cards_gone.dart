@@ -7,9 +7,10 @@ import 'lobby_state.dart';
 /// [cards] the row shows, so a card in the row is never called gone. "Only 1
 /// Werewolf" while one stays; of the Villagers the row's own number says it.
 ///
-/// Null: none missing, or more kinds than [mostGone]: another set, not a missing
-/// card.
+/// Null: none missing, no cards at all, or more kinds than [mostGone]: another
+/// set, not a missing card.
 Words? cardsGone(Map<String, int> dealt, Map<RoleId, int> cards) {
+  if (!cards.values.any((n) => n > 0)) return null;
   final said = [
     for (final role in deckOrder)
       if ((dealt[role.displayName] ?? 0) > (cards[role] ?? 0))
