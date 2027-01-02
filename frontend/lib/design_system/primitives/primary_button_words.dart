@@ -114,21 +114,23 @@ class ButtonWords extends StatelessWidget {
                 width: width,
                 maxLines: lines,
               );
-          // On 06 words that need two lines are set smaller, where that fits
+          // On 06 words that need two lines are set smaller, as little as fits
           // the button's own height: the cards laid out over it keep their
           // places as one is picked. Only "Try again" over two lines of names
           // is taller, and takes that room once it is said.
           final one = _lineOf(context, style);
-          final set = tall(words, small, label);
           if (roomForAgain &&
               !roomForDetail &&
-              tall(words, style, label) > one * 1.5 &&
-              set <= size.primaryHeight - 2 * Space.sm) {
-            final again = set > under * 1.5 ? 0.0 : one + under;
-            return keep(
-              math.max(set, again),
-              child.text == words ? child.set(small) : null,
-            );
+              tall(words, style, label) > one * 1.5) {
+            for (final step in [type.action, type.tag]) {
+              final firm = step.copyWith(height: style.height);
+              final set = tall(words, firm, label);
+              if (set > size.primaryHeight - 2 * Space.sm) continue;
+              return keep(
+                math.max(set, set > under * 1.5 ? 0.0 : one + under),
+                child.text == words ? child.set(firm) : null,
+              );
+            }
           }
           final asked = math.max(line, tall(words, style, label)) + under;
           final again = roomForAgain
