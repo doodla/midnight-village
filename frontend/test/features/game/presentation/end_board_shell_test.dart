@@ -77,6 +77,8 @@ Future<ShellSetup> _fromVote(
   for (var i = 0; i < 60 && _driver(tester) == null; i++) {
     await tester.pump(_ms);
   }
+  // The first picture that shows any of it.
+  await tester.pump(fingerFrame);
   await tester.pump(Motion.voteEnds + _ms * 2);
   await tester.pump();
   return s;

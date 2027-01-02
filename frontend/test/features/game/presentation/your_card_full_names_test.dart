@@ -108,4 +108,119 @@ void main() {
     }
     await shell.close(tester);
   });
+
+  for (final size in const [Size(320, 568), Size(360, 640), Size(390, 664)]) {
+    for (final textScale in [1.0, 2.0]) {
+      final how = '04 at $size, ten full names, text x$textScale';
+      testWidgets('$how: half a name at the edge says that more '
+          'follow, and a swipe rests on whole rows', (tester) async {
+        _phone(tester, size);
+        tester.view.padding = const FakeViewPadding(bottom: 34);
+        final shell = await ShellSetup.pump(
+          tester,
+          _table(10),
+          textScale: textScale,
+        );
+        await shell.settle(tester);
+        final list = find
+            .ancestor(
+              of: find.byType(NameTag).first,
+              matching: find.byType(Scrollable),
+            )
+            .first;
+        final view = tester.getRect(list);
+        List<double> shares() => [
+          for (final tag in find.byType(NameTag).evaluate())
+            if (tester.getRect(find.byElementPredicate((e) => e == tag))
+                case final rect when rect.overlaps(view))
+              view.intersect(rect).height / rect.height,
+        ];
+        expect(view.bottom, closeTo(size.height, 0.01));
+        expect(shares().last, closeTo(0.5, 0.15));
+        expect(shares().first, 1);
+
+        final position = tester.state<ScrollableState>(list).position;
+        await tester.dragFrom(
+          Offset(size.width / 2, size.height - 6),
+          const Offset(0, -150),
+        );
+        await shell.settle(tester);
+        expect(position.pixels, greaterThan(50), reason: 'from the edge');
+        position.jumpTo(0);
+        await tester.pump();
+
+        for (final by in [-30.0, -75.0, -400.0, 40.0]) {
+          await tester.timedDrag(
+            list,
+            Offset(0, by),
+            const Duration(milliseconds: 200),
+          );
+          await shell.settle(tester);
+          final seen = shares();
+          expect([seen.first, seen.last], contains(closeTo(1, 0.01)));
+          expect(seen.where((share) => share > 0.99), isNotEmpty);
+          if (by == -400) {
+            final foot = find
+                .byType(NameTag)
+                .evaluate()
+                .map(
+                  (tag) => tester
+                      .getRect(find.byElementPredicate((e) => e == tag))
+                      .bottom,
+                )
+                .reduce((a, b) => a > b ? a : b);
+            expect(foot, lessThanOrEqualTo(size.height - 34));
+          }
+        }
+        await shell.close(tester);
+      });
+
+      testWidgets('$how: as the first player finishes, the names at the end '
+          'of the list stay where they are', (tester) async {
+        _phone(tester, size);
+        final me = _table(10);
+        final shell = await ShellSetup.pump(tester, me, textScale: textScale);
+        await shell.settle(tester);
+        final tags = find.byType(NameTag);
+        final last = find.byWidget(
+          tester
+              .widgetList<NameTag>(tags)
+              .reduce(
+                (a, b) =>
+                    tester.getTopLeft(find.byWidget(a)).dy >
+                        tester.getTopLeft(find.byWidget(b)).dy
+                    ? a
+                    : b,
+              ),
+        );
+        final name = tester.widget<NameTag>(last).name;
+        await tester.ensureVisible(last);
+        await shell.settle(tester);
+        double at() => tester
+            .getRect(
+              find.byWidgetPredicate((w) => w is NameTag && w.name == name),
+            )
+            .top;
+        final stood = at();
+        final progress = me['progress'] as Map<String, dynamic>;
+        shell
+          ..answerMe({
+            ...me,
+            'progress': {
+              ...progress,
+              'pending': (progress['pending'] as List).skip(1).toList(),
+            },
+          })
+          ..resume();
+        final drift = <double>[];
+        for (var i = 0; i < 60; i++) {
+          await tester.pump(const Duration(milliseconds: 16));
+          drift.add((at() - stood).abs());
+        }
+        expect(tags, findsNWidgets(9));
+        expect(drift.reduce((a, b) => a > b ? a : b), lessThan(1));
+        await shell.close(tester);
+      });
+    }
+  }
 }

@@ -427,7 +427,7 @@ void main() {
     testWidgets('the board, whole, takes a press during the flight, and a '
         'finger on "You" lands it at once', (tester) async {
       final (_, _, s) = await _open(tester, first);
-      await tester.pump(Motion.settle);
+      await tester.pump(fingerFrame);
       expect(_flying, findsOneWidget);
       final seat = find.ancestor(
         of: find.text(sheet.ben.name).last,
