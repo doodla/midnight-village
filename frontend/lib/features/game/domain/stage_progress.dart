@@ -18,7 +18,8 @@ enum ProgressStage {
 }
 
 /// How many of the players still at the table are done with [stage], how
-/// many are needed, who is not done yet ([pending]) and who left ([gone]).
+/// many are needed, who is not done yet ([pending]) and whose phone is
+/// away ([gone]).
 /// Sent at the look, the talk and the vote only, where everyone does the
 /// same thing, so who is pending tells no role (spec #405); the night sends
 /// none.
@@ -67,7 +68,7 @@ class StageProgress {
   /// `needed - done`, or none.
   final List<int>? pending;
 
-  /// The player ids of those who left past the grace period, in seat order,
+  /// The player ids of those whose phone is away past the grace period, in seat order,
   /// the same on every phone; out of [needed] and never in [pending].
   final List<int> gone;
 

@@ -82,8 +82,8 @@ class PaperPiece extends StatelessWidget {
   /// row of them reads as a list, not a scatter).
   final bool level;
 
-  /// Torn, not cut: the wider, rougher edge of a strip torn off (a name tag
-  /// of a player who left).
+  /// Torn, not cut: the wider, rougher edge of a strip torn off (the
+  /// sound board's).
   final bool torn;
 
   /// The shade of its paper all the way down under a [press]; null, its own

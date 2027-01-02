@@ -19,8 +19,12 @@
 // comes ([_opensAt]), takes that finger's place: the run ends after it lifts.
 //
 // `window.mvLightTakes` is how many milliseconds the painted board's light moves
-// for from `light:start` on: moon, light and lantern. After it all stands still
+// for from `light:start` on: the moon, then the light, in which the lantern
+// begins to swing. After it all stands still
 // until a finger comes, and the hour after the night is taken in.
+//
+// `window.mvFrames` is every frame so far: when it was begun and when it was on
+// the glass (`performance.now()`), and how long it took to build and to draw.
 //
 // `window.mvMoment` is 'loading', then 'ready' (every picture unpacked, the
 // first screen still), 'running' in a run, 'back' on the way back to the first
@@ -91,6 +95,9 @@ external set _card(JSArray<JSNumber> middle);
 @JS('mvLightTakes')
 external set _lightTakes(int milliseconds);
 
+@JS('mvFrames')
+external set _framesTold(JSArray<JSArray<JSNumber>> frames);
+
 @JS('mvPlay')
 external set _playFrom(JSFunction play);
 
@@ -99,7 +106,6 @@ Future<void> main() async {
   _moment = 'loading';
   _lightTakes =
       (BoardGround.moonGoes * BoardHour.night.lightFrom +
-              BoardHour.night.light +
               BoardGround.lanternSwings)
           .inMilliseconds;
   final asked = Uri.base.queryParameters;
@@ -171,13 +177,24 @@ class _MomentState extends State<_Moment> {
   @override
   void initState() {
     super.initState();
+    _framesTold = _told;
     SchedulerBinding.instance.addTimingsCallback(_frames);
     _playFrom = (() => unawaited(_play())).toJS;
     WidgetsBinding.instance.addPostFrameCallback((_) => unawaited(_begin()));
   }
 
+  final _told = <JSArray<JSNumber>>[].toJS;
+
   void _frames(List<FrameTiming> frames) {
     for (final frame in frames) {
+      _told.add(
+        [
+          frame.timestampInMicroseconds(FramePhase.buildStart) / 1000,
+          frame.timestampInMicroseconds(FramePhase.rasterFinish) / 1000,
+          frame.buildDuration.inMicroseconds / 1000,
+          frame.rasterDuration.inMicroseconds / 1000,
+        ].map((n) => n.toJS).toList().toJS,
+      );
       double at(FramePhase phase) =>
           frame.timestampInMicroseconds(phase) / 1000;
       while (_owed.isNotEmpty && at(FramePhase.buildStart) >= _owed.first.$2) {
@@ -389,6 +406,7 @@ class _MomentState extends State<_Moment> {
   Widget _bold() {
     final prompt = ChoosePrompt.fromMe(widget.me);
     return BoldNight(
+      game: 'moment',
       seats: NightSeat.seatsOf(widget.me),
       selfId: selfIn(widget.me),
       prompt: prompt,

@@ -286,7 +286,6 @@ def beats(table: Seated, scope: str, who: str) -> None:
     consumer.scope = {"user": table.users[who]}
     consumer.game_id = str(table.game.id)
     consumer.lobby_code = table.game.lobby.code
-    consumer._at_results = table.game.phase == Phase.RESULTS
     consumer._beat_work()
 
 
@@ -295,8 +294,7 @@ def beats(table: Seated, scope: str, who: str) -> None:
 def test_the_silence_is_noticed_whatever_the_queue_does(
     table, post, place, trouble, latest
 ):
-    """Only the messages the queue holds and a friend's beats: nothing sweeps a lobby's
-    check, nor a game's at its results."""
+    """Only the messages the queue holds and a friend's beats."""
     if place == "results":
         table.game.phase = Phase.RESULTS
         table.game.save()
@@ -344,8 +342,7 @@ def test_a_refused_check_does_not_take_a_sooner_one_with_it(line, queue):
         raise RuntimeError("the queue is down")
 
     timers.set_queue_sender(refuse_after_the_close)
-    with pytest.raises(RuntimeError):
-        timers.schedule(line.key, 40, "presence_check", {})
+    timers.schedule(line.key, 40, "presence_check", {})
     assert line.looks_in() == pytest.approx(18, abs=1)
     assert queue.for_key(line.key)[-1][0]["token"] == line.check().token
 

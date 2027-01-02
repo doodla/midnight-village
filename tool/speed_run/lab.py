@@ -32,13 +32,17 @@ def main():
         default=2.625,
         help="pixels to a point: 0.5 draws the same screens small enough to be quick here",
     )
+    parser.add_argument(
+        "--screen", default="411x915", help="the phone's size in points: 320x568"
+    )
     args = parser.parse_args()
+    width, height = map(int, args.screen.split("x"))
     renderer = "&renderer=js" if args.renderer == "js" else ""
     elsewhere, errors = [], []
     with sync_playwright() as play:
         browser = play.chromium.launch(executable_path=args.chrome, args=ARGS)
         context = browser.new_context(
-            viewport={"width": 411, "height": 915},
+            viewport={"width": width, "height": height},
             device_scale_factor=args.ratio,
             is_mobile=True,
             has_touch=True,
