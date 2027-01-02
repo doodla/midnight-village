@@ -88,13 +88,8 @@ build where WebAssembly cannot run or fails to start, and a phone on main's depl
 - `just handover` draws only the states a changed file under `frontend/test_screens/` or `frontend/test/` reaches
   (`tool/state_reach.py`): each `ScreenEntry` records where it was registered (`registeredAt`), and a helper only the
   sweep's judging code uses reaches no state. A file the drawing loads for every state is named and draws all.
-- The films of one moment (`just scene-frames`, `night-frames`, `vote-frames`, `card-frames`, `end-pictures`,
-  `end-reveal-frames`, `end-night-frames`, ...): `just --list` in `frontend/` says what each draws.
-
-The browser check of the scenes is `tool/scene_web_check.sh [outdir]`: it builds
-`frontend/test_screens/scene_demo_main.dart` and prints `requestAnimationFrame` deltas at 1x and
-4x CPU throttle (`tool/scene_web_measure.js`). Headless Chrome in the cloud container has no GPU,
-so compare with a run of an earlier commit made the same day.
+- The films of one moment (`just scene-frames`, `night-frames`, `vote-frames`, `end-reveal-frames`) and
+  `just story-pictures`: the comment above each in `frontend/justfile` says what it draws.
 
 - `/debug` route (dev-only, gated by const `Env.isDev` so it tree-shakes out of prod) — the debug toolbar:
   spin up a table, switch player perspectives, god panel, auto-drive everyone but the phone shown

@@ -47,6 +47,25 @@ Future<TestPointer> _blockedPast(WidgetTester tester) async {
   return finger;
 }
 
+/// A finger down on a page busy drawing the press until [free] before the hold:
+/// the hold's timer then runs on time, and a frame with it.
+Future<TestPointer> _blockedUntilJustBefore(
+  WidgetTester tester, {
+  Duration free = const Duration(milliseconds: 10),
+}) async {
+  final finger = TestPointer(5);
+  final at = tester.getCenter(find.byType(RawGestureDetector));
+  await tester.sendEventToBinding(
+    finger.down(at, timeStamp: const Duration(seconds: 10)),
+  );
+  (tester.binding as AutomatedTestWidgetsFlutterBinding).elapseBlocking(
+    _hold - free,
+  );
+  await tester.pump(Duration.zero);
+  await tester.pump(free);
+  return finger;
+}
+
 /// The page busy for half a second (a slow phone's frame) while a hold
 /// listens for a lift, then its late timer.
 Future<void> _blockWhileListening(WidgetTester tester) async {
@@ -153,6 +172,63 @@ void main() {
       await tester.sendEventToBinding(
         finger.up(timeStamp: const Duration(seconds: 10, milliseconds: 80)),
       );
+      await tester.pump(const Duration(seconds: 1));
+
+      expect(part.taps, ['tap']);
+    });
+
+    // 30 ms: the page was free a moment before the hold, not long enough.
+    for (final free in const [10, 30]) {
+      testWidgets('on a page blocked until $free ms before the hold, its timer '
+          'on time, a lift kept back still makes a quick touch a tap', (
+        tester,
+      ) async {
+        final part = _Part();
+        await tester.pumpWidget(part.build());
+        final finger = await _blockedUntilJustBefore(
+          tester,
+          free: Duration(milliseconds: free),
+        );
+        expect(part.taps, isEmpty, reason: 'a lift may still come');
+        await _blockWhileListening(tester);
+        expect(part.taps, isEmpty, reason: 'the next long frame');
+        await tester.sendEventToBinding(
+          finger.up(timeStamp: const Duration(seconds: 10, milliseconds: 80)),
+        );
+        await tester.pump(const Duration(seconds: 1));
+
+        expect(part.taps, ['tap']);
+      });
+    }
+
+    testWidgets('on a page blocked until just before the hold a finger still '
+        'down holds once the page has been free a moment', (tester) async {
+      final part = _Part();
+      await tester.pumpWidget(part.build());
+      final finger = await _blockedUntilJustBefore(tester);
+      await tester.pump(
+        FingerTimedLongPress.quiet - const Duration(milliseconds: 10),
+      );
+      expect(part.taps, ['hold']);
+      await tester.sendEventToBinding(
+        finger.up(timeStamp: const Duration(seconds: 11)),
+      );
+      await tester.pump();
+      expect(part.taps, ['hold'], reason: 'once');
+    });
+
+    testWidgets('a lift with no times just before the hold, on a page that was '
+        'blocked, is a tap', (tester) async {
+      final part = _Part();
+      await tester.pumpWidget(part.build());
+      final finger = TestPointer(5);
+      final at = tester.getCenter(find.byType(RawGestureDetector));
+      await tester.sendEventToBinding(finger.down(at));
+      (tester.binding as AutomatedTestWidgetsFlutterBinding).elapseBlocking(
+        _hold - const Duration(milliseconds: 10),
+      );
+      await tester.pump(Duration.zero);
+      await tester.sendEventToBinding(finger.up());
       await tester.pump(const Duration(seconds: 1));
 
       expect(part.taps, ['tap']);

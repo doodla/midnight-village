@@ -123,4 +123,28 @@ void main() {
     expect(recorder.errors.byScreen, isEmpty);
     expect(fieldSummary(recorder, commit: 'faf62a1', end: 'hidden'), isNull);
   });
+
+  test('a summary the phone could not send keeps its errors for the next', () {
+    recorder
+      ..screen('night')
+      ..broke(BrokeWhere.widgets, BrokeWhat.type);
+    final tried = <String>[];
+    final beacon = FieldBeacon(
+      recorder: recorder,
+      commit: 'faf62a1',
+      send: (summary) {
+        tried.add(summary);
+        return tried.length > 1; // refused once
+      },
+    )..hidden();
+    expect(recorder.errors.byScreen, {
+      'night': {'widgets type': 1},
+    });
+
+    recorder.broke(BrokeWhere.widgets, BrokeWhat.type);
+    beacon.hidden();
+
+    expect(tried.last, contains('"errors":{"night":{"widgets type":2}}'));
+    expect(recorder.errors.byScreen, isEmpty);
+  });
 }

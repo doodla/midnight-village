@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'field_pacing.dart';
 import 'field_recorder.dart';
 import 'perf.dart';
 import 'perf_records.dart';
@@ -19,6 +20,9 @@ import 'perf_records.dart';
 /// without every tap. A tap that started nothing is counted (`idle`), not
 /// timed; a screen change with no cause within `cause_within_ms` is
 /// `(none)`, counted, not timed.
+///
+/// `pace` holds, per screen and per declared change of screen, the gaps
+/// between pictures while something moved ([FieldPacing]).
 const fieldSummaryVersion = 1;
 const mostEntries = 16;
 const mostValues = 16;
@@ -158,6 +162,8 @@ Map<String, Object?>? fieldSummary(
           if (median(f.totals) case final m?) 'median': _r(m),
         },
     },
+    if (_pace(r.pacing, entries) case final pace when pace.isNotEmpty)
+      'pace': pace,
     'screens': {
       for (final (change, list) in _keepVotes(byChange, entries, (group) {
         final change = group.$2.first;
@@ -219,6 +225,39 @@ Map<String, Object?>? fieldSummary(
       'opened': r.sockets.where((s) => s.what == 'connected').length,
       'dropped': drops,
     },
+  };
+}
+
+Map<String, Object?> _pace(FieldPacing pacing, int entries) {
+  Map<String, Object?> part(Map<String, PaceStats> all, Set<String> votes) {
+    final ranked = all.entries.toList()
+      ..sort((a, b) => b.value.pictures.compareTo(a.value.pictures));
+    return {
+      for (final MapEntry(key: name, value: p) in _keepVotes(
+        ranked,
+        entries,
+        (e) => votes.contains(e.key),
+      ))
+        name: {
+          'pictures': p.pictures,
+          'ms': _r(p.ms),
+          'late': p.late,
+          'over_50': p.over50,
+          'over_100': p.over100,
+          'worst': _r(p.worst),
+          'page': p.page,
+          'drawing': p.drawing,
+          'due': p.due,
+          'missed': p.missed,
+        },
+    };
+  }
+
+  final screens = part(pacing.screens, const {'vote'});
+  final changes = part(pacing.changes, const {'vote_opens', 'vote_ends'});
+  return {
+    if (screens.isNotEmpty) 'screens': screens,
+    if (changes.isNotEmpty) 'changes': changes,
   };
 }
 
