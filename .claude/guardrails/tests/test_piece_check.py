@@ -228,6 +228,42 @@ class FrontendTests(unittest.TestCase):
             self.assertIn(f"  {line}\n", printed.getvalue())
         self.assertEqual(app_tests.left_out(self.root, ["frontend/lib/c.dart"]), [])
 
+    def test_a_rule_over_all_of_lib_runs_for_a_new_file_nothing_imports(self):
+        """A new screen part went to GitHub and came back red: both rules it broke read
+        lib/ through lib_scan.dart, and no import leads from them to it."""
+        self.chain()
+        rule = "import '../helpers/lib_scan.dart';\n"
+        self.put("frontend/test/kit/type_rule_test.dart", rule)
+        # a sweep by its phones, and a rule all the same
+        self.put(
+            "frontend/test/kit/parts_rule_test.dart", rule + self.SWEEPS["three phones"]
+        )
+        self.put("frontend/lib/kit/new_part.dart", "class NewPart {}\n")
+        rules = ["test/kit/parts_rule_test.dart", "test/kit/type_rule_test.dart"]
+        for changed in ("frontend/lib/kit/new_part.dart", "frontend/lib/kit/band.dart"):
+            self.assertEqual(app_tests.scans(self.root, [changed]), rules)
+        for changed in (
+            "frontend/test/near_test.dart",
+            "frontend/lib/x.md",
+            "justfile",
+        ):
+            self.assertEqual(app_tests.scans(self.root, [changed]), [])
+        piece = load(self.root)
+        # an edited rule is among the nearest already: it runs once
+        for changed, again in (
+            (["frontend/lib/kit/new_part.dart"], rules),
+            (["frontend/lib/kit/new_part.dart", f"frontend/{rules[1]}"], rules[:1]),
+        ):
+            [command] = [
+                c for what, _, c in piece.plan(changed) if "read all of lib/" in what
+            ]
+            self.assertEqual([p for p in command if p.endswith("_test.dart")], again)
+
+    def test_every_rule_over_lib_is_found_in_the_app(self):
+        found = app_tests.scans(REPO, ["frontend/lib/app.dart"])
+        for test in ("skin/type_guard", "primitives/paper_components"):
+            self.assertIn(f"test/design_system/{test}_test.dart", found)
+
     def test_an_edited_sweep_runs(self):
         self.put("frontend/test/vote_test.dart", self.SWEEPS["every screen"])
         self.assertEqual(
@@ -480,9 +516,11 @@ class Plan(unittest.TestCase):
         import os
 
         plan = load(REPO).plan(["frontend/lib/app.dart"])
-        [command] = [c for what, _, c in plan if "frontend test files" in what]
-        at = command.index("--concurrency")
-        self.assertEqual(command[at + 1], str(os.cpu_count()))
+        commands = [c for what, _, c in plan if "frontend test files" in what]
+        self.assertEqual(len(commands), 2)
+        for command in commands:
+            at = command.index("--concurrency")
+            self.assertEqual(command[at + 1], str(os.cpu_count()))
 
     def test_an_asset_or_package_change_leaves_the_whole_suite_to_github(self):
         for path in ("frontend/pubspec.yaml", "frontend/assets/x.png"):

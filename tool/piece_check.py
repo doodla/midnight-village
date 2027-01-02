@@ -138,6 +138,26 @@ def changed_files(base: str | None) -> list[str]:
 # ---- the plan -------------------------------------------------------------------
 
 
+def flutter_test(files: list[str]) -> list[str]:
+    return [
+        "flutter",
+        "test",
+        "--dart-define=ENV=dev",
+        "--exclude-tags",
+        "e2e",
+        # only failures: a passing run is one line, not a progress line per test
+        "--reporter",
+        "failures-only",
+        # a file per core, as GitHub runs them: flutter's own default is half the cores
+        "--concurrency",
+        str(os.cpu_count()),
+        # packages already fetched: no second `pub get` and its "packages have newer
+        # versions" lines
+        *pub_flag.no_pub_flags(),
+        *files,
+    ]
+
+
 def plan(changed: list[str], screens: bool = True) -> list[tuple[str, str, list[str]]]:
     """[(what it is, folder to run in, command)] for this change."""
     steps: list[tuple[str, str, list[str]]] = []
@@ -176,32 +196,14 @@ def plan(changed: list[str], screens: bool = True) -> list[tuple[str, str, list[
         steps.append(("format", "frontend", ["just", "flutter-format-check"]))
     tests = app_tests.choose(ROOT, changed).tests
     if frontend or samples or tests:
-        if tests:
-            steps.append(
-                (
-                    f"{len(tests)} frontend test files nearest the change",
-                    "frontend",
-                    [
-                        "flutter",
-                        "test",
-                        "--dart-define=ENV=dev",
-                        "--exclude-tags",
-                        "e2e",
-                        # only failures: a passing run is one line, not a
-                        # progress line per test
-                        "--reporter",
-                        "failures-only",
-                        # a file per core, as GitHub runs them: flutter's own default is
-                        # half the cores
-                        "--concurrency",
-                        str(os.cpu_count()),
-                        # packages already fetched: no second `pub get` and its
-                        # "packages have newer versions" lines
-                        *pub_flag.no_pub_flags(),
-                        *tests,
-                    ],
-                )
-            )
+        # the rules over all of lib/ take a minute: after what is nearest
+        rules = [t for t in app_tests.scans(ROOT, changed) if t not in tests]
+        for what, files in (
+            ("frontend test files nearest the change", tests),
+            ("frontend test files that read all of lib/", rules),
+        ):
+            if files:
+                steps.append((f"{len(files)} {what}", "frontend", flutter_test(files)))
         drawn = [
             c
             for c in frontend
