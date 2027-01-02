@@ -403,14 +403,15 @@ void main() {
   });
 
   test('the words name one card, several of one kind, or how many', () {
-    String said(Map<RoleId, int> out) => CardOffer(out: out).words;
-    expect(said({RoleId.hunter: 1}), 'Take out a Hunter');
-    expect(said({RoleId.insomniac: 1}), 'Take out an Insomniac');
+    const deck = {RoleId.hunter: 1, RoleId.mason: 2, RoleId.villager: 3};
+    String said(Map<RoleId, int> out) => CardOffer(out: out).wordsOver(deck);
+    expect(said({RoleId.hunter: 1}), 'Take out the Hunter');
+    expect(said({RoleId.villager: 1}), 'Take out a Villager');
     expect(said({RoleId.mason: 2}), 'Take out 2 Masons');
     expect(said({RoleId.villager: 2, RoleId.hunter: 1}), 'Take out 3 cards');
     expect(
-      const CardOffer(add: {RoleId.drunk: 1}).words.toString(),
-      'Add a Drunk',
+      const CardOffer(add: {RoleId.insomniac: 1}).wordsOver(deck).toString(),
+      'Add an Insomniac',
     );
   });
 

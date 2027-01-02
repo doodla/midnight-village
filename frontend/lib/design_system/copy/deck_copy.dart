@@ -57,10 +57,11 @@ abstract final class DeckCopy {
   static const removeCards = Template('Remove {n} cards');
 
   /// 02's one button when the game offers the cards: "Take out a Villager",
-  /// "Take out 2 Masons", "Add an Insomniac", "Add 3 cards" (of several
+  /// "Take out the Hunter" (the only one), "Take out 2 Masons", "Add an Insomniac", "Add 3 cards" (of several
   /// roles; the cards themselves are lifted out of the deck above it).
   static const takeOut = Template('Take out {cards}');
   static const putIn = Template('Add {cards}');
+  static const theOf = Template('the {card}');
   static const aOf = Template('a {card}');
   static const anOf = Template('an {card}');
   static const manyOf = Template('{n} {cards}');
