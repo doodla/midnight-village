@@ -91,17 +91,14 @@ NightLay? _underActor(EndBoardPlan plan, StoryStep step, List<int> players) {
   final view = nightViewOf(plan, players);
   final actor = plan.card(step.actors.first);
   Rect seen(EndCard c) {
-    final r = switch (c.sealRect) {
-      final seal? => c.leaned.expandToInclude(seal),
-      null => c.leaned,
-    };
-    return r.shift(view.docked[c.id] ?? Offset.zero);
+    final seal = c.sealRect;
+    return seal == null ? c.leaned : c.leaned.expandToInclude(seal);
   }
 
   final near = seen(actor);
   final under = [
     for (final c in plan.cards)
-      if (!view.docked.containsKey(c.id) && c.leaned.center.dy > near.bottom) c,
+      if (c.leaned.center.dy > near.bottom) c,
   ];
   // The foot of the actor's row: of every card beside it.
   final row = [
@@ -122,12 +119,19 @@ NightLay? _underActor(EndBoardPlan plan, StoryStep step, List<int> players) {
   }) {
     final size = _sizeOf(plan, step, actor, portrait, middles.length);
     final wide = size.width * middles.length + air * (middles.length - 1);
+    // Inside the frame, as the players' cards are.
+    const edge = EndMetrics.insetX;
+    if (wide > plan.boardWidth - 2 * edge) continue;
     final left = math.max(
-      air,
-      math.min(near.center.dx - wide / 2, plan.boardWidth - air - wide),
+      edge,
+      math.min(actor.rect.center.dx - wide / 2, plan.boardWidth - edge - wide),
     );
-    // Room for the thread and its two ends.
-    final top = row + air * 6;
+    // Room for the thread and its two ends, and clear of the lantern.
+    final lantern = plan.lantern.inflate(air);
+    final top = math.max(
+      row + air * 6,
+      left + wide > lantern.left ? lantern.bottom : 0.0,
+    );
     final gap = math.max(0.0, top + size.height + 2 * air - next);
     final lifted = {
       for (final (k, i) in middles.indexed)
@@ -181,7 +185,10 @@ Size _sizeOf(
       portrait + 2 * EndMetrics.portraitInset,
       math.min(
         actor.rect.width,
-        (plan.boardWidth - (count + 1) * EndMetrics.clear) / count,
+        (plan.boardWidth -
+                2 * EndMetrics.insetX -
+                (count - 1) * EndMetrics.clear) /
+            count,
       ),
       for (final r in strips) (plan.roleWords[r] ?? 0) + EndMetrics.roleRoom,
     ].reduce(math.max),

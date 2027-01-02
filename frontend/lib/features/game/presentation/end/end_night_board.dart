@@ -88,7 +88,7 @@ class NightBoard extends StatelessWidget {
       top: at(rect, id.$1).top,
       width: rect.width,
       height: rect.height,
-      duration: Motion.within(context, Motion.settle),
+      duration: slides && !night.cut ? Motion.settle : Duration.zero,
       curve: Motion.curve,
       child: own(child),
     );
@@ -138,6 +138,16 @@ class NightBoard extends StatelessWidget {
                 ),
               ),
             ),
+            // The middle cards lifted for the step, under the players': the
+            // rows that make room slide off them.
+            for (final MapEntry(key: i, value: r) in lifted.entries)
+              Positioned.fromRect(
+                rect: r.shift(origin),
+                child: KeyedSubtree(
+                  key: night.placeKey(CenterPlace(i)),
+                  child: own(_middle(night, i, r)),
+                ),
+              ),
             for (final c in cards)
               glide(
                 (c.id, false),
@@ -161,15 +171,6 @@ class NightBoard extends StatelessWidget {
                     child: YouSeal(token: c.token, size: seal.width),
                   ),
                 ),
-            // The middle cards lifted for the step, in front.
-            for (final MapEntry(key: i, value: r) in lifted.entries)
-              Positioned.fromRect(
-                rect: r.shift(origin),
-                child: KeyedSubtree(
-                  key: night.placeKey(CenterPlace(i)),
-                  child: own(_middle(night, i, r)),
-                ),
-              ),
             Positioned.fill(
               child: IgnorePointer(
                 child: ExcludeSemantics(
@@ -219,7 +220,7 @@ class NightBoard extends StatelessWidget {
 
   /// A middle card lifted onto the board for the step, at [rect]: as the
   /// players' cards are (the actor's strip, and portrait or a smaller one
-  /// where only that has a clear place), with no name, turning to its new face
+  /// in a low window), with no name, turning to its new face
   /// as the step moves it.
   Widget _middle(EndNight night, int i, Rect rect) {
     final before = night.before.centre[i], after = night.after.centre[i];

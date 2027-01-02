@@ -39,7 +39,7 @@ import '../../../helpers/finger.dart';
 
 /// Every recorded results body with a night, ten players, a night where
 /// nobody acted, and four at the table where the lone Werewolf's card is in
-/// the row over two others'.
+/// the row over two others', and eight whose Seer is by the lantern.
 final _games = <(String, Map<String, dynamic> Function())>[
   for (final info in ContractSamples.index)
     if (info.name.startsWith('http/game/results') &&
@@ -52,6 +52,7 @@ final _games = <(String, Map<String, dynamic> Function())>[
   ('ten', endTen),
   ('nobody acts', nobodyActs),
   ('four, the lone Werewolf peeks', endFourPeeked),
+  ('eight, by the lantern', endEightByTheLantern),
 ];
 
 /// Where a step about two players finds no room for both: a guest's window on

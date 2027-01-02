@@ -13,7 +13,7 @@ import '../../domain/night_timeline.dart';
 import 'end_night.dart';
 import 'end_night_links.dart';
 
-// A step whose middle cards have no clear place on the board ([nightLayOf]):
+// A step whose middle cards the window is too low for ([nightLayOf]):
 // the cards stay in the foot, raised there, and the thread runs from the one
 // who acted down over the board's lip to each, on the page over both, the
 // shortest way round every other card. The board stands with the one who acted

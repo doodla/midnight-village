@@ -17,9 +17,9 @@ import 'end_night.dart';
 // The links of the step shown (split from end_night_board.dart): one
 // [CardLink] per thread of the step, tied between the cards as they lie on
 // the night board, turned and lifted as drawn. A middle card the step is
-// about is lifted onto the board beside the one who acted for the step
-// ([nightLayOf]), so no thread leaves the board; where no place on it is
-// clear, it stays in the foot, raised there, and its thread runs down to it
+// about is lifted onto the board under the one who acted for the step
+// ([nightLayOf]), so no thread leaves the board; where the window is too
+// low, it stays in the foot, raised there, and its thread runs down to it
 // (end_night_foot.dart).
 
 /// The step shown, as the night board lays it: where each card lies

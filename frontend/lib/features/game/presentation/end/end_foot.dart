@@ -515,7 +515,7 @@ class _MiddleCards extends StatelessWidget {
   ) {
     final before = night.before.centre, after = night.after.centre;
     // The step's middle cards: lifted onto the board, or kept here raised
-    // where no place on it is clear (end_night_foot.dart).
+    // where the window is too low (end_night_foot.dart).
     final raised = nightFootRaised(night);
     final lifted = {
       for (final p in night.current?.places ?? const <CardPlace>[])
@@ -564,7 +564,7 @@ class _MiddleCards extends StatelessWidget {
         children: [
           for (var i = 0; i < roles.length; i++)
             if (lifted.contains(i))
-              // Lifted onto the board beside the one who acted, for the step
+              // Lifted onto the board under the one who acted, for the step
               // (`NightBoard`): its place here stands empty.
               SizedBox.fromSize(size: sizes[i])
             else

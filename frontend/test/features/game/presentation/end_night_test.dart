@@ -719,6 +719,9 @@ void main() {
     double top(Element e) =>
         (e.renderObject! as RenderBox).localToGlobal(Offset.zero).dy -
         tester.getRect(find.byType(NightBoard)).top;
+    // A middle card under the players' as they slide off it.
+    int orderOf(Finder card) =>
+        tester.allWidgets.toList().indexOf(tester.widget(card));
     final painted = <RenderObject>{};
     var slid = 0;
     while (night.goesOn) {
@@ -730,6 +733,15 @@ void main() {
       debugOnProfilePaint = painted.add;
       await tester.pump(const Duration(milliseconds: 32));
       debugOnProfilePaint = null;
+      for (final place in night.current!.places.whereType<CenterPlace>()) {
+        final middle = find.byKey(night.placeKey(place));
+        if (middle.evaluate().isEmpty) continue;
+        final first = night.placed.whereType<PlayerPlace>().first;
+        expect(
+          orderOf(middle),
+          lessThan(orderOf(find.byKey(night.placeKey(first)))),
+        );
+      }
       for (final (i, card) in cards.indexed) {
         if (top(card) == from[i]) continue;
         slid++;

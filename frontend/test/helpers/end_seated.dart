@@ -9,8 +9,8 @@ import 'outcome_samples.dart';
 /// One seat: a name, the card dealt, whom they vote for (null: no one).
 typedef Seated = ({String name, String role, String? votes});
 
-/// The lone Werewolf who looked at a center card, and its place (0 to 2).
-typedef Peeked = ({String by, int center});
+/// Who looked at center cards, in which role, and the cards' places (0 to 2).
+typedef Peeked = ({String by, String role, List<int> centers});
 
 /// Whoever took a card in the night, and whose.
 typedef Took = ({String robber, String from});
@@ -48,18 +48,19 @@ Map<String, dynamic> seatedEnd(
     };
     final atDeal = laid();
     final steps = [
-      if (peeked case (:final by, :final center))
+      if (peeked case (:final by, :final role, :final centers))
         {
           'step': 1,
           'window': 2,
           'order_group': 2,
-          'role': 'Werewolf',
+          'role': role,
           'actors': [idOf(by)],
           'doppelganger_actors': <int>[],
           'action': 'peek_center',
           'made_by_server': false,
           'looked_at': [
-            {'center_index': center, 'card_id': 'k${seats.length + center}'},
+            for (final i in centers)
+              {'center_index': i, 'card_id': 'k${seats.length + i}'},
           ],
           'team': <int>[],
           'copied_role': null,
@@ -172,7 +173,23 @@ Map<String, dynamic> endFourPeeked() => seatedEnd(
     (name: 'Dan', role: 'Villager', votes: 'Cal'),
   ],
   hanged: ['Cal'],
-  peeked: (by: 'Bea', center: 1),
+  peeked: (by: 'Bea', role: 'Werewolf', centers: [1]),
   took: (robber: 'Cal', from: 'Bea'),
   center: ['Werewolf', 'Villager', 'Drunk'],
+);
+
+/// Eight with no Werewolf among them, and Ada hanged: nobody wins, so every
+/// card is small, and Bea the Seer, beside the lantern, looks at two.
+Map<String, dynamic> endEightByTheLantern() => seatedEnd(
+  [
+    for (final (name, role) in const [
+      ('Ada', 'Robber'), ('Bea', 'Seer'), ('Cal', 'Villager'), //
+      ('Dan', 'Villager'), ('Eve', 'Villager'), ('Fay', 'Hunter'),
+      ('Gil', 'Mason'), ('Hal', 'Mason'),
+    ])
+      (name: name, role: role, votes: name == 'Ada' ? 'Cal' : 'Ada'),
+  ],
+  hanged: ['Ada'],
+  peeked: (by: 'Bea', role: 'Seer', centers: [0, 1]),
+  center: ['Troublemaker', 'Werewolf', 'Werewolf'],
 );
