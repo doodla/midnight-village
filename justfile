@@ -190,7 +190,7 @@ test-contract:
 phone-frames *args:
     tool/jobs.py front phone-frames -- tool/heavy.py --alone --name phone-frames -- tool/phone_frames/run.sh "$@"
 
-# The speed run (/speed: a recorded game on the real screens, its pictures measured) in this machine's Chrome, on the release build; prints the JSON it copies. Alone in the heavy queue. Exit 0 printed, 3 it stopped or asked another address, 2 not run. Usage: just speed-lab [--renderer wasm|js] [--ratio 0.5] [--pictures <folder>]
+# The speed run (/speed: a recorded game on the real screens, its pictures measured) in this machine's Chrome, on the release build; prints the JSON it copies. Alone in the heavy queue. Exit 0 printed, 3 it stopped or asked another address, 2 not run. Usage: just speed-lab [--renderer wasm|js] [--ratio 0.5] [--screen 320x568] [--pictures <folder>]
 [positional-arguments]
 speed-lab *args:
     tool/jobs.py front speed-lab -- tool/heavy.py --alone --name speed-lab -- tool/speed_run/lab.sh "$@"
