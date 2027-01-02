@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
 import '../faces/face_content.dart';
@@ -131,36 +132,106 @@ class OwnFront extends StatelessWidget {
     page: 0,
     fill: true,
     larger: larger,
+    bare: true,
     slide: slide,
   );
 }
 
 /// Pictures the phone takes in now for a movement that comes later: drawn, but
-/// too weakly to be seen. They stay in the tree, so nothing goes up twice.
-class TakenIn extends StatelessWidget {
+/// too weakly to be seen. They stay here, so nothing goes up twice. One that
+/// comes is painted, and nothing is built.
+class TakenIn extends StatefulWidget {
   const TakenIn(this.pictures, {super.key});
 
-  final List<ArtImage?> pictures;
+  /// Each with the box it will be decoded for.
+  final List<(ArtImage, Size)> pictures;
 
   /// The least strength that is drawn at all.
   static const unseen = 1 / 255;
 
   @override
-  Widget build(BuildContext context) => ExcludeSemantics(
-    child: RepaintBoundary(
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          for (final picture in pictures)
-            BoardPicture(
-              picture,
-              fit: BoxFit.fill,
-              opacity: const AlwaysStoppedAnimation(unseen),
-            ),
-        ],
-      ),
-    ),
+  State<TakenIn> createState() => _TakenInState();
+}
+
+class _TakenInState extends State<TakenIn> {
+  final _in = ValueNotifier(const <ImageInfo>[]);
+  final _asked = <ImageStream>[];
+  late final _hears = ImageStreamListener(
+    (image, _) => _in.value = [..._in.value, image],
+    // The card asks for it again when it is opened.
+    onError: (_, _) {},
   );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _ask();
+  }
+
+  @override
+  void didUpdateWidget(TakenIn old) {
+    super.didUpdateWidget(old);
+    if (!listEquals(old.pictures, widget.pictures)) _ask();
+  }
+
+  void _ask() {
+    _letGo();
+    final how = createLocalImageConfiguration(context);
+    final ratio = how.devicePixelRatio ?? 1;
+    for (final (picture, box) in widget.pictures) {
+      _asked.add(
+        picture.decodedFor(box, ratio).resolve(how)..addListener(_hears),
+      );
+    }
+  }
+
+  void _letGo() {
+    for (final stream in _asked) {
+      stream.removeListener(_hears);
+    }
+    _asked.clear();
+    final had = _in.value;
+    _in.value = const [];
+    for (final image in had) {
+      image.dispose();
+    }
+  }
+
+  @override
+  void dispose() {
+    _letGo();
+    _in.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      RepaintBoundary(child: CustomPaint(painter: _Unseen(_in)));
+}
+
+class _Unseen extends CustomPainter {
+  _Unseen(this.pictures) : super(repaint: pictures);
+
+  final ValueListenable<List<ImageInfo>> pictures;
+
+  static final _paint = Paint()
+    ..color = const Color.from(alpha: TakenIn.unseen, red: 0, green: 0, blue: 0)
+    ..filterQuality = FilterQuality.medium;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    for (final ImageInfo(:image) in pictures.value) {
+      canvas.drawImageRect(
+        image,
+        Offset.zero & Size(image.width.toDouble(), image.height.toDouble()),
+        Offset.zero & size,
+        _paint,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_Unseen old) => old.pictures != pictures;
 }
 
 /// The picture's box round the piece's: larger by its margin, as stretched.
@@ -269,6 +340,7 @@ class HandCard extends StatelessWidget {
     super.key,
     required this.open,
     required this.back,
+    required this.sheet,
     required this.face,
     required this.sign,
     required this.signAt,
@@ -279,6 +351,10 @@ class HandCard extends StatelessWidget {
 
   final Animation<double> open;
   final Widget back;
+
+  /// The face's paper: blank, and there before the card is opened, so it is
+  /// made in a still moment. While the card hangs it lies hidden under it.
+  final Widget sheet;
 
   /// Null while the card is away: the face is nowhere then.
   final Widget? face;
@@ -305,12 +381,19 @@ class HandCard extends StatelessWidget {
   Widget build(BuildContext context) => Flow(
     delegate: _Way(this),
     clipBehavior: Clip.none,
-    children: [back, sign, ?face],
+    children: [
+      back,
+      sign,
+      Stack(fit: StackFit.expand, children: [sheet, ?face]),
+    ],
   );
 }
 
 class _Way extends FlowDelegate {
   _Way(this.card) : super(repaint: card.open);
+
+  /// Under the back the paper is this much smaller: none of it looks out.
+  static const _under = 0.9;
 
   final HandCard card;
 
@@ -329,24 +412,23 @@ class _Way extends FlowDelegate {
     final open = card.open.value;
     final moved = HandCard._moves.transform(open);
     final turned = HandCard._turns.transform(open);
-    final shown = HandCard.shows(open) && context.childCount > 2;
+    final shown = HandCard.shows(open) && card.face != null;
     final at = Offset.lerp(card.rest.center, card.hand.center, moved)!;
     double grown(double from) => from + (1 - from) * moved;
     final wide = grown(card.rest.width / card.hand.width);
     final high = grown(card.rest.height / card.hand.height);
     final angle = math.pi * (shown ? turned - 1 : turned);
-    context.paintChild(
-      shown ? 2 : 0,
-      transform: Matrix4.translationValues(at.dx, at.dy, 0)
-        ..rotateZ(card.tilt * (1 - moved))
-        ..multiply(
-          Matrix4.identity()
-            ..setEntry(3, 2, 1 / Sizes.eye)
-            ..rotateY(angle),
-        )
-        ..scaleByDouble(wide, high, 1, 1)
-        ..translateByDouble(-card.hand.width / 2, -card.hand.height / 2, 0, 1),
-    );
+    Matrix4 way(double size) => Matrix4.translationValues(at.dx, at.dy, 0)
+      ..rotateZ(card.tilt * (1 - moved))
+      ..multiply(
+        Matrix4.identity()
+          ..setEntry(3, 2, 1 / Sizes.eye)
+          ..rotateY(angle),
+      )
+      ..scaleByDouble(wide * size, high * size, 1, 1)
+      ..translateByDouble(-card.hand.width / 2, -card.hand.height / 2, 0, 1);
+    if (open == 0) context.paintChild(2, transform: way(_under));
+    context.paintChild(shown ? 2 : 0, transform: way(1));
     if (card.open.value == 0) context.paintChild(1, transform: sign);
   }
 

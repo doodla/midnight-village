@@ -124,7 +124,7 @@ class CenterWords {
     : size = [
         // They grow with the card and with the phone's text, as far as the card
         // and "Middle" between the other two have room.
-        math.max(_least, _card.width * 0.22) * math.min(textScale, 1.3),
+        (_card.width * 0.22).clamp(_least, _most) * math.min(textScale, 1.3),
         math.max(_least, _card.width * 0.36),
         (_centers[1].dx - _centers[0].dx - _apart - _ends) / _wide[1],
       ].reduce(math.min);
@@ -146,6 +146,7 @@ class CenterWords {
   }
 
   static const _least = 12.0;
+  static const _most = 14.0;
   static const _ends = 4.0;
   static const _apart = 1.0;
   static const _room = 1.4;

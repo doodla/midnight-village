@@ -31,7 +31,6 @@ void main() {
     screen: const Size(411, 823),
     back: CardBack.forGame('a game'),
     tokens: TokenId.people.take(2),
-    faces: const [],
     bundle: bundle,
   );
 

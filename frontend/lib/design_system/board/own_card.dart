@@ -20,7 +20,7 @@ Widget ownCard(
   Hung hung,
   OwnCardOpen open, {
   required FaceContent face,
-  required ({Widget back, Widget sign}) made,
+  required ({Widget back, Widget sign, Widget sheet}) made,
   required Animation<double> press,
   required ScrollController slide,
   required bool picked,
@@ -55,6 +55,7 @@ Widget ownCard(
                 builder: (context, faced, _) => HandCard(
                   open: open.way,
                   back: made.back,
+                  sheet: made.sheet,
                   face: faced
                       ? OwnFront(
                           face,
@@ -76,6 +77,19 @@ Widget ownCard(
     ),
   );
 }
+
+/// What the open card's face will draw, taken in while the board stands still:
+/// its pictures alone, unseen, under the card's own back.
+Widget ownPictures(BuildContext context, Hung hung, FaceContent face) =>
+    Positioned.fromRect(
+      key: const ValueKey('taken in'),
+      rect: Rect.fromCenter(
+        center: hung.places.friends[hung.own],
+        width: 1,
+        height: 1,
+      ),
+      child: TakenIn(HeldFace.pictures(context, face)),
+    );
 
 /// The open card takes the finger on it: nothing under it is ever chosen.
 Widget openCardTouch(Rect hand, OwnCardOpen open, HoldSlide slide) =>

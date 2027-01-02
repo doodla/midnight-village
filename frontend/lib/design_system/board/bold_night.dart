@@ -428,6 +428,7 @@ class _BoldNightState extends ConsumerState<BoldNight>
           onRetry: widget.onRetry,
         ),
       if (widget.face case final face? when !_waits) ...[
+        _ahead((places, face), () => ownPictures(context, _hung(places), face)),
         _inHand((
           places,
           _back,
@@ -482,7 +483,8 @@ class _BoldNightState extends ConsumerState<BoldNight>
   final _title = Kept<Widget>();
   final _cloth = Kept<Widget>();
   final _foot = Kept<Widget>();
-  final _hand = Kept<({Widget back, Widget sign})>();
+  final _ahead = Kept<Widget>();
+  final _hand = Kept<({Widget back, Widget sign, Widget sheet})>();
   final _inHand = Kept<Widget>();
   final _yours = Kept<List<Widget>>();
 
@@ -511,6 +513,7 @@ class _BoldNightState extends ConsumerState<BoldNight>
       () => (
         back: BoardPiece(hung.back, shape: PieceShape.card),
         sign: hung.sign(context, hung.own),
+        sheet: HeldFace.sheet(),
       ),
     ),
     press: _ownPress,

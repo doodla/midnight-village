@@ -22,9 +22,12 @@ import 'package:midnight_village/design_system/night/choose_prompt.dart';
 import 'package:midnight_village/design_system/night/night_board.dart'
     show BoardKeep;
 import 'package:midnight_village/design_system/layout/space.dart';
+import 'package:midnight_village/design_system/primitives/art_precache.dart';
 import 'package:midnight_village/design_system/primitives/hanging_lantern.dart';
+import 'package:midnight_village/design_system/primitives/paper_grain.dart';
 import 'package:midnight_village/design_system/primitives/screen_lantern.dart';
 import 'package:midnight_village/design_system/skin/card_back.dart';
+import 'package:midnight_village/design_system/skin/skin_id.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../helpers/finger.dart';
@@ -294,6 +297,8 @@ void main() {
       tester.view.physicalSize = const Size(411, 915);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
+      await _appHas(tester, board);
+      live.clear();
       await tester.pumpWidget(board.build());
       for (var i = 0; i < steps; i++) {
         await tester.runAsync(
@@ -328,6 +333,8 @@ void main() {
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       addTearDown(board.container.dispose);
+      await _appHas(tester, board);
+      live.clear();
       await tester.pumpWidget(board.build());
       for (var i = 0; board.asked.waiting == 0; i++) {
         if (i == 60) fail('$late was never asked for');
@@ -500,6 +507,19 @@ void main() {
 }
 
 /// The pictures in memory from here on.
+/// What the app has before any board: every secret's pictures, read at its
+/// start, and the grain of its papers. It keeps them; they are not the board's.
+Future<void> _appHas(WidgetTester tester, BoldHarness board) async {
+  PaperGrain.tileImage;
+  await tester.runAsync(
+    () => precacheArt(
+      secretArt(SkinId.fallback.skin, back: board.back ?? CardBack.fallback),
+      devicePixelRatio: 1,
+      bundle: board.asked,
+    ),
+  );
+}
+
 Set<ui.Image> _livePictures() {
   final live = <ui.Image>{};
   final (created, gone) = (ui.Image.onCreate, ui.Image.onDispose);
