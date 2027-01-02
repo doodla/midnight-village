@@ -18,6 +18,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "tool"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import joined_try
 import live_proof
 import release
 from release_repo import FILES, NAME, ReleaseRepo, promote_live
@@ -35,6 +36,23 @@ class Groups(ReleaseRepo):
             self.addCleanup(setattr, release, name, getattr(release, name))
             setattr(release, name, value)
         self.said: list[str] = []
+        self.tried: list[str] = []
+        breaks = mock.patch.object(joined_try, "what_breaks", self.quick_checks)
+        breaks.start()
+        self.addCleanup(breaks.stop)
+        self.broken = ""
+
+    def quick_checks(
+        self, repo: Path, main: str, merged: str, within: float | None = None
+    ) -> str:
+        """The gate's place: test_joined_try.py has the real calls."""
+        self.assertNotIn(main, ("main", release.MAIN), "a name that can move meanwhile")
+        base = release.git("rev-parse", main).stdout.strip()
+        itself = release.git("merge-base", base, merged).stdout.strip()
+        self.assertEqual(base, itself, "not what the join stands on")
+        self.assertNotEqual(release.tree(base), release.tree(merged))
+        self.tried.append(merged)
+        return self.broken
 
     def branches(self) -> dict[str, str]:
         lines = self.sh("ls-remote", "origin", "refs/heads/release/*").splitlines()
@@ -69,6 +87,27 @@ class Groups(ReleaseRepo):
         proof = live_proof.Proof(promote_live.git, self.github, NAME, self.required)
         how = proof.prove(main, self.first, self.first, self.first)
         self.assertIn(branch, how)
+
+    def test_a_group_that_breaks_when_joined_names_who_before_github_answers(self):
+        self.broken = "BLOCKED: too long\napps/a.py:601: too long, 601 lines"
+        with self.assertRaises(release.Refused) as raised:
+            self.two()
+        said = str(raised.exception)
+        self.assertIn("#1 changed backend/apps/a.py", said)
+        self.assertNotIn("#2", said)
+        self.assertIn("601 lines", said)
+        # GitHub judges it all the same: its run was begun first
+        self.assertEqual(self.tried, list(self.branches().values()))
+        self.assertEqual(self.main(), self.first)
+
+    def test_quick_checks_that_do_not_finish_hold_no_group(self):
+        for no in (joined_try.NotJudged("no answer"), OSError("no answer: disk full")):
+            with self.subTest(no):
+                late = mock.Mock(side_effect=no)
+                with mock.patch.object(joined_try, "what_breaks", late):
+                    release.try_joined([], [self.first], self.said.append)
+                self.assertEqual(late.call_args.args[-1], joined_try.GROUP_LIMIT)
+                self.assertIn("no answer", self.said.pop())
 
     def test_five_or_the_same_twice_is_no_group(self):
         self.refuses("one to 4", "1", "2", "3", "4", "5")
@@ -107,6 +146,98 @@ class Groups(ReleaseRepo):
         release.finish(["1"], say=self.said.append)
         self.assertIn("once main's own checks pass", " ".join(self.said))
         self.assertEqual(self.github.pulls[0]["state"], "closed")
+
+    def test_one_change_older_than_main_is_tried_with_it_before_it_merges(self):
+        old = self.main()
+        self.squash(self.pull(8, {"docs/x.md": "1\n"}))
+        self.pull(1, {"tool/x.py": "1\n"}, on=old)
+        self.broken = "reachOf isn't defined"
+        self.refuses("reachOf isn't defined", "1", step=release.finish)
+        self.broken = ""
+        release.finish(["1"], say=self.said.append)
+        self.assertEqual(self.github.pulls[1]["state"], "closed")
+        self.assertEqual(len(self.tried), 2)
+
+    def test_while_main_is_red_its_mend_does_not_wait_for_the_quick_checks(self):
+        old = self.main()
+        self.squash(self.pull(8, {"docs/x.md": "1\n"}))
+        self.pull(1, {"tool/x.py": "1\n"}, on=old)
+        self.github.check(self.main(), "push", "main", conclusion="failure")
+        self.broken = "the other fault"
+        release.finish(["1"], say=self.said.append)
+        self.assertIn("without the quick checks", " ".join(self.said))
+        self.assertEqual((self.github.pulls[1]["state"], self.tried), ("closed", []))
+
+    def test_a_github_that_does_not_answer_is_no_red_main(self):
+        old = self.main()
+        self.squash(self.pull(8, {"docs/x.md": "1\n"}))
+        self.pull(1, {"tool/x.py": "1\n"}, on=old)
+        self.broken = "its own fault"
+        silent = mock.Mock(side_effect=live_proof.Doubt("GitHub refused: 502"))
+        with mock.patch.object(live_proof.Proof, "main_is_not_red", silent):
+            self.refuses("its own fault", "1", step=release.finish)
+
+    def test_checks_that_ran_out_of_time_blame_nobody(self):
+        old = self.main()
+        self.squash(self.pull(8, {"docs/x.md": "1\n"}))
+        self.pull(1, {"tool/x.py": "1\n"}, on=old)
+        late = mock.Mock(side_effect=joined_try.NotJudged("TOO SLOW"))
+        with mock.patch.object(joined_try, "what_breaks", late):
+            self.refuses(
+                "did not finish, so #1 was not merged", "1", step=release.finish
+            )
+
+    def test_a_main_that_moved_just_before_the_quick_checks_is_seen(self):
+        old = self.main()
+        self.squash(self.pull(8, {"docs/x.md": "1\n"}))
+        self.pull(1, {"tool/x.py": "1\n"}, on=old)
+        other, checked = self.pull(9, {"docs/y.md": "1\n"}), release.is_checked
+
+        def then_moves(*args):
+            answer = checked(*args)
+            self.squash(other)
+            self.sh("fetch", "-q", "origin", at=self.seen)
+            return answer
+
+        with (
+            mock.patch.object(release, "is_checked", then_moves),
+            self.assertRaises(release.Refused) as raised,
+        ):
+            release.finish(["1"], say=self.said.append)
+        self.assertIn("main moved", str(raised.exception))
+        self.assertEqual(self.github.pulls[1]["state"], "open")
+
+    def test_what_was_checked_with_all_of_main_is_not_tried_again(self):
+        self.pull(1, {"tool/x.py": "1\n"})
+        release.finish(["1"], say=self.said.append)
+        self.assertEqual(self.tried, [])
+
+    def test_a_way_back_does_not_wait_for_the_quick_checks(self):
+        old = self.main()
+        self.squash(self.pull(8, {"docs/x.md": "1\n"}))
+        pull = self.pull(1, {"tool/x.py": "1\n"}, on=old)
+        self.broken = "anything"
+        with mock.patch.object(release, "is_way_back", lambda proved, pulls: True):
+            release.finish(["1"], say=self.said.append)
+        self.assertEqual((pull["state"], self.tried), ("closed", []))
+
+    def test_a_main_that_moves_during_the_quick_checks_starts_them_again(self):
+        old = self.main()
+        self.squash(self.pull(8, {"docs/x.md": "1\n"}))
+        self.pull(1, {"tool/x.py": "1\n"}, on=old)
+        other = self.pull(9, {"docs/y.md": "1\n"})
+
+        def slow(repo, main, merged):
+            self.squash(other)
+            return ""
+
+        with (
+            mock.patch.object(joined_try, "what_breaks", slow),
+            self.assertRaises(release.Refused) as raised,
+        ):
+            release.finish(["1"], say=self.said.append)
+        self.assertIn("main moved during", str(raised.exception))
+        self.assertEqual(self.github.pulls[1]["state"], "open")
 
     def test_joining_again_works_whenever_it_was_told_to(self):
         """A refusal's own advice, followed at once, with main where it was."""
@@ -216,43 +347,29 @@ class Groups(ReleaseRepo):
         run.update(status="completed", conclusion="failure")
         release.finish(["1"], say=self.said.append)  # one that may mend a red main
 
-    def test_a_release_waits_for_the_live_check_only_after_too_many_without_one(self):
-        most = mock.patch.object(release, "AT_MOST", 2)
-        most.start()
-        self.addCleanup(most.stop)
-        for number in (1, 2):
-            self.pull(number, {"backend/apps/b.py": f"{number}\n"})
-            self.moving(self.running(3, "deployed-check.yml"), "completed")
-            release.finish([str(number)], say=self.said.append)
-            self.assertEqual(self.github.pulls[-1]["state"], "closed")
-            self.github.check(self.main(), "push", "main")
-            self.github.live_check(self.main(), tried="skipped")
-        self.pull(3, {"backend/apps/b.py": "3\n"})
-        self.refuses("deployed-check.yml of", "3", step=release.finish)
-
-    def moving(self, run: dict, status: str) -> None:
-        step = {"name": live_proof.MOVE_STEP, "status": status}
-        self.github.jobs[run["id"]][0]["steps"] = [step]
-
-    def test_nobody_cuts_off_the_release_while_it_moves_the_live_branches(self):
+    def test_nobody_cuts_off_a_release_before_its_run_has_ended(self):
+        """Not once the branches moved: Vercel still builds, and a due try would be lost."""
         self.pull(1, {"backend/apps/a.py": "2\n"})
         run = self.running(3, "deployed-check.yml")
-        self.refuses("deployed-check.yml of", "1", step=release.finish)  # not begun
-        self.moving(run, "in_progress")
+        done = {"name": "Move the live branches", "status": "completed"}
+        self.github.jobs[run["id"]][0]["steps"] = [done]
         self.refuses("deployed-check.yml of", "1", step=release.finish)
-        self.moving(run, "completed")
+        run.update(status="completed", conclusion="success")
         release.finish(["1"], say=self.said.append)
         self.assertEqual(self.github.pulls[0]["state"], "closed")
 
-    def test_the_try_after_a_failed_one_or_in_doubt_is_not_cut_off(self):
-        self.pull(1, {"backend/apps/a.py": "2\n"})
-        last = self.github.live_check(self.first, "failure", tried="failure")
-        run = self.running(3, "deployed-check.yml")
-        self.moving(run, "completed")
-        self.refuses("deployed-check.yml of", "1", step=release.finish)
-        last.update(conclusion="success")
-        self.github.jobs[last["id"]] = []  # nobody can say how that try ended
-        self.refuses("deployed-check.yml of", "1", step=release.finish)
+    def test_a_release_that_failed_or_hung_holds_nobody(self):
+        """A hung run is ended by GitHub, at the job's own limit (test_workflows.py)."""
+        for number, ended in enumerate(("failure", "timed_out", "cancelled"), 1):
+            with self.subTest(ended):
+                pull = self.pull(number, {f"docs/{number}.md": "1\n"})
+                run = self.running(3, "deployed-check.yml")
+                self.refuses("deployed-check.yml of", str(number), step=release.finish)
+                run.update(status="completed", conclusion=ended)
+                release.finish([str(number)], say=self.said.append)
+                self.assertEqual(pull["state"], "closed")
+                self.github.check(self.main(), "push", "main")
+                self.github.live_check(self.main())
 
     def test_a_run_that_has_just_begun_or_is_about_to_is_waited_for(self):
         self.pull(1, {"backend/apps/a.py": "2\n"})

@@ -19,8 +19,8 @@ once, home over the hill (`TableChanges.playAgain`); a guest's marks them as wan
   game; 12 role strips and the stamps (HANGED, Go again, Left the game).
 - **Names are 16 Gloock and are never cut.** A card is always as wide as its name needs.
 - **Contrast:** at least 4.5:1, measured on what is really behind the letters.
-- **One amber control: Play again,** on every phone. A guest's, once tapped, settles to the Go again stamp their card
-  wears; tapped again, it is amber again.
+- **One amber control: Play again,** on every phone. A guest's, once tapped, stays pressed down with a check, as
+  Ready does; a double tap is one tap, a later one takes it back.
 - **The host's Play again never waits on marks,** whoever is marked or gone.
 - **Touch targets:** at least 48 tall, even where the scrap looks smaller.
 - **One light: the lantern.** Every shadow falls away from it. Cards further from it are a little darker. While What
@@ -140,8 +140,9 @@ Tokens are from `docs/design/feel.md` section 2 (`Motion`). No literal durations
 - **A mover that moved nothing has its step:** `StoryCopy.passes`, or `StoryCopy.inMiddle`, one step for those whose
   cards lay in the middle. Passing and sending nothing read the same.
 - **Every card the step is about is whole on screen before it plays** (`nightViewOf`).
-- **A center card a player touches is lifted onto the board for its step** (the owner: a thread to the foot swept a
-  long way); never a bare "Left", "Right" or "Middle"; lifting covers no name, card, seal or tag.
+- **A center card a player touches lies on the board for its step, right under that player** (`nightLayOf`), the rows
+  below sliding down; never on a card, never a bare "Left", "Right" or "Middle". A window too low keeps it in the
+  foot.
 - **Links** are one part, `CardLink`, clear of every other card; a take and a swap solid, a look and a team gapped
   (red for the Werewolves and the Minion, bone for the Masons).
 - **Nothing moves when faces change** (card widths count the night), and the settled board comes back as it stood.
@@ -153,7 +154,7 @@ Tokens are from `docs/design/feel.md` section 2 (`Motion`). No literal durations
   server refuses as too late counts as the tap below.
 - **Any other guest stays in it.** The board does not move; the banner shows `StoryCopy.newGame` in place of the step's
   line, until the next step or a step back.
-- **One tap on "Play again" (or "Go again") then takes them to the table (02),** also when the tap came just before
+- **One tap on "Play again" then takes them to the table (02),** also when the tap came just before
   the news.
 - **The phone goes to the table (02) when the story ends.** No timer, no countdown. The host's own goes at once.
 - **A deal that comes first wins:** the phone goes into the new game, never through 02.
