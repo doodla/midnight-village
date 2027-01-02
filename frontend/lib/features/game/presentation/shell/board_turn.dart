@@ -1,4 +1,5 @@
 import 'package:flutter/scheduler.dart';
+import 'package:flutter/widgets.dart';
 
 import '../../../../design_system/night/night_board.dart' show BoardKeep;
 import '../../../../design_system/night/night_card.dart';
@@ -23,6 +24,10 @@ class BoardTurn {
   /// The board's open card, and since when it is open.
   var link = NightCardLink();
   DateTime? _openedAt;
+
+  /// Where that card lay as the talk was named: the board may be gone before
+  /// the talk has loaded.
+  Rect? _lay;
 
   /// What this phone's night still had to show as the talk came: the game's
   /// id with it, for that game's talk alone.
@@ -99,8 +104,9 @@ class BoardTurn {
     final talk = screen == AppScreen.talk;
     // Opened in this very frame, the night has not drawn it: it is up, and
     // lies nowhere yet.
-    if (talk && !link.stays.value && (!link.up || link.place == null)) {
-      link.finger.comesLate();
+    if (talk && !link.stays.value) {
+      _lay = link.place;
+      if (!link.up || _lay == null) link.finger.comesLate();
     }
     link.stays.value = talk;
     if (!talk) {
@@ -131,16 +137,28 @@ class BoardTurn {
       me.gameId,
       NightCard(
         face: report.you(turn),
-        place: news || onHold ? null : taken.place,
+        place: news || onHold ? null : taken.place ?? _lay,
         opened: news || !keeps.shows ? null : _openedAt,
         waits: news && !asked,
         finger: news ? null : taken.finger,
         onHold: onHold,
+        own: news || keeps == BoardKeep.open ? null : taken.own,
       ),
     );
     SchedulerBinding.instance.addPostFrameCallback(
       (_) => taken.taken.value = true,
     );
+  }
+
+  /// A finger lands while the talk loads, over a board that takes none any
+  /// more: on the open card, or where "You" was, it is the card's.
+  void early(PointerDownEvent event) {
+    final on = [
+      link.place ?? _lay,
+      link.own,
+    ].any((place) => place?.contains(event.position) ?? false);
+    if (!on || !link.up || link.finger.putAway) return;
+    link.finger.early(event, told: keeps == BoardKeep.open);
   }
 
   /// The screen [shown] is up, under [key], with [me].

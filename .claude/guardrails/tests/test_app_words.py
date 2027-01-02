@@ -211,5 +211,13 @@ class TheCheck(Fixture):
         self.assertTrue(lines[0].startswith("[phone-frames] tool/phone_frames/"))
 
 
+class TheDecksEdit(unittest.TestCase):
+    def test_it_finds_the_deck_and_never_the_players_own_row(self):
+        find = re.compile(app_words.deck_edit())
+        self.assertRegex("Edit", find)
+        self.assertRegex("Edit Classic 7 cards", find)
+        self.assertNotRegex("Edit your name", find)
+
+
 if __name__ == "__main__":
     unittest.main()

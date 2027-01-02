@@ -225,18 +225,22 @@ ROLES: tuple[Break, ...] = (
         " something: after the screen has been still a while",
         HELD_FIELD,
         HELD_FIELD + "  Timer? _nudge;\n"
+        "  var _nudges = 0;\n"
         "  @override\n"
         "  void initState() {\n"
         "    super.initState();\n"
         "    _nudge = Timer(const Duration(seconds: 10), () {\n"
-        "      if (mounted && widget.me.hasUnseenResults) setState(() => _stirs++);\n"
+        "      if (mounted && widget.me.hasUnseenResults) setState(() => _nudges++);\n"
         "    });\n"
-        "  }\n"
-        "  @override\n"
-        "  void dispose() {\n"
-        "    _nudge?.cancel();\n"
-        "    super.dispose();\n"
         "  }\n",
+        Edit(
+            TALK,
+            "    _covers?.cancel();\n    _lets?.cancel();\n",
+            "    _nudge?.cancel();\n    _covers?.cancel();\n    _lets?.cancel();\n",
+        ),
+        Edit(
+            TALK, "            stir: _stirs,\n", "            stir: _stirs + _nudges,\n"
+        ),
         test=SEER_UNTAUGHT,
     ),
     _talk_leak(
