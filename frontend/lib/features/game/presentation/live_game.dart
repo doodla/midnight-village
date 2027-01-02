@@ -170,6 +170,7 @@ class LiveGameNotifier extends _$LiveGameNotifier
       }
       _healEverything();
       _lineIsBack();
+      _actions.checkAgain();
     });
     ref.listen(myTableProvider, (_, next) => _compareTable(next.value));
     // A request is signed as whoever is signed in when it leaves: a tap of the
@@ -399,10 +400,14 @@ class LiveGameNotifier extends _$LiveGameNotifier
     _outcomeTimer = null;
     if (!ref.mounted) return;
     _outcomeOut = true;
+    final held = state.value?.outcome;
     try {
       final outcome = await _service.fetchOutcome(gameId);
       _outcomeOut = false;
       _failedOutcomes = 0;
+      // The line brought them meanwhile, and marks since that this read may
+      // not hold.
+      if (!ref.mounted || held == null && state.value?.outcome != null) return;
       _update((s) => s.copyWith(outcome: outcome, outcomeFailing: false));
     } catch (e) {
       _outcomeOut = false;

@@ -11,7 +11,8 @@ import '../data/stage_requests.dart';
 /// newer tap. Its id is unique for the lifetime of this game socket.
 class SocketActions {
   ReconnectingWebSocket? _channel;
-  final _pending = <int, ({Completer<StageReply> reply, Timer check})>{};
+  final _pending = <int, Completer<StageReply>>{};
+  final _checked = <int>{};
   bool _playerChanged = false;
   int _offers = 0;
 
@@ -41,10 +42,26 @@ class SocketActions {
   }
 
   void _end(int id, StageReply reply) {
-    final pending = _pending.remove(id);
-    pending?.check.cancel();
-    pending?.reply.complete(reply);
+    _checked.remove(id);
+    _pending.remove(id)?.complete(reply);
   }
+
+  /// It is known what became of the tap: its line needs no check for it.
+  void settled(int id) {
+    cancel(id);
+    _channel?.endCheck(id);
+  }
+
+  /// The tap has had no answer in time: is its line alive?
+  void check(int id) {
+    if (!_pending.containsKey(id)) return;
+    _checked.add(id);
+    _channel?.checkSender(id);
+  }
+
+  /// The app is back. Hiding it ended the checks, and the line may have died
+  /// since its last frame.
+  void checkAgain() => _checked.toList().forEach(check);
 
   /// Whether [frame] is a new connection's offer: what has no answer yet can
   /// go over it.
@@ -99,21 +116,10 @@ class SocketActions {
     }
   }
 
-  /// With no answer after [checkAfter] the line itself is checked
-  /// ([ReconnectingWebSocket.checkSender]).
-  Future<StageReply> send(
-    Door door,
-    int id,
-    StageRequest request,
-    int? asked, {
-    required Duration checkAfter,
-  }) {
+  Future<StageReply> send(Door door, int id, StageRequest request, int? asked) {
     door.require(request.socketLabel);
     final reply = Completer<StageReply>();
-    _pending[id] = (
-      reply: reply,
-      check: Timer(checkAfter, () => _channel?.checkSender(id)),
-    );
+    _pending[id] = reply;
     final message = jsonEncode({
       'type': 'action',
       'id': id,

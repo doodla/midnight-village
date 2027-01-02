@@ -276,6 +276,26 @@ void main() {
     expect(since(before, setup).results, 0);
   });
 
+  test('a read of the results is answered after they came on the line: a '
+      'mark heard since stays', () async {
+    final setup = await withoutBoard();
+    setup.answerResults();
+    final results = holdResults(setup);
+    holdMe(setup);
+    channels.last.addServerEvent(GameEvents.beat(phase: 'results'));
+    await setup.settle();
+    expect(results.length, 1);
+    await opens(setup);
+    serverSpeaks(_Server.sendsResults);
+    channels.last.addServerEvent(
+      GameEvents.againMark(playerId: 27, again: true),
+    );
+    expect(setup.game.outcome!.marks.again, {27});
+    results.release();
+    await setup.settle();
+    expect(setup.game.outcome!.marks.again, {27});
+  });
+
   test('the board was there already: the same address and reads as ever, its '
       'marks among them', () async {
     final setup = await phone('me_results');

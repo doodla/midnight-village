@@ -70,7 +70,10 @@ class TapSending extends Resending<StageReply, TapOutcome> {
 
   /// Its stage or turn is over, a newer tap took its place, or the game is
   /// left: it is not sent again. What is still out says how it ended.
-  void drop(DeclineReason reason) => dropWith(Declined(reason));
+  void drop(DeclineReason reason) {
+    _replaced = reason == DeclineReason.replaced;
+    dropWith(Declined(reason));
+  }
 
   // A vote can hang for 20 seconds on the web with no event to wake it.
   // Copies keep the stage and tap time, so a late one cannot move a newer vote.
@@ -90,14 +93,8 @@ class TapSending extends Resending<StageReply, TapOutcome> {
     return super.quickWait;
   }
 
-  /// How long the socket may leave it unanswered before its line is checked.
-  /// Sooner than the HTTP copy of a tap that is no vote: a slow line proves
-  /// itself alive and is sent nothing twice.
-  Duration get checkAfter =>
-      quickWait < HealTiming.checkLine ? quickWait : HealTiming.checkLine;
-
   /// Each connection that offers actions is given the tap once, up to
-  /// [_mostOffers]: a server slower than the check would otherwise be dialled
+  /// [_mostOffers]: the ballot's own pings would otherwise dial a slow server
   /// again for as long as it is slow. The outbox owns fallback and timing, so
   /// a queued tap still takes precedence.
   final SocketActions? socket;
@@ -118,8 +115,24 @@ class TapSending extends Resending<StageReply, TapOutcome> {
 
   bool get viaSocket => quick;
 
+  /// The line is checked as the HTTP copy leaves, once for each tap: a slow
+  /// server is dialled again at most once for it.
   @override
-  void ended() => socket?.cancel(id);
+  void quickWayHangs() {
+    if (_checked) return;
+    _checked = true;
+    socket?.check(id);
+  }
+
+  bool _checked = false;
+  bool _replaced = false;
+
+  /// A vote's check goes on after HTTP has answered it: the ballot finds a
+  /// dead line soon. So does that of a tap replaced before any answer.
+  @override
+  void ended() => request is VoteRequest || _replaced
+      ? socket?.cancel(id)
+      : socket?.settled(id);
 
   @override
   bool isAnswer(StageReply reply) => reply.answer != ChooseAnswer.notSent;

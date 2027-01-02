@@ -236,13 +236,13 @@ While voting in foreground on an offered socket, ping after 500 ms of silence. R
 after another 900 ms of silence. `{"type":"ping"}` gets one ordered private
 `{"type":"pong"}` without changing presence or game state.
 
-Check the sender once a vote needs HTTP, or another command waits 450 ms, in any stage.
-Ping with a 900 ms deadline even during incoming updates. Keep an active probe’s deadline.
-If that probe predates a newer unanswered command, check that when the earlier probe
-answers. Account for older pings first. A lost pong can cause a reconnect. A private reply
-for the checked or a known newer command also proves the sender works. Do not apply a late
-result twice.
-Leaving voting or hiding cancels the check. Heartbeat and disconnect grace stay unchanged.
+Check the sender once per command, as its HTTP copy starts, in any stage. Ping
+with a 900 ms deadline even during incoming updates. Keep an active probe’s deadline. If it
+predates a newer unanswered command, check that when it answers. Account for older pings
+first. A private reply for the checked or a known newer command proves the sender works.
+An HTTP answer ends the check, except a vote’s. Do not apply a late result twice.
+Leaving voting or hiding cancels the check; on return, check again.
+Heartbeat and disconnect grace stay unchanged.
 
 ## 9. Sending a request twice
 

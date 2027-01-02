@@ -59,6 +59,15 @@ final class SenderPings {
     return true;
   }
 
+  /// [id] was answered on another road: what is out for it, or for an older
+  /// tap, is waited for no longer. True if a check ended.
+  bool settled(int id) {
+    final latest = _latest;
+    if (latest == null || latest > id) return false;
+    stop();
+    return true;
+  }
+
   void _confirmed(int id) {
     final latest = _latest;
     if (latest != null && latest > id) {

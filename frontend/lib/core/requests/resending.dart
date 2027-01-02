@@ -98,6 +98,10 @@ abstract class Resending<R, O> {
   @protected
   Duration get quickWait => _timing.doubtAfter;
 
+  /// The sending that took the quick way has had no answer for [quickWait].
+  @protected
+  void quickWayHangs() {}
+
   @protected
   bool get quick => _quick;
 
@@ -278,6 +282,7 @@ abstract class Resending<R, O> {
 
   void _aged() {
     _young = false;
+    if (_quick) quickWayHangs();
     if (retryOnSilence && !offline) {
       // A queued vote replaces this one, even if a socket event also
       // asked for a retry. Only the first attempt, and one that took the

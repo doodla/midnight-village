@@ -144,13 +144,7 @@ mixin _LiveGameSending on _$LiveGameNotifier {
           final reply = await playerRequest((door) {
             if (viaSocket) {
               if (firstRoute == null) countVote(firstRoute = VoteRoute.socket);
-              return _actions.send(
-                door,
-                tap.id,
-                tap.request,
-                sentAs,
-                checkAfter: sending.checkAfter,
-              );
+              return _actions.send(door, tap.id, tap.request, sentAs);
             }
             if (!triedHttp) {
               triedHttp = true;

@@ -189,6 +189,11 @@ class ReconnectingWebSocket implements WebSocketChannelInterface {
     }
   }
 
+  /// The tap needs no answer on this connection any more.
+  void endCheck(int id) {
+    if (_pings.settled(id) && _probing) _watch(_patience);
+  }
+
   /// Proof of the sending path only. The outbox decides what was stored.
   void actionReply(int id, {required bool pending}) {
     if (_pings.answered(id, pending: pending)) _watch(_patience);
