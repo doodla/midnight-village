@@ -3,9 +3,10 @@ What every part of the game service stands on.
 
 The table's lengths and their defaults, the one error a second action raises, the
 helpers that run a side effect only after the transaction commits, the keys and
-params of the night's timers, when the open stage really ends (``stage_ends_at``), and
-the engine's view of a stored game (``build_game_state``). Nothing here moves a game
-on, and nothing here imports another part of the service.
+params of the night's timers, whether a clock ends the open stage and when
+(``clock_ends_stages``, ``stage_ends_at``), and the engine's view of a stored game
+(``build_game_state``). Nothing here moves a game on, and nothing here imports another
+part of the service.
 """
 
 from __future__ import annotations
@@ -22,6 +23,8 @@ from apps.core import effects
 from .engine.state import GameState
 from .engine.validation import (
     LENGTH_DEFAULTS,
+    as_played,
+    host_moves_on,
     is_valid_timer_value,
     max_seconds_for,
 )
@@ -55,7 +58,8 @@ DEFAULT_NIGHT_EXTRA_SECONDS = LENGTH_DEFAULTS["night_extra_seconds"]
 
 
 # How long a player's phone may be disconnected before the game stops waiting
-# for them at night and in the vote (0 turns the feature off).
+# for them at night and in the vote (0 turns the feature off, or is this default
+# while the host moves the game on: ``as_played``).
 DEFAULT_DISCONNECT_GRACE_SECONDS = LENGTH_DEFAULTS["disconnect_grace_seconds"]
 
 
@@ -81,14 +85,33 @@ def get_timer_seconds(game: Game, key: str, default: int) -> int:
 
 
 def get_timer_value(settings: Any, key: str, default: int) -> int:
-    """A timer duration from a settings dict (``get_timer_seconds``'s rule)."""
+    """A timer duration from a settings dict (``get_timer_seconds``'s rule), as the
+    table plays it (``as_played``)."""
     stored = settings.get(key, default) if isinstance(settings, dict) else default
-    return stored if is_valid_timer_value(stored, max_seconds_for(key)) else default
+    valid = is_valid_timer_value(stored, max_seconds_for(key))
+    return as_played(settings, key, stored if valid else default, default)
 
 
 def night_extra_seconds(game: Game) -> int:
     """The table's extra night time, as this game plays it and as phones are told."""
     return get_timer_seconds(game, "night_extra_seconds", DEFAULT_NIGHT_EXTRA_SECONDS)
+
+
+def clock_ends_stages(game: Game) -> bool:
+    """Whether a clock may end a stage of this game: not while the host moves it on
+    (the table's switch ``host_moves_on``).
+
+    The ONE place that knows. With the switch on, ``clock_zero`` and ``stage_ends_at``
+    answer None as for a stage with no clock, so nothing arms, restores or rebuilds an
+    end; the jobs of timers set all the same ask here (``services``).
+    """
+    return not host_moves_on(game.settings)
+
+
+def clock_zero(game: Game) -> datetime | None:
+    """When the shown clock reaches a zero that means something to the game, or None:
+    no clock, or one that is only looked at. (Phones are shown ``phase_deadline``.)"""
+    return game.phase_deadline if clock_ends_stages(game) else None
 
 
 def stage_ends_at(game: Game) -> datetime | None:
@@ -97,9 +120,9 @@ def stage_ends_at(game: Game) -> datetime | None:
     The ONE answer, for everything that arms, re-arms or judges a stage's end.
     ``phase_deadline`` is only the clock phones are shown: window 2 stays open the
     table's extra night time (``night_extra_seconds``) after it, every other stage
-    ends at it.
+    ends at it, and with ``host_moves_on`` none does.
     """
-    shown = game.phase_deadline
+    shown = clock_zero(game)
     if shown is None or stage_name(game) != W2:
         return shown
     return shown + timedelta(seconds=night_extra_seconds(game))

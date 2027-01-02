@@ -30,6 +30,7 @@ from apps.core import host, timers
 from . import (
     basics,
     look_stage,
+    night_asks,
     night_flow,
     night_window,
     presence,
@@ -62,9 +63,10 @@ def _grant_reconnect_allowance(game: Game) -> None:
     on the clock and the stored deadline, never on what any player did, so it is
     the same for every game state (including the fixed Doppelganger window,
     whose length therefore still says nothing about her). Compare-and-set: if
-    another worker already moved it, take its value.
+    another worker already moved it, take its value. A clock that ends nothing is left
+    alone.
     """
-    deadline = game.phase_deadline
+    deadline = basics.clock_zero(game)
     if deadline is None:
         return
     now = timezone.now()
@@ -123,22 +125,25 @@ def _night_timer_plan(game: Game) -> tuple[float, dict[str, Any]] | None:
 
     Normally the window's end (``_seconds_to_rebuilt_end``). If everyone it waits
     for is done and the window may close, the close is due at its minimum length
-    instead (that is what the lost "deferred close" timer was for; it re-checks
-    when it fires); a window whose minimum has passed is due at once. Once the
-    shown clock has run out, phones that have just dropped count as dropped: the
-    early close's re-check would put back an end due before they return. A
-    fixed-length window (Doppelganger) only ever has its deadline. A window with
+    instead, or at the visible zero while a question is open (that is what the lost
+    "deferred close" timer was for; it re-checks when it fires); a window whose
+    minimum has passed is due at once. Once the shown clock has run out, or while no
+    clock ends the window, phones that have just dropped count as dropped: the early
+    close's re-check would put back an end due before they return, or nothing at all,
+    at every read. The Doppelganger's window only ever has its deadline. A window with
     no end and nothing to close has no timer: only the host moves it.
     """
     window = game.current_wave
     end_delay = _seconds_to_rebuilt_end(game)
     shown = game.phase_deadline
-    ran_out = shown is not None and shown <= timezone.now()
+    ran_out = not basics.clock_ends_stages(game) or (
+        shown is not None and shown <= timezone.now()
+    )
     ready_delay: float | None = None
-    if night_window._fixed_window_seconds(
-        game, window
-    ) == 0 and readiness._night_ready_to_close(game, ignore_recent_drops=not ran_out):
-        ready_delay = night_window._min_close_delay(game)
+    if night_window.closes_when_done(game, window):
+        prs = readiness._player_roles(game)
+        if readiness._night_ready_to_close(game, prs, ignore_recent_drops=not ran_out):
+            ready_delay = night_asks.early_close_delay(game, prs)
     delays = [d for d in (end_delay, ready_delay) if d is not None]
     if not delays:
         return None
@@ -196,12 +201,12 @@ def _stage_can_end(game: Game, prs: list[PlayerRole]) -> bool:
     if game.phase == Phase.VOTING:
         return readiness._votes_ready(game, prs)
     if in_look_stage(game):
-        return voting._counted_ready(readiness.look_progress(game, prs))
+        return voting._counted_ready(game, readiness.look_progress(game, prs), prs)
     if game.phase == Phase.DISCUSSION:
-        return voting._counted_ready(readiness.talk_progress(game, prs))
+        return voting._counted_ready(game, readiness.talk_progress(game, prs), prs)
     return (
-        night_window._fixed_window_seconds(game, game.current_wave) == 0
-        and night_window._min_close_delay(game) == 0
+        night_window.closes_when_done(game, game.current_wave)
+        and night_asks.early_close_delay(game, prs) == 0
         and readiness._night_ready_to_close(game, prs)
     )
 
@@ -223,11 +228,20 @@ def _drops_to_time(game: Game, prs: list[PlayerRole]) -> list[PlayerRole]:
     ]
     if not dropped or readiness._grace_seconds(game) <= 0:
         return []
-    due = [pr for pr in dropped if not readiness.drop_is_told(pr)]
+    # One held is due as soon as somebody is there (not a read beside a dead socket): its
+    # time starts again then, not when the next tap asks whether the stage can end.
+    somebody = len(dropped) < len(prs)
+    due = [
+        pr
+        for pr in dropped
+        if not readiness.drop_is_told(pr) or (somebody and readiness.is_held(pr))
+    ]
     if len(due) < len(dropped):
         for pr in prs:
             # The attribute presence.annotate sets on a row.
             pr.is_connected = pr.disconnected_at is None  # ty: ignore[missing-attribute]
+            # Somebody reads or beats: the timer this plans asks again, under the lock.
+            pr.is_silent = False  # ty: ignore[missing-attribute]
         if _stage_can_end(game, prs):
             due = dropped
     return presence.annotate(due, game.id) if due else []

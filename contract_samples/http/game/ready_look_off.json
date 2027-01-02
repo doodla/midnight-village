@@ -1,0 +1,17 @@
+{
+  "status": "ok",
+  "ready": false,
+  "progress": {
+    "stage": "look",
+    "done": 0,
+    "needed": 5,
+    "pending": [
+      27,
+      28,
+      29,
+      30,
+      31
+    ],
+    "gone": []
+  }
+}

@@ -11,6 +11,7 @@ import 'package:midnight_village/design_system/night/night_board.dart';
 import 'package:midnight_village/design_system/skin/art_set.dart';
 import 'package:midnight_village/design_system/skin/card_back.dart';
 import 'package:midnight_village/design_system/skin/skin_id.dart';
+import 'package:midnight_village/design_system/models/role.dart';
 import 'package:midnight_village/features/game/presentation/shell/talk_screen.dart';
 import 'package:midnight_village/features/speed/recorded_table.dart';
 import 'package:midnight_village/features/speed/recording.dart';
@@ -39,7 +40,7 @@ void main() {
     testWidgets(
       tried
           ? 'turned on: nightfall, the own card held and dawn, and no picture '
-                'of the board is still to be read'
+                'of the night is still to be read'
           : 'not turned on: today\'s night, and no picture of the board is read',
       (tester) async {
         asAPhone(tester);
@@ -64,7 +65,7 @@ void main() {
               screen: tester.view.physicalSize / tester.view.devicePixelRatio,
               back: CardBack.forGame(game),
               tokens: TokenId.people,
-              faces: const [],
+              faces: [art.role(RoleId.robber)],
               bundle: appAssets,
             ),
           );
@@ -83,6 +84,7 @@ void main() {
           ),
         );
         await rest(tester);
+        final before = read.length;
         table.advance('night');
         await rest(tester);
         expect(find.byType(BoldNight), tried ? findsOneWidget : findsNothing);
@@ -96,12 +98,14 @@ void main() {
           await finger.up();
           await rest(tester);
         }
+        final atNight = read.sublist(before);
         table.advance('talk');
         await rest(tester);
         expect(find.byType(TalkScreen), findsOneWidget);
         expect(find.byType(BoldNight), findsNothing);
-        expect(read, isNotEmpty);
         expect(read.where((path) => path.contains('/board/')), isEmpty);
+        // Nor a friend's token, nor the portrait of the own card.
+        expect(atNight, tried ? isEmpty : isNotEmpty);
 
         await tester.pumpWidget(const SizedBox());
         await tester.pump(const Duration(seconds: 1));

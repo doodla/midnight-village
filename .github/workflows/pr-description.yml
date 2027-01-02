@@ -12,7 +12,9 @@
 # branch, where there is no description and it only reminds: tool/promote_live.py waits for
 # every required check on the merged commit, so the check must exist there.
 # Its own concurrency group: a newer run of THIS check replaces the one in progress, and
-# nothing here can cancel a heavy run (their groups are other names).
+# nothing here can cancel a heavy run (their groups are other names). The group is the pull
+# request's number, not its ref: once merged, its ref is main's, and an edit then cancelled
+# main's own check, which the release waits for.
 # No paths filter: a required check that does not start would block the merge for ever.
 
 name: PR Description
@@ -26,7 +28,7 @@ on:
     types: [opened, synchronize, reopened, edited]
 
 concurrency:
-  group: pr-description-${{ github.ref }}
+  group: pr-description-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:

@@ -8,7 +8,9 @@ The host picks the number before anyone joins and the table waits for that many:
   deals to whoever is there, as every table did before).
 - ``deal.ok`` only once exactly that many are here (and the deck fits); the deal view
   answers the same (a sweep).
-- A join past the number is refused as ``lobby_full``.
+- The number is a target, not a lock: a person who joins past it sits down and it
+  rises by one, up to what the table holds (then ``lobby_full``). Nobody's leaving
+  lowers it.
 - The host changes the number any time before the deal, never below the players
   already here: an automatic deck follows it; a custom deck that no longer fits is
   kept and reported by ``deal``, never changed.
@@ -95,17 +97,6 @@ class TestSetForANumber:
             assert preview == auto_deck(8, "simple")
             assert ok is (present == 8)
 
-    def test_a_join_past_the_number_is_refused_as_full(self, table) -> None:
-        t = table(players=3)
-        t.patch({"seats": 4})
-        assert t.join("p3").status_code == status.HTTP_200_OK
-
-        reply = t.join("late")
-
-        assert reply.status_code == status.HTTP_400_BAD_REQUEST
-        assert reply.data["code"] == "lobby_full"
-        assert len(t.body()["players"]) == 4
-
     def test_the_deal_deals_exactly_that_many(self, table) -> None:
         t = table(players=5)
         t.patch({"seats": 5, "deck_chip": "chaos"})
@@ -116,6 +107,113 @@ class TestSetForANumber:
         game = Game.objects.get(id=reply.data["game_id"])
         assert game.player_roles.count() == 5
         assert game.settings["roles"] == auto_deck(5, "chaos")
+
+
+class TestAFriendPastTheNumber:
+    def test_sits_down_and_the_number_follows(self, table) -> None:
+        t = table(players=4)
+        t.patch({"seats": 4, "deck_chip": "classic"})
+
+        reply = t.join("late")
+
+        assert reply.status_code == status.HTTP_200_OK, reply.data
+        assert len(reply.data["players"]) == 5
+        assert reply.data["settings"] == {**V2, "seats": 5, "deck_chip": "classic"}
+        assert deal_of(reply.data) == (True, 8, 8, 5)
+        assert reply.data["seats_range"] == [5, 10]
+        assert reply.data["deck_preview"] == auto_deck(5, "classic")
+        assert reply.data["deck_cards"] == auto_deck(5, "classic")
+        assert t.deal(seed=5).status_code == status.HTTP_201_CREATED
+
+    def test_the_table_is_told_once_with_one_number(self, table, layer) -> None:
+        t = table(players=4)
+        before = t.patch({"seats": 4}).data["rev"]
+        layer.sent.clear()
+
+        reply = t.join("late")
+
+        assert layer.lobby_updates(t.code) == [reply.data]
+        assert reply.data["rev"] == before + 1 == t.body()["rev"]
+
+    def test_shows_as_here_in_that_same_answer(self, table, layer) -> None:
+        """Their phone has no line yet: nobody at the table sees them arrive grey."""
+        t = table(players=4)
+        t.patch({"seats": 4})
+        layer.sent.clear()
+
+        reply = t.join("late")
+
+        assert reply.data["settings"]["seats"] == 5
+        assert extras.connected(reply.data)[t.users["late"].pk] is True
+        assert layer.lobby_updates(t.code) == [reply.data]
+
+    def test_one_after_the_other_up_to_ten(self, table) -> None:
+        t = table(players=3)
+        t.patch({"seats": 3})
+
+        numbers = [t.join(f"late{i}").data["deal"]["seats"] for i in range(7)]
+        refused = t.join("eleventh")
+
+        assert numbers == [4, 5, 6, 7, 8, 9, 10]
+        assert refused.status_code == status.HTTP_400_BAD_REQUEST
+        assert refused.data == {"detail": "Lobby is full.", "code": "lobby_full"}
+        assert (t.lobby().settings["seats"], t.lobby().players.count()) == (10, 10)
+
+    def test_never_above_what_the_table_holds(self, table) -> None:
+        t = table(players=4)
+        t.patch({"seats": 4})
+        Lobby.objects.filter(code=t.code).update(max_players=5)
+        assert t.join("fifth").data["deal"]["seats"] == 5
+
+        rev = t.body()["rev"]
+        refused = t.join("sixth")
+
+        assert refused.data == {"detail": "Lobby is full.", "code": "lobby_full"}
+        assert (t.lobby().settings["seats"], t.lobby().rev) == (5, rev)
+
+    def test_hand_chosen_cards_are_left_alone_and_said_to_be_short(self, table) -> None:
+        t = table(players=5)
+        t.patch({"seats": 5, "deck": "custom", "roles": CUSTOM_5})
+
+        reply = t.join("late")
+
+        assert reply.data["settings"]["roles"] == CUSTOM_5
+        assert deal_of(reply.data) == (False, 9, 8, 6)
+        assert t.deal().status_code == status.HTTP_400_BAD_REQUEST
+
+    def test_somebody_leaving_never_lowers_it(self, table) -> None:
+        t = table(players=4)
+        t.patch({"seats": 4})
+        t.join("late")
+
+        t.post("late", reverse("core:lobby-leave", kwargs={"code": t.code}))
+
+        assert deal_of(t.body()) == (False, 8, 8, 5)
+
+    def test_a_join_that_is_refused_leaves_it(self, table) -> None:
+        t = table(players=4)
+        t.patch({"seats": 4})
+
+        assert t.join("p1").data["code"] == "already_in_lobby"
+
+        assert t.lobby().settings["seats"] == 4
+
+    @pytest.mark.parametrize("stored", [None, "4", 4.0, 2, 11, True, [4]])
+    def test_an_open_table_or_a_spoiled_number_is_let_be(self, table, stored) -> None:
+        t = table(players=4)
+        Lobby.objects.filter(code=t.code).update(settings={**V2, "seats": stored})
+
+        reply = t.join("late")
+
+        assert reply.status_code == status.HTTP_200_OK, reply.data
+        assert reply.data["settings"]["seats"] == stored
+        assert deal_of(reply.data) == (True, 8, 8, None)
+
+    def test_a_number_below_the_people_here_catches_up(self, table) -> None:
+        t = table(players=5)
+        Lobby.objects.filter(code=t.code).update(settings={**V2, "seats": 3})
+
+        assert deal_of(t.join("late").data) == (True, 9, 9, 6)
 
 
 class TestChangingTheNumber:
