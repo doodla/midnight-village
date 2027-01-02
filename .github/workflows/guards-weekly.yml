@@ -75,3 +75,15 @@ jobs:
 
       - name: Every recorded break is caught
         run: just prove-guards
+
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+
+      - name: Install Playwright and Chromium
+        run: just web-smoke-setup
+
+      # On a pull request only where the speed page changed (frontend/tool/web_smoke/run.sh).
+      - name: The speed page's finger is as smooth as a real touch
+        run: node --test frontend/tool/web_smoke/finger.test.cjs
