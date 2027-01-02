@@ -170,6 +170,49 @@ void main() {
   }
 
   for (final still in [false, true]) {
+    for (final landed in [100, 1200, 2300]) {
+      Future<(ShellSetup, TestGesture)> early(WidgetTester tester) async {
+        final s = await _at(tester, 'me_choose_prompt_minion', still: still);
+        await pressLikeAFinger(tester, _look);
+        await tester.pump();
+        await tester.pump();
+        _dawn(s, 'minion');
+        for (
+          var i = 0;
+          i < 100 && find.byType(TalkScreen).evaluate().isEmpty;
+          i++
+        ) {
+          await tester.pump(_ms * 5);
+        }
+        await _runs(tester, s, landed);
+        return (s, await tester.startGesture(tester.getCenter(_face.last)));
+      }
+
+      final how = '$landed ms into the morning (reduce motion: $still)';
+
+      testWidgets('a finger that lands on the card $how keeps it past its '
+          'reading time; the lift puts it in', (tester) async {
+        final (s, finger) = await early(tester);
+        for (var i = 0; i < 300; i++) {
+          await tester.pump(_ms * 50);
+          expect(_face, findsWidgets, reason: '${i * 50} ms under the finger');
+        }
+        await finger.up();
+        expect(await _stays(tester, _face), lessThan(_ms * 500));
+        await s.close(tester);
+      });
+
+      testWidgets('a tap on the card $how puts it in', (tester) async {
+        final (s, finger) = await early(tester);
+        await tester.pump(_ms * 80);
+        await finger.up();
+        expect(await _stays(tester, _face), lessThan(_ms * 500));
+        await s.close(tester);
+      });
+    }
+  }
+
+  for (final still in [false, true]) {
     testWidgets('a finger that lands on the card on the talk keeps it, its '
         'foot drawn in (reduce motion: $still)', (tester) async {
       final s = await _at(tester, 'me_choose_prompt_minion', still: still);

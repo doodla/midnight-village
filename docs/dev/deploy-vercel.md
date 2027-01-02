@@ -46,11 +46,15 @@ a backend test set-up (conftest) and the app's `pubspec` files: the description 
   - tools go together, players' changes go together, never both in one group. A migration goes alone, and
     so does what the required checks or the release really run (`ALONE` in `tool/protected.py`); a
     tool that none of them runs, a backend test set-up (conftest) and the app's `pubspec` files ride with players' changes;
-  - when the joined checks are red nothing merges, and `--merge` says who steps out.
+  - when the joined checks are red nothing merges, and `--merge` says who steps out;
+  - two green changes can break each other without a clash, so the commit gate runs on the joined code here
+    (`tool/joined_try.py`, a minute or two): for a change that merges alone and was not checked with all of
+    main, before it merges; for a group, while GitHub checks it, at most three minutes, naming whose
+    file it is about. A way back does not wait for it, nor does a lone change while main is red.
 * **Turns:** a merge replaces main's running checks, so a steady stream of merges would leave main never
   checked and nothing would go live. `just release --merge` refuses while main's own checks
-  go on or are about to begin, or the release job still moves the live branches, and says who is first
-  and how long is left; it waits for the try of the live game only while the last one failed, or after 20 changes without one. A
+  go on or are about to begin, or the release run has not ended (the live branches moved, Vercel built them, and the
+  live game tried when a try is due), and says who is first and how long is left. A
   way back after a failed live check does not wait. GitHub's auto-merge, `gh pr merge` and a
   merge by `gh api` keep no turns: the Bash guard refuses them and names the command to use.
 * **Joined branches left over after a merge** do nothing. Only a person can delete them, on GitHub's branches page.

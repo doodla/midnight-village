@@ -71,6 +71,11 @@ void main() {
           );
           final exposed = slot.intersect(paper);
           if (exposed.height <= precisionErrorTolerance) continue;
+          // Whole, or leaving at the screen's own edge.
+          if (paper.bottom > size.height) {
+            expect(exposed.bottom, size.height);
+            continue;
+          }
           expect(
             exposed.height,
             closeTo(paper.height, precisionErrorTolerance),

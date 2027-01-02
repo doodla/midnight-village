@@ -1,7 +1,7 @@
 # The end board
 
-The rules and the owner's decisions for the last screen. What it looks like: `just end-pictures` (every outcome)
-and `just look`; sizes and positions are the code (`frontend/lib/features/game/domain/end_*.dart`,
+The rules and the owner's decisions for the last screen. What it looks like: `just look <state>`
+(the `12-end-...` states: every outcome); sizes and positions are the code (`frontend/lib/features/game/domain/end_*.dart`,
 `frontend/lib/features/game/presentation/end/`); the words are `EndCopy` and `StoryCopy` (`just copy-page`); the
 payload is `contract_samples/` (`GET .../results/`, plus `/me/` for who you are and who hosts).
 
@@ -107,7 +107,8 @@ this foot a strip of paper is a button.
 
 Two lines at most at 24, never smaller; every phone builds its own second line. With two winning teams, name the
 one you are with; with neither, the first in `winning_teams`. A winning Tanner who is not the only winner reads
-`EndCopy.youWinShort`, not `EndCopy.youWinAlone`. The first time only, the cue "Go on".
+`EndCopy.youWinShort`, not `EndCopy.youWinAlone`. "Go on" stays
+to the last step.
 
 ## 8. Motion
 
@@ -134,8 +135,8 @@ Tokens are from `docs/design/feel.md` section 2 (`Motion`). No literal durations
 
 ### What happened, on the board
 
-- Calm, one thing at a time: **no auto-advance**; a tap (or a swipe) plays one step; the first step is the deal.
-  The step's line is in the banner, which keeps the room its tallest line needs, so the board never moves.
+- Calm, one thing at a time: **no auto-advance**; a tap off the buttons (or a swipe) plays one step; the first is
+  the deal. Its line is in the banner, which keeps the room its tallest line needs, so the board never moves.
 - **A mover that moved nothing has its step:** `StoryCopy.passes`, or `StoryCopy.inMiddle`, one step for those whose
   cards lay in the middle. Passing and sending nothing read the same.
 - **Every card the step is about is whole on screen before it plays** (`nightViewOf`).

@@ -245,10 +245,7 @@ class RenderPartedScreen extends RenderProxyBox {
         if (holder != null && change.onPaper(mark.name, leaving: _leaving)) {
           continue;
         }
-        final rect = MatrixUtils.transformRect(
-          transform,
-          Offset.zero & mark.size,
-        );
+        final rect = MatrixUtils.transformRect(transform, mark.place);
         placed.add((mark, transform, rect, alpha, depth));
         if (holder != null) holders[mark] = holder;
       }

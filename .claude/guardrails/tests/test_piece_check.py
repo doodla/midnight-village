@@ -687,6 +687,8 @@ class TheOtherSide(unittest.TestCase):
             "tests/observe/test_failures.py",
             "tests/observe/test_field_report_tool.py",
             "tests/observe/test_field_since_release.py",
+            "tests/observe/test_rehearsal.py",
+            "tests/observe/test_server_failures.py",
         ],
     }
 
