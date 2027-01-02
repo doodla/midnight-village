@@ -7,6 +7,7 @@ import 'package:midnight_village/design_system/night/night_pick.dart';
 import 'package:midnight_village/features/game/presentation/live_game.dart';
 
 import '../../../helpers/contract/contract_samples.dart';
+import '../../../helpers/game_events.dart';
 import '../../../helpers/live_game_setup.dart';
 import '../../../helpers/pick_phone.dart';
 
@@ -150,6 +151,34 @@ void main() {
     expect(line.sent, hasLength(2));
     expect(setup.game.unsent, isEmpty);
     expect(setup.game.pickHeld, isTrue);
+  });
+
+  test('a tap changed while the one before hangs, and the server heard from '
+      'since: the changed one goes next, not the old one again', () async {
+    final (setup, line) = await phone(
+      straight: false,
+      timing: const HealTiming(
+        firstRetry: Duration(milliseconds: 10),
+        maxRetry: Duration(milliseconds: 40),
+        doubtAfter: Duration(milliseconds: 60),
+      ),
+    );
+    pick(setup, [ana]);
+    await setup.settle();
+    pick(setup, [ben]);
+    setup.ws.addServerEvent(GameEvents.beat());
+    await setup.settle();
+    expect(line.out, hasLength(1));
+    await setup.wait(const Duration(milliseconds: 90));
+    expect(line.sent.map((b) => b['picks']), [
+      json([ana]),
+      json([ben]),
+    ]);
+    for (final sent in [...line.out]) {
+      sent.answer();
+    }
+    await setup.settle();
+    expect(line.holds(json([ben])), isTrue);
   });
 
   test(

@@ -340,8 +340,10 @@ class _NightBoardState extends ConsumerState<NightBoard>
       old.link?.taken.removeListener(_handedOver);
       widget.link?.taken.addListener(_handedOver);
     }
-    if (old.prompt.stage != widget.prompt.stage ||
-        old.prompt.turn != widget.prompt.turn) {
+    final newTurn =
+        old.prompt.stage != widget.prompt.stage ||
+        old.prompt.turn != widget.prompt.turn;
+    if (newTurn) {
       _done = null;
       _picks = _given;
       _looked = _picked = _awaiting = _heard = false;
@@ -364,7 +366,9 @@ class _NightBoardState extends ConsumerState<NightBoard>
     if (widget.became && !old.became) {
       _covers?.cancel();
       _peeked = false;
-      _opened = _heard = true;
+      _opened = true;
+      // Come with her follow-up's turn: that turn has no result yet.
+      if (!newTurn) _heard = true;
       widget.link?.finger.told();
       _awaiting = false;
     }
