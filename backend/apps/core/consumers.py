@@ -366,8 +366,8 @@ class LobbyConsumer(TolerantJsonWebsocketConsumer):
 
     def _beat_work(self) -> None:
         """This socket's row refreshed and the lobby's ``rev`` read, in one
-        statement (``presence.lobby_beat``); a row that is gone is registered
-        again. Never fatal; the connection is closed at the end."""
+        statement (``presence.lobby_beat``), and the lobby's unsent timers sent; a row
+        that is gone is registered again. Never fatal; the connection is closed at the end."""
         import logging
 
         from apps.core import host, presence, timers
@@ -378,6 +378,8 @@ class LobbyConsumer(TolerantJsonWebsocketConsumer):
             if beat is not None:
                 lobby_id, self._rev = beat
                 presence.ensure_check_timer("lobby", lobby_id, self.scope["user"].id)
+                # One who is gone has no beat: whoever sits here sends their timers.
+                timers.sweep(host.timer_prefixes(lobby_id))
             else:
                 host.register_lobby_connection(
                     self.lobby_code, self.scope["user"].id, self.channel_name

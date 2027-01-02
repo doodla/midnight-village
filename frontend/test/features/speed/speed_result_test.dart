@@ -242,6 +242,13 @@ void main() {
       expect(find.text(SpeedCopy.touched), findsNothing);
     });
 
+    testWidgets('shows the version the copied result has', (tester) async {
+      final result = _result([round(), round()]);
+      await show(tester, result);
+
+      expect(find.text('Test ${result.toJson()['v']}.'), findsOneWidget);
+    });
+
     testWidgets('says that the screen was touched', (tester) async {
       await show(
         tester,

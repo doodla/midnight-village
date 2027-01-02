@@ -1111,8 +1111,7 @@ class WorkflowAfterMerge(unittest.TestCase):
         limits = [int(n) for n in re.findall(r"timeout-minutes: (\d+)", live)]
         self.assertGreater(limits[0], limits[1])
         self.assertIn("suspects: ${{ steps.due.outputs.suspects }}", promote)
-        # `just release` waits for this step by its name
-        self.assertIn(f"- name: {live_proof.MOVE_STEP}\n        id: live\n", promote)
+        self.assertIn("- name: Move the live branches\n        id: live\n", promote)
         self.assertRegex(promote, r"(?m)^      statuses: read\b")
         self.assertIn("due: ${{ steps.due.outputs.due }}", promote)
         self.assertNotIn("deployed_check.py", promote)

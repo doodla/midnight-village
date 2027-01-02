@@ -308,6 +308,7 @@ class EndBoardPlan {
     this.refused = const [],
     this.nightOnly,
     this.nightMore = 0,
+    this.roleWords = const {},
   });
 
   final EndBanner banner;
@@ -367,6 +368,10 @@ class EndBoardPlan {
   /// How much of [viewHeight] is the night's alone: a board that scrolls has
   /// the room of the line in the foot while the night plays.
   final double nightMore;
+
+  /// How wide each role's words are on a strip at this phone's text size: a
+  /// middle card lifted onto the board at night is as wide as its own.
+  final Map<RoleId, double> roleWords;
 
   /// The board the night replays on: the players' cards, where they lie.
   EndBoardPlan get atNight => nightOnly ?? this;

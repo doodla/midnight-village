@@ -71,10 +71,8 @@ class GameConsumer(TolerantJsonWebsocketConsumer):
     a new one goes live) is dropped by ``TolerantJsonWebsocketConsumer``.
     """
 
-    # The table's token for the next beat frame (``beat.py``), and whether the
-    # game is at its results (then no beat elects or repairs).
+    # The table's token for the next beat frame (``beat.py``).
     _beat_token = None
-    _at_results = False
     # Set before the row is written: a connection that ends meanwhile takes it out.
     _presence_counted = False
     _action_token: str | None = None
@@ -448,10 +446,9 @@ class GameConsumer(TolerantJsonWebsocketConsumer):
         connection, closed at the end whatever happened. True when the row was
         gone and the socket came back."""
         from . import beat, game_presence, repair
-        from .models import Phase
 
         try:
-            found = beat.refresh(self.channel_name, elect=not self._at_results)
+            found = beat.refresh(self.channel_name)
             came_back = False
             if found.found:
                 presence.ensure_check_timer("game", self.game_id, self.user_id)
@@ -463,8 +460,7 @@ class GameConsumer(TolerantJsonWebsocketConsumer):
                 token = beat.token(self.game_id)
             if token is not None:
                 self._beat_token = token
-                self._at_results = token["phase"] == Phase.RESULTS
-            if found.oldest and not self._at_results:
+            if found.oldest:
                 repair.repair_on_beat(self.game_id)
             return came_back
         finally:

@@ -845,6 +845,7 @@ final screens = <String, Screen>{
       'result stopped in the rest': [
         headline(SpeedCopy.stuck),
         text(SpeedCopy.stoppedAt),
+        text(SpeedCopy.test),
         text(SpeedCopy.firstFour),
         text(SpeedCopy.touched),
         text(SpeedCopy.worst),
@@ -854,6 +855,7 @@ final screens = <String, Screen>{
       ],
       'result without animations': [
         headline(SpeedCopy.animationsOff),
+        text(SpeedCopy.test),
         text(SpeedCopy.firstRun),
         text(SpeedCopy.pictures),
         button(SpeedCopy.copyResult),
@@ -861,6 +863,7 @@ final screens = <String, Screen>{
       ],
       'result without every moment': [
         headline(SpeedCopy.notEvery),
+        text(SpeedCopy.test),
         text(SpeedCopy.worst),
         text(SpeedCopy.notMeasured),
       ],
@@ -872,6 +875,7 @@ final screens = <String, Screen>{
       ])
         'result ($warm)': [
           headline(SpeedCopy.smooth),
+          text(SpeedCopy.test),
           text(SpeedCopy.worst),
           text(SpeedCopy.firstFour),
           text(warm),
@@ -987,6 +991,7 @@ final spoken = [
   NightStoryCopy.cardUp,
   NightStoryCopy.cardDown,
   SpokenCopy.working,
+  SpokenCopy.broke,
   SpokenCopy.pickFirst,
   // A dimmed night card: a tap still switches the pick.
   NightCopy.switchesPick,
