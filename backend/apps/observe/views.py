@@ -36,7 +36,6 @@ from rest_framework.views import APIView
 from apps.core.throttles import ClientAddressThrottle
 
 from . import counts, diary, rehearsal, report, storage
-from .models import FieldSummary
 from .summary import ENDS, RENDERERS, clean
 
 MOST_BYTES = 8_192
@@ -114,7 +113,8 @@ class ReportView(APIView):
             return Response({"code": "bad_request"}, status=status.HTTP_400_BAD_REQUEST)
         last = max(1, min(last, MOST_ROWS))
         groups = max(1, min(groups, MOST_GROUPS))
-        rows = FieldSummary.objects.all()
+        storage.keep_clearing()  # for rows older than the clearing itself
+        rows = storage.kept()
         only: dict[str, str] = {}
         if commit := params.get("commit", ""):
             if not COMMIT_PREFIX.fullmatch(commit):

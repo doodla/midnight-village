@@ -149,7 +149,7 @@ host may close any window. With `host_moves_on` no deadline closes one (section 
 
 **A look at who is with you holds the early end.** `POST .../asks/` `{"open": true}` says the player has still to look,
 `{"open": false}`, once and final, that they did; in the look stage the same word is `"asks": true` in `POST .../ready/`
-(a look ended by its timer: `open: true` as window 2 opens). Every phone says both, whatever its card; the answer is
+(a look ended by its timer: `open: true` as window 2 opens). Neither names a stage. Every phone says both, whatever its card; the answer is
 always `200 {"status": "ok"}`, and nothing anywhere says who has a look open or is waited for.
 With every choice made, window 2 still waits for an open look of a Mason, the Minion, a werewolf who is not alone or a
 Doppelganger who became one: until the answer, the end of that phone's grace or `deadline`, never into the extra night
