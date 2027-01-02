@@ -247,7 +247,7 @@ mixin _LiveGameEvents on _$LiveGameNotifier, _LiveGameSending, _LiveGameTaps {
   /// One socket event (public for tests that drive events directly).
   void apply(GameEvent event) {
     if (event is ActionFrame) {
-      _actions.receive(
+      final offered = _actions.receive(
         event.data,
         () => ref.read(gameWebSocketProvider(gameId)),
       );
@@ -255,6 +255,7 @@ mixin _LiveGameEvents on _$LiveGameNotifier, _LiveGameSending, _LiveGameTaps {
         ref.read(gameWebSocketProvider(gameId))?.probeWhenQuiet =
             _actions.available && state.value?.server.phase == GamePhase.voting;
       }
+      if (offered) _lineIsBack(sure: true);
       return;
     }
     // Play again says where this phone sits: back at the table, at once.

@@ -89,14 +89,17 @@ abstract class Resending<R, O> {
   @protected
   bool get retryOnSilence => false;
 
-  /// A short first wait can race a silent socket against HTTP without
-  /// shortening the window for subsequent HTTP retries.
+  /// Whether the sending about to leave goes over another transport than the
+  /// rest (a game's socket). Asked once for each. One that fails is made
+  /// again at once, one that hangs after [quickWait].
   @protected
-  Duration get firstWait => _timing.doubtAfter;
+  bool takesQuickWay() => false;
 
-  /// A failed first sending over a different transport can switch at once.
   @protected
-  bool get fallbackOnFailure => false;
+  Duration get quickWait => _timing.doubtAfter;
+
+  @protected
+  bool get quick => _quick;
 
   /// The phone itself says it is on no network: the player is told sooner. It
   /// goes again all the same.
@@ -126,6 +129,7 @@ abstract class Resending<R, O> {
   int _failures = 0;
   bool _newestOut = false;
   bool _young = false;
+  bool _quick = false;
   bool _owed = false;
   bool _onSign = false;
   bool _reached = false;
@@ -219,7 +223,8 @@ abstract class Resending<R, O> {
     _onSign = onSign;
     _young = _newestOut = true;
     _out++;
-    _youngTimer = Timer(_sent == 0 ? firstWait : _timing.doubtAfter, _aged);
+    _quick = takesQuickWay();
+    _youngTimer = Timer(_quick ? quickWait : _timing.doubtAfter, _aged);
     unawaited(_answerTo(++_sent));
   }
 
@@ -255,7 +260,7 @@ abstract class Resending<R, O> {
     if (_ended) return;
     final reached = wasReached(reply);
     final again = !_last && goesAgain(reply);
-    if (again && _sent == 1 && fallbackOnFailure) {
+    if (again && _quick) {
       _send(onSign: false);
       return;
     }
@@ -275,9 +280,10 @@ abstract class Resending<R, O> {
     _young = false;
     if (retryOnSilence && !offline) {
       // A queued vote replaces this one, even if a socket event also
-      // asked for a retry. Only the first attempt gets a timer-only retry.
+      // asked for a retry. Only the first attempt, and one that took the
+      // quick way, get a timer-only retry.
       _onStuck();
-      if (!isLast && (_owed || _sent == 1)) _send(onSign: _owed);
+      if (!isLast && (_owed || _quick || _sent == 1)) _send(onSign: _owed);
     } else if (_owed) {
       _send(onSign: true);
     } else {

@@ -207,8 +207,8 @@ socket costs one read, never a stuck screen. The work beside it, every 15 s, als
 ### Private game commands
 
 With `actions=1` and a valid access token, a game socket may offer
-`{"type":"actions","version":1}` after its first beat. Use that connection for the first
-attempt of each command below. Lobby, host, sign-in and recovery reads use HTTP.
+`{"type":"actions","version":1}` after its first beat. Send each command below on it
+once (three offers at most). Lobby, host, sign-in and recovery reads use HTTP.
 
 Send one JSON text frame ≤16 KiB. Its only fields are `type` (`action`), `id` (integer
 1…2^53 − 1), `kind` (path suffix below) and `body` (the POST body).
@@ -227,21 +227,21 @@ covers duplicates, including lost replies. Refusals and stale clocks follow HTTP
 
 Resend the same body over HTTP immediately on disconnect, failed send, expired token
 or server failure. Without an offer use HTTP directly. For silence wait 250 ms (vote
-lock), 450 ms (pick) or 2 s (other). Either vote reply can win. Only the latest request
+lock), 450 ms (pick) or 2 s (other). Either reply can win. Only the latest request
 can retry or update the displayed vote. Locks send their target immediately, superseding
-pending picks and locks. Reconnect once immediately, then back off. Reconcile with the server
-and wait for a fresh offer before sending socket commands.
+pending picks and locks. Reconnect once immediately, then back off. Reconcile with the server.
+A fresh offer gets each unanswered command at once, unchanged.
 
 While voting in foreground on an offered socket, ping after 500 ms of silence. Replace
 after another 900 ms of silence. `{"type":"ping"}` gets one ordered private
 `{"type":"pong"}` without changing presence or game state.
 
-When HTTP starts for an unanswered vote, check the sender. Ping with a 900 ms deadline
-even during incoming updates. Keep an active probe’s deadline. If that probe predates
-a newer unanswered vote, check that vote when the earlier probe answers. Account for
-older pings first. A lost pong can cause a reconnect. A private reply for the checked
-vote or a known newer command also proves the sender works, even after HTTP wins.
-Do not apply a late result twice.
+Check the sender once a vote needs HTTP, or another command waits 450 ms, in any stage.
+Ping with a 900 ms deadline even during incoming updates. Keep an active probe’s deadline.
+If that probe predates a newer unanswered command, check that when the earlier probe
+answers. Account for older pings first. A lost pong can cause a reconnect. A private reply
+for the checked or a known newer command also proves the sender works. Do not apply a late
+result twice.
 Leaving voting or hiding cancels the check. Heartbeat and disconnect grace stay unchanged.
 
 ## 9. Sending a request twice

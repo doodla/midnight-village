@@ -75,27 +75,48 @@ class TapSending extends Resending<StageReply, TapOutcome> {
   // A vote can hang for 20 seconds on the web with no event to wake it.
   // Copies keep the stage and tap time, so a late one cannot move a newer vote.
   @override
-  bool get retryOnSilence => request is VoteRequest || socket != null;
+  bool get retryOnSilence => request is VoteRequest || _offer != null;
 
   // Give a lock priority over a tentative pick. A missing pick may be
   // superseded by the player's confirmation before we need to replay it.
   @override
-  Duration get firstWait {
-    if (request case VoteRequest(:final lock) when socket != null) {
+  Duration get quickWait {
+    if (request case VoteRequest(:final lock)) {
       final limit = lock
           ? HealTiming.voteLockFallback
           : HealTiming.votePickFallback;
-      if (limit < super.firstWait) return limit;
+      if (limit < super.quickWait) return limit;
     }
-    return super.firstWait;
+    return super.quickWait;
   }
 
-  /// The first sending alone may use the game socket. The outbox owns
-  /// fallback and timing, so a queued tap still takes precedence.
+  /// How long the socket may leave it unanswered before its line is checked.
+  /// Sooner than the HTTP copy of a tap that is no vote: a slow line proves
+  /// itself alive and is sent nothing twice.
+  Duration get checkAfter =>
+      quickWait < HealTiming.checkLine ? quickWait : HealTiming.checkLine;
+
+  /// Each connection that offers actions is given the tap once, up to
+  /// [_mostOffers]: a server slower than the check would otherwise be dialled
+  /// again for as long as it is slow. The outbox owns fallback and timing, so
+  /// a queued tap still takes precedence.
   final SocketActions? socket;
+  static const _mostOffers = 3;
+  int? _offer;
+  int _offersUsed = 0;
 
   @override
-  bool get fallbackOnFailure => socket != null;
+  bool takesQuickWay() {
+    final offer = socket?.offer;
+    if (offer == null || offer == _offer || _offersUsed == _mostOffers) {
+      return false;
+    }
+    _offer = offer;
+    _offersUsed++;
+    return true;
+  }
+
+  bool get viaSocket => quick;
 
   @override
   void ended() => socket?.cancel(id);
