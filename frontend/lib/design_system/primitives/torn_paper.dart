@@ -39,6 +39,11 @@ class TornPaper extends ShapeDecoration {
   @visibleForTesting
   static int drawnCount = 0;
 
+  /// Stands between a piece and the canvas of its kept drawing, for a test that
+  /// counts the calls in it.
+  @visibleForTesting
+  static Canvas Function(Canvas)? watch;
+
   /// The drawings held now, listed only where asserts run: a release build
   /// has no such list.
   @visibleForTesting
@@ -145,7 +150,8 @@ class _TornPaperPainter extends BoxPainter {
 
   ui.Picture _record(Offset offset, ImageConfiguration configuration) {
     final recorder = ui.PictureRecorder();
-    _draw(Canvas(recorder), offset, configuration);
+    final canvas = Canvas(recorder);
+    _draw(TornPaper.watch?.call(canvas) ?? canvas, offset, configuration);
     final picture = recorder.endRecording();
     assert(TornPaper.kept.add(picture));
     return picture;
