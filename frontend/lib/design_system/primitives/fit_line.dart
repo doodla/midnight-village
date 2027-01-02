@@ -267,7 +267,9 @@ class FitWords extends StatelessWidget {
       // The size it is at, or smaller down to [_oneLineLeast] of the
       // role's, at which no word is left alone on the last line: a
       // balanced width in the same lines, or one line.
-      for (var f = share; f >= _oneLineLeast - 0.001; f -= 0.01) {
+      // The [floor] may leave it on more lines than [maxLines].
+      var most = maxLines;
+      for (var f = share; f == share || f >= _oneLineLeast - 0.001; f -= 0.01) {
         final painter = at(f);
         // A hair over the width found: the paragraph lays out as
         // measured, whatever the rounding, and no more than a hair, or
@@ -276,7 +278,8 @@ class FitWords extends StatelessWidget {
         painter.layout(maxWidth: balanced);
         final alone = endsAlone(painter);
         final lines = painter.computeLineMetrics().length;
-        if (alone || lines > (maxLines ?? lines)) continue;
+        if (f == share && most != null) most = math.max(most, lines);
+        if (alone || lines > (most ?? lines)) continue;
         return (share: f, narrow: balanced < room ? balanced : null);
       }
       return (share: share, narrow: null);

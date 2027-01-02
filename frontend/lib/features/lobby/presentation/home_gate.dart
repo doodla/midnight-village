@@ -13,6 +13,7 @@ import '../../game/presentation/shell/night_screen.dart' show NightScreen;
 import '../../game/presentation/shell/table_shell.dart';
 import '../../game/presentation/new_build_provider.dart';
 import '../../game/presentation/table_screen.dart' show tableScreenProvider;
+import '../../settings/presentation/settings_layer.dart';
 import 'door_screen.dart';
 import 'join_flow.dart';
 import 'join_screen.dart';
@@ -40,7 +41,8 @@ import 'where_am_i_provider.dart';
 ///   shown: 01 and the opening waits leave the app (the seat is kept;
 ///   reopening restores it), "You're at another table." goes there, the
 ///   table's shell takes the rule of its screen ([backRuleFor]). A sheet
-///   open on one of them closes when another is shown.
+///   open on one of them closes when another is shown; this phone's settings
+///   ([SettingsLayer], round every screen, no route) stay open.
 class HomeGate extends ConsumerWidget {
   const HomeGate({super.key, this.code});
 
@@ -71,8 +73,16 @@ class HomeGate extends ConsumerWidget {
     return BackPolicy(
       rule: rule,
       place: place,
-      // The painted board stands over every change of screen, once.
-      child: NightScreen.bold ? BoardHost(child: screens) : screens,
+      child: SettingsLayer(
+        offered: place != 'opening',
+        atTable: place is AppScreen,
+        openDay: switch (place) {
+          'opening' || AppScreen.yourCard || AppScreen.nightBoard => false,
+          _ => true,
+        },
+        // The painted board stands over every change of screen, once.
+        child: NightScreen.bold ? BoardHost(child: screens) : screens,
+      ),
     );
   }
 

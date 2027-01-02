@@ -30,6 +30,11 @@ mixin _NightBoardButton
 
   void _lift() => setState(() => _lifts++);
 
+  static const _nothing = PrimaryButton.done(
+    label: NightCopy.nothingToDo,
+    againNames: true,
+  );
+
   /// What the button and the line at 0 ask for with nothing picked.
   ({Words button, Words line}) get _asked => switch (widget.prompt.rule.count) {
     1 => (button: NightCopy.chooseNone, line: NightCopy.momentNone),
@@ -82,21 +87,24 @@ mixin _NightBoardButton
   Widget _button() {
     if (widget.prompt.sleeps) {
       if (_asksToLook) {
-        return PrimaryButton(
-          label: TalkCopy.myNight,
-          againNames: true,
-          onPressed: _peek,
+        return Stack(
+          fit: StackFit.passthrough,
+          children: [
+            // Its words are set out before the finger that opens the card
+            // brings it.
+            const Offstage(child: _nothing),
+            PrimaryButton(
+              label: TalkCopy.myNight,
+              againNames: true,
+              onPressed: _peek,
+            ),
+          ],
         );
       }
       // Nothing is said under the open card: it may say something to do.
       return Visibility.maintain(
         visible: !_showing && !_peeked,
-        child: widget.prompt.notYet
-            ? _NotYet(onTap: _lift)
-            : const PrimaryButton.done(
-                label: NightCopy.nothingToDo,
-                againNames: true,
-              ),
+        child: widget.prompt.notYet ? _NotYet(onTap: _lift) : _nothing,
       );
     }
     if (_chosen) {
@@ -156,10 +164,7 @@ class _NotYet extends StatelessWidget {
         maintainState: true,
         maintainAnimation: true,
         maintainSize: true,
-        child: PrimaryButton.done(
-          label: NightCopy.nothingToDo,
-          againNames: true,
-        ),
+        child: _NightBoardButton._nothing,
       ),
       Center(
         child: Semantics(

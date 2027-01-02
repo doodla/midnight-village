@@ -18,6 +18,7 @@ import '../skin/skin.dart';
 import '../teach/learned_store.dart';
 import 'art_picture.dart';
 import 'deckle.dart';
+import 'foot_row.dart';
 import 'sound_shapes.dart';
 import 'torn_paper.dart';
 
@@ -27,11 +28,16 @@ import 'torn_paper.dart';
 /// a finger lands on it ([Sounds.strike]), cutting the one before.
 ///
 /// A touch anywhere else closes the strip and still does its own thing: no
-/// barrier, no tap lost. No words, no vibration (a neighbour would feel it),
+/// barrier, no tap lost. The settings' cog closes it by its tap, as the sheet
+/// opens ([FootTaken]), not by a finger that slides off it: it is one of the
+/// strip's own ([touches]). No words, no vibration (a neighbour would feel it),
 /// nothing sent. Where this phone's sound is off, or cannot be, there is no
 /// horn: its place stays empty.
 class SoundBoard extends ConsumerStatefulWidget {
   const SoundBoard({super.key});
+
+  /// The [TapRegion.groupId] of what a touch on leaves the strip open.
+  static const Object touches = SoundBoard;
 
   /// The strip's inside, and over the button.
   static const _edge = Space.sm;
@@ -54,10 +60,15 @@ class _SoundBoardState extends ConsumerState<SoundBoard> {
   void initState() {
     super.initState();
     Sounds.boarded.addListener(_left);
+    _stands(true);
     if (ref.read(learnedCuesProvider).contains(Cue.horn)) return;
     _swings = false;
     _scene = Timer(Motion.dawn, () => setState(() => _swings = true));
   }
+
+  /// Once the tree is built: the settings' switch over this screen redraws.
+  void _stands(bool here) =>
+      scheduleMicrotask(() => Sounds.boardStands(this, here: here));
 
   /// The talk is over while its screen still stands: the strip lies over
   /// every screen, so it goes at once.
@@ -70,6 +81,7 @@ class _SoundBoardState extends ConsumerState<SoundBoard> {
     _scene?.cancel();
     Sounds.boarded.removeListener(_left);
     Sounds.leaveBoard();
+    _stands(false);
     super.dispose();
   }
 
@@ -94,9 +106,12 @@ class _SoundBoardState extends ConsumerState<SoundBoard> {
     // The page turned or resized, or its words did.
     MediaQuery.sizeOf(context);
     MediaQuery.textScalerOf(context);
+    // The settings opened without a touch (a screen reader's way).
+    final taken = FootTaken.of(context);
     if (!_strip.isShowing) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && _strip.isShowing) _measure();
+      if (!mounted || !_strip.isShowing) return;
+      taken ? _close() : _measure();
     });
   }
 
@@ -127,7 +142,7 @@ class _SoundBoardState extends ConsumerState<SoundBoard> {
               controller: _strip,
               overlayChildBuilder: _stripOver,
               child: TapRegion(
-                groupId: this,
+                groupId: SoundBoard.touches,
                 onTapOutside: (_) => _close(),
                 child: SoundHorn(
                   open: _strip.isShowing,
@@ -151,7 +166,7 @@ class _SoundBoardState extends ConsumerState<SoundBoard> {
       bottom: _over + SoundBoard._edge,
       child: Center(
         heightFactor: 1,
-        child: TapRegion(groupId: this, child: const _Strip()),
+        child: const TapRegion(groupId: SoundBoard.touches, child: _Strip()),
       ),
     );
   }

@@ -349,22 +349,33 @@ class _JoinViewState extends State<JoinView> {
                       // A refusal stays where the eye is: between the name and
                       // the code.
                       if (banner != null)
-                        Notice(
-                          message: banner,
-                          action: widget.onBannerAction == null
-                              ? null
-                              : widget.bannerAction,
-                          onAction: widget.onBannerAction,
+                        Padding(
+                          // Seated elsewhere it is the page's last line, and
+                          // the settings' cog stands at its left.
+                          padding: EdgeInsets.only(
+                            left: widget.seated
+                                ? FootRow.words - Space.gutter
+                                : 0,
+                          ),
+                          child: Notice(
+                            message: banner,
+                            action: widget.onBannerAction == null
+                                ? null
+                                : widget.bannerAction,
+                            onAction: widget.onBannerAction,
+                          ),
                         ),
                       if (link != null) ...[
                         // Seated elsewhere: only the notice, and no gap under
                         // it, so the foot stays clear of the fade.
                         if (!widget.seated)
-                          _join(
-                            plaque: plaque,
-                            code: link,
-                            size: ButtonSize.large,
-                            busy: busy,
+                          FootRow(
+                            child: _join(
+                              plaque: plaque,
+                              code: link,
+                              size: ButtonSize.large,
+                              busy: busy,
+                            ),
                           ),
                       ] else ...[
                         if (_codeOpen)
@@ -421,20 +432,20 @@ class _JoinViewState extends State<JoinView> {
                               ?scan,
                             ],
                           ),
-                        _start(plaque: plaque, busy: busy),
+                        FootRow(
+                          child: _start(plaque: plaque, busy: busy),
+                        ),
                       ],
                     ],
                   ),
                 ),
               ),
-              actions: [
-                _JoinFoot(
-                  online: widget.online,
-                  lastWon: widget.lastWon,
-                  link: link,
-                  onGetApp: widget.onGetApp,
-                ),
-              ],
+              overFoot: _JoinFoot(
+                online: widget.online,
+                lastWon: widget.lastWon,
+                link: link,
+                onGetApp: widget.onGetApp,
+              ),
             ),
     );
   }

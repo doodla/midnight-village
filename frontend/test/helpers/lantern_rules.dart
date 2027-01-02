@@ -10,6 +10,7 @@ import 'package:midnight_village/design_system/primitives/paper_lantern.dart';
 import 'package:midnight_village/design_system/primitives/paper_scrap.dart';
 import 'package:midnight_village/design_system/primitives/screen_lantern.dart';
 
+import 'in_front.dart';
 import 'name_pieces.dart';
 import 'settled_parts.dart';
 import 'truncated_text.dart';
@@ -89,7 +90,7 @@ Element? _belowElement<T extends Widget>(Element e) {
   return found;
 }
 
-bool _current(Element e) => ModalRoute.of(e)?.isCurrent ?? true;
+bool _current(Element e) => inFront(e);
 
 List<_Shown> _lanterns(Size screen) {
   final out = <_Shown>[];

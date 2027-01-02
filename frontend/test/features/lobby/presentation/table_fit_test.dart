@@ -2,11 +2,16 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/layout/space.dart';
+import 'package:midnight_village/design_system/primitives/notice.dart';
 import 'package:midnight_village/design_system/primitives/player_row.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/design_system/primitives/qr_picture.dart';
 import 'package:midnight_village/design_system/primitives/role_card.dart';
+import 'package:midnight_village/features/settings/presentation/settings_opener.dart';
 
+import '../../../../test_screens/table_fixtures.dart';
+import '../../../helpers/finger.dart';
+import '../../../helpers/mock_http_client.dart';
 import '../../../helpers/table_setup.dart';
 
 // 02 on a small phone: once the table is past nearly empty, the host sees
@@ -154,4 +159,50 @@ void main() {
       await setup.close(tester);
     });
   }
+
+  for (final (who, pump) in [
+    ('the host\'s deal', pumpTableDealNotSent),
+    ('a guest\'s Leave', pumpTableLeaveNotSent),
+  ]) {
+    testWidgets('$who not sent, 320 wide at text x2: "Try again" is whole, '
+        'between the margins and over the cog', (tester) async {
+      tester.view.physicalSize = const Size(320, 568);
+      tester.view.devicePixelRatio = 1;
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await pump(tester);
+      expect(tester.takeException(), isNull);
+      final sign = tester.getRect(find.byType(LostSign));
+      expect(sign.left, Space.gutter);
+      expect(sign.right, 320 - Space.gutter);
+      expect(
+        sign.bottom,
+        lessThanOrEqualTo(tester.getRect(find.byType(SettingsOpener)).top),
+      );
+    });
+  }
+
+  testWidgets('a line over the foot comes and goes, and the button under it '
+      'is the same one', (tester) async {
+    final setup = await TableSetup.pump(
+      tester,
+      lobby: v2Lobby('detail_auto_deck_5'),
+      viewer: 'Ana',
+      before: (s) => s.http.answer(
+        'POST',
+        '/onuw/lobbies/${s.code}/start/',
+        'Server Error',
+        status: 503,
+      ),
+    );
+    expect(find.byType(LostSign), findsNothing);
+    final button = tester.state(find.byType(PrimaryButton).last);
+    final leave = tester.element(find.text(CommonCopy.leave));
+    await pressLikeAFinger(tester, find.byType(PrimaryButton).last);
+    await setup.settle(tester);
+    expect(find.byType(LostSign), findsOneWidget);
+    expect(tester.state(find.byType(PrimaryButton).last), same(button));
+    expect(tester.element(find.text(CommonCopy.leave)), same(leave));
+  });
 }

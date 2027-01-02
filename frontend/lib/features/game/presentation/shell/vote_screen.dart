@@ -406,7 +406,8 @@ class _VoteViewState extends State<VoteView> {
         label: count ?? VoteCopy.voted,
         roomForDetail: true,
         roomForMark: true,
-        roomFor: VoteCopy.voteFor.fill({'name': _nameOf(given, others)}),
+        againNames: true,
+        roomFor: _longest(others),
       );
     }
     if (pick == null) {
@@ -415,6 +416,8 @@ class _VoteViewState extends State<VoteView> {
         detail: count,
         roomForDetail: true,
         roomForMark: true,
+        againNames: true,
+        roomFor: _longest(others),
         onLockedTap: _replay.replay,
       );
     }
@@ -430,6 +433,7 @@ class _VoteViewState extends State<VoteView> {
         roomForDetail: true,
         roomForMark: true,
         againNames: true,
+        roomFor: _longest(others),
         onPressed: () {
           // A light knock on the tap, not on the answer, and none for a tap
           // the phone declines.
@@ -439,6 +443,17 @@ class _VoteViewState extends State<VoteView> {
       ),
     );
   }
+
+  /// The longest the plaque may say here: no slip moves or is cut anew as one
+  /// is picked.
+  static Words _longest(List<NightSeat> others) => VoteCopy.changeTo.fill({
+    'name': others
+        .map((s) => s.name)
+        .fold<String>(
+          VoteCopy.noOneInLine,
+          (a, b) => b.length > a.length ? b : a,
+        ),
+  });
 
   static String _nameOf(VoteChoice choice, List<NightSeat> seats) =>
       seats.where((s) => s.id == choice.playerId).firstOrNull?.name ??

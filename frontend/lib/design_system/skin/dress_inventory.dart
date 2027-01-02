@@ -68,14 +68,6 @@ const inventory = <PartEntry>[
         'plain serif words in full ink, no underline, no paper; dims when pressed',
   ),
   PartEntry(
-    'SoundSwitch',
-    'primitives/sound_switch.dart',
-    part: PaperPart.scrap,
-    plain: 'the loudspeaker in the ground\'s ink, no paper',
-    paper:
-        'a small torn scrap with a loudspeaker cut in it: on = bone paper, navy speaker, two arcs; off = navy paper, bone speaker, no arcs, a strip of paper laid slantwise across it',
-  ),
-  PartEntry(
     'SoundHorn',
     'primitives/sound_board.dart',
     plain: 'the painted horn on its nail',
@@ -110,6 +102,15 @@ const inventory = <PartEntry>[
     plain: 'two outlined round buttons round the value',
     paper:
         'two cut paper discs (minus, plus), sunk into the panel at the end of the range; the value in a well (paper sunk into the panel, the ground\'s own colour)',
+  ),
+  PartEntry(
+    'SettingRow / PaperSwitch / SlipWord',
+    'primitives/setting_row.dart',
+    part: PaperPart.nameTag,
+    plain:
+        'the same row; the slot and the slip are plain navy pills, the disc a plain circle',
+    paper:
+        'the setting\'s name in ink on the sheet; at the end of its row a navy slot with a disc in it (on: light, at the right, with the tick; off: dim, at the left, bare), or a word on a navy slip',
   ),
   PartEntry(
     'HoldRing',

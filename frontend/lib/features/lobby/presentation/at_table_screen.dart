@@ -9,13 +9,13 @@ import '../../../core/router/back_policy.dart';
 import '../../../core/requests/player_request.dart';
 import '../../../design_system/feel/glide.dart';
 import '../../../design_system/layout/set_words.dart';
+import '../../../design_system/primitives/foot_row.dart';
 import '../../../design_system/primitives/retained_art.dart';
 import '../../../design_system/primitives/waiting_sign.dart';
 import '../../../design_system/primitives/pending.dart';
 import '../../../design_system/copy/copy.dart';
 import '../../../design_system/feel/control_taps.dart';
 import '../../../design_system/feel/foot_guard.dart';
-import '../../../design_system/feel/sounds.dart';
 import '../../../design_system/layout/space.dart';
 import '../../../design_system/models/role.dart';
 import '../../../design_system/primitives/chips.dart';
@@ -30,6 +30,7 @@ import '../../../design_system/primitives/primary_button.dart';
 import '../../../design_system/primitives/qr_picture.dart';
 import '../../../design_system/primitives/role_card.dart';
 import '../../../design_system/primitives/screen_frame.dart';
+import '../../../design_system/primitives/screen_head.dart';
 import '../../../design_system/primitives/secondary_button.dart';
 import '../../../design_system/primitives/sheet_scaffold.dart';
 import '../../../design_system/primitives/text_action.dart';
@@ -50,7 +51,6 @@ import 'home_numbers.dart';
 import 'lobby_notifier.dart';
 import 'rename_sheet.dart';
 import 'table_sendings.dart';
-import 'table_sound_switch.dart';
 import 'where_am_i_provider.dart';
 import '../../../design_system/primitives/icon_action.dart';
 import '../../../design_system/primitives/rule.dart';
@@ -72,7 +72,7 @@ part 'at_table_parts.dart';
 ///   what to do and a tap does it: the friends first ("Need 3 players", "Need
 ///   {n} more": shares the link), then the deck ("Add 1 card", "Remove 2 cards":
 ///   opens 03, and "Edit" is hidden: one way in); a refused deal says why; a
-///   quiet "Leave" under the button that asks first ("Stay" / "Leave"), so one
+///   quiet "Leave" at the right of the button that asks first ("Stay" / "Leave"), so one
 ///   stray tap never hands the table away.
 /// - Guest: "{host} deals" over the same code, the rows, and a quiet "Leave"
 ///   at the end.

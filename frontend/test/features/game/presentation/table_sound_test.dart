@@ -8,14 +8,10 @@ import 'package:midnight_village/core/audio/sound_set.dart';
 import 'package:midnight_village/core/healing/healing.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/feel/sounds.dart';
-import 'package:midnight_village/design_system/skin/ground.dart';
-import 'package:midnight_village/design_system/skin/ground_scope.dart';
-import 'package:midnight_village/design_system/skin/skin_theme.dart';
 import 'package:midnight_village/features/game/domain/screen_table.dart';
 import 'package:midnight_village/features/game/presentation/shell/table_sound.dart';
 import 'package:midnight_village/features/game/presentation/table_screen.dart';
 import 'package:midnight_village/features/lobby/domain/where_am_i.dart';
-import 'package:midnight_village/features/lobby/presentation/table_sound_switch.dart';
 import 'package:midnight_village/features/lobby/presentation/where_am_i_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -25,7 +21,6 @@ import '../../../helpers/contract/server_json.dart';
 import '../../../helpers/finger.dart';
 import '../../../helpers/live_game_setup.dart';
 import '../../../helpers/mock_http_client.dart';
-import '../../../helpers/pump_skinned.dart';
 import '../../../helpers/table_setup.dart';
 
 // The table's music over the fake backend: which phone plays, from when, and
@@ -698,53 +693,5 @@ void main() {
     await tester.pump();
     await tester.pump(TableSound.quiet);
     expect(Sounds.wanted, ThemeVariant.table);
-  });
-
-  testWidgets('02 has the switch only where the platform can sound', (
-    tester,
-  ) async {
-    addTearDown(() => Sounds.available = true);
-    await _sound(tester);
-    for (final can in [true, false]) {
-      Sounds.available = can;
-      final setup = await TableSetup.pump(
-        tester,
-        lobby: v2Lobby('detail_auto_deck_5'),
-        viewer: 'Ben',
-      );
-      expect(
-        find.byType(TableSoundSwitch),
-        can ? findsOneWidget : findsNothing,
-      );
-      await setup.close(tester);
-    }
-  });
-
-  testWidgets('the switch shows whether this phone sounds, and a tap turns '
-      'it on and off', (tester) async {
-    await _sound(tester);
-    final semantics = tester.ensureSemantics();
-    Sounds.claimTheme().at('K7QX4M');
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: skinTheme(skinsUnderTest.values.first),
-        home: const GroundScope(
-          ground: GroundKind.night,
-          child: Center(child: TableSoundSwitch()),
-        ),
-      ),
-    );
-    final control = find.byType(TableSoundSwitch);
-    expect(tester.getSize(control), const Size.square(48));
-    for (final on in [false, true, false, true]) {
-      expect(
-        tester.getSemantics(control),
-        isSemantics(label: 'Sound', isToggled: on, hasTapAction: true),
-      );
-      expect(Sounds.on.value, on);
-      await pressLikeAFinger(tester, control);
-      await tester.pumpAndSettle();
-    }
-    semantics.dispose();
   });
 }

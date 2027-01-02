@@ -119,27 +119,14 @@ class AtTableView extends StatelessWidget {
             }
           },
           child: Column(
-            // A host handover is another layout (the spec): laid out anew.
-            key: ValueKey(host),
             crossAxisAlignment: CrossAxisAlignment.stretch,
             // Round the rows, less what they take of it themselves.
             spacing: spacing - _Rows.reach,
             children: [
               Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: spacing,
                 children: [
-                  // A guest waits for the host: said by the screen's shape, no
-                  // sentence (playtest: Leave read as the one thing to do). Who
-                  // deals is the loudest line; Leave is a quiet word at the foot.
-                  if (!host)
-                    Semantics(
-                      header: true,
-                      child: FitWords(
-                        TableCopy.hostDeals.fill({'host': lobby.hostName}),
-                        style: skin.typography.headline,
-                      ),
-                    ),
+                  _HostTitle(host: host ? null : lobby.hostName, gap: spacing),
                   _JoinCard(
                     code: lobby.code,
                     link: link,
@@ -153,7 +140,7 @@ class AtTableView extends StatelessWidget {
                   // not taken (compact, so the deck and Leave stay in view).
                   if (seats != null)
                     Padding(
-                      padding: const EdgeInsets.only(top: Space.sm),
+                      padding: EdgeInsets.only(top: Space.sm + spacing),
                       child: SeatsLine(present: present, seats: seats),
                     ),
                 ],
@@ -208,70 +195,77 @@ class AtTableView extends StatelessWidget {
                     onEdit: onEditDeck,
                     onUseOffer: onUseOffer,
                   ),
-                  // A guest has no main button: Leave is a quiet word right under
-                  // what there is to see, not alone at the foot of an empty screen.
-                  if (!host)
-                    Center(
-                      child: TextAction(
-                        label: CommonCopy.leave,
-                        busy: leaving,
-                        onPressed: onLeave,
-                      ),
-                    ),
                 ],
               ),
             ],
           ),
         ),
       ),
-      actions: [
-        if (lobby.tableClosed)
-          Notice(
-            message: BannerCopy.tableClosed,
-            action: BannerCopy.goHome,
-            onAction: onGoHome,
-          )
-        else if (leaveFailure case final failure?)
-          Notice(
-            message: failure.words,
-            action: failure.canRetry ? BannerCopy.tryAgain : null,
-            onAction: failure.canRetry ? onRetry : null,
-          )
-        else if (notSent)
-          Notice(
-            message: BannerCopy.notSent,
-            action: BannerCopy.tryAgain,
-            onAction: onRetry,
-          )
-        // The button already says it when the table's new verdict agrees.
-        else if (host &&
-            refused != null &&
-            refused != _dealWords() &&
-            DealState.of(lobby) is! DeckDoesNotFit)
-          Notice(message: refused)
-        else if (copied)
-          const Notice(message: BannerCopy.copied),
-        // The host's Leave is a quiet word at the main button's side (it
-        // asks first), so it never floats alone in the empty middle of the
-        // screen.
-        if (host)
-          Builder(
-            builder: (context) => Row(
-              spacing: Space.md,
-              children: [
-                TextAction(
-                  label: CommonCopy.leave,
-                  busy: leaving,
-                  onPressed: onLeave == null
-                      ? null
-                      : () => unawaited(_confirmLeave(context)),
-                ),
-                Expanded(child: _dealButton(context)),
-              ],
-            ),
+      // As wide as the page's papers: the foot's own column is too narrow for
+      // a line and its action at large text.
+      overFoot: switch (_notice(host: host, refused: refused)) {
+        null => null,
+        final notice => Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: Space.gutter - FootRow.edge,
           ),
+          child: notice,
+        ),
+      },
+      actions: [
+        // A guest has no main button: its place is bare, so what stands beside
+        // it is where it is on every screen.
+        if (host)
+          _dealButton(context)
+        else
+          SizedBox(height: ButtonSize.large.primaryHeight),
       ],
+      aside: Builder(
+        builder: (context) => TextAction(
+          label: CommonCopy.leave,
+          busy: leaving,
+          snug: true,
+          onPressed: switch (onLeave) {
+            null => null,
+            final leave when !host => leave,
+            _ => () => unawaited(_confirmLeave(context)),
+          },
+        ),
+      ),
     );
+  }
+
+  /// What went wrong, or was done, over the foot; one at a time.
+  Notice? _notice({required bool host, required String? refused}) {
+    if (lobby.tableClosed) {
+      return Notice(
+        message: BannerCopy.tableClosed,
+        action: BannerCopy.goHome,
+        onAction: onGoHome,
+      );
+    }
+    if (leaveFailure case final failure?) {
+      return Notice(
+        message: failure.words,
+        action: failure.canRetry ? BannerCopy.tryAgain : null,
+        onAction: failure.canRetry ? onRetry : null,
+      );
+    }
+    if (notSent) {
+      return Notice(
+        message: BannerCopy.notSent,
+        action: BannerCopy.tryAgain,
+        onAction: onRetry,
+      );
+    }
+    // The button already says it when the table's new verdict agrees.
+    if (host &&
+        refused != null &&
+        refused != _dealWords() &&
+        DealState.of(lobby) is! DeckDoesNotFit) {
+      return Notice(message: refused);
+    }
+    return copied ? const Notice(message: BannerCopy.copied) : null;
   }
 
   /// The host leaves only after saying so again: the table moves to the
@@ -347,6 +341,59 @@ class AtTableView extends StatelessWidget {
             ? PrimaryButton.locked(label: label, onLockedTap: () => share(link))
             : PrimaryButton.waiting(label: label, reason: SpokenCopy.working),
     };
+  }
+}
+
+/// Who deals, a guest's title. A guest waits for the host: said by the
+/// screen's shape, no sentence (playtest: Leave read as the one thing to do);
+/// this is the loudest line. [host] null: this phone is the host's and has no
+/// title; one handed the table while 02 is up keeps the title's room, empty,
+/// so nothing under it moves.
+class _HostTitle extends StatefulWidget {
+  const _HostTitle({required this.host, required this.gap});
+
+  final String? host;
+
+  /// The room under the title.
+  final double gap;
+
+  @override
+  State<_HostTitle> createState() => _HostTitleState();
+}
+
+class _HostTitleState extends State<_HostTitle> {
+  /// The last host named since this 02 opened, whose line's room is kept.
+  late String? _named = widget.host;
+
+  @override
+  void didUpdateWidget(_HostTitle old) {
+    super.didUpdateWidget(old);
+    _named = widget.host ?? _named;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final named = _named;
+    if (named == null) return const SizedBox.shrink();
+    final title = Semantics(
+      header: true,
+      child: FitWords(
+        TableCopy.hostDeals.fill({'host': named}),
+        style: context.skin.typography.headline,
+      ),
+    );
+    return Padding(
+      padding: EdgeInsets.only(bottom: widget.gap),
+      child: widget.host == null
+          ? Visibility(
+              visible: false,
+              maintainState: true,
+              maintainAnimation: true,
+              maintainSize: true,
+              child: title,
+            )
+          : ScreenHead(child: title),
+    );
   }
 }
 
