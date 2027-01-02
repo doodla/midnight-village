@@ -126,6 +126,32 @@ void main() {
     }, me: 'me_choose_prompt_robber');
   });
 
+  test('a tapped card goes over HTTP, for the socket refuses any action but '
+      'a choose; Choose after it goes on the socket', () {
+    play(() {
+      const cards = <NightPick>[PlayerPick(106)];
+      s.http.answer(
+        'POST',
+        '/onuw/games/${s.gameId}/action/${MockHttpClient.pickOnly}',
+        ContractSamples.map('http/game/pick'),
+        offContract: true, // recorded, for the address without `#pick`
+      );
+      final stage = s.game.me.prompt!.stage;
+      s.notifier.pick(stage, cards);
+      settle();
+      expect(wire.sentMessages, isEmpty);
+      expect(s.http.picks, hasLength(1));
+      expect(s.game.pickHeld, isTrue);
+      expect(s.game.me.prompt!.picks, cards);
+      unawaited(s.notifier.choose(stage, cards));
+      settle();
+      expect((command()['body'] as Json)['action_type'], 'choose');
+      reply('action', 1);
+      settle();
+      expect(s.posts('/action/'), 0);
+    }, me: 'me_pick');
+  });
+
   test('ready and seen are answered in reverse order', () {
     play(() {
       unawaited(s.notifier.setReady(true));

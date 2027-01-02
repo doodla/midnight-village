@@ -205,6 +205,7 @@ class _SealedNoteState extends State<SealedNote> with TickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) => Pressable(
+    always: true,
     builder: (context, press, _) {
       _finger = press;
       return _note(context, _Deeper(press, _shown));

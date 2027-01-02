@@ -59,3 +59,26 @@ Map<String, Object?> visitFacts() {
 /// (`just speed-lab`).
 void tellPage(String json) =>
     (web.window as JSObject).setProperty('mvSpeedRun'.toJS, json.toJS);
+
+web.Storage _storage(bool phone) =>
+    phone ? web.window.localStorage : web.window.sessionStorage;
+
+/// What this tab, or the [phone] for good, has under [name].
+String? kept(String name, {bool phone = false}) {
+  try {
+    return _storage(phone).getItem(name);
+  } catch (_) {
+    return null;
+  }
+}
+
+/// Keeps [text] there, or nothing. A browser may refuse: [kept] tells.
+void keep(String name, String? text, {bool phone = false}) {
+  try {
+    text == null
+        ? _storage(phone).removeItem(name)
+        : _storage(phone).setItem(name, text);
+  } catch (_) {}
+}
+
+void loadAgain() => web.window.location.reload();
