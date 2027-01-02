@@ -604,6 +604,13 @@ Future<void> pumpTableSeatsSeven(WidgetTester tester) => TableSetup.pump(
   viewer: 'Tia',
 );
 
+/// Seven of eight came, with [out] to take out of the host's own deck.
+Future<void> pumpTableSeatsSevenOut(WidgetTester tester, Map<String, int> out) {
+  final lobby = v2Lobby('detail_seats_8_seven_here');
+  ((lobby['deal'] as Map)['offer'] as Map)['out'] = out;
+  return TableSetup.pump(tester, lobby: lobby, viewer: 'Tia');
+}
+
 /// "Play with 7" tapped: set for seven, the deck's one too many lifted.
 Future<void> pumpTableSeatsLowered(WidgetTester tester) async {
   final setup = await TableSetup.pump(

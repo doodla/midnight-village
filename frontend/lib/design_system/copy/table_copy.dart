@@ -34,6 +34,13 @@ abstract final class TableCopy {
   /// is here.
   static const playWith = Template('Play with {n}');
 
+  /// The same with a deck of the host's own, built for more: the tap takes
+  /// the cards out too, and says so. "Play with 5, no Hunter"; "Play with 7,
+  /// 1 fewer Villager" while some stay; "Play with 4, 3 fewer cards".
+  static const playWithout = Template('Play with {n}, {cards}');
+  static const fewer = Template('{n} fewer {card}');
+  static const fewerCards = Template('{n} fewer cards');
+
   /// The host's way out, quiet and labelled, behind a confirm ([stay]
   /// keeps the table): one stray tap must not hand the table away.
   static const stay = Words._('Stay');

@@ -404,6 +404,25 @@ final screens = <String, Screen>{
           text(cards),
           button(CommonCopy.leave),
         ],
+      // Fewer came than the host's own deck was built for: "Play with {n}" takes
+      // the cards out too, and says so.
+      for (final cards in <Object>[
+        TableCopy.none,
+        TableCopy.fewer,
+        TableCopy.fewerCards,
+      ])
+        'host, fewer came, cards offered: $cards': [
+          headline(TableCopy.scan),
+          text(JoinCopy.codeHint),
+          text(TableCopy.seated),
+          button(TableCopy.playWithout),
+          text(cards),
+          text(DeckCopy.talk),
+          text(DeckCopy.minutes),
+          button(TableCopy.editDeck),
+          button(TableCopy.start),
+          button(CommonCopy.leave),
+        ],
       // The last game's cards that are not in this one, over the deck.
       for (final gone in <Object>[TableCopy.none, TableCopy.only])
         'host, cards gone: $gone': [

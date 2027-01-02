@@ -281,20 +281,7 @@ class _SetupPanel extends StatelessWidget {
               );
             },
           ),
-          // The paper makes room for the line as the row closes up.
-          AnimatedSize(
-            duration: MediaQuery.disableAnimationsOf(context)
-                ? Duration.zero
-                : Motion.settle,
-            curve: Motion.curve,
-            alignment: Alignment.topLeft,
-            child: gone == null
-                ? const SizedBox(width: double.infinity)
-                : Padding(
-                    padding: const EdgeInsets.only(bottom: Space.smPlus),
-                    child: Text(gone, style: type.action.copyWith(color: ink)),
-                  ),
-          ),
+          CardsGoneLine(gone, style: type.action.copyWith(color: ink)),
           if (cards.isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(bottom: Space.smPlus),
@@ -345,7 +332,7 @@ class _DeckStripState extends State<_DeckStrip>
     });
   static const _rise = Interval(0, 0.6, curve: Curves.easeIn);
   static const _drop = Interval(0.4, 1, curve: Curves.easeOut);
-  static const _fade = Interval(0.35, 0.6);
+  static const _fade = Interval(0.35, CardsGoneLine.from);
 
   /// The cards on their way out, from where each stood.
   List<({RoleId role, bool lifted, Rect from})> _going = const [];

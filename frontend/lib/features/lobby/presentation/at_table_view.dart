@@ -95,6 +95,10 @@ class AtTableView extends StatelessWidget {
     // Who sits, practice changes of the host's on their way included.
     final present = lobby.seatedCount;
     final seats = lobby.table.seats;
+    final fewer = switch (lobby.cardOffer) {
+      final offer? when offer.seats == present && offer.out.isNotEmpty => offer,
+      _ => null,
+    };
     final spacing = roomy ? Space.md : Space.sm;
     // Back at the table asks first, for host and guest alike, with the
     // host's own "Stay" / "Leave"; a table that is gone goes home. Nothing
@@ -187,16 +191,21 @@ class AtTableView extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 spacing: spacing,
                 children: [
-                  // Fewer came: one tap sets the number to who is here.
+                  // Fewer came: one tap sets the number to who is here, and
+                  // takes the cards too many out of the host's own deck.
                   if (host &&
                       seats != null &&
                       present >= minSeats &&
                       present < seats)
                     Align(
                       child: SecondaryButton(
-                        label: TableCopy.playWith.fill({'n': present}),
+                        label:
+                            fewer?.playWith(present, lobby.tableCards) ??
+                            TableCopy.playWith.fill({'n': present}),
                         size: ButtonSize.compact,
-                        onPressed: () => onPlayWith?.call(present),
+                        onPressed: () => fewer == null
+                            ? onPlayWith?.call(present)
+                            : onUseOffer?.call(fewer),
                       ),
                     ),
                   // The game as set up, face up for everyone; the host's opens 03.

@@ -259,7 +259,8 @@ The faces: `frontend/lib/design_system/faces/face_content.dart`.
 - **The deck is always face up** (owner, 21 November 2026: everybody sees which characters
   are selected); a deck that does not fit is said once, by the main button.
 - When friends go or come, a host's own deck changes only by the host's tap: the server offers the cards (`deal.offer`),
-  they stand lifted, and one tap uses them. No offer: the button opens 03. The app's own set follows by itself.
+  they stand lifted, and one tap uses them; "Play with {n}" takes them out too and says so. No offer: the button
+  opens 03. The app's own set follows by itself.
 - Over the deck: which of the last game's cards (`settings.dealt`) the row lacks (`cardsGone`).
 - Guest: the shape says waiting.
 - A dropped member's token dims, a host handover changes that phone's layout, with no words.

@@ -24,6 +24,10 @@ final _pages02 = <ScreenEntry>[
     '-seats-4': pumpTableSeatsFour,
     '-seats-4-guest': const _NoMain(_guest, pumpTableSeatsGuest),
     '-seats-7': pumpTableSeatsSeven,
+    '-seats-7-last': (tester) =>
+        pumpTableSeatsSevenOut(tester, const {'Troublemaker': 1}),
+    '-seats-7-several': (tester) =>
+        pumpTableSeatsSevenOut(tester, const {'Villager': 2, 'Drunk': 1}),
     '-seats-lowered': pumpTableSeatsLowered,
     '-blocked': pumpTableLowered,
     '-blocked-no-offer': (tester) => pumpTableOffered(tester, null),

@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:midnight_village/design_system/layout/space.dart';
 import 'package:midnight_village/design_system/models/role.dart';
 import 'package:midnight_village/design_system/primitives/role_card.dart';
 import 'package:midnight_village/features/lobby/domain/cards_gone.dart';
@@ -101,7 +102,10 @@ void main() {
       before['settings'] = {
         ...before['settings'] as Map<String, dynamic>,
         'roles': roles,
+        'dealt': roles,
       };
+      final after = v2Lobby('use_offer');
+      (after['settings'] as Map)['dealt'] = roles;
       final setup = await TableSetup.pump(tester, lobby: before, viewer: 'Ben');
       final drunk = find.byWidgetPredicate(
         (w) => w is RoleCard && w.role == RoleId.drunk,
@@ -110,7 +114,7 @@ void main() {
       final from = tester.getCenter(drunk);
       setup.event({
         'type': 'lobby_update',
-        'data': {...v2Lobby('use_offer'), 'rev': (before['rev'] as int) + 1},
+        'data': {...after, 'rev': (before['rev'] as int) + 1},
       });
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 160));
@@ -118,7 +122,19 @@ void main() {
         expect(drunk, findsNothing);
       } else {
         expect(tester.getCenter(drunk).dy, lessThan(from.dy));
+        final line = find.byType(AnimatedSize);
+        final words = find.descendant(of: line, matching: find.byType(Text));
+        expect(words, findsOneWidget);
+        for (
+          var ms = 160;
+          tester.any(drunk) && ms < Motion.scene.inMilliseconds * 0.6;
+          ms += 40
+        ) {
+          expect(tester.getSize(line).height, 0, reason: 'at $ms ms');
+          await tester.pump(const Duration(milliseconds: 40));
+        }
         await setup.settle(tester);
+        expect(tester.getSize(line).height, greaterThan(0));
         expect(drunk, findsNothing);
       }
       await setup.close(tester);

@@ -335,8 +335,8 @@ void main() {
   });
 
   testWidgets(
-    '02: "Play with 7" at a table for eight sets the number; the card '
-    'to take out lifts, and a second tap takes none',
+    '02: "Play with 7, 1 fewer Villager" at a table for eight sets the '
+    'number and takes the card out, in one tap',
     (tester) async {
       final setup = await TableSetup.pump(
         tester,
@@ -344,44 +344,69 @@ void main() {
         viewer: 'Tia',
       );
       expect(find.byType(SignDisc), findsNothing, reason: 'one may still come');
-      final play = find.text(TableCopy.playWith.fill({'n': 7}));
+      final play = find.text('Play with 7, 1 fewer Villager');
       final at = tester.getCenter(play);
-      setup.answerPatch(_tooMany());
-      final held = setup.http.hold(
-        method: 'PATCH',
-        path: '/lobbies/${setup.code}/',
-      );
+      setup.http.answer('POST', setup.offerPath, {
+        ...offerUsed(_tooMany()),
+        'rev': (setup.lobby!['rev'] as int) + 1,
+      });
+      final held = setup.http.hold(method: 'POST', path: setup.offerPath);
       await pressLikeAFinger(tester, play);
       await tester.pump(const Duration(milliseconds: 60));
-      expect(find.text(take), findsOneWidget, reason: 'before the answer');
-      expect(_lifted(RoleId.villager), findsOneWidget);
+      expect(play, findsNothing, reason: 'before the answer');
+      expect(find.text(take), findsNothing);
       held.release();
+      // The second half of a double tap does nothing.
       final second = await tester.startGesture(at);
       await tester.pump(const Duration(milliseconds: 40));
       await second.up();
       await setup.settle(tester);
-      expect(setup.patches, [
-        {'seats': 7},
-      ]);
-      expect(setup.offersSent, isEmpty);
-      expect(find.text(DeckCopy.headline), findsNothing);
-      expect(play, findsNothing);
-      expect(_lifted(RoleId.villager), findsOneWidget);
-
-      setup.http.answer('POST', setup.offerPath, offerUsed(setup.lobby!));
-      await pressLikeAFinger(tester, _lifted(RoleId.villager));
-      await setup.settle(tester);
+      expect(setup.patches, isEmpty);
       expect(setup.offersSent, [
         {
-          'seats': null,
+          'seats': 7,
           'out': {'Villager': 1},
           'in': <String, int>{},
         },
       ]);
+      expect(find.text(DeckCopy.headline), findsNothing);
       expect(find.text(TableCopy.start), findsOneWidget);
       await setup.close(tester);
     },
   );
+
+  testWidgets('02: with no cards named the same button only sets the number', (
+    tester,
+  ) async {
+    final lobby = v2Lobby('detail_seats_8_seven_here');
+    (lobby['deal'] as Map)['offer'] = null;
+    final setup = await TableSetup.pump(tester, lobby: lobby, viewer: 'Tia');
+    setup.answerPatch(_tooMany());
+    await pressLikeAFinger(
+      tester,
+      find.text(TableCopy.playWith.fill({'n': 7})),
+    );
+    await setup.settle(tester);
+    expect(setup.patches, [
+      {'seats': 7},
+    ]);
+    expect(setup.offersSent, isEmpty);
+    await setup.close(tester);
+  });
+
+  test('"Play with 5" names what its tap takes out', () {
+    const deck = {RoleId.hunter: 1, RoleId.mason: 2, RoleId.villager: 3};
+    String said(Map<RoleId, int> out) =>
+        CardOffer(seats: 5, out: out).playWith(5, deck);
+    expect(said({RoleId.hunter: 1}), 'Play with 5, no Hunter');
+    expect(said({RoleId.mason: 2}), 'Play with 5, no Masons');
+    expect(said({RoleId.villager: 1}), 'Play with 5, 1 fewer Villager');
+    expect(said({RoleId.villager: 2}), 'Play with 5, 2 fewer Villagers');
+    expect(
+      said({RoleId.villager: 1, RoleId.hunter: 1}),
+      'Play with 5, 2 fewer cards',
+    );
+  });
 
   testWidgets('02: a friend more: the card to put in stands beside the deck; a '
       'guest sees none of it', (tester) async {

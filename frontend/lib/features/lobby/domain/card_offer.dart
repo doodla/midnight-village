@@ -63,6 +63,23 @@ class CardOffer {
       ? DeckCopy.takeOut.fill({'cards': _said(out, deck)})
       : DeckCopy.putIn.fill({'cards': _said(add)});
 
+  /// What "Play with 5" says when its tap takes [out] of [deck] too: "Play with
+  /// 5, no Hunter", "Play with 7, 1 fewer Villager", "Play with 4, 3 fewer
+  /// cards".
+  Words playWith(int players, Map<RoleId, int> deck) {
+    final n = _count(out);
+    final role = out.length == 1 ? out.keys.single : null;
+    final name = n == 1 ? role?.displayName : role?.pluralName;
+    return TableCopy.playWithout.fill({
+      'n': players,
+      'cards': name == null
+          ? TableCopy.fewerCards.fill({'n': n})
+          : (deck[role] ?? 0) > n
+          ? TableCopy.fewer.fill({'n': n, 'card': name})
+          : TableCopy.none.fill({'card': name}),
+    });
+  }
+
   static int _count(Map<RoleId, int> cards) =>
       cards.values.fold(0, (a, b) => a + b);
 

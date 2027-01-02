@@ -43,6 +43,7 @@ import '../../game/presentation/table_screen.dart' show localStepsProvider;
 import '../domain/card_offer.dart';
 import '../domain/cards_gone.dart';
 import '../domain/lobby_state.dart';
+import 'cards_gone_line.dart';
 import 'deck_screen.dart'
     show deckChipLabel, deckFixWords, lengthText, minSeats, showRoleSheet;
 import 'seats_line.dart';
