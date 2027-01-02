@@ -67,33 +67,33 @@ void main() {
     expect(ContractSamples.map('http/game/pick_stale')['newest'], isA<int>());
   });
 
-  test('a restless player: however many taps while one is on its way, only '
-      'the last goes after it', () async {
-    final (setup, line) = await phone(straight: false);
-    for (var i = 0; i < 9; i++) {
-      pick(setup, i.isEven ? [ana] : [ana, ben]);
+  test('a card changed while the one before is on its way goes at once, and '
+      'counts whichever of them lands first', () async {
+    for (final late in [false, true]) {
+      final (setup, line) = await phone(straight: false);
+      for (var i = 0; i < 9; i++) {
+        pick(setup, i.isEven ? [ana] : [ana, ben]);
+      }
+      pick(setup, [cleo]);
+      await setup.settle();
+      expect(line.sent, hasLength(10), reason: 'none waits for an answer');
+      for (final sent in late ? line.out.reversed.toList() : [...line.out]) {
+        sent.answer();
+        await setup.settle();
+      }
+      expect(line.holds(json([cleo])), isTrue);
+      expect(setup.game.me.prompt!.picks, [cleo]);
+      expect(setup.game.pickHeld, isTrue);
+      expect(line.sent, hasLength(10), reason: 'nothing goes twice');
     }
-    pick(setup, [cleo]);
-    await setup.settle();
-    expect(line.sent, hasLength(1));
-    line.straight = true;
-    line.out.single.answer();
-    await setup.settle();
-    expect(line.sent, hasLength(2));
-    expect(line.holds(json([cleo])), isTrue);
   });
 
-  test('a card tapped, put back and tapped again while the first tap is on '
-      'its way: nothing more is sent', () async {
+  test('a card tapped again as it stands is not sent again', () async {
     final (setup, line) = await phone(straight: false);
     pick(setup, [ana]);
-    pick(setup, []);
     pick(setup, [ana]);
     await setup.settle();
-    line.out.single.answer();
-    await setup.settle();
     expect(line.sent, hasLength(1));
-    expect(setup.game.pickHeld, isTrue);
   });
 
   test('Choose goes at once while a pick is on its way, and nothing of the '
@@ -103,13 +103,15 @@ void main() {
     pick(setup, [ana, ben]);
     final chosen = choose(setup, [ana, ben]);
     await setup.settle();
-    expect(line.sent.map((b) => b['action_type']), ['pick', 'choose']);
+    expect(line.sent.map((b) => b['action_type']), ['pick', 'pick', 'choose']);
     line.waiting('choose').answer();
     expect(await chosen, const Answered(ChooseAnswer.taken));
-    // The pick arrives behind it: refused, and nobody hears of it.
-    line.waiting('pick').answer();
+    // The picks arrive behind it: refused, and nobody hears of it.
+    for (final late in [...line.out]) {
+      late.answer();
+    }
     await setup.wait(testHealTiming.maxRetry * 3);
-    expect(line.sent, hasLength(2));
+    expect(line.sent, hasLength(3));
     expect(line.confirmed, json([ana, ben]));
     expect(setup.game.tapOf(OutboxLane.choose), TapState.landed);
     expect(setup.game.unsent, isEmpty);
@@ -154,7 +156,8 @@ void main() {
   });
 
   test('a tap changed while the one before hangs, and the server heard from '
-      'since: the changed one goes next, not the old one again', () async {
+      'since: the changed one is out, and the old one does not go '
+      'again', () async {
     final (setup, line) = await phone(
       straight: false,
       timing: const HealTiming(
@@ -166,14 +169,12 @@ void main() {
     pick(setup, [ana]);
     await setup.settle();
     pick(setup, [ben]);
-    setup.ws.addServerEvent(GameEvents.beat());
     await setup.settle();
-    expect(line.out, hasLength(1));
+    expect(line.out, hasLength(2), reason: 'the changed one waits for none');
+    setup.ws.addServerEvent(GameEvents.beat());
     await setup.wait(const Duration(milliseconds: 90));
-    expect(line.sent.map((b) => b['picks']), [
-      json([ana]),
-      json([ben]),
-    ]);
+    expect(line.sent.first['picks'], json([ana]));
+    expect(line.sent.skip(1).map((b) => b['picks']), everyElement(json([ben])));
     for (final sent in [...line.out]) {
       sent.answer();
     }
@@ -361,8 +362,8 @@ void main() {
     expect(line.holds(json([ana])), isTrue);
   });
 
-  test('the same with a newer tap waiting: only the newest goes, once, just '
-      'above', () async {
+  test('the same with two taps on their way: only the newest goes again, '
+      'once, just above', () async {
     final (setup, line) = await phone(straight: false);
     final ahead =
         sampleClockStart.millisecondsSinceEpoch +
@@ -372,9 +373,15 @@ void main() {
     pick(setup, [ana, ben]);
     await setup.settle();
     line.straight = true;
-    line.out.single.answer();
+    for (final sent in [...line.out]) {
+      sent.answer();
+    }
     await setup.wait(testHealTiming.maxRetry * 3);
-    expect(line.sent.map((b) => b['asked']), [lessThan(ahead), ahead + 1]);
+    expect(line.sent.map((b) => b['asked']), [
+      lessThan(ahead),
+      lessThan(ahead),
+      ahead + 1,
+    ]);
     expect(line.holds(json([ana, ben])), isTrue);
   });
 
