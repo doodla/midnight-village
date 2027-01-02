@@ -55,10 +55,16 @@ def lazy_repair(
         reread = list(game.player_roles.select_related("user").all())
         all_player_roles = reread
     try:
-        # Re-create a timer this process lost (cheap when all are registered),
-        # then re-publish this game's timers whose firing was lost.
+        # Re-publish this game's timers whose firing was lost, and re-create one that
+        # is gone (cheap when all are registered). On the queue in this order: a timer
+        # that only wants sending keeps its time. In memory the plan comes first
+        # (``timers.rearm_from_table``).
+        on_queue = timers.backend() == timers.BACKEND_QUEUE
+        if on_queue:
+            timers.sweep(timer_prefixes(game))
         ensure_timers(game, all_player_roles)
-        timers.sweep(timer_prefixes(game))
+        if not on_queue:
+            timers.sweep(timer_prefixes(game))
     except Exception:
         _failed(game.id)
     return reread

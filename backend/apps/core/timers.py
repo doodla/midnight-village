@@ -36,10 +36,11 @@ against it, so instances with skewed clocks agree on what is due.
 
 A row records whether its firing was handed to the backend (``published_at``:
 set only after the queue send returned / the thread was armed). A row that was
-never published, or whose message evidently never ran it, is repaired by
+never published is kept by the process that tried (a thread of its own fires it,
+``_arm``); that one, or one whose message evidently never ran it, is repaired by
 ``sweep`` (re-publishing the SAME token: a duplicate is harmless because of the
-claim), which the lazy ``/me/`` path calls for its game and a platform cron
-calls for everything.
+claim), which ``/me/`` and a game's beat call for their game, a lobby's beat for
+its lobby and a platform cron for everything.
 
 Key format: "{game_id}:discussion", "{game_id}:voting", "{game_id}:wave:{n}",
 "{game_id}:grace:{user_id}", "{game_id}:grace:deal",
@@ -48,7 +49,6 @@ Key format: "{game_id}:discussion", "{game_id}:voting", "{game_id}:wave:{n}",
 """
 
 import logging
-import math
 import threading
 import time
 import uuid
@@ -60,6 +60,8 @@ from django.conf import settings
 from django.db import connections, transaction
 from django.db.models import F, Q
 from django.db.models.functions import Now
+
+from . import queue_send
 
 logger = logging.getLogger(__name__)
 
@@ -158,24 +160,15 @@ def queue_topic() -> str:
     return getattr(settings, "ONUW_TIMER_QUEUE_TOPIC", DEFAULT_QUEUE_TOPIC)
 
 
-def _send_to_vercel(topic: str, payload: dict[str, Any], delay_seconds: float) -> None:
-    """The real sender: Vercel Queues (the package is imported only here)."""
-    from vercel.queue import send
-
-    from apps.core.loop_calls import async_to_sync
-
-    async_to_sync(send)(topic, payload, delay=max(0, math.ceil(delay_seconds)))
-
-
 # Replaceable in tests: sender(topic, payload, delay_seconds).
-_queue_sender: Callable[[str, dict[str, Any], float], None] = _send_to_vercel
+_queue_sender: Callable[[str, dict[str, Any], float], None] = queue_send.to_vercel
 
 
 def set_queue_sender(sender: Callable[[str, dict[str, Any], float], None] | None):
     """Swap the queue sender (tests); None restores the Vercel one."""
     global _queue_sender
     previous = _queue_sender
-    _queue_sender = sender or _send_to_vercel
+    _queue_sender = sender or queue_send.to_vercel
     return previous
 
 
@@ -188,12 +181,25 @@ def send_message(key: str, token: str, delay_seconds: float) -> None:
     server_timing.note("queue", time.perf_counter() - began)
 
 
-def _arm(key: str, token: str, delay_seconds: float) -> None:
-    """Make something call ``fire(key, token)`` after the delay."""
-    if backend() == BACKEND_QUEUE:
+def _arm(key: str, token: str, delay_seconds: float) -> bool:
+    """Make something call ``fire(key, token)`` after the delay; True once that is handed
+    over for good. A message that could not be sent leaves its row unpublished, and this
+    process runs it on time unless it ends first: then a game's beat or ``/me/`` on any
+    server sends it (``sweep``)."""
+    from apps.core.loop_calls import LoopEndedError
+
+    if backend() != BACKEND_QUEUE:
+        _arm_thread(key, token, delay_seconds)
+        return True
+    try:
         send_message(key, token, delay_seconds)
-        return
-    _arm_thread(key, token, delay_seconds)
+    except LoopEndedError:
+        raise  # this server is stopping: another's sweep or beat sends it
+    except Exception:
+        logger.exception("Could not send timer %s: this process keeps it", key)
+        _arm_thread(key, token, delay_seconds)
+        return False
+    return True
 
 
 def _arm_thread(key: str, token: str, delay_seconds: float, attempt: int = 1) -> None:
@@ -259,7 +265,6 @@ def schedule(
     now stale), then arms the backend. Callers run this after their commit. With
     ``unless_sooner`` a timer is only ever brought forward, by a second or more.
     """
-    from apps.core.loop_calls import LoopEndedError
     from apps.core.models import ScheduledTimer
 
     load_jobs()
@@ -279,18 +284,8 @@ def schedule(
         ScheduledTimer.objects.update_or_create(key=key, defaults=values)
     elif not (token := _write_unless_sooner(key, values)):
         return
-    try:
-        _arm(key, token, delay)
-    except LoopEndedError:
-        raise  # this server is stopping, not the queue: another's sweep or beat sends it
-    except Exception:
-        # Nothing will ever fire this row: drop it, so the lazy repair schedules it
-        # again. One brought forward, here or by a call meanwhile, has a message.
-        if not unless_sooner:
-            unsent = ScheduledTimer.objects.filter(key=key, token=token)
-            unsent.filter(published_at=None).delete()
-        raise
-    _mark_published(key, token)
+    if _arm(key, token, delay):
+        _mark_published(key, token)
 
 
 def _write_unless_sooner(key: str, values: dict[str, Any]) -> str:
@@ -322,10 +317,8 @@ def schedule_all(plans: list[Plan]) -> None:
     marked as published in one more, however many they are. No two plans may share
     a key: Postgres refuses the statement, and none of them is stored.
 
-    A timer that cannot be sent is logged and its row dropped, as ``schedule`` drops
-    it, and the others stand.
+    One that cannot be sent is kept as ``schedule`` keeps it (``_arm``).
     """
-    from apps.core.loop_calls import LoopEndedError
     from apps.core.models import ScheduledTimer
 
     if not plans:
@@ -366,14 +359,7 @@ def schedule_all(plans: list[Plan]) -> None:
     armed: list[str] = []
     try:
         for row, plan in zip(rows, plans, strict=True):
-            try:
-                _arm(row.key, row.token, max(0.0, float(plan.delay_seconds)))
-            except LoopEndedError:
-                raise  # the unsent rows stay for another server's sweep
-            except Exception:
-                logger.exception("Could not send timer %s; dropping it", row.key)
-                ScheduledTimer.objects.filter(key=row.key, token=row.token).delete()
-            else:
+            if _arm(row.key, row.token, max(0.0, float(plan.delay_seconds))):
                 armed.append(row.token)
     finally:
         if armed:
@@ -436,8 +422,9 @@ def is_scheduled(key: str) -> bool:
     The row must exist. With the memory backend it must also be armed in THIS
     process (a row left by a dead process is not armed: start-up recovery, the
     sweep or the lazy repair re-arms it). With the queue backend the row must
-    have been published (or be younger than ``PUBLISH_GRACE_SECONDS``: its send
-    may be in flight) and not be more than ``OVERDUE_AFTER_SECONDS`` past due.
+    have been published, be kept by this process (``_arm``) or be younger than
+    ``PUBLISH_GRACE_SECONDS`` (its send may be in flight), and not be more than
+    ``OVERDUE_AFTER_SECONDS`` past due.
     """
     from apps.core.models import ScheduledTimer
 
@@ -455,6 +442,7 @@ def is_scheduled(key: str) -> bool:
         if (
             row["published_at"] is None
             and _seconds(row["since_scheduled"]) > PUBLISH_GRACE_SECONDS
+            and _live_token(key) != row["token"]
         ):
             return False
         return _seconds(row["overdue"]) < OVERDUE_AFTER_SECONDS
@@ -590,11 +578,7 @@ def sweep(prefixes: tuple[str, ...] | None = None) -> int:
     )
     sent = 0
     for row in rows:
-        try:
-            send_message(row.key, row.token, max(0.0, -_seconds(row.overdue)))
-        except Exception:
-            logger.exception("Could not re-publish timer %s", row.key)
-            continue
-        _mark_published(row.key, row.token)
-        sent += 1
+        if _arm(row.key, row.token, max(0.0, -_seconds(row.overdue))):
+            _mark_published(row.key, row.token)
+            sent += 1
     return sent

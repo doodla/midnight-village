@@ -441,6 +441,8 @@ def refresh_lobby_connection(code: str, user_id: int, channel_name: str) -> bool
         if not updated:
             return register_lobby_connection(code, user_id, channel_name)
         presence.ensure_check_timer("lobby", lobby_id, user_id)
+        # A gone member has no beat of their own: whoever sits here sends their timers.
+        timers.sweep((f"lobby:{lobby_id}:", f"presence:lobby:{lobby_id}:"))
         return False
     finally:
         timers.release_connections()
