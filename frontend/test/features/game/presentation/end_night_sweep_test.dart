@@ -54,7 +54,7 @@ Element? _cardOf(EndNight night, CardPlace place) =>
 /// A player's card is whole in the board's window: under the eave (the
 /// roof), above the foot's torn lip, clear of the banner and inside the
 /// screen. A middle card is whole on the screen. Neither lies under the
-/// first-time cue.
+/// "Go on".
 String? unseen(WidgetTester tester, EndNight night, CardPlace place) {
   final element = _cardOf(night, place);
   if (element == null) return '$place is not drawn';
