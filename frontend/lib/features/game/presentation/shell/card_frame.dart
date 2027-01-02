@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 
 import '../../../../design_system/copy/copy.dart';
 import '../../../../design_system/feel/phase_change.dart';
+import '../../../../design_system/layout/space.dart';
 import '../../../../design_system/primitives/clock_banner.dart';
 import '../../../../design_system/primitives/screen_frame.dart';
 import '../../../../design_system/skin/art_set.dart';
@@ -48,6 +49,23 @@ class CardFrame extends StatelessWidget {
     return window.width > window.height &&
         window.height - MediaQuery.paddingOf(context).vertical <
             ScreenFrame.maxWidth;
+  }
+
+  /// How tall the [actions] may be for the [board] under [title] to keep
+  /// [least].
+  static double footMost(
+    BuildContext context, {
+    required Words title,
+    required double least,
+  }) {
+    final margins = tight(context)
+        ? Space.xxs + Space.xs + Space.sm
+        : ScreenFrame.underSlot + ScreenFrame.overActions + Space.screenBottom;
+    return MediaQuery.sizeOf(context).height -
+        MediaQuery.paddingOf(context).bottom -
+        ClockBanner.heightOf(context, title) -
+        margins -
+        least;
   }
 
   @override
