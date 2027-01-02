@@ -7,6 +7,7 @@ import 'package:midnight_village/design_system/primitives/art_picture.dart';
 import 'package:midnight_village/design_system/primitives/asked_again.dart';
 
 import 'helpers/contract/contract_shape.dart';
+import 'helpers/drawn_shapes.dart';
 import 'helpers/finger.dart';
 import 'helpers/mock_http_client.dart';
 import 'helpers/quiet_field.dart';
@@ -22,10 +23,12 @@ import 'helpers/test_fonts.dart';
 ///    (`ArtPicture.debugBeforeDraw`, `AskedAgain.debugOnError`).
 /// 4. Fail a test that presses a main button with no frame between the
 ///    finger going down and up (`installFingerRule`, helpers/finger.dart).
-/// 5. Resolve golden paths against `test/design_system/`, so every golden
+/// 5. Let a test count the shapes each picture draws (`DrawnShapes`, off
+///    until one does).
+/// 6. Resolve golden paths against `test/design_system/`, so every golden
 ///    test shares one baseline set in `test/design_system/goldens/`.
 Future<void> testExecutable(FutureOr<void> Function() testMain) async {
-  TestWidgetsFlutterBinding.ensureInitialized();
+  DrawnShapes.ensureInitialized();
   await loadAppFonts();
 
   MockHttpClient.responseCheck = checkHttpBody;
