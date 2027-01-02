@@ -24,8 +24,8 @@ class TableHomes {
   List<HouseLight>? _last;
 
   /// At 02 and 03 the list they show, followed without building the shell
-  /// again as it changes, and [_last] over it after a game; from the talk on everyone but who has left
-  /// ([StageProgress.gone]). Through the night the lobby's last word stays:
+  /// again as it changes, and [_last] over it after a game; from the talk on
+  /// everyone, the light low where the phone is away ([StageProgress.gone]). Through the night the lobby's last word stays:
   /// the night says nothing of anyone. A game this phone comes to without the
   /// lobby starts with everybody home.
   List<HouseLight> now(WidgetRef ref, TableScreen? shown, LiveGame? game) {
@@ -39,7 +39,7 @@ class TableHomes {
       return _homes = [
         for (final seat in seats)
           day && progress.gone.contains(seat.id)
-              ? HouseLight.out
+              ? HouseLight.dimmed
               : HouseLight.lit,
       ];
     }
