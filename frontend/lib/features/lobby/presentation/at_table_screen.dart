@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/router/back_policy.dart';
 import '../../../core/requests/player_request.dart';
 import '../../../design_system/layout/set_words.dart';
+import '../../../design_system/primitives/foot_row.dart';
 import '../../../design_system/primitives/retained_art.dart';
 import '../../../design_system/primitives/waiting_sign.dart';
 import '../../../design_system/primitives/pending.dart';

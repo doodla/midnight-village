@@ -184,33 +184,18 @@ class AtTableView extends StatelessWidget {
           ),
         ),
       ),
+      // As wide as the page's papers: the foot's own column is too narrow for
+      // a line and its action at large text.
+      overFoot: switch (_notice(host: host, refused: refused)) {
+        null => null,
+        final notice => Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: Space.gutter - FootRow.edge,
+          ),
+          child: notice,
+        ),
+      },
       actions: [
-        if (lobby.tableClosed)
-          Notice(
-            message: BannerCopy.tableClosed,
-            action: BannerCopy.goHome,
-            onAction: onGoHome,
-          )
-        else if (leaveFailure case final failure?)
-          Notice(
-            message: failure.words,
-            action: failure.canRetry ? BannerCopy.tryAgain : null,
-            onAction: failure.canRetry ? onRetry : null,
-          )
-        else if (notSent)
-          Notice(
-            message: BannerCopy.notSent,
-            action: BannerCopy.tryAgain,
-            onAction: onRetry,
-          )
-        // The button already says it when the table's new verdict agrees.
-        else if (host &&
-            refused != null &&
-            refused != _dealWords() &&
-            DealState.of(lobby) is! DeckDoesNotFit)
-          Notice(message: refused)
-        else if (copied)
-          const Notice(message: BannerCopy.copied),
         // A guest has no main button: its place is bare, so what stands beside
         // it is where it is on every screen.
         if (host)
@@ -231,6 +216,39 @@ class AtTableView extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  /// What went wrong, or was done, over the foot; one at a time.
+  Notice? _notice({required bool host, required String? refused}) {
+    if (lobby.tableClosed) {
+      return Notice(
+        message: BannerCopy.tableClosed,
+        action: BannerCopy.goHome,
+        onAction: onGoHome,
+      );
+    }
+    if (leaveFailure case final failure?) {
+      return Notice(
+        message: failure.words,
+        action: failure.canRetry ? BannerCopy.tryAgain : null,
+        onAction: failure.canRetry ? onRetry : null,
+      );
+    }
+    if (notSent) {
+      return Notice(
+        message: BannerCopy.notSent,
+        action: BannerCopy.tryAgain,
+        onAction: onRetry,
+      );
+    }
+    // The button already says it when the table's new verdict agrees.
+    if (host &&
+        refused != null &&
+        refused != _dealWords() &&
+        DealState.of(lobby) is! DeckDoesNotFit) {
+      return Notice(message: refused);
+    }
+    return copied ? const Notice(message: BannerCopy.copied) : null;
   }
 
   /// The host leaves only after saying so again: the table moves to the

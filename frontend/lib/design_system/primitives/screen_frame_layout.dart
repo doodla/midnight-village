@@ -281,7 +281,8 @@ extension _Foot on ScreenFrame {
       ),
     );
     final under = underActions;
-    if (over == null && under == null) return row;
+    // A column even round the row alone: what comes over it or goes leaves
+    // the button as it is, with what it is in the middle of.
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: actionGap,
