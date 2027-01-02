@@ -29,6 +29,7 @@ import socket_line
 import stones  # noqa: F401 (its evening)
 import stories  # noqa: F401 (its evenings)
 import through_dawn  # noqa: F401 (its evenings)
+import whole  # noqa: F401 (its evenings)
 from line import Line
 from lost import all_gone, gone, just_before, landed, last, still_open, table_taps
 from playwright.async_api import async_playwright
