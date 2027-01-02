@@ -20,97 +20,49 @@ Duration fingerTime(Duration down, Duration now) =>
 /// This one also reads the events' own times: a move or the lift that comes
 /// at least [deadline] after the landing makes it a long press first (the
 /// tap competing for the finger loses), then the event is handled as usual.
-/// A finger that really is still down gets the timer, and the hold is
-/// taken at the start of the next frame, not in the timer itself: a browser
-/// busy drawing hands the app a lift it kept back after the timer, so the
-/// lift is let in before the hold is decided, and by its own time it is a
-/// tap. The hold draws in that frame, as it would have.
-/// A page that was blocked across the deadline (its timer ran more than a
-/// display frame late: a long frame, a socket event rebuilding) gets the
-/// lift from Chrome only once it is free again (`just tap-hold`, the busy
-/// rows): there the hold listens for [quiet], time in which the page can take
-/// what the browser kept back. Time, not frames: on a slow phone a few frames
-/// are seconds, and the finger is gone before the card opens. If the page was
-/// blocked again meanwhile it listens again, [liftFrames] times at most. A
-/// move or lift stamped past the hold ends the wait at once; a page that
-/// keeps up never waits.
+/// A finger that really is still down has no such event: its hold is taken
+/// once a lift has had its turn ([LiftFirst]). A move or lift stamped past
+/// the hold ends the wait at once.
 class FingerTimedLongPress extends LongPressGestureRecognizer {
   FingerTimedLongPress({required super.duration, super.debugOwner});
 
-  /// How long a page blocked across the deadline listens for a lift. No quick
-  /// tap opened a card with 16 ms, 40 ms or 80 ms (Chrome, 1x and 4x slowed).
-  static const quiet = Duration(milliseconds: 40);
-
-  /// How many times it listens at most, each blocked one about a frame long:
-  /// so a real hold there shows at most this many frames late.
-  static const liftFrames = 4;
+  static const quiet = LiftFirst.quiet;
+  static const liftFrames = LiftFirst.liftFrames;
 
   Duration? _landed;
   var _accepted = false;
 
-  /// Since the landing was handled, on the gestures' clock (the test's in a
-  /// test): when the timer runs, how late it ran.
-  Stopwatch? _sinceLanding;
+  /// The deadline's own timer has run.
+  var _timeUp = false;
 
-  /// The frame callback that takes a hold whose timer has run.
-  int? _nextFrame;
-
-  /// Listening for a lift the browser kept back.
-  Timer? _listening;
+  late final _lift = LiftFirst(_holdIfStillDown);
 
   @override
   void addAllowedPointer(PointerDownEvent event) {
     if (state == GestureRecognizerState.ready) {
       _landed = event.timeStamp;
       _accepted = false;
-      _sinceLanding = GestureBinding.instance.samplingClock.stopwatch()
-        ..start();
+      _lift.wait(deadline!);
     }
     super.addAllowedPointer(event);
   }
 
+  /// The timer alone never takes a hold ([LiftFirst] does).
   @override
   void didExceedDeadline() {
-    if (_accepted || _nextFrame != null || _listening != null) return;
-    if (_inTheTimer) return _hold();
-    final ran = _sinceLanding?.elapsed;
-    if (ran != null && ran - deadline! > _displayFrame()) {
-      _listen(liftFrames);
-    } else {
-      _nextFrame = SchedulerBinding.instance.scheduleFrameCallback((_) {
-        _nextFrame = null;
-        _holdIfStillDown();
-      });
-    }
+    _timeUp = true;
+    if (_inTheTimer && !_accepted) _hold();
   }
 
-  void _listen(int times) {
-    final since = GestureBinding.instance.samplingClock.stopwatch()..start();
-    _listening = Timer(quiet, () {
-      _listening = null;
-      final free = since.elapsed - quiet <= _displayFrame();
-      free || times <= 1 ? _holdIfStillDown() : _listen(times - 1);
-    });
-  }
-
-  /// A lift handled since the timer made it a tap and stopped the tracking.
+  /// A lift handled meanwhile made it a tap and stopped the tracking.
   void _holdIfStillDown() {
     if (state == GestureRecognizerState.possible) _hold();
   }
 
   void _hold() {
-    _stopWaiting();
+    _lift.cancel();
     _accepted = true;
     super.didExceedDeadline();
-  }
-
-  void _stopWaiting() {
-    if (_nextFrame case final id?) {
-      SchedulerBinding.instance.cancelFrameCallbackWithId(id);
-    }
-    _nextFrame = null;
-    _listening?.cancel();
-    _listening = null;
   }
 
   @override
@@ -122,10 +74,9 @@ class FingerTimedLongPress extends LongPressGestureRecognizer {
         event.pointer == primaryPointer &&
         (event is PointerUpEvent || event is PointerMoveEvent)) {
       final held = fingerTime(landed, event.timeStamp);
-      final waiting = _nextFrame != null || _listening != null;
       // Past the hold by the finger's own times; or the timer has run and
       // the times cannot say (events with none), so it decides, as before.
-      if (held >= deadline! || (waiting && held == Duration.zero)) {
+      if (held >= deadline! || (_timeUp && held == Duration.zero)) {
         _hold();
       }
     }
@@ -134,17 +85,93 @@ class FingerTimedLongPress extends LongPressGestureRecognizer {
 
   @override
   void didStopTrackingLastPointer(int pointer) {
-    _stopWaiting();
+    _lift.cancel();
     _landed = null;
-    _sinceLanding = null;
+    _timeUp = false;
     _accepted = false;
     super.didStopTrackingLastPointer(pointer);
   }
 
   @override
   void dispose() {
-    _stopWaiting();
+    _lift.cancel();
     super.dispose();
+  }
+}
+
+/// When a hold is taken ([take]), for every hold in the app. A finger still
+/// down and a lift the page has not been handed yet look the same: a browser
+/// busy drawing keeps the lift back, and hands over a timer first (`just
+/// tap-hold`). So a hold is taken only once the page has been free for
+/// [quiet], time in which it can take what the browser kept back: the last
+/// [quiet] before the hold's own time, so a page that keeps up never waits.
+/// Blocked in it (the press itself drawn by a slow phone, a socket event
+/// rebuilding), it listens again, [liftFrames] times at most. Time, not
+/// frames: on a slow phone a few frames are seconds, and the finger is gone
+/// before the card opens. The hold is then taken at the start of the next
+/// frame, the last moment to let a lift in, and draws in that frame. Whoever
+/// is told of the lift first calls [cancel].
+class LiftFirst {
+  LiftFirst(this.take);
+
+  /// How long the page is free before a hold is taken. 24 ms was too short: a
+  /// lift of 80 ms still came after it (Chrome, a role card's press drawn in
+  /// 280 ms).
+  static const quiet = Duration(milliseconds: 40);
+
+  /// How many times it listens at most, each blocked one about a frame long:
+  /// so a real hold there shows at most this many frames late.
+  static const liftFrames = 4;
+
+  final void Function() take;
+
+  /// The frame callback that takes the hold.
+  int? _nextFrame;
+
+  /// Listening for a lift the browser kept back.
+  Timer? _listening;
+
+  /// Taken in the frame being drawn: the page was free until it began.
+  var _justTaken = false;
+
+  /// The finger has landed: its hold is reached in [hold].
+  void wait(Duration hold) {
+    cancel();
+    _listening = Timer(hold - quiet, () => _listen(liftFrames));
+  }
+
+  /// [take] once more, for who comes to a hold already waited for: a wait
+  /// under way goes on, and one that ended earlier says nothing of now.
+  void again() {
+    if (_nextFrame != null || _listening != null) return;
+    _justTaken ? _takeNextFrame() : _listen(liftFrames);
+  }
+
+  void _listen(int times) {
+    final since = GestureBinding.instance.samplingClock.stopwatch()..start();
+    _listening = Timer(quiet, () {
+      _listening = null;
+      final free = since.elapsed - quiet <= _displayFrame();
+      free || times <= 1 ? _takeNextFrame() : _listen(times - 1);
+    });
+  }
+
+  void _takeNextFrame() {
+    _nextFrame = SchedulerBinding.instance.scheduleFrameCallback((_) {
+      _nextFrame = null;
+      _justTaken = true;
+      SchedulerBinding.instance.addPostFrameCallback((_) => _justTaken = false);
+      take();
+    });
+  }
+
+  void cancel() {
+    if (_nextFrame case final id?) {
+      SchedulerBinding.instance.cancelFrameCallbackWithId(id);
+    }
+    _nextFrame = null;
+    _listening?.cancel();
+    _listening = null;
   }
 }
 

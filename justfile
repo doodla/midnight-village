@@ -190,6 +190,15 @@ test-contract:
 phone-frames *args:
     tool/jobs.py front phone-frames -- tool/heavy.py --alone --name phone-frames -- tool/phone_frames/run.sh "$@"
 
+# The speed run (/speed: a recorded game on the real screens, its pictures measured) in this machine's Chrome, on the release build; prints the JSON it copies. Alone in the heavy queue. Exit 0 printed, 3 it stopped or asked another address, 2 not run. Usage: just speed-lab [--renderer wasm|js] [--ratio 0.5] [--pictures <folder>]
+[positional-arguments]
+speed-lab *args:
+    tool/jobs.py front speed-lab -- tool/heavy.py --alone --name speed-lab -- tool/speed_run/lab.sh "$@"
+
+# Remake the speed run's recorded game (frontend/assets/speed_run/ten.json) from a game of ten on a local server
+speed-record:
+    tool/jobs.py front speed-record -- tool/heavy.py --name speed-record -- uv run --quiet tool/speed_run/record.py
+
 # One bot game filmed at the owner's phone width (411), the branch (default HEAD) merged with main beside main's own film (made once per main commit, kept): strips side by side, READ-ME-FIRST.md (what differs, changed pages first), rules.md (what the play-tester judges by) and changed.json, in frontend/build/play-through/<branch>/; one slot of the heavy queue. Exit 0 filmed or nothing a player sees changed, 3 a moment lost (named), 2 not played or the merge has conflicts. Usage: just play-through [<branch>] [--always] [--table four] [--moments a,b] [--slow-at a,b] [--intent <file or words>]
 [positional-arguments]
 play-through *args:

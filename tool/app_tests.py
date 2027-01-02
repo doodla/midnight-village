@@ -9,6 +9,7 @@ runs the far ones, and the sweeps (`sweeps`: a test that goes over the screens o
 phones, minutes a file).
 """
 
+import os
 import re
 from pathlib import Path
 from typing import NamedTuple
@@ -172,6 +173,7 @@ def choose(root: Path, changed: list[str]) -> Choice:
     others = [
         c for c in changed if not c.startswith(("frontend/", "contract_samples/"))
     ]
+    app = f"{top / 'lib'}{os.sep}"  # asked a million times: `in here.parents` is slow
     cache: dict = {}
     reads_samples: dict[Path, bool] = {}
     reads_others: dict[Path, bool] = {}
@@ -184,7 +186,7 @@ def choose(root: Path, changed: list[str]) -> Choice:
         stack, seen = [test], set()
         while stack:
             here = stack.pop()
-            if here in seen or (top / "lib") in here.parents:
+            if here in seen or str(here).startswith(app):
                 continue
             seen.add(here)
             if here not in known:
