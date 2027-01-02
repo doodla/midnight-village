@@ -930,6 +930,14 @@
       "description": "/me/ in the talk: the werewolf_pack's night results, canonical names."
     },
     {
+      "name": "http/game/me_discussion_left",
+      "kind": "http",
+      "method": "GET",
+      "path": "/onuw/games/{game_id}/me/",
+      "status": 200,
+      "description": "/me/ for another player after that: `progress` is the same count."
+    },
+    {
       "name": "http/game/me_look_host_moves_on",
       "kind": "http",
       "method": "GET",

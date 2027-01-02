@@ -7,7 +7,7 @@ so no earlier sample's ids, codes or clocks move.
 from __future__ import annotations
 
 from .recorder import Recording
-from .scenarios import CREATE, JOIN, _choose_night, _deal_table, _join, _sign_in
+from .scenarios import CREATE, JOIN, ME, _choose_night, _deal_table, _join, _sign_in
 
 LEAVE = "/lobbies/{code}/leave/"
 SIX = ["Ana", "Ben", "Cleo", "Dev", "Esme", "Fin"]
@@ -48,6 +48,14 @@ def leave_table(run: Recording) -> None:
         "progress",
         about="The count after somebody left the table during the game: `left` names "
         "those of `gone` with no seat any more. The key is absent when nobody left.",
+    )
+    t.record(
+        "game/me_discussion_left",
+        "GET",
+        "Ana",
+        ME,
+        status=200,
+        about="/me/ for another player after that: `progress` is the same count.",
     )
     t.clock.advance(20)
     t.record(
