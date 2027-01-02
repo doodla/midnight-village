@@ -404,7 +404,7 @@ story-pictures *args:
 test-integration-ci *args:
     {{frontend_just}} test-integration-ci {{args}}
 
-# (frontend) the second of five parts: GitHub runs the five side by side.
+# (frontend) the second of eight parts: GitHub runs the eight side by side.
 test-widgets *args:
     {{frontend_just}} test-widgets {{args}}
 

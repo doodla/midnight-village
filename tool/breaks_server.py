@@ -94,7 +94,7 @@ SERVER: tuple[Break, ...] = (
     ),
     Break(
         name="T4_the_privacy_cases_job_dropped_from_the_wall",
-        why="the viewers' games, which a plain run leaves out, keep their own job but"
+        why="the viewers' games, which a plain run leaves out, keep their job but"
         " 'Backend Checks' stops needing it, so no required check runs them",
         edits=(
             Edit(

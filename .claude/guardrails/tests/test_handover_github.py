@@ -78,7 +78,7 @@ class FakeGitHub:
                 job("Backend Checks"),
             ],
             2: [job(n) for names in github.CHECKS.values() for n in names]
-            + [job(f"Widget Tests part {n} of 5") for n in range(1, 6)],
+            + [job(f"Widget Tests part {n} of 8") for n in range(1, 9)],
         }
         self.jobs[2] = list({j["name"]: j for j in self.jobs[2]}.values())
         self.jobs[2] = [j for j in self.jobs[2] if j["name"] != "Backend Checks"]
@@ -236,11 +236,11 @@ class ARedOneFails(Asked):
 
     def test_a_red_part_fails_it_before_the_other_parts_end(self):
         self.hub.runs[1].update(status="in_progress", conclusion=None)
-        self.hub.of(2, "Widget Tests part 3 of 5")["conclusion"] = "failure"
+        self.hub.of(2, "Widget Tests part 3 of 8")["conclusion"] = "failure"
         self.hub.jobs[2] = [j for j in self.hub.jobs[2] if j["name"] != "Widget Tests"]
         step = self.step(WIDGETS)
         self.ask(self.state)
-        self.assertIn("Widget Tests part 3 of 5 is red", step["first_failure"])
+        self.assertIn("Widget Tests part 3 of 8 is red", step["first_failure"])
 
     def test_a_check_red_only_because_a_part_was_cut_off_runs_here(self):
         self.hub.of(1, "Backend privacy cases")["conclusion"] = "cancelled"
@@ -393,7 +393,11 @@ class WhichSteps(unittest.TestCase):
         for names in github.CHECKS.values():
             for name in names:
                 self.assertIn(name, required)
-        for recipe in ("just test-privacy-wide", "just test\n"):
+        for recipe in (
+            "just test-privacy-wide",
+            "just test-backend\n",
+            "just test-guardrails\n",
+        ):
             self.assertIn(recipe, text[BACKEND])
         for recipe in (
             "just gen-check",
