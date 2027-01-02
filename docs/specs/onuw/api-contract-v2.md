@@ -144,7 +144,7 @@ life, no earlier close.
 **Closing.** Window 2 closes when every present phone WITH a choice has chosen (one inside its grace holds it),
 never before the minimum, else when the table's extra night time (`night_extra_seconds`: 0 to 60, default 10) after
 its deadline is over; until then `deadline` stays and nothing is sent. So a night that ends as someone leaves, or as
-their grace does, says they still had a choice to make: accepted. Window 1 keeps its fixed length. The
+their grace does, says they were still waited for: accepted. Window 1 keeps its fixed length. The
 host may close any window. With `host_moves_on` no deadline closes one (section 2).
 
 **A look at who is with you holds the early end.** `POST .../asks/` `{"open": true}` says the player has still to look,

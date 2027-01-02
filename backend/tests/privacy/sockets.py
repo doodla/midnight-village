@@ -16,6 +16,8 @@ from django.db import transaction
 from asgiref.sync import async_to_sync, sync_to_async
 from channels.exceptions import StopConsumer
 
+from apps.core.consumers import LEFT_THE_TABLE
+
 # The sockets a phone holds at a table, each a real consumer: every frame of each is
 # kept, and each must be heard beating in every game (test_two_deals.py).
 SOCKETS = ("lobby", "game")
@@ -66,6 +68,7 @@ class ViewerSocket:
         self.table, self.kind = table, kind
         self.joined: set[str] = set()
         self.closed = False  # by the server
+        self.code: int | None = None
         self.since = len(table.layer.sent)  # what the layer carried before it opened
         consumer = cls()
         consumer.scope = {
@@ -83,6 +86,7 @@ class ViewerSocket:
     async def _sent(self, message: dict[str, Any]) -> None:
         assert not self.closed, f"sent after the {self.kind} line closed: {message}"
         self.closed = message["type"] == "websocket.close"
+        self.code = message.get("code")
         frame = json.loads(message["text"]) if "text" in message else message
         self.table.told.append(["ws", self.kind, frame])
 
@@ -116,6 +120,7 @@ class ViewerSocket:
 
     def beat(self) -> None:
         if self.closed:
+            assert self.code == LEFT_THE_TABLE, f"closed with {self.code}"
             return
         with self.table._capture_on_commit(execute=True):
             self.consumer._beat_work()
