@@ -203,8 +203,9 @@ class BoardTags extends StatelessWidget {
 
 /// 04: under the count, a small tag for each player still to look, yours too
 /// ([TagsToGo]). The room is the whole table's from the first frame, so the
-/// card above never changes size. Where that is more than [most] they show as
-/// many whole rows as fit, one at least, and scroll: the card keeps its room.
+/// card above never changes size. Where that is more than [most] they scroll,
+/// the card keeps its room, and half a row under the whole ones that fit says
+/// that more follow.
 class WaitingTags extends StatelessWidget {
   const WaitingTags(
     this.me, {
@@ -242,9 +243,12 @@ class WaitingTags extends StatelessWidget {
     room: MediaQuery.sizeOf(context).height * _share,
   );
 
-  static double _height(TagPlan plan, double most) => plan.height <= most
-      ? plan.height
-      : math.max(1, most ~/ plan.step) * plan.step;
+  static double _height(TagPlan plan, double most) {
+    if (plan.height <= most) return plan.height;
+    final half = NameTag.heightOf(plan.size) / 2;
+    final whole = (most - half) ~/ plan.step;
+    return whole < 1 ? plan.step : whole * plan.step + half;
+  }
 
   /// The height they take in [width], whoever is done: the card's reach goes
   /// by it too.
@@ -278,12 +282,16 @@ class WaitingTags extends StatelessWidget {
         child: ClipRect(
           child: SingleChildScrollView(
             primary: false,
-            // Let a reader ask for any name with showOnScreen. Page
-            // physics alone would refuse that request. Keep its snapping
-            // for a swipe so a row settles with every name in full.
-            physics: const ScrollPhysics(parent: PageScrollPhysics()),
-            child: SizedBox(
-              height: math.max(1, rows) * plan.step,
+            physics: _RowScrollPhysics(plan.step),
+            // The list closes up as the rows do: at its end, the names still
+            // to go stay where they are as one above them finishes.
+            child: TweenAnimationBuilder<double>(
+              key: ObjectKey(plan),
+              tween: Tween(end: math.max(1, rows) * plan.step),
+              duration: Motion.within(context, Motion.settle),
+              curve: Motion.curve,
+              builder: (context, height, child) =>
+                  SizedBox(height: height, child: child),
               // A waiting scrap is raised by paint alone. Put its paper
               // inside its own row, clear of the row above.
               child: Padding(
@@ -298,6 +306,40 @@ class WaitingTags extends StatelessWidget {
       );
     },
   );
+}
+
+/// Goes as far as the swipe sends it, and comes to rest with a whole row at
+/// the top, or at the end of the list with one at the bottom.
+class _RowScrollPhysics extends ScrollPhysics {
+  const _RowScrollPhysics(this.step, {super.parent});
+
+  final double step;
+
+  @override
+  _RowScrollPhysics applyTo(ScrollPhysics? ancestor) =>
+      _RowScrollPhysics(step, parent: buildParent(ancestor));
+
+  @override
+  Simulation? createBallisticSimulation(
+    ScrollMetrics position,
+    double velocity,
+  ) {
+    final free = super.createBallisticSimulation(position, velocity);
+    if (position.outOfRange) return free;
+    final last = position.maxScrollExtent;
+    final end = (free?.x(double.infinity) ?? position.pixels).clamp(0.0, last);
+    final row = math.min((end / step).round() * step, last);
+    final rests = last - end < (end - row).abs() ? last : row;
+    final tolerance = toleranceFor(position);
+    if ((rests - position.pixels).abs() < tolerance.distance) return null;
+    return ScrollSpringSimulation(
+      spring,
+      position.pixels,
+      rests,
+      velocity,
+      tolerance: tolerance,
+    );
+  }
 }
 
 /// The tags of [plan]'s players who are still to go, [plan]'s height whoever
