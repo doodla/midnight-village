@@ -106,11 +106,8 @@ harness endpoints answer 403.
   heartbeats (`backend/apps/core/presence.py`), and the lazy repair (`backend/apps/onuw/repair.py`, on `GET /me/`
   and the socket's heartbeat) re-publishes what was lost. Under `memory` exactly one process is
   assumed.
-* A queue message is signed with the host's short-lived token, which comes with each request and
-  each socket's handshake and is gone once a socket is accepted. `backend/apps/core/queue_send.py`
-  keeps the newest for the process. With none that is good, the process runs the timer itself and
-  the row stays unsent, for the next beat in the game, at its end board or in the lobby, or
-  `GET /me/`, on any server to send.
+* A queue message is signed with a short-lived token that comes with each request and handshake:
+  `backend/apps/core/queue_send.py` keeps it for the timers a socket sets later.
 * Socket sends go before the answer: an instance may be frozen once it has answered. A commit's
   messages go out as one batch (`backend/apps/core/channel_layer.py`).
 * The timer sweep `/api/onuw/internal/sweep-timers/` is a backstop only: no `crons` entry is in
@@ -127,37 +124,18 @@ Not yet seen on the live server: a socket closed at the function's maximum durat
 a silent death noticed by the presence check, the longest queue delay (the 3600 s phase limit),
 a cold start after a long idle, many tables at once.
 
-## Game action rollout
+## Game actions over the socket
 
-Deploy the server first. Verify the opening beat and `actions` offer, then deploy the app.
-For HTTP only, redeploy with `ONUW_SOCKET_ACTIONS=0` (takes effect on reconnect) or build the
-app with `--dart-define=GAME_SOCKET_ACTIONS=false`.
+`ONUW_SOCKET_ACTIONS=0` and a redeploy put every tap back on HTTP (each phone, as it reconnects); so does an app
+built with `--dart-define=GAME_SOCKET_ACTIONS=false`. Redis buffers 512 messages per worker across tables and 100
+per phone: an "over capacity" log means dropped messages.
 
-Run required checks, PostgreSQL socket tests and the full harness including `socket_votes_test.dart`
-and `ui_game_test.dart`. Verify HTTP works with socket actions off. Drop a reply and check for
-one successful HTTP replay with the original tap time. Test idle resume, backgrounding and a
-network change during voting on iOS and Android against preview.
+Each process allows six socket actions, four handshake reads, two presence workers and six concurrent POSTs; a game's
+registration and cleanup share a worker. All share one database pool, which starts empty, waits up to five seconds
+and shrinks after 15 seconds idle. Keep the pooled provider URL.
 
-### Simultaneous reconnects
-
-Split ten tables across two instances. Disconnect during pick changes, reconnect to the other
-instance while replaying over HTTP, send older picks late and lock together. Measure both the
-HTTP reply and the new socket offer. Require matching votes on every phone and in storage,
-one reveal and result per listener, private replies and confirmation only for committed votes.
-Redis buffers 512 messages per worker across tables and 100 per phone. An “over capacity”
-log means dropped messages and blocks release.
-
-Each process allows six socket actions, four handshake reads and two presence workers.
-A game's registration and cleanup share a worker. Row locks coordinate instances.
-Each ASGI loop permits six concurrent POSTs. Reads and timers share the same database pool,
-which starts empty, checks connections on checkout, waits up to five seconds and shrinks
-after 15 seconds idle. Keep the pooled provider URL and check capacity across overlapping
-deployments. Watch for checkout timeouts.
-
-After rollout, compare picks and locks by device with `just field-report --commit <sha>`.
-`socket` and `http` count initial attempts, `fallback` the first switch to HTTP and `accepted`
-successful socket replies. Counts can span summaries. A newer tap, stage or state can
-supersede a pending reply. Check tallies and lost taps too. No target or identifier is recorded.
+`just field-report --commit <sha>` compares picks and locks by device: `socket` and `http` count first attempts,
+`fallback` the first switch to HTTP, `accepted` successful socket replies.
 
 ## Request limits
 
@@ -301,15 +279,9 @@ Nobody copies a report by hand: the live app measures itself, and the numbers la
 - **Web Analytics (Vercel, free on Hobby, 50,000 events a month)**: page views by route, device and country.
   The script loads beside Speed Insights; it counts nothing until the owner presses **Enable** on the app project's
   Analytics tab (no tool or project setting does it). Custom events are Pro only.
-- **What either is told of the address**: the route pattern, never what fills it (`insights_route.dart`):
-  `/join/<code>` is `/join/[code]`, `/game/<id>` is `/game/[id]`, anything else the app does not route is
-  `/[other]`, and the query goes. Speed Insights reads `data-route`/`data-path` on its tag (kept current through the
-  Navigation API, else the app's own `pushState`/`replaceState`); both scripts' `beforeSend` rewrite the address again.
-  The page's referrer policy is `strict-origin` (`frontend/web/index.html`), so no request's `Referer` names the address either.
-  `just web-smoke` checks what the two scripts really send for a table's link (recorded copies of them,
-  `frontend/tool/web_smoke/vercel/`). Vercel's host itself still serves, and logs, `/join/<code>` when a phone opens
-  a link, like any page. Their intake (`/_vercel/...`) is Vercel's own and is not caught by vercel.json's rewrite;
-  the service worker passes it to the network (it is not in the worker's file list). There is no CSP.
+- **What either is told of the address**: the route pattern, never what fills it (`/join/<code>` is `/join/[code]`;
+  `insights_route.dart`), and no `Referer` names it (`strict-origin`). `just web-smoke` checks what the two scripts
+  really send. Vercel's host itself still serves, and logs, `/join/<code>` when a phone opens a link, like any page.
 - **The phones' own numbers (our server)**. Deploy the server before the web app. A stamped web build records
   tap, request and frame timings (`frontend/lib/core/perf/`). `GuardedRecorder` isolates failures.
   Test with `--dart-define=FIELD_QUIET=true`. See `backend/apps/observe/README.md` for delivery, retention and fields.
