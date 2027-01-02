@@ -108,14 +108,15 @@ class OwnCardOpen {
   /// What was told belongs to a turn that is over.
   void tellNoMore() => _told = false;
 
-  /// A tap on it: open for as long as it [reads], or away again.
-  void tap(Duration reads) {
+  /// A tap on it: open for as long as it [reads], null until it is put away,
+  /// or away again.
+  void tap(Duration? reads) {
     if (stray) return;
     final open = wanted;
     _putBack();
     _tapped = !open;
     turn();
-    if (open) return;
+    if (open || reads == null) return;
     _reading = Timer(HandCard.way + reads, () {
       if (_resting) {
         _read = true;

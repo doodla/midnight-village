@@ -227,6 +227,36 @@ void main() {
     expect(sizeOf(tester, title.first), 24);
   });
 
+  testWidgets('no title is under 14 on a small phone', (tester) async {
+    for (final role in const [
+      'seer',
+      'robber',
+      'troublemaker',
+      'drunk',
+      'doppelganger_look',
+      'werewolf_lone',
+      'villager',
+    ]) {
+      for (final size in const [Size(320, 568), Size(360, 640)]) {
+        await BoldHarness(
+          tenLong(recordedMe('me_choose_prompt_$role')),
+          hour: BoardHour.night,
+        ).pump(tester, size: size);
+        final title = find.descendant(
+          of: find.byType(BoardTitle),
+          matching: find.byType(Text),
+        );
+        expect(
+          sizeOf(tester, title.first),
+          greaterThanOrEqualTo(14),
+          reason: '$role $size',
+        );
+        await tester.pumpWidget(const SizedBox());
+        await away(tester);
+      }
+    }
+  });
+
   test('the title\'s paper leaves the house tops free at every text size', () {
     for (final (size, inset) in const [
       (Size(411, 915), 0.0),

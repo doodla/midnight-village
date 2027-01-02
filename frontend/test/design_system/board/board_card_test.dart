@@ -85,6 +85,13 @@ void main() {
           expect(text.didExceedMaxLines, isFalse, reason: '$turn: $said');
           expect(at.left, greaterThanOrEqualTo(front.left), reason: said);
           expect(at.right, lessThanOrEqualTo(front.right), reason: said);
+          if (scale == 1) {
+            expect(
+              at.bottom,
+              lessThanOrEqualTo(front.bottom),
+              reason: '$turn: nothing to slide for at plain size: $said',
+            );
+          }
         }
         await finger.up();
         await tester.pump(const Duration(seconds: 1));

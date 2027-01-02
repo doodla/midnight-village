@@ -8,18 +8,20 @@ import '../teach/cue_wave.dart';
 import 'board_card.dart';
 import 'board_hung.dart';
 import 'board_places.dart';
+import 'board_words.dart';
 import 'own_card_open.dart';
 import 'pick_card.dart';
 
 final _closed = ValueNotifier(false);
 
 /// The viewer's own card, as it hangs and on its way into the hand. Its [face]
-/// is built only while the card is open or on its way.
+/// is built only while the card is open or on its way, from what [face] says
+/// then.
 Widget ownCard(
   BuildContext context,
   Hung hung,
   OwnCardOpen open, {
-  required FaceContent face,
+  required FaceContent Function() face,
   required ({Widget back, Widget sign, Widget sheet}) made,
   required Animation<double> press,
   required ScrollController slide,
@@ -58,7 +60,7 @@ Widget ownCard(
                   sheet: made.sheet,
                   face: faced
                       ? OwnFront(
-                          face,
+                          face(),
                           larger: BoardPlaces.larger(hand),
                           slide: slide,
                         )
@@ -92,15 +94,23 @@ Widget ownPictures(BuildContext context, Hung hung, FaceContent face) =>
     );
 
 /// The open card takes the finger on it: nothing under it is ever chosen.
-Widget openCardTouch(Rect hand, OwnCardOpen open, HoldSlide slide) =>
-    Positioned.fromRect(
-      key: const ValueKey('open card'),
-      rect: hand,
-      child: ValueListenableBuilder(
-        valueListenable: open.lies,
-        builder: (context, lies, _) => !lies
-            ? const SizedBox.shrink()
-            : Semantics(
+Widget openCardTouch(
+  Rect hand,
+  OwnCardOpen open,
+  HoldSlide slide,
+  FaceContent face,
+) => Positioned.fromRect(
+  key: const ValueKey('open card'),
+  rect: hand,
+  child: ValueListenableBuilder(
+    valueListenable: open.lies,
+    builder: (context, lies, _) => !lies
+        ? const SizedBox.shrink()
+        : Stack(
+            fit: StackFit.expand,
+            children: [
+              FaceAloud(shown: open.lies, content: face),
+              Semantics(
                 button: true,
                 label: RoleSheetCopy.close,
                 onTap: open.leave,
@@ -113,5 +123,7 @@ Widget openCardTouch(Rect hand, OwnCardOpen open, HoldSlide slide) =>
                       slide.follow(drag.localPosition.dy),
                 ),
               ),
-      ),
-    );
+            ],
+          ),
+  ),
+);

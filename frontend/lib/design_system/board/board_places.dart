@@ -566,7 +566,7 @@ class BoardPlaces {
 
   /// Nearer to the sides than any sign ([signEdge]), so none looks out.
   static const _handEdge = 5.0;
-  static const _clear = 2.0;
+  static const _clear = 4.0;
 
   /// The angle a card hangs at, in turns of the board's own hand: [friend] as
   /// in [friends], a center card after the last of ten.

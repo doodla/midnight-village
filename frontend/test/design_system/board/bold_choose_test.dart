@@ -9,6 +9,7 @@ import 'package:midnight_village/design_system/board/bold_night.dart';
 import 'package:midnight_village/design_system/board/pick_card.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/faces/face_content.dart';
+import 'package:midnight_village/design_system/faces/held_face.dart';
 import 'package:midnight_village/design_system/night/choose_prompt.dart';
 import 'package:midnight_village/design_system/night/night_board.dart'
     show BoardKeep;
@@ -127,6 +128,82 @@ void main() {
       expect(lifted[false], lifted[true]);
     });
   }
+
+  List<String> said(WidgetTester tester) => [
+    for (final text in tester.widgetList<RichText>(
+      find.descendant(
+        of: find.byType(HeldFace),
+        matching: find.byType(RichText),
+      ),
+    ))
+      text.text.toPlainText(),
+  ];
+
+  /// What today's board says on the own card, and the painted one, each held
+  /// after what [then] tells a board that stands.
+  Future<(List<String>, List<String>)> heldOnBoth(
+    WidgetTester tester,
+    String role,
+    void Function(BoldHarness board) then,
+  ) async {
+    final words = <List<String>>[];
+    for (final today in [true, false]) {
+      final board = BoldHarness(_turn(role), hour: BoardHour.night)
+        ..today = today;
+      await board.first(tester);
+      await board.unpack(tester, away: today);
+      await board.tell(tester, () => then(board));
+      await tester.pump(const Duration(seconds: 1));
+      final finger = await tester.startGesture(
+        tester.getCenter(today ? find.byType(OwnNightCard) : _own),
+      );
+      for (var i = 0; i < 12; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      words.add(said(tester));
+      await finger.up();
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpWidget(const SizedBox());
+      await away(tester);
+    }
+    return (words.first, words.last);
+  }
+
+  testWidgets('a Robber who keeps reads on the held card what today\'s board '
+      'says, not the instructions of before', (tester) async {
+    final (today, painted) = await heldOnBoth(tester, 'robber', (board) {
+      board.choose = ChooseState.landed;
+      board.took = const {};
+      board.me = {
+        ...board.me,
+        'night_results': [
+          {
+            'wave': 2,
+            'action_type': 'skip',
+            'revealed_info': {'nothing_chosen': true},
+          },
+        ],
+      };
+    });
+    expect(today, isNotEmpty);
+    expect(painted, today);
+  });
+
+  testWidgets('a board that begins with the whole choice made stays for its '
+      'result', (tester) async {
+    final me = _turn('robber');
+    final board = BoldHarness({
+      ...me,
+      'action_prompt': {
+        ...me['action_prompt'] as Map<String, dynamic>,
+        'picks': [
+          {'player_id': _friend(me, 'Jo')},
+        ],
+      },
+    }, hour: BoardHour.night);
+    await board.pump(tester);
+    expect(board.keeps, [BoardKeep.coming]);
+  });
 
   testWidgets('a picked card wears the tick, and the ones that cannot join it '
       'step back; the own card never does', (tester) async {
@@ -284,6 +361,30 @@ void main() {
       node('Jo'),
       isSemantics(isButton: true, isSelected: true, hasTapAction: true),
     );
+    handle.dispose();
+  });
+
+  testWidgets('"My night" is read out, and with a screen reader it stays until '
+      'it is put away', (tester) async {
+    final handle = tester.ensureSemantics();
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(accessibleNavigation: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    await BoldHarness(
+      recordedMe('me_choose_prompt_mason'),
+      hour: BoardHour.night,
+    ).pump(tester);
+    tester.semantics.tap(find.semantics.byLabel(TalkCopy.myNight));
+    await tester.pump();
+    await tester.pump(const Duration(minutes: 1));
+    final face = tester.widget<OwnFront>(_front).content;
+    expect(
+      find.semantics.byLabel(face.pages.map((page) => page.spoken).join(' ')),
+      findsOne,
+    );
+    tester.semantics.tap(find.semantics.byLabel(RoleSheetCopy.close));
+    await tester.pumpAndSettle();
+    expect(_front, findsNothing);
     handle.dispose();
   });
 }

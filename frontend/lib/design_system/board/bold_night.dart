@@ -223,6 +223,10 @@ class _BoldNightState extends ConsumerState<BoldNight>
   void initState() {
     super.initState();
     _away = AppLifecycleListener(onInactive: _open.leave);
+    if (_waits) return;
+    // The server may have this turn's whole choice already.
+    _open.coming = resultComing;
+    _open.turn();
   }
 
   @override
@@ -275,7 +279,12 @@ class _BoldNightState extends ConsumerState<BoldNight>
     final face = widget.face;
     if (face == null) return;
     looked();
-    _open.tap(face.readingTime(MediaQuery.textScalerOf(context)));
+    _open.tap(
+      // Read out, it waits to be put away.
+      MediaQuery.accessibleNavigationOf(context)
+          ? null
+          : face.readingTime(MediaQuery.textScalerOf(context)),
+    );
   }
 
   /// A tap on a card in sight is for that card, whatever is open beside it.
@@ -288,9 +297,9 @@ class _BoldNightState extends ConsumerState<BoldNight>
 
   void _hold(bool on) {
     _open.hold(on);
-    if (on || !_slow) return;
+    final slow = _slow && !on;
     _slow = false;
-    peek();
+    if (slow) peek();
   }
 
   bool _slowTap() {
@@ -434,9 +443,9 @@ class _BoldNightState extends ConsumerState<BoldNight>
           _back,
           lookOfPicks,
           lifts,
-          // Closed it shows nothing of what it says.
+          // Closed it shows nothing of what it says, and as it opens it asks.
           _open.faced.value ? face : null,
-        ), () => _own(_hung(places), face)),
+        ), () => _own(_hung(places))),
         ..._yours((places, face), () => _touch(_hung(places), face)),
       ],
       Positioned(
@@ -503,11 +512,11 @@ class _BoldNightState extends ConsumerState<BoldNight>
     },
   );
 
-  Widget _own(Hung hung, FaceContent face) => ownCard(
+  Widget _own(Hung hung) => ownCard(
     context,
     hung,
     _open,
-    face: face,
+    face: () => widget.face!,
     made: _hand(
       (hung.places, _back),
       () => (
@@ -572,6 +581,6 @@ class _BoldNightState extends ConsumerState<BoldNight>
         ),
       ),
     );
-    return [own, openCardTouch(hand, _open, _slide)];
+    return [own, openCardTouch(hand, _open, _slide, face)];
   }
 }
