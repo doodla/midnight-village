@@ -21,6 +21,7 @@ os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings.development")
 # is populated before importing code that may import ORM models.
 django.setup(set_prefix=False)
 
+from apps.core.queue_send import keep_from  # noqa: E402
 from apps.core.routing import SocketRouter  # noqa: E402
 from apps.core.routing import websocket_urlpatterns as core_ws  # noqa: E402
 
@@ -62,8 +63,16 @@ class HTTPHandler(ASGIHandler):
             return await respond(request)
 
 
+class Router(ProtocolTypeRouter):
+    """Each request and handshake brings the newest token a timer is sent with."""
+
+    async def __call__(self, scope, receive, send):
+        keep_from(scope.get("headers") or ())
+        return await super().__call__(scope, receive, send)
+
+
 django_asgi_app = HTTPHandler()
-application = ProtocolTypeRouter(
+application = Router(
     {
         "http": django_asgi_app,
         "websocket": AllowedHostsOriginValidator(SocketRouter([*core_ws, *onuw_ws])),

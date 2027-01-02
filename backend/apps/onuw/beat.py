@@ -37,11 +37,10 @@ def _token(phase: str, window: int, moved_on: bool | None) -> dict[str, Any]:
     return {"phase": phase, "window": window, "moved_on": bool(moved_on)}
 
 
-def refresh(channel_name: str, *, elect: bool) -> Beat:
+def refresh(channel_name: str) -> Beat:
     """Refresh the row of socket ``channel_name`` and read its game's token, in
-    one statement; with ``elect``, also whether it is the oldest fresh socket
-    (at the results nothing is repaired, so the consumer stops asking). Leaves
-    the database connection open (the caller closes it)."""
+    one statement, and whether it is the oldest fresh socket. Leaves the database
+    connection open (the caller closes it)."""
     sockets = SocketPresence._meta.db_table
     games = Game._meta.db_table
     lobbies = Lobby._meta.db_table
@@ -53,7 +52,7 @@ def refresh(channel_name: str, *, elect: bool) -> Beat:
           g.phase = %s AND (l.status IS DISTINCT FROM %s OR EXISTS (
             SELECT 1 FROM {games} AS n
             WHERE n.lobby_id = g.lobby_id AND n.created_at > g.created_at)),
-          %s AND s.id = (
+          s.id = (
             SELECT min(f.id) FROM {sockets} AS f
             WHERE f.game_id = s.game_id
               AND f.last_seen >= STATEMENT_TIMESTAMP() - make_interval(secs => %s))
@@ -62,7 +61,6 @@ def refresh(channel_name: str, *, elect: bool) -> Beat:
         channel_name,
         Phase.RESULTS.value,
         Lobby.Status.FINISHED.value,
-        elect,
         presence.stale_seconds(),
     ]
     with connection.cursor() as cursor:
