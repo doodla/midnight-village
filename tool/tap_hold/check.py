@@ -31,6 +31,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "phone_frames"))
 from playwright.async_api import async_playwright
 
+from app_words import deck_edit
 from moments import Run
 from page_probe import NODES, RECORDER, Page
 from parts import PARTS, hold_ms, lift_frames, wanted
@@ -386,7 +387,7 @@ async def play(args):
         await P.want(["Start the game"])
         if await P.seen(30) is None:
             raise LookupError("02: the bots never sat down")
-        await run.tap("edit", "^Edit\\s(?!your name)", ["Classic"], at=(0.92, 0.15))
+        await run.tap("edit", deck_edit(), ["Classic"], at=(0.92, 0.15))
         await run.quiet()
         lowers = (await P.text()).count("Lower")
         # A finger lands where it does on a phone with no screen reader: on

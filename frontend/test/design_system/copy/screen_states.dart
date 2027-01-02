@@ -834,6 +834,86 @@ final screens = <String, Screen>{
       ],
     },
   ),
+  // /speed, by its address alone (lib/features/speed/).
+  'Speed run': (
+    states: {
+      'start': [
+        headline(SpeedCopy.title),
+        text(SpeedCopy.lede),
+        button(SpeedCopy.start),
+      ],
+      for (final why in [
+        SpeedCopy.hidden,
+        SpeedCopy.turned,
+        SpeedCopy.touched,
+        SpeedCopy.stuck,
+        SpeedCopy.notLoaded,
+      ])
+        'broken off ($why)': [
+          headline(why),
+          text(SpeedCopy.lede),
+          button(SpeedCopy.start),
+        ],
+      'broken off in a moment': [
+        headline(SpeedCopy.stuck),
+        text(SpeedCopy.stoppedAt),
+        text(SpeedCopy.lede),
+        button(SpeedCopy.start),
+      ],
+      'result stopped in the rest': [
+        headline(SpeedCopy.stuck),
+        text(SpeedCopy.stoppedAt),
+        text(SpeedCopy.firstFour),
+        text(SpeedCopy.touched),
+        text(SpeedCopy.worst),
+        text(SpeedCopy.notMeasured),
+        button(SpeedCopy.copyResult),
+        button(SpeedCopy.again),
+      ],
+      'result without animations': [
+        headline(SpeedCopy.animationsOff),
+        text(SpeedCopy.firstRun),
+        text(SpeedCopy.pictures),
+        button(SpeedCopy.copyResult),
+        button(SpeedCopy.again),
+      ],
+      'result without every moment': [
+        headline(SpeedCopy.notEvery),
+        text(SpeedCopy.worst),
+        text(SpeedCopy.notMeasured),
+      ],
+      for (final warm in [
+        SpeedCopy.firstRun,
+        SpeedCopy.gameNew,
+        SpeedCopy.gameKept,
+        SpeedCopy.notFirst,
+      ])
+        'result ($warm)': [
+          headline(SpeedCopy.smooth),
+          text(SpeedCopy.worst),
+          text(SpeedCopy.firstFour),
+          text(warm),
+          text(SpeedCopy.pictures),
+          text(SpeedCopy.first),
+          text(SpeedCopy.second),
+          text(SpeedCopy.deal),
+          text(SpeedCopy.card),
+          text(SpeedCopy.nightfall),
+          text(SpeedCopy.dawn),
+          text(SpeedCopy.scroll),
+          text(SpeedCopy.drag),
+          text(SpeedCopy.choice),
+          text(SpeedCopy.vote),
+          text(SpeedCopy.change),
+          text(SpeedCopy.reveal),
+          text(SpeedCopy.board),
+          text(SpeedCopy.tooClose),
+          text(SpeedCopy.momentTooClose),
+          button(SpeedCopy.copyResult),
+          button(SpeedCopy.again),
+        ],
+    },
+  ),
   'Held sideways': (
     states: {
       'over any screen': [headline(CommonCopy.upright)],

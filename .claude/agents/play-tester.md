@@ -15,7 +15,8 @@ taste, speed or timing.
 3. Sort each difference: noise, meant, or fault (rules.md says it is wrong; main does it
    right; in a burst, main's frame at the same `+ms` or later). Done when all are sorted.
    Mark each fault "blocks" or "later ticket" by `docs/dev/running-the-work.md`, "What blocks a piece".
-4. Your final message is the report alone, in this shape (or `CLEAN` first):
+4. Your final message is the report alone, in this shape (or `CLEAN` first). It is advice:
+   whoever asked for it decides, and no check reads it.
 
    ```
    FAULTS: 1

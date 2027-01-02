@@ -3,6 +3,7 @@ when what goes into it changed. Held with a stand-in for the build (a real one
 takes a minute), in a copy of the tool beside made-up sources."""
 
 import os
+import re
 import shutil
 import subprocess
 import tempfile
@@ -71,6 +72,27 @@ class WebBuildCached(unittest.TestCase):
 
         self.assertEqual(len(out.strip().splitlines()), 1)
         self.assertTrue(Path(out.strip()).is_dir())
+
+    def test_a_change_in_any_folder_a_tool_builds_from_is_built_again(self):
+        """`-t test_screens/x.dart` is how a tool builds a page of its own: a folder left
+        out of the list serves that page as it was."""
+        tools = (ROOT / "frontend" / "tool").rglob("*.py")
+        entries = {"lib/main.dart"}
+        for tool in tools:
+            text = tool.read_text()
+            if "web_build_cached.sh" in text:
+                entries |= set(re.findall(r'"([\w/]+\.dart)"', text))
+        self.assertIn("test_screens/board_moment_main.dart", entries)
+        for entry in sorted(entries):
+            with self.subTest(entry):
+                file = self.front / entry
+                file.parent.mkdir(exist_ok=True)
+                file.write_text("before\n")
+                self.built("-t", entry)
+                runs = self.runs()
+                file.write_text("after\n")
+                self.built("-t", entry)
+                self.assertEqual(self.runs(), runs + 1, f"{entry}: the old build")
 
     def test_a_changed_source_is_built_again_and_the_old_build_is_still_there(self):
         first = self.built("--release").stdout.strip()
