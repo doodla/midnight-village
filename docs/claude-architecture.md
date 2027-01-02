@@ -52,8 +52,8 @@ job's `name:` and that file in the same commit.
 
 **The description is judged by its own check**, `PR description` (`just guard-edits`), the only one that runs when a
 description is edited (owner, 10 Dec 2026: a changed description is not a reason to rerun tests). No heavy job reads
-the description, so a wrong one can never leave a red check that fixing it cannot clear. Its runs are
-grouped by pull request, so an edit just after a merge cannot cancel main's own check.
+the description, so a wrong one can never leave a red check that fixing it cannot clear. No run
+of it is ever cancelled (a cut-off run is a failed check); the release tools judge the newest.
 
 **Words added.** A copy class with more words than on main needs a line under `Words added` in the
 description (`tool/words_added.py`, in the same check).

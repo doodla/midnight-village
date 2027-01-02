@@ -894,23 +894,13 @@ class TheDescriptionIsJudgedByOneLightCheck(unittest.TestCase):
         self.assertRegex(recipe, r"commit_msg\.py --title \|\| status=\$\?\n")
         self.assertTrue(recipe.endswith('exit "$status"'))
 
-    def test_it_is_given_the_description_and_never_cancels_a_heavy_run(self):
+    def test_it_is_given_the_description_and_no_run_of_it_is_ever_cancelled(self):
+        """Two events at once start it twice; the run cut off may be the newer one, which
+        the release tools judge, and then a good commit is refused. It takes seconds: let
+        each end."""
         self.assertIn(DESCRIPTION_ENV, self.code())
-        group = grab(r"(?m)^  group:\s*(.+?)\s*$", self.code())
-        others = [
-            grab(r"(?m)^  group:\s*(.+?)\s*$", wf.read_text())
-            for wf in WORKFLOWS
-            if wf.name != DESCRIPTION_WORKFLOW and "group:" in wf.read_text()
-        ]
-        self.assertTrue(others)
-        for other in others:
-            self.assertFalse(
-                other.split("-${{")[0] == group.split("-${{")[0],
-                f"the concurrency group {group} is {other}'s: an edit would cancel its run",
-            )
-        self.assertIn("pr-description", group)
-        # a merged pull request's ref is main's: by ref, an edit cancels main's own check
-        self.assertIn("github.event.pull_request.number || github.ref", group)
+        self.assertNotIn("concurrency", self.code())
+        self.assertNotIn("cancel-in-progress", self.code())
 
     def test_it_also_runs_on_main_so_the_required_check_exists_on_a_merged_commit(self):
         """tool/promote_live.py waits for every required check on the merge commit."""
