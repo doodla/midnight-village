@@ -221,7 +221,7 @@ jobs:
         run: just android-check
 
   # ─── Widget Tests ──────────────────────────────────────────────────────────
-  # The longest wait of a pull request, so in eight parts side by side, each using every
+  # The most work of a pull request, so in eight parts side by side, each using every
   # core. "Widget Tests" below is the check the ruleset requires.
   widget-tests-part:
     name: Widget Tests part ${{ matrix.part }} of 8

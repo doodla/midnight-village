@@ -27,7 +27,6 @@ import by_path  # noqa: E402
 GATE = REPO / ".claude/hooks/lib/gate.sh"
 # A recipe GitHub runs -> the full steps that run all of it here.
 SAME_AS = {
-    "test": {"test-backend", "test-guardrails"},
     "test-widgets": {"flutter-test"},
     "flutter-test-golden": {"flutter-test"},
 }
