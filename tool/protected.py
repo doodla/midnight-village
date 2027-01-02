@@ -34,7 +34,8 @@ tool/context_budget.py tool/copy_page.py tool/deployed_check.py tool/deployed_de
 tool/deployed_drawing_thread.py tool/deployed_sockets.py tool/deployed_timing.py
 tool/doc_lines.py tool/drawn_from.py tool/ensure_env.sh tool/failed_tests.py tool/foreground.py
 tool/gen_docs.py tool/github_checks.py tool/guard_edits.py tool/guardrail_run.py tool/heavy.py
-tool/heavy_uses.py tool/job_ask.py tool/job_log.py tool/job_run.py tool/jobs.py tool/live_builds.py tool/live_due.py tool/live_proof.py
+tool/heavy_uses.py tool/job_ask.py tool/job_log.py tool/job_run.py tool/jobs.py
+tool/joined_try.py tool/live_builds.py tool/live_due.py tool/live_proof.py
 tool/main_red.py tool/main_round.py
 tool/owner_words.py tool/path_without.py tool/piece_kept.py tool/piece_screens.py
 tool/previous_build_check.sh tool/promote_live.py tool/protected.py tool/pub_flag.py tool/release.py
@@ -45,7 +46,7 @@ tool/words_added.py
 )
 # What judges this tool itself: weakened beside others, nobody would look at it.
 OWN_JUDGES = re.compile(
-    r"^\.claude/guardrails/tests/(release_repo|test_(checks_reach|train|release\w*|live_\w+"
+    r"^\.claude/guardrails/tests/(release_repo|test_(checks_reach|train|release\w*|live_\w+|joined_try"
     r"|short_way|promote_live|revert_release|merge_rules|workflows|github_checks))\.py$"
 )
 # What the hooks run: no required check, but a hook is held, so its script is too.

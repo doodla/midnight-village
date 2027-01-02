@@ -2,6 +2,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
+import 'package:midnight_village/design_system/feel/phase_change.dart';
 import 'package:midnight_village/design_system/layout/space.dart';
 import 'package:midnight_village/design_system/night/night_board.dart';
 import 'package:midnight_village/design_system/primitives/art_picture.dart';
@@ -201,6 +202,29 @@ void main() {
     await finger.up();
     await tester.pump(Motion.settle);
     expect(find.byType(RoleSheetBody), findsNothing);
+    await s.close(tester);
+  });
+
+  testWidgets('the nightfall stretches no part of a foot over the phone\'s '
+      'own bar', (tester) async {
+    const bar = 34.0;
+    tester.view.padding = const FakeViewPadding(bottom: bar);
+    final s = await _atTable(tester);
+    await _nightfall(tester, s, late: Duration.zero);
+    final lowest = tester.view.physicalSize.height - bar;
+    var feet = 0;
+    while (find.byType(SkyStage).evaluate().isNotEmpty) {
+      final screens = tester.allRenderObjects.whereType<RenderPartedScreen>();
+      for (final screen in screens) {
+        for (final (part, place, _) in screen.drawnParts) {
+          if (part != ScreenPart.foot) continue;
+          feet++;
+          expect(place.bottom, lessThan(lowest), reason: '$place');
+        }
+      }
+      await tester.pump(_ms * 8);
+    }
+    expect(feet, greaterThan(0));
     await s.close(tester);
   });
 

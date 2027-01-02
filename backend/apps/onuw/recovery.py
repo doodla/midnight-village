@@ -25,7 +25,7 @@ from django.db import DatabaseError
 from django.db.models.functions import Now
 from django.utils import timezone
 
-from apps.core import timers
+from apps.core import host, timers
 
 from . import (
     basics,
@@ -114,8 +114,10 @@ def _night_start_is_stuck(game: Game) -> bool:
 
 
 def timer_prefixes(game: Game) -> tuple[str, ...]:
-    """Key prefixes of every timer belonging to a game (for a scoped sweep)."""
-    return (f"{game.id}:", f"presence:game:{game.id}:")
+    """Key prefixes of every timer belonging to a game or its lobby, whose host may go
+    while every phone is in the game (for a scoped sweep)."""
+    lobby = host.timer_prefixes(game.lobby_id)
+    return (f"{game.id}:", f"presence:game:{game.id}:", *lobby)
 
 
 def _night_timer_plan(game: Game) -> tuple[float, dict[str, Any]] | None:

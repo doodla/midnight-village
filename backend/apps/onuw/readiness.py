@@ -478,9 +478,10 @@ def _wait_again_for_those_behind(game: Game, *, once: bool = False) -> bool:
     return bool(behind)
 
 
-def first_one_back(game: Game, user_id: int) -> None:
-    """A tap is the first thing heard from a phone that was gone, its socket not open
+def first_one_back(game: Game, user_id: int, *, once: bool) -> None:
+    """A tap is the first thing heard from a phone that was away, its socket not open
     yet: with nobody else here, those gone are waited for again before the tap is
-    counted, as when it reads or opens its socket. Caller holds the Game lock."""
+    counted, as when it reads or opens its socket. ``once`` as there, for one that was
+    away inside its own grace period. Caller holds the Game lock."""
     if _nobody_else_here(game, user_id, _player_roles(game)):
-        _wait_again_for_those_behind(game)
+        _wait_again_for_those_behind(game, once=once)

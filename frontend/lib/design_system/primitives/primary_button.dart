@@ -378,6 +378,7 @@ class _PrimaryButtonState extends State<PrimaryButton> with _ButtonStatus {
         : phase.inkOn(ground);
     final style = widget.size.label(skin.typography);
     final edge = ground.accentEdge;
+    final thick = ground.elevation.primary.edge;
     Decoration decorated(bool down) => filled
         ? cutPaper(
             context,
@@ -520,7 +521,7 @@ class _PrimaryButtonState extends State<PrimaryButton> with _ButtonStatus {
               duration: duration,
               curve: Motion.curve,
               constraints: BoxConstraints(
-                minHeight: widget.size.primaryHeight,
+                minHeight: widget.size.heightOf(sunk: stays ? thick : 0),
                 minWidth: widget.size.minWidth,
               ),
               // A piece of paper sinks itself ([PaperPiece]).

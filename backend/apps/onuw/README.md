@@ -96,7 +96,8 @@ The engine (`engine/`) is pure Python with no Django; `backend/apps/onuw/engine/
   behind it, so everyone gone who had opened the game first gets one more grace period (`readiness`,
   `_wait_again_for_those_behind`): in the look, the night and the vote whoever owes what (at night a wait given only
   when needed would tell a card), in the talk also when it would end. A phone back inside its own grace period gives it only
-  once (`readiness.waited_again`). The host's handover still counts from when they left (`readiness.left_at`).
+  once (`readiness.waited_again`). Its Ready or vote that arrives before its
+  socket does the same. The host's handover still counts from when they left (`readiness.left_at`).
 - **A finished grace period is dealt with once.** After its timer has fired and the count was
   sent, `PlayerRole.asked["gone"]` holds that drop's `disconnected_at`, and `ensure_timers` plans
   no timer for it again; a firing that was lost, failed or could not send leaves no such note and

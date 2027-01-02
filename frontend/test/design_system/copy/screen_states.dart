@@ -577,16 +577,19 @@ final screens = <String, Screen>{
           ],
       // The second turn at 0, a choice still owed: the title's first sentence
       // is the headline, what is missing stands after it. A whole pick has
-      // the first alone, over the button as it was.
+      // the first alone, over the button as it was; one the server has says
+      // that it counts.
       for (final prompt in NightPrompt.values)
         if (prompt.instruction != NightCopy.noChoice)
-          for (final (missing, label) in [
-            (_asked(prompt).$2, _asked(prompt).$1),
-            (NightCopy.momentMore, NightCopy.chooseMore),
-            (null, prompt.go),
+          for (final (title, missing, label) in [
+            (NightCopy.momentLeft, _asked(prompt).$2, _asked(prompt).$1),
+            (NightCopy.momentLeft, NightCopy.momentMore, NightCopy.chooseMore),
+            (NightCopy.momentLeft, null, prompt.go),
+            (NightCopy.cardCounts, null, prompt.go),
+            (NightCopy.cardsCount, null, prompt.go),
           ])
-            'a moment left, ${prompt.name}, $label': [
-              headline(NightCopy.momentLeft),
+            'at 0, ${prompt.name}, $title $label': [
+              headline(title),
               if (missing != null) text(missing),
               text(CommonCopy.seconds),
               text(NightCopy.you),
@@ -842,6 +845,7 @@ final screens = <String, Screen>{
       'result stopped in the rest': [
         headline(SpeedCopy.stuck),
         text(SpeedCopy.stoppedAt),
+        text(SpeedCopy.test),
         text(SpeedCopy.firstFour),
         text(SpeedCopy.touched),
         text(SpeedCopy.worst),
@@ -851,6 +855,7 @@ final screens = <String, Screen>{
       ],
       'result without animations': [
         headline(SpeedCopy.animationsOff),
+        text(SpeedCopy.test),
         text(SpeedCopy.firstRun),
         text(SpeedCopy.pictures),
         button(SpeedCopy.copyResult),
@@ -858,6 +863,7 @@ final screens = <String, Screen>{
       ],
       'result without every moment': [
         headline(SpeedCopy.notEvery),
+        text(SpeedCopy.test),
         text(SpeedCopy.worst),
         text(SpeedCopy.notMeasured),
       ],
@@ -869,6 +875,7 @@ final screens = <String, Screen>{
       ])
         'result ($warm)': [
           headline(SpeedCopy.smooth),
+          text(SpeedCopy.test),
           text(SpeedCopy.worst),
           text(SpeedCopy.firstFour),
           text(warm),
@@ -891,6 +898,37 @@ final screens = <String, Screen>{
           button(SpeedCopy.copyResult),
           button(SpeedCopy.again),
         ],
+    },
+  ),
+  'Speed trial': (
+    states: {
+      'start': [
+        headline(SpeedCopy.trialTitle),
+        text(SpeedCopy.trialLede),
+        button(SpeedCopy.start),
+      ],
+      'between games': [headline(SpeedCopy.game)],
+      for (final why in [SpeedCopy.brokenOff, SpeedCopy.noKeeping])
+        'broken off ($why)': [
+          headline(why),
+          text(SpeedCopy.trialLede),
+          button(SpeedCopy.start),
+        ],
+      'result': [
+        headline(SpeedCopy.trialDone),
+        text(SpeedCopy.trialTest),
+        text(SpeedCopy.deal),
+        text(SpeedCopy.card),
+        text(SpeedCopy.dawn),
+        text(SpeedCopy.kindOf),
+        text(SpeedCopy.plain),
+        text(SpeedCopy.changed),
+        text(SpeedCopy.late),
+        text(SpeedCopy.readCells),
+        text(SpeedCopy.pieces),
+        button(SpeedCopy.copyResult),
+        button(SpeedCopy.again),
+      ],
     },
   ),
   'Held sideways': (
@@ -984,6 +1022,7 @@ final spoken = [
   NightStoryCopy.cardUp,
   NightStoryCopy.cardDown,
   SpokenCopy.working,
+  SpokenCopy.broke,
   SpokenCopy.pickFirst,
   // A dimmed night card: a tap still switches the pick.
   NightCopy.switchesPick,

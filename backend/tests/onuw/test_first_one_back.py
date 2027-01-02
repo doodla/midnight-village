@@ -129,6 +129,77 @@ def back(t: Slow, name: str, how: str) -> None:
     t.me(name) if how == "read" else t.open(name)
 
 
+class TestATapBeforeTheSocketOfOneAwayForAMoment:
+    """Everyone else is gone; the last one dropped seconds ago, and its tap arrives
+    before its socket is open again."""
+
+    TAPPED = ["look", "talk", "vote"]  # a choice at night waits for the socket anyway
+
+    def tapped(self, table: Any, stage: str, *done: str, **settings: Any) -> Slow:
+        t = table(stage, **settings)
+        t.open(*PEOPLE)
+        reach(t, stage)
+        part(t, stage, *done)
+        for name in BEHIND:
+            t.drop(name)
+        t.passes(60)
+        t.drop("ana")
+        t.passes(STEP)
+        t.recorder.events.clear()
+        part(t, stage, "ana")
+        return t
+
+    @pytest.mark.parametrize("stage", TAPPED)
+    def test_the_stage_waits_one_grace_period_for_the_others(
+        self, table: Any, stage: str
+    ) -> None:
+        t = self.tapped(table, stage)
+        assert t.stage() == STAGES[stage][0], "ended without the others"
+        assert t.told()[-1]["gone"] == []
+
+        t.open("ana")
+        t.passes(GRACE - STEP)
+        assert t.stage() == STAGES[stage][0]
+
+        t.passes(2 * STEP)
+        assert t.stage() == STAGES[stage][1]
+
+    @pytest.mark.parametrize("stage", TAPPED)
+    def test_a_friend_who_comes_back_in_time_has_their_say(
+        self, table: Any, stage: str
+    ) -> None:
+        t = self.tapped(table, stage, "ben", "cleo")
+        t.open("ana", "dov")
+        t.passes(100)
+        assert t.stage() == STAGES[stage][0]
+
+        part(t, stage, "dov")
+
+        assert t.stage() == STAGES[stage][1]
+
+    def test_coming_and_going_with_a_tap_each_time_gives_it_once(
+        self, table: Any
+    ) -> None:
+        t = self.tapped(table, "talk")
+        for ready in (False, True, False, True):
+            t.open("ana")
+            t.passes(STEP)
+            t.drop("ana")
+            sent = {"ready": ready, "stage": stage_token(t.refresh())}
+            assert t.post("ana", t.url("ready"), sent).status_code == 200
+        t.passes(2 * STEP)
+        assert t.clock >= GRACE
+        assert t.stage() == STAGES["talk"][1]
+
+    def test_the_night_waits_as_well(self, table: Any) -> None:
+        """Ana (who chooses) is heard before her socket; dov still owes his choice."""
+        t = self.tapped(table, "night", "ben", "cleo")
+        assert t.stage() == STAGES["night"][0]
+        t.open("ana")
+        t.passes(GRACE - STEP)
+        assert t.stage() == STAGES["night"][0]
+
+
 class TestTheFirstOneBack:
     @pytest.mark.parametrize("how", HOW)
     @pytest.mark.parametrize("stage", STAGES)
@@ -599,6 +670,57 @@ class TestWhatStays:
             t.passes(GRACE)
             assert t.row("ben").current_role == "Villager"
         assert t.stage() == STAGES["night"][1]
+
+    @pytest.mark.parametrize("back_at", ["never", "in time", "too late"])
+    @pytest.mark.parametrize("alone", [True, False])
+    def test_a_card_tapped_before_a_drop_is_played_once(
+        self, table: Any, alone: bool, back_at: str
+    ) -> None:
+        """Whoever else is here, and whatever the phone sends again on coming back."""
+        t = table("night")
+        t.open(*PEOPLE)
+        seen = t.me("ben")
+        tap = {
+            "action_type": "pick",
+            "picks": [{"player_id": t.people["cleo"].id}],
+            "chosen": seen["action_prompt"]["chosen"],
+            "stage": seen["stage"],
+            "asked": 1000,
+        }
+
+        def sends(action: str) -> int:
+            body = {**tap, "action_type": action}
+            return t.post("ben", t.url("night-action"), body).status_code
+
+        def swaps() -> list[str]:
+            log = t.refresh().night_actions_log
+            return [e["action_type"] for e in log if e["role_acting_as"] == "Robber"]
+
+        assert sends("pick") == 200
+        for name in PEOPLE if alone else ("ben",):
+            t.drop(name)
+        if back_at == "in time":
+            t.passes(STEP)
+            t.open("ben")
+            assert sends("pick") == 200
+            t.drop("ben")
+        if alone:
+            t.passes(60)
+            t.open("ana", "dov")
+        part(t, "night", "ana", "dov")
+        assert t.stage() == STAGES["night"][0], "ben still has time"
+        assert swaps() == []
+        t.passes(GRACE + STEP)
+
+        assert t.stage() == STAGES["night"][1]
+        assert swaps() == ["swap_with_player"]
+        if back_at == "too late":
+            t.open("ben")
+            assert sends("pick") == 409
+            assert sends("choose") == 409
+        assert swaps() == ["swap_with_player"]
+        assert t.row("ben").current_role == "Villager"
+        assert t.row("cleo").current_role == "Robber"
 
     @pytest.mark.parametrize("how", HOW)
     @pytest.mark.parametrize("stage", WAITS)

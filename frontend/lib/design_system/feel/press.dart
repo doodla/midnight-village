@@ -8,9 +8,11 @@ import 'package:flutter/widgets.dart';
 import '../layout/space.dart';
 import 'contact_stub.dart' if (dart.library.js_interop) 'contact_web.dart';
 import 'control_taps.dart';
+import 'foot_guard.dart';
 import 'press_layer.dart';
 import 'press_paint.dart';
 
+export 'press_fade.dart';
 export 'press_layer.dart';
 
 /// Draws a part's own answer to a finger: [press] runs from 0 (at rest) to 1
@@ -51,6 +53,8 @@ class Pressable extends StatefulWidget {
     this.holds = false,
     this.held = false,
     this.onAgain,
+    this.always = false,
+    this.outlives = false,
     this.contactEnabled = true,
     this.onContact,
   });
@@ -78,6 +82,14 @@ class Pressable extends StatefulWidget {
   /// that finger lifts, slides off or is cancelled; null, nothing hears it.
   final ValueChanged<bool>? onAgain;
 
+  /// No press of it is a mistake as the screen changes ([FootGuard]): it is
+  /// in the same place on every screen, or shows a secret while it is held.
+  final bool always;
+
+  /// A finger on it is not let go as its screen goes ([FootGuard.gone]): the
+  /// night's own card passes to the morning under it.
+  final bool outlives;
+
   /// Waiting controls still depress but don't start a new impression.
   /// The tap which made the control wait can finish showing its contact.
   final bool contactEnabled;
@@ -100,6 +112,7 @@ class _PressableState extends State<Pressable>
   /// The finger that pressed (the first one down; others are ignored), and
   /// where on the screen it landed.
   int? _pointer;
+  late final FootGuard? _guard = FootGuardScope.of(context);
   VoidCallback? _clearContact;
   Offset _from = Offset.zero;
 
@@ -151,6 +164,9 @@ class _PressableState extends State<Pressable>
     if (_pointer != null || (widget.held && widget.onAgain == null)) return;
     _pointer = event.pointer;
     _from = event.position;
+    if (!widget.holds && !widget.always && !widget.outlives) {
+      _guard?.pressing.add(event.pointer);
+    }
     if (widget.held) {
       widget.onAgain!(true);
       return;
@@ -219,7 +235,7 @@ class _PressableState extends State<Pressable>
 
   void _release({bool keepContact = false}) {
     if (!keepContact) _cancelContact();
-    _pointer = null;
+    _letGo();
     if (!mounted) return;
     if (widget.held) {
       widget.onAgain?.call(false);
@@ -264,8 +280,13 @@ class _PressableState extends State<Pressable>
     }
   }
 
-  void _stayDown() {
+  void _letGo() {
+    _guard?.pressing.remove(_pointer);
     _pointer = null;
+  }
+
+  void _stayDown() {
+    _letGo();
     _liftKept = false;
     if (_reduced || _press.value == 1) {
       _press.value = 1; // Down already: nothing left to run.
@@ -277,7 +298,7 @@ class _PressableState extends State<Pressable>
   @override
   void dispose() {
     // The original hit test can still deliver a lift or cancel.
-    _pointer = null;
+    _letGo();
     _cancelContact();
     _press.dispose();
     super.dispose();
@@ -286,12 +307,16 @@ class _PressableState extends State<Pressable>
   @override
   Widget build(BuildContext context) => PressLayer(
     press: _press,
-    child: Listener(
-      onPointerDown: _down,
-      onPointerMove: _move,
-      onPointerUp: _end,
-      onPointerCancel: _end,
-      child: widget.builder(context, _press.view, widget.child),
+    child: ButtonMark(
+      guard: _guard,
+      takes: widget.enabled && !widget.holds && !widget.always,
+      child: Listener(
+        onPointerDown: _down,
+        onPointerMove: _move,
+        onPointerUp: _end,
+        onPointerCancel: _end,
+        child: widget.builder(context, _press.view, widget.child),
+      ),
     ),
   );
 }
@@ -310,124 +335,6 @@ class PressScope extends InheritedWidget {
 
   @override
   bool updateShouldNotify(PressScope old) => old.press != press;
-}
-
-/// A part's ink dimmed by a press, by paint alone: [child] is drawn at full
-/// ink at rest and at [to] all the way down. Only while the press dims it is
-/// there an opacity layer; at rest there is none and no repaint boundary
-/// either (a `FadeTransition` is one whenever it is visible), so the part
-/// draws exactly as it would without it. It dims under reduce motion too (a
-/// tint is not a travel).
-class PressFade extends SingleChildRenderObjectWidget {
-  const PressFade({
-    super.key,
-    required this.press,
-    required this.to,
-    super.child,
-  });
-
-  final Animation<double> press;
-
-  /// The opacity all the way down.
-  final double to;
-
-  @override
-  RenderPressFade createRenderObject(BuildContext context) =>
-      RenderPressFade(press: press, to: to);
-
-  @override
-  void updateRenderObject(BuildContext context, RenderPressFade renderObject) {
-    renderObject
-      ..press = press
-      ..to = to;
-  }
-}
-
-/// [PressFade]'s render object: it repaints when the press moves, and needs
-/// a layer of its own only while the press dims it.
-class RenderPressFade extends RenderProxyBox {
-  RenderPressFade({required Animation<double> press, required double to})
-    : _press = press,
-      _to = to;
-
-  Animation<double> _press;
-  set press(Animation<double> value) {
-    if (value == _press) return;
-    if (attached) _press.removeListener(_moved);
-    _press = value;
-    if (attached) _press.addListener(_moved);
-    _moved();
-  }
-
-  double _to;
-  set to(double value) {
-    if (value == _to) return;
-    _to = value;
-    _moved();
-  }
-
-  /// The alpha drawn now: 255 at rest (and in the settle just past it).
-  int get _alpha {
-    final opacity = 1 + (_to - 1) * _press.value;
-    return Color.getAlphaFromOpacity(opacity.clamp(0.0, 1.0));
-  }
-
-  var _dimmed = false;
-
-  /// Whether it draws its child dimmed by the press now (a test reads it).
-  @visibleForTesting
-  bool get drawsPressed => _alpha != 255;
-
-  void _moved() {
-    final dimmed = _alpha != 255;
-    if (dimmed != _dimmed) {
-      _dimmed = dimmed;
-      markNeedsCompositingBitsUpdate();
-    }
-    markNeedsPaint();
-  }
-
-  @override
-  bool get alwaysNeedsCompositing => child != null && _dimmed;
-
-  final _layer = LayerHandle<OpacityLayer>();
-
-  @override
-  void attach(PipelineOwner owner) {
-    super.attach(owner);
-    _press.addListener(_moved);
-    _dimmed = _alpha != 255;
-  }
-
-  @override
-  void detach() {
-    _press.removeListener(_moved);
-    super.detach();
-  }
-
-  @override
-  void dispose() {
-    _layer.layer = null;
-    super.dispose();
-  }
-
-  @override
-  void paint(PaintingContext context, Offset offset) {
-    final child = this.child;
-    if (child == null) return;
-    final alpha = _alpha;
-    if (alpha == 255 || !_dimmed) {
-      _layer.layer = null;
-      context.paintChild(child, offset);
-      return;
-    }
-    _layer.layer = context.pushOpacity(
-      offset,
-      alpha,
-      (context, offset) => context.paintChild(child, offset),
-      oldLayer: _layer.layer,
-    );
-  }
 }
 
 /// The rest of [curve] after its first [head] of time (where it stood at

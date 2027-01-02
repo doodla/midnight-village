@@ -37,6 +37,7 @@ class Waiting extends StatefulWidget {
     this.onRetry,
     this.centred = false,
     this.aside = 0,
+    this.after = Motion.signAfter,
   });
 
   /// The fetch is failing and being made again.
@@ -53,6 +54,10 @@ class Waiting extends StatefulWidget {
   /// the picture behind it has there; "Try again" hangs beside it as ever.
   final double aside;
 
+  /// When the lantern comes: later than [Motion.signAfter] where the change to
+  /// this screen shows that it goes on.
+  final Duration after;
+
   @override
   State<Waiting> createState() => _WaitingState();
 }
@@ -68,7 +73,7 @@ class _WaitingState extends State<Waiting> with LostRegistration {
   void initState() {
     super.initState();
     Perf.recorder.waitingShown();
-    _sign = Timer(Motion.signAfter, () => setState(() => _signed = true));
+    _sign = Timer(widget.after, () => setState(() => _signed = true));
     ScreenLantern.lost.addListener(_lostChanged);
   }
 

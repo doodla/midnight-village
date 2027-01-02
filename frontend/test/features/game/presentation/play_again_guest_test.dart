@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/primitives/paper_lantern.dart';
+import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/design_system/primitives/screen_frame.dart';
 import 'package:midnight_village/design_system/skin/art_set.dart';
 import 'package:midnight_village/design_system/teach/learned_store.dart';
@@ -158,6 +159,59 @@ List<String> _since(ShellSetup s, int from) => [
 ];
 
 void main() {
+  for (final (gap, sent) in [
+    (120, [true]),
+    (280, [true]),
+    (800, [true, false]),
+    (7000, [true, false]),
+  ]) {
+    testWidgets('Play again pressed twice, $gap ms apart, sends $sent', (
+      tester,
+    ) async {
+      final s = await _guestAtEnd(tester);
+      final path = '/lobbies/${s.me['lobby_code']}/again/';
+      s.http.answerEach(
+        method: 'POST',
+        path: path,
+        answer: (r) => s.http.answer('POST', path, {
+          ...ContractSamples.map('http/lobby/again'),
+          'again': (r.data as Map)['again'],
+        }),
+      );
+      var now = 300000;
+      Future<void> wait(int ms) async {
+        for (var i = 0; i < ms; i += 20) {
+          await tester.pump(const Duration(milliseconds: 20));
+          now += 20;
+        }
+      }
+
+      final pressed = find.byWidgetPredicate(
+        (w) => w is PrimaryButton && w.phase == ButtonPhase.on,
+      );
+      await wait(3000);
+      final at = tester.getCenter(find.text(EndCopy.playAgain).last);
+      Future<void> tap() async {
+        final finger = await tester.createGesture();
+        await finger.down(at, timeStamp: Duration(milliseconds: now));
+        await wait(60);
+        await finger.up(timeStamp: Duration(milliseconds: now));
+      }
+
+      await tap();
+      await wait(gap - 60);
+      expect(pressed, findsOneWidget);
+      await tap();
+      await wait(1500);
+      expect([
+        for (final r in s.http.requests)
+          if (r.path == path) (r.data as Map)['again'],
+      ], sent);
+      expect(pressed, sent.last ? findsOneWidget : findsNothing);
+      await s.close(tester);
+    });
+  }
+
   testWidgets('play again: the guest\'s board gives way to 02 drawn from the '
       'lobby it held, in the next frame, with no read after the event', (
     tester,

@@ -1,6 +1,9 @@
+import 'dart:math' as math;
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/layout/space.dart';
+import 'package:midnight_village/design_system/primitives/hanging_lantern.dart';
 import 'package:midnight_village/design_system/primitives/sky_stage.dart';
 import 'package:midnight_village/design_system/teach/learned_store.dart';
 import 'package:midnight_village/features/game/presentation/end/end_board_view.dart';
@@ -357,14 +360,15 @@ void main() {
         }
         await tester.pump(const Duration(milliseconds: 10));
       }
+      final home = Motion.duskHome.end * Motion.voteEnds.inMilliseconds;
       expect(
         homeAt,
-        greaterThan(1700),
+        greaterThan(home - 100),
         reason: 'the band took over at $homeAt ms, before home',
       );
       expect(
         homeAt,
-        lessThan(1900),
+        lessThan(home + 100),
         reason: 'the band took over at $homeAt ms, after home',
       );
       expect(
@@ -411,6 +415,69 @@ void main() {
       expect(find.byType(VoteScreen), findsNothing);
       await s.close(tester);
     });
+
+    for (final size in const [Size(360, 640), Size(390, 844), Size(412, 915)]) {
+      testWidgets('the results late at ${size.width.toInt()}: only dark ground '
+          'under the village as it goes, no day sky and no sun', (
+        tester,
+      ) async {
+        final (s, results) = await _atVote(tester);
+        tester.view.physicalSize = size;
+        await tester.pump();
+        await _loadPictures(tester);
+        final held = s.http.hold(
+          method: 'GET',
+          path: '/onuw/games/${s.gameId}/results/',
+        );
+        _endVote(s, results);
+        await _begun(tester, find.byType(EndWaiting));
+        const roofs = Size(627, 533);
+        var looked = 0;
+        for (var at = 0; at < Motion.voteEnds.inMilliseconds; at += 16) {
+          final foot = [
+            for (final e in find.byType(Image).evaluate())
+              if (e.renderObject case final RenderBox box)
+                if ((box.size.aspectRatio - roofs.aspectRatio).abs() < 0.002)
+                  MatrixUtils.transformRect(
+                    box.getTransformTo(null),
+                    Offset.zero & box.size,
+                  ).bottom,
+          ].fold(0.0, math.max);
+          expect(foot, greaterThan(0), reason: 'the roofs at $at ms');
+          expect(
+            tester
+                .widgetList<HangingLantern>(find.byType(HangingLantern))
+                .where((l) => l.down),
+            isEmpty,
+            reason: 'a lantern let down for a result that may come at once',
+          );
+          // The vote's last paper slip has folded by then.
+          if (at >= 440 && foot < size.height - 4) {
+            final frame = await FramePixels.of(tester);
+            for (var y = foot + 3; y < size.height; y += 8) {
+              for (var x = 4.0; x < size.width; x += 8) {
+                looked++;
+                final color = Color(frame.at(x, y));
+                expect(
+                  color.computeLuminance(),
+                  lessThan(0.2),
+                  reason: '$color at ($x, $y) after $at ms, foot at $foot',
+                );
+              }
+            }
+          }
+          await tester.pump(_ms * 16);
+        }
+        expect(looked, greaterThan(1000));
+        held.releaseAll();
+        await _lands(
+          tester,
+          find.byType(EndBoardView),
+          find.byType(EndWaiting),
+        );
+        await s.close(tester);
+      });
+    }
 
     testWidgets('the results late: the scene lands on the end board\'s '
         'waiting frame, and the board stands up on it', (tester) async {

@@ -76,6 +76,11 @@ EndBoardPlan planEndBoard({
   // What happened replays the night on these cards, in these seats: each card
   // is wide enough for every role it shows through the night.
   final story = endStoryOf(outcome);
+  final roleWords = {
+    if (outcome.timeline case final night?)
+      for (final c in night.cards.values)
+        c.role: measure(EndText.role, c.role.displayName),
+  };
   final banner = endBannerOf(outcome, viewerId);
   final deaths = deathsOf(seats);
   final nobody = deaths.nobody;
@@ -425,6 +430,7 @@ EndBoardPlan planEndBoard({
       fit: fit,
       refused: refused,
       nightOnly: nightOnly,
+      roleWords: roleWords,
     );
     final more = scrolls ? nightMore : 0.0;
     if (!noOne && more == 0) return planOf(cardsInOrder);
