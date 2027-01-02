@@ -10,12 +10,18 @@ import 'package:midnight_village/design_system/primitives/torn_paper.dart';
 
 /// Some shapes of a picture, all drawn by one box.
 class Shapes {
-  Shapes(this.owner, this.size);
+  Shapes(this.owner, this.size, this.by);
 
   /// The widgets it stands in, the nearest first.
   final String owner;
   final Size size;
+
+  /// What drew them.
+  final RenderObject? by;
   var count = 0;
+
+  /// The circles, boxes and lines beside them, which [count] leaves out.
+  var simple = 0;
 
   /// A torn paper that lies still and was refused a picture of its own (true),
   /// one on its way (false), or null where it is no torn paper.
@@ -132,7 +138,7 @@ class _Counting implements Canvas {
   Shapes _now() {
     final by = RenderObject.debugActivePaint;
     if (shapes.isEmpty || by != _by) {
-      shapes.add(Shapes(_named(by), by is RenderBox ? by.size : Size.zero));
+      shapes.add(Shapes(_named(by), by is RenderBox ? by.size : Size.zero, by));
       if (by is RenderDecoratedBox && by.decoration is TornPaper) {
         shapes.last.refused = false;
       }
@@ -228,33 +234,55 @@ class _Counting implements Canvas {
   @override
   void drawColor(Color color, BlendMode mode) => real.drawColor(color, mode);
   @override
-  void drawLine(Offset p1, Offset p2, Paint paint) =>
-      real.drawLine(p1, p2, paint);
+  void drawLine(Offset p1, Offset p2, Paint paint) {
+    _now().simple++;
+    real.drawLine(p1, p2, paint);
+  }
+
   @override
   void drawPaint(Paint paint) => real.drawPaint(paint);
   @override
-  void drawRect(Rect rect, Paint paint) => real.drawRect(rect, paint);
+  void drawRect(Rect rect, Paint paint) {
+    _now().simple++;
+    real.drawRect(rect, paint);
+  }
+
   @override
-  void drawRRect(RRect rrect, Paint paint) => real.drawRRect(rrect, paint);
+  void drawRRect(RRect rrect, Paint paint) {
+    _now().simple++;
+    real.drawRRect(rrect, paint);
+  }
+
   @override
-  void drawDRRect(RRect outer, RRect inner, Paint paint) =>
-      real.drawDRRect(outer, inner, paint);
+  void drawDRRect(RRect outer, RRect inner, Paint paint) {
+    _now().simple++;
+    real.drawDRRect(outer, inner, paint);
+  }
+
   @override
-  void drawRSuperellipse(RSuperellipse shape, Paint paint) =>
-      real.drawRSuperellipse(shape, paint);
+  void drawRSuperellipse(RSuperellipse shape, Paint paint) {
+    _now().simple++;
+    real.drawRSuperellipse(shape, paint);
+  }
+
   @override
-  void drawOval(Rect rect, Paint paint) => real.drawOval(rect, paint);
+  void drawOval(Rect rect, Paint paint) {
+    _now().simple++;
+    real.drawOval(rect, paint);
+  }
+
   @override
-  void drawCircle(Offset c, double radius, Paint paint) =>
-      real.drawCircle(c, radius, paint);
+  void drawCircle(Offset c, double radius, Paint paint) {
+    _now().simple++;
+    real.drawCircle(c, radius, paint);
+  }
+
   @override
-  void drawArc(
-    Rect rect,
-    double start,
-    double sweep,
-    bool wedge,
-    Paint paint,
-  ) => real.drawArc(rect, start, sweep, wedge, paint);
+  void drawArc(Rect rect, double start, double sweep, bool wedge, Paint paint) {
+    _now().simple++;
+    real.drawArc(rect, start, sweep, wedge, paint);
+  }
+
   @override
   void drawImage(ui.Image image, Offset offset, Paint paint) =>
       real.drawImage(image, offset, paint);
@@ -268,11 +296,17 @@ class _Counting implements Canvas {
   void drawParagraph(ui.Paragraph paragraph, Offset offset) =>
       real.drawParagraph(paragraph, offset);
   @override
-  void drawPoints(ui.PointMode mode, List<Offset> points, Paint paint) =>
-      real.drawPoints(mode, points, paint);
+  void drawPoints(ui.PointMode mode, List<Offset> points, Paint paint) {
+    _now().simple++;
+    real.drawPoints(mode, points, paint);
+  }
+
   @override
-  void drawRawPoints(ui.PointMode mode, Float32List points, Paint paint) =>
-      real.drawRawPoints(mode, points, paint);
+  void drawRawPoints(ui.PointMode mode, Float32List points, Paint paint) {
+    _now().simple++;
+    real.drawRawPoints(mode, points, paint);
+  }
+
   @override
   void drawVertices(ui.Vertices vertices, BlendMode mode, Paint paint) =>
       real.drawVertices(vertices, mode, paint);

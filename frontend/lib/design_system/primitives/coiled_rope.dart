@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 
 import '../skin/skin.dart';
 import 'paper_light.dart';
+import 'shared_sign.dart';
 
 /// "No one": a rope coiled flat and never used, cut from paper. A spiral of
 /// hemp a little warmer than bone, its twists cut in darker, its end frayed,
@@ -34,7 +35,7 @@ class CoiledRope extends StatelessWidget {
         ground.elevation.card.layers.firstOrNull?.color ?? ground.shadow;
     final hemp = Color.lerp(ground.paper, ground.accent, warmth)!;
     return ExcludeSemantics(
-      child: CustomPaint(
+      child: SharedSign(
         size: Size.square(size),
         painter: _RopePainter(
           hemp: hemp,
@@ -47,8 +48,8 @@ class CoiledRope extends StatelessWidget {
   }
 }
 
-class _RopePainter extends CustomPainter {
-  _RopePainter({
+class _RopePainter extends SignPainter {
+  const _RopePainter({
     required this.hemp,
     required this.twist,
     required this.shadow,
@@ -146,9 +147,10 @@ class _RopePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_RopePainter old) =>
-      hemp != old.hemp ||
-      twist != old.twist ||
-      shadow != old.shadow ||
-      lean != old.lean;
+  Object get look => (hemp, twist, shadow, lean);
+
+  /// The frayed end and the shadow lie a little outside the square.
+  @override
+  Rect reach(Size size) =>
+      (Offset.zero & size).inflate(size.shortestSide * 0.15);
 }

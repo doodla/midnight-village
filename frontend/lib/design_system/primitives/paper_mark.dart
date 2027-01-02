@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import '../skin/dress.dart';
 import '../skin/elevation.dart';
 import '../skin/skin.dart';
+import 'shared_sign.dart';
 
 /// The one mark for "picked" and "done": a drop of ink-dark wax pressed on the
 /// paper, its edge a little uneven and a tick cut from paper laid on it
@@ -31,7 +32,7 @@ class PaperMark extends StatelessWidget {
     final ground = context.ground;
     return ExcludeSemantics(
       child: RepaintBoundary(
-        child: CustomPaint(
+        child: SharedSign(
           size: Size.square(size),
           painter: _MarkPainter(
             glyph: _Glyph.tick,
@@ -61,7 +62,7 @@ class WaitingMark extends StatelessWidget {
     final ground = context.ground;
     return ExcludeSemantics(
       child: RepaintBoundary(
-        child: CustomPaint(
+        child: SharedSign(
           size: Size.square(size),
           painter: _MarkPainter(
             glyph: _Glyph.hourglass,
@@ -128,7 +129,7 @@ class PaperMarkCorner extends StatelessWidget {
 /// What is laid on the wax.
 enum _Glyph { tick, hourglass }
 
-class _MarkPainter extends CustomPainter {
+class _MarkPainter extends SignPainter {
   const _MarkPainter({
     required this.glyph,
     required this.wax,
@@ -234,9 +235,16 @@ class _MarkPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_MarkPainter old) =>
-      old.glyph != glyph ||
-      old.wax != wax ||
-      old.ink != ink ||
-      old.cast != cast;
+  Object get look => (glyph, wax, ink, cast);
+
+  /// The wax keeps inside its square; its shadow falls out of it.
+  @override
+  Rect reach(Size size) {
+    final square = Rect.fromCenter(
+      center: size.center(Offset.zero),
+      width: size.width,
+      height: size.width,
+    );
+    return square.expandToInclude(square.translate(0, size.width * 0.25));
+  }
 }
