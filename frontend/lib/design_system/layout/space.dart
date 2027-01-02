@@ -336,6 +336,10 @@ abstract final class Motion {
   /// Nothing waits for it.
   static const footWakes = Duration(milliseconds: 500);
 
+  /// How long after a change taps that go on and on, on the same spot, may
+  /// still be meant for the last screen's button (`FootGuard`).
+  static const tapsRunOn = Duration(milliseconds: 1500);
+
   /// The talk's board stands from here as one piece over [boardStand], in
   /// front of the resting sun; its cards stand on it from [dawnCards], its
   /// header from [dawnHeader]; each over [cardStand].
@@ -358,7 +362,8 @@ abstract final class Motion {
 
   /// A wait's lantern (`Waiting`) comes down after this: an answer that
   /// arrives sooner shows no lantern at all, so a quick load never flashes
-  /// one. It delays the lantern only, never what is loading.
+  /// one. It delays the lantern only, never what is loading. After the last
+  /// vote it is [voteEnds] instead (`waits.dart`).
   static const signAfter = Duration(milliseconds: 300);
 
   /// One swing of a lit lantern there and back (`HangingLantern`), while

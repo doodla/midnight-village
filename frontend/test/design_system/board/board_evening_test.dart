@@ -69,6 +69,34 @@ void main() {
     }
   }
 
+  testWidgets(
+    'the next game\'s dusk is taken in between the games: it is there '
+    'by the third frame',
+    (tester) async {
+      final board = BoldHarness(recordedMe('me_choose_prompt_seer'));
+      await board.pump(tester);
+      await board.settle(tester);
+      await board.tell(tester, () => board.away = true);
+      await board.unpack(tester, away: true);
+      board
+        ..asked.late = '/board/'
+        ..hour = null
+        ..game = 'second';
+      await board.tell(tester, () => board.away = false);
+      // The stage says so, the board follows, and its light is the other.
+      await tester.pump();
+      await tester.pump();
+      final way = tester
+          .widgetList<CustomPaint>(find.byType(CustomPaint))
+          .map((paint) => paint.painter)
+          .whereType<MoonWay>();
+      expect(way.single.to, BoardHour.dusk);
+      board.asked.letCome();
+      await board.unpack(tester);
+      await away(tester);
+    },
+  );
+
   testWidgets('back on the board in the same game: the night still stands', (
     tester,
   ) async {
@@ -77,7 +105,44 @@ void main() {
     await board.settle(tester);
     await board.tell(tester, () => board.away = true);
     await tester.pump();
+    board.stills = 0;
     await board.tell(tester, () => board.away = false);
     expect(await hours(tester, board), [BoardHour.night]);
+    expect(board.stills, 1, reason: 'told once as it comes');
+  });
+
+  testWidgets('left and come back to while the lamp swings: no picture is read '
+      'and nothing said to stand still until it hangs', (tester) async {
+    final board = BoldHarness(
+      recordedMe('me_choose_prompt_seer'),
+      hour: BoardHour.dusk,
+    );
+    await board.pump(tester);
+    await board.settle(tester);
+    board
+      ..stills = 0
+      ..asked.paths.clear();
+    LanternSwing lamp() => tester
+        .widgetList<Flow>(find.byType(Flow, skipOffstage: false))
+        .map((flow) => flow.delegate)
+        .whereType<LanternSwing>()
+        .single;
+    await board.tell(tester, () => board.hour = BoardHour.night);
+    // Until the night's light is all there: the last of it lets the dusk go.
+    for (var i = 0; !lamp().way.isAnimating || lamp().way.value < 0.5; i++) {
+      if (i == 200) fail('the lamp never swung');
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    await board.tell(tester, () => board.away = true);
+    await tester.pump(const Duration(milliseconds: 16));
+    await board.tell(tester, () => board.away = false);
+    for (var i = 0; lamp().way.isAnimating; i++) {
+      if (i == 200) fail('the lamp never hung still');
+      expect(board.stills, 0);
+      expect(board.asked.board.where((file) => file.contains('day')), isEmpty);
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    await board.settle(tester);
+    expect(board.stills, 1);
   });
 }

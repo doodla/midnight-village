@@ -343,11 +343,14 @@ class _BoardHostState extends State<BoardHost> {
                   builder: (context, room) => BoardGround(
                     places: _placed(context, room.biggest),
                     hour: hour,
+                    // Between two games: the next one begins at dusk.
+                    next: _laid ? null : BoardHour.dusk,
                     onReady: () {
                       setState(() => _grounded = true);
                       _tellReady();
                     },
                     onStill: (hour) {
+                      if (_still == hour) return;
                       _still = hour;
                       _told = null;
                       _tell();

@@ -732,7 +732,7 @@ void main() {
       final platform = _Platform.listen(tester);
       final setup = await TableSetup.pump(
         tester,
-        lobby: v2Lobby('settings_seats_lowered'),
+        lobby: v2Lobby('settings_seats_lowered', offer: false),
         viewer: 'Tia',
       );
       // The button is the way in (no "Edit" while the deck is wrong).

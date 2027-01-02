@@ -9,7 +9,7 @@ No game logic; imports `apps.core.throttles` and `apps.core.wire` only.
   `FieldQueue` saves up to 16 reports per API in local storage before keepalive fetch.
   `FieldDelivery` retries with backoff, on reconnect, resume and next visit. It drops 400 and 413
   and expires reports after 24 hours on access. Blocked storage limits retries to the open tab.
-  Killing the process may skip the last capture.
+  A killed process may skip the last.
 - Each report has its own optional `delivery_id` of 32 random lowercase hex digits. Without one, every
   POST counts. `storage.save_summary` commits the receipt and report together. Only the ID digest and
   hour enter the separate receipt table. Keyed requests prune receipts after 48 hours.
@@ -17,8 +17,8 @@ No game logic; imports `apps.core.throttles` and `apps.core.wire` only.
   Device classes, renderer, isolation and fallback, tap and frame timings, failures, votes, late replies,
   lost taps, disconnects, error counts, stalls, restarts and `pace` can be measured without storing names,
   roles, targets, raw browser strings or exception text. Reports keep at most 16 samples per timing.
-  Rows are stamped to the hour and pruned after 30 days or beyond the latest 2,000, by a timer of their own when nobody plays
-  (`storage.clear_old`).
+  Rows are stamped to the hour and pruned after 30 days or beyond the latest 2,000, also when
+  nobody plays (`storage.clear_old`).
 - `GET /api/observe/report/?last=N[&commit=<hex>][&renderer=<name>][&groups=N]`
   (`report.build`): the last N summaries (30; 60 at most) merged, for the owner only: 404 unless
   the `X-Field-Report-Key` header is the `FIELD_REPORT_KEY` setting (unset, closed to all).

@@ -18,7 +18,8 @@ class BoardBands {
     final tips = title.scale > 1 || title.inset > 0
         ? shape.hills
         : shape.roofline - _tips;
-    final most = _mostLift + (short ? 0 : title.inset * _underNotch);
+    final room = ((size.height - _least) / _over).clamp(0.0, 1.0);
+    final most = _mostLift + room * title.inset * _underNotch;
     final lift = (title.foot + 1 - tips * by).clamp(0.0, most);
     final roof = (shape.top - shape.sky) * by * (short ? _roof : 1);
     final foot = shape.foot * by;
@@ -45,8 +46,11 @@ class BoardBands {
   static const _mostLift = 10.0;
 
   /// How much more a tall phone lifts it, of what it keeps for itself at the
-  /// top: that pushes the title down on the houses.
-  static const _underNotch = 0.6;
+  /// top: that pushes the title down on the houses. A phone [_least] high has no
+  /// room for that, one [_over] higher has all of it.
+  static const _underNotch = 0.8;
+  static const _least = 640.0;
+  static const _over = 80.0;
 
   /// What is left of a short phone's roof.
   static const _roof = 0.64;

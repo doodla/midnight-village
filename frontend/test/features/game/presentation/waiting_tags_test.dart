@@ -5,14 +5,17 @@ import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/faces/held_face.dart';
 import 'package:midnight_village/design_system/feel/phase_change.dart';
 import 'package:midnight_village/design_system/layout/space.dart';
+import 'package:midnight_village/design_system/primitives/art_picture.dart';
 import 'package:midnight_village/design_system/primitives/deck_pile.dart';
 import 'package:midnight_village/design_system/primitives/face_down_card.dart';
 import 'package:midnight_village/design_system/primitives/name_tag.dart';
+import 'package:midnight_village/design_system/primitives/phone_mark.dart';
 import 'package:midnight_village/design_system/primitives/paper_mark.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/design_system/primitives/sealed_note.dart';
 import 'package:midnight_village/design_system/primitives/square_foot.dart';
 import 'package:midnight_village/design_system/primitives/vote_slip.dart';
+import 'package:midnight_village/design_system/skin/dress.dart';
 import 'package:midnight_village/design_system/skin/skin_id.dart';
 import 'package:midnight_village/design_system/primitives/paper_piece.dart';
 import 'package:midnight_village/design_system/primitives/text_backing.dart';
@@ -244,7 +247,14 @@ void main() {
     expect(states[sheet.esme.name], TagState.gone);
     expect(states[sheet.dev.name], TagState.pending);
     expect(states[sheet.ben.name], TagState.done);
-    expect(find.text(CommonCopy.away), findsOneWidget);
+    final away = find.byWidgetPredicate(
+      (w) => w is NameTag && w.state == TagState.gone,
+    );
+    Finder on(Type part) =>
+        find.descendant(of: away, matching: find.byType(part));
+    expect(on(PhoneMark), findsOneWidget);
+    expect(on(ArtPicture), findsOneWidget, reason: 'they keep their sigil');
+    expect(find.text('Away'), findsNothing);
   });
 
   testWidgets('04 at five: a tag with the hourglass for each player still to '
@@ -542,7 +552,7 @@ void main() {
   });
 
   testWidgets(
-    '09: a player whose phone is away reads "Away" at their row\'s end, no '
+    '09: a player whose phone is silent has a phone at their row\'s end, no '
     'hourglass; with only yours to give there is none',
     (tester) async {
       _phone(tester, _small);
@@ -553,7 +563,7 @@ void main() {
       expect(left.name, sheet.tenNames[7].$1);
       final row = find.byWidget(left);
       expect(
-        find.descendant(of: row, matching: find.text(CommonCopy.away)),
+        find.descendant(of: row, matching: find.byType(PhoneMark)),
         findsOneWidget,
       );
       expect(
@@ -573,14 +583,55 @@ void main() {
     },
   );
 
+  // Nothing on a tag or a row moves sideways, and none changes its size, as its
+  // player's phone falls silent (one still to go lies raised, as ever): your
+  // own, one with no sigil this app knows, and the red row your vote is on.
+  testWidgets('the phone lies in the hourglass\'s room on every tag and row', (
+    tester,
+  ) async {
+    _phone(tester, _small);
+    Future<(Size, double)> at(
+      Widget Function(TagState) part,
+      TagState s,
+    ) async {
+      await pumpSkinned(
+        tester,
+        DressScope(
+          dress: Dress.paper,
+          child: Center(child: part(s)),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.byType(PhoneMark),
+        s == TagState.gone ? findsOneWidget : findsNothing,
+      );
+      return (
+        tester.getSize(find.byType(PaperPiece).first),
+        tester.getTopLeft(find.text('Esme')).dx,
+      );
+    }
+
+    for (final part in <Widget Function(TagState)>[
+      (s) => NameTag(name: 'Esme', token: null, size: 18, state: s),
+      (s) => NameTag(name: 'Esme', token: null, size: 18, state: s, you: true),
+      (s) => SizedBox(
+        width: 300,
+        child: VoteSlip(token: null, name: 'Esme', state: s, sealed: true),
+      ),
+    ]) {
+      expect(await at(part, TagState.gone), await at(part, TagState.pending));
+    }
+  });
+
   // The server says whose phone is away, whatever their phone did before: one that never
-  // opened the game was never still to go here, and reads "Away" all the same.
+  // opened the game was never still to go here, and has the phone all the same.
   for (final (screen, sample) in [
     ('08', 'me_talk_ready'),
     ('09', 'me_voting_locked'),
   ]) {
-    testWidgets('$screen: a player whose phone never opened the game reads '
-        '"Away" from the first frame, and is waited for if they come', (
+    testWidgets('$screen: a player whose phone never opened the game has '
+        'the phone sign from the first frame, and is waited for if they come', (
       tester,
     ) async {
       _phone(tester, _small);
@@ -632,11 +683,11 @@ void main() {
       final without = await states(left: true);
       expect(without['Esme'], TagState.gone);
       expect(without['Dev'], TagState.pending);
-      expect(find.text(CommonCopy.away), findsOneWidget);
+      expect(find.byType(PhoneMark), findsOneWidget);
       final back = await states(left: false);
       expect(back['Esme'], TagState.pending);
       await tester.pumpAndSettle();
-      expect(find.text(CommonCopy.away), findsNothing);
+      expect(find.byType(PhoneMark), findsNothing);
     });
   }
 
@@ -655,7 +706,7 @@ void main() {
           'Ben': '',
           'Cleo': '',
           'Dev': SpokenCopy.stillToGo,
-          'Esme': CommonCopy.away,
+          'Esme': SpokenCopy.away,
         },
       );
       await tester.pumpWidget(const SizedBox());
@@ -666,7 +717,7 @@ void main() {
       };
       expect(slips['Ben'], '');
       expect(slips['Dev'], SpokenCopy.stillToGo);
-      expect(slips['Esme'], CommonCopy.away);
+      expect(slips['Esme'], SpokenCopy.away);
       handle.dispose();
     },
   );

@@ -389,6 +389,7 @@ const apiWords = {
   'table',
   'take-off',
   'token',
+  'use-offer',
   'vote',
 };
 

@@ -95,7 +95,7 @@ class _TalkScreenState extends ConsumerState<TalkScreen> with SentTap, LaneTap {
 /// deck in play (a tap or a hold on a pile opens the role; it alone scrolls
 /// where it must), under it every player's name on a tag
 /// ([BoardTags]: with the hourglass while still to go, flat and dim once
-/// ready, with "Away" for one whose phone is away), then "My night" sealed at the
+/// ready, a phone face down for one whose phone is silent), then "My night" sealed at the
 /// board's foot, its night shown on the board, from the top, while it is held
 /// or a moment after a tap ([MyNightPanel]); on the cobbles the one amber
 /// "Ready to vote" with how many are ready under its words; once tapped it

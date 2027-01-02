@@ -33,6 +33,7 @@ class BoardGround extends StatefulWidget {
     super.key,
     required this.places,
     required this.hour,
+    this.next,
     this.onReady,
     this.onStill,
   });
@@ -40,13 +41,20 @@ class BoardGround extends StatefulWidget {
   final BoardPlaces places;
   final BoardHour hour;
 
+  /// The hour that is taken in ahead of its time; null: the one after [hour].
+  final BoardHour? next;
+
   /// Told once, when there is a village to be seen: the board painted in an
   /// hour's light is in, or was lost.
   final VoidCallback? onReady;
 
   /// Told each time an hour has come, everything stands still and the next
-  /// hour's pictures, if it has any, are in or did not come at once.
+  /// hour's pictures, if it has any, are in or did not come at once; told
+  /// again of the same hour where another [next] is read.
   final ValueChanged<BoardHour>? onStill;
+
+  static ArtImage moon(ArtSet art) =>
+      ArtImage('${art.folder}/board/moon.webp', pixels: const Size(250, 282));
 
   static const moonGoes = Duration(milliseconds: 900);
   static const lanternSwings = LanternSwing.takes;
@@ -141,8 +149,21 @@ class _BoardGroundState extends State<BoardGround>
     super.didUpdateWidget(old);
     if (old.hour != widget.hour || old.places.shape != widget.places.shape) {
       _follow();
+    } else if (old.next != widget.next && _standsStill) {
+      _turn++;
+      unawaited(_ahead());
     }
   }
+
+  /// Nothing changes or is waited for: only the next hour's pictures may still
+  /// be on their way.
+  bool get _standsStill =>
+      _turn != _beginning &&
+      !_asked &&
+      widget.hour == _shown &&
+      _lit == _shown &&
+      !_swing.isAnimating &&
+      _now?.plate != null;
 
   void _follow() {
     final made = widget.places.shape;
@@ -227,7 +248,10 @@ class _BoardGroundState extends State<BoardGround>
       widget.onStill?.call(_shown);
     }
 
-    final reading = _readFor(_shown.next);
+    final next = widget.next;
+    final reading = _readFor(
+      next == null || next == _shown ? _shown.next : next,
+    );
     final tried = await _tried!;
     if (tried.any((read) => read.later != null)) tell();
     final coming = await reading;
@@ -240,12 +264,7 @@ class _BoardGroundState extends State<BoardGround>
     tell();
   }
 
-  Future<PictureRead> _readMoon() => _read(
-    ArtImage(
-      '${context.skin.art.folder}/board/moon.webp',
-      pixels: const Size(250, 282),
-    ),
-  );
+  Future<PictureRead> _readMoon() => _read(BoardGround.moon(context.skin.art));
 
   void _seen() {
     if (_ready) return;

@@ -251,7 +251,7 @@ def submit_vote(
 
         # Every row once, after the write: the count, the reveal check and the
         # reveal itself read the same rows.
-        prs = readiness._player_roles(game)
+        prs = readiness.settle(game, readiness._player_roles(game))
         progress = readiness.vote_progress(game, prs)
         if told is not None:
             told["progress"] = progress
@@ -275,21 +275,32 @@ def _stage_is_ready(game: Game) -> bool:
     period ended, a phone came back) and ``ensure_timers`` (the look timer was lost)
     all ask it, so what "everyone is ready" means cannot differ between them.
     """
-    return _counted_ready(readiness.stage_progress(game))
+    return _counted_ready(game, readiness.stage_progress(game))
 
 
-def _counted_ready(progress: dict[str, Any] | None) -> bool:
-    """``_stage_is_ready`` from a count already made (``readiness.stage_progress``)."""
+def _counted_ready(
+    game: Game,
+    progress: dict[str, Any] | None,
+    prs: list[PlayerRole] | None = None,
+) -> bool:
+    """``_stage_is_ready`` from a count already made (``readiness.stage_progress``).
+    It goes on without those who are gone only while somebody is here."""
     if progress is None or progress["stage"] == "vote":
         return False
-    return progress["needed"] >= 1 and progress["done"] == progress["needed"]
+    if progress["needed"] < 1 or progress["done"] != progress["needed"]:
+        return False
+    return not (progress["gone"] and readiness.nobody_here(game, prs))
 
 
-def _advance_if_counted_ready(game: Game, progress: dict[str, Any] | None) -> bool:
+def _advance_if_counted_ready(
+    game: Game,
+    progress: dict[str, Any] | None,
+    prs: list[PlayerRole] | None = None,
+) -> bool:
     """Move past the look stage (open the night) or the talk (open the vote) if the
     count says ``_stage_is_ready``. The caller holds the Game lock and made the count
     under it, after its own write. Returns whether it did."""
-    if not _counted_ready(progress):
+    if not _counted_ready(game, progress, prs):
         return False
     if game.phase == Phase.DISCUSSION:
         end_discussion(game)
@@ -355,14 +366,15 @@ def set_ready(
             pr.save(update_fields=[*changed, *heard])
             if (was_gone and heard) or (was_away and not was_gone and ready):
                 readiness.first_one_back(game, user_id, once=not was_gone)
-        progress = readiness.stage_progress(game)
+        prs = readiness.settle(game, readiness._player_roles(game))
+        progress = readiness.stage_progress(game, prs)
         if progress is not None:  # looking or in the talk: both have a count
             if told is not None:
                 told["progress"] = progress
             basics._send_after_commit(
                 [(f"game_{game.id}", {"type": "progress", **progress})]
             )
-        _advance_if_counted_ready(game, progress)
+        _advance_if_counted_ready(game, progress, prs)
 
 
 def reveal_votes(game: Game, prs: list[PlayerRole] | None = None) -> None:
