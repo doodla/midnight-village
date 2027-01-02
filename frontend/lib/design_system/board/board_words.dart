@@ -233,10 +233,8 @@ class _LampAheadState extends State<LampAhead>
         if (_signed)
           Positioned.fromRect(
             rect: lamp,
-            child: Semantics(
-              container: true,
-              liveRegion: true,
-              label: SpokenCopy.working,
+            // Not said aloud: the night is played without the painting.
+            child: ExcludeSemantics(
               child: Center(
                 child: HangingLantern(
                   lit: true,

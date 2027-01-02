@@ -359,7 +359,8 @@ class _BoardHostState extends State<BoardHost> {
           )
         else
           const SizedBox.shrink(),
-        KeyedSubtree(key: _screens, child: widget.child),
+        // Under the screen, as the lamp it stands for: over no clock, no name
+        // and no open card.
         if (_laid && !_grounded)
           GroundScope(
             ground: GroundKind.night,
@@ -370,6 +371,7 @@ class _BoardHostState extends State<BoardHost> {
               ),
             ),
           ),
+        KeyedSubtree(key: _screens, child: widget.child),
       ],
     ),
   );

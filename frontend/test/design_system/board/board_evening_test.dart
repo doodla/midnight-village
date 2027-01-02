@@ -53,13 +53,14 @@ void main() {
           ..game = 'second'
           ..waiting = waits;
         await board.tell(tester, () => board.away = false);
+        // The sunset goes on into the dusk, as any hour into the next.
+        final from = [if (left == BoardHour.sunset) left, BoardHour.dusk];
         if (waits) {
-          expect((await hours(tester, board)).last, BoardHour.dusk);
+          expect(await hours(tester, board), from);
           await board.tell(tester, () => board.waiting = false);
         }
-        final seen = await hours(tester, board);
-        expect(seen.skipWhile((hour) => hour != BoardHour.dusk), [
-          BoardHour.dusk,
+        expect(await hours(tester, board), [
+          ...waits ? [BoardHour.dusk] : from,
           BoardHour.night,
         ]);
         await board.settle(tester);

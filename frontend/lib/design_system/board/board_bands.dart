@@ -15,8 +15,11 @@ class BoardBands {
     final by = size.height / shape.size.height;
     final short = !BoardShape.tallOn(size);
 
-    final tips = title.scale > 1 ? shape.hills : shape.roofline - _tips;
-    final lift = (title.foot + 1 - tips * by).clamp(0.0, _mostLift);
+    final tips = title.scale > 1 || title.inset > 0
+        ? shape.hills
+        : shape.roofline - _tips;
+    final most = _mostLift + (short ? 0 : title.inset * _underNotch);
+    final lift = (title.foot + 1 - tips * by).clamp(0.0, most);
     final roof = (shape.top - shape.sky) * by * (short ? _roof : 1);
     final foot = shape.foot * by;
     final cobbles = short ? (foot - _leastFoot).clamp(0.0, _cobbles) : 0.0;
@@ -40,6 +43,10 @@ class BoardBands {
 
   /// The most the sky is lifted: more would cost the lowest phones their cards.
   static const _mostLift = 10.0;
+
+  /// How much more a tall phone lifts it, of what it keeps for itself at the
+  /// top: that pushes the title down on the houses.
+  static const _underNotch = 0.6;
 
   /// What is left of a short phone's roof.
   static const _roof = 0.64;

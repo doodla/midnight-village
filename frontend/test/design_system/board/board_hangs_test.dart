@@ -1,3 +1,4 @@
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/board/board_card.dart';
 import 'package:midnight_village/design_system/board/board_ground.dart';
@@ -5,7 +6,9 @@ import 'package:midnight_village/design_system/board/board_hour.dart';
 import 'package:midnight_village/design_system/board/board_light.dart';
 import 'package:midnight_village/design_system/board/board_title.dart';
 import 'package:midnight_village/design_system/board/bold_night.dart';
+import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/night/night_pick.dart';
+import 'package:midnight_village/design_system/primitives/hanging_lantern.dart';
 
 import '../../helpers/sheet/sheet_data.dart';
 import 'bold_harness.dart';
@@ -106,4 +109,60 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  for (final size in const [Size(411, 915), Size(360, 640), Size(320, 568)]) {
+    testWidgets('${size.width.toInt()} wide, the painting never answers: the '
+        'lantern drawn for it is under the clock and the open card, and says '
+        'nothing aloud', (tester) async {
+      final handle = tester.ensureSemantics();
+      final board = BoldHarness(seer())..asked.late = 'board/dusk_';
+      await board.first(tester, size: size);
+      await board.landed(tester);
+      final finger = await tester.startGesture(
+        tester.getCenter(find.byKey(BoldNight.ownKey)),
+      );
+      for (var i = 0; i < 20; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(find.byType(CardFront), findsOneWidget);
+      expect(find.byType(HangingLantern), findsOneWidget);
+      int order(Finder of) =>
+          tester.allElements.toList().indexOf(of.evaluate().first);
+      for (final part in [find.byType(BoardTitle), find.byType(CardFront)]) {
+        expect(order(find.byType(HangingLantern)), lessThan(order(part)));
+      }
+      expect(find.bySemanticsLabel(SpokenCopy.working), findsNothing);
+      await finger.up();
+      board.asked.letCome();
+      await board.unpack(tester);
+      expect(find.byType(HangingLantern), findsNothing);
+      handle.dispose();
+    });
+  }
+
+  testWidgets('the phone is turned and a picture of the new shape never '
+      'answers: the night falls all the same', (tester) async {
+    final board = BoldHarness(seer(), hour: BoardHour.dusk);
+    await board.pump(tester);
+    await board.settle(tester);
+    board.asked.late = 'board/roofs_dusk_360x640';
+    tester.view.physicalSize = const Size(360, 640);
+    await tester.pump();
+    await board.tell(tester, () => board.hour = BoardHour.night);
+    await goesBy(tester, board);
+    expect(
+      tester
+          .widgetList<CustomPaint>(find.byType(CustomPaint))
+          .map((paint) => paint.painter)
+          .whereType<MoonWay>()
+          .single
+          .to,
+      BoardHour.night,
+    );
+    expect(light(tester).now.all, everyElement(isNotNull));
+    expect(light(tester).now.plate!.width, 720);
+    board.asked.letCome();
+    await board.unpack(tester);
+    expect(tester.takeException(), isNull);
+  });
 }
