@@ -26,6 +26,7 @@ HOST, AGAIN = "Who hosted,", "and who wanted another game."
 AWAY, LONG = "Whose phone was away.", "Who took long."
 LETTER = "You are a letter, not a name."
 # Kept beside the diary: the phones' own reports (``apps.observe.summary``).
+USED = "Which screens and buttons you used."
 FAST, BROKE = "How fast the app was.", "Where it broke."
 LOST, PHONE = "What got lost on the way.", "Kind of phone and browser."
 # Where the slip tells each part of a report. A new part fails here until it does.
@@ -34,10 +35,10 @@ REPORTED = {
     "commit": FAST,
     "cause_within_ms": FAST,
     "end": FAST,
-    "taps": FAST,
-    "frames": FAST,
+    "taps": USED,
+    "frames": USED,
     "pace": FAST,
-    "screens": FAST,
+    "screens": USED,
     "requests": FAST,
     "cold": FAST,
     "stalls": FAST,

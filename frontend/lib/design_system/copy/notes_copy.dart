@@ -13,7 +13,8 @@ abstract final class NotesCopy {
     'The roles and times you set. How long each part took. Not the night, '
     'not the vote. Who hosted, and who wanted another game. Whose phone was '
     'away. Who took long. You are a letter, not a name. '
-    'New letters every evening. How fast the app was. Where it broke. '
+    'New letters every evening. Which screens and buttons you used. '
+    'How fast the app was. Where it broke. '
     'What got lost on the way. Kind of phone and browser.',
   );
 
