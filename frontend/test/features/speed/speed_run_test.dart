@@ -1,14 +1,13 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:ui' show FrameTiming;
 
 import 'package:dio/dio.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:midnight_village/core/perf/field_pacing.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
+import 'package:midnight_village/design_system/primitives/board_pieces.dart';
 import 'package:midnight_village/design_system/teach/learned_store.dart';
 import 'package:midnight_village/features/game/presentation/table_screen.dart';
 import 'package:midnight_village/features/speed/recorded_table.dart';
@@ -22,11 +21,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../helpers/contract/contract_shape.dart';
 import '../../helpers/fake_wakelock_service.dart';
 import '../../helpers/finger.dart';
+import 'speed_pump.dart';
 
 /// `/speed` plays the real app over a recorded game: both rounds to their
 /// end, with no request for a server and nothing of the phone's own changed.
-
-String _text() => File(Recording.asset).readAsStringSync();
 
 /// A network that only writes down who asked for it.
 class _NoNetwork extends HttpOverrides {
@@ -37,71 +35,6 @@ class _NoNetwork extends HttpOverrides {
     asked.add('${StackTrace.current}');
     throw const SocketException('no network in a speed run');
   }
-}
-
-/// The number of the frame being pumped: in a test the engine gives every frame
-/// the same one.
-var _frame = 0;
-
-class _Numbered extends FieldPacing {
-  _Numbered({
-    required super.now,
-    required super.screenAt,
-    required super.movesAt,
-    super.intervals,
-  });
-
-  @override
-  void frameEnded(int number, {required bool wantsMore}) =>
-      super.frameEnded(_frame, wantsMore: wantsMore);
-}
-
-Future<void> _pumpUntil(WidgetTester tester, bool Function() over) async {
-  for (var i = 0; i < 20000 && !over(); i++) {
-    // A picture is decoded outside the test's own clock.
-    if (i % 5 == 0) {
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 1)),
-      );
-    }
-    _frame++;
-    await tester.pump(const Duration(milliseconds: 16));
-    final at = tester.binding.clock.now().microsecondsSinceEpoch;
-    tester.binding.platformDispatcher.onReportTimings?.call([
-      FrameTiming(
-        vsyncStart: at,
-        buildStart: at,
-        buildFinish: at + 2000,
-        rasterStart: at + 2000,
-        rasterFinish: at + 9000,
-        rasterFinishWallTime: at + 9000,
-        frameNumber: _frame,
-      ),
-    ]);
-  }
-}
-
-void _asAPhone(WidgetTester tester, [Size size = const Size(411, 914)]) {
-  tester.view
-    ..physicalSize = size * 2.625
-    ..devicePixelRatio = 2.625;
-  addTearDown(tester.view.reset);
-}
-
-SpeedRun _run(
-  WidgetTester tester, {
-  Future<Recording> Function()? load,
-  FakeWakelockService? wakelock,
-}) {
-  final run = SpeedRun(
-    load: load ?? () async => Recording.parse(_text()),
-    picturesReady: Future.value(),
-    wakelock: wakelock ?? FakeWakelockService(),
-    now: () => tester.binding.clock.now().microsecondsSinceEpoch / 1000,
-    pacing: _Numbered.new,
-  );
-  addTearDown(run.dispose);
-  return run;
 }
 
 void main() {
@@ -118,16 +51,16 @@ void main() {
       'both rounds play the whole game at ${size.width} x ${size.height} with '
       'text $text, asking no server for anything',
       (tester) async {
-        _asAPhone(tester, size);
+        asAPhone(tester, size);
         tester.platformDispatcher.textScaleFactorTestValue = text;
         addTearDown(tester.platformDispatcher.clearAllTestValues);
         final network = _NoNetwork();
         HttpOverrides.global = network;
         addTearDown(() => HttpOverrides.global = null);
-        final recording = Recording.parse(_text());
+        final recording = Recording.parse(recordedText());
         await storeInMemory();
         final wakelock = FakeWakelockService();
-        final run = _run(tester, wakelock: wakelock);
+        final run = speedRun(tester, wakelock: wakelock);
         final keptAsARoundBegins = <Set<String>>[];
         run.addListener(() async {
           if (run.value is! SpeedPlaying) return;
@@ -137,7 +70,7 @@ void main() {
 
         await tester.pumpWidget(SpeedApp(run: run));
         final over = run.start();
-        await _pumpUntil(
+        await pumpSpeedUntil(
           tester,
           () => run.value is SpeedDone || run.value is SpeedBroken,
         );
@@ -174,6 +107,8 @@ void main() {
         expect(network.asked, isEmpty);
         expect(wakelock.isEnabled, isFalse);
 
+        expect(steppedBoardShadows, isFalse);
+        expect(result.toJson(), isNot(contains('trial')));
         final told = jsonEncode(result.toJson());
         expect(told.length, lessThan(2500));
         expect(told, isNot(contains(recording.playerName)));
@@ -191,15 +126,15 @@ void main() {
   }
 
   testWidgets('a phone with its animations off gets no score', (tester) async {
-    _asAPhone(tester);
+    asAPhone(tester);
     tester.platformDispatcher.accessibilityFeaturesTestValue =
         const FakeAccessibilityFeatures(disableAnimations: true);
     addTearDown(tester.platformDispatcher.clearAllTestValues);
     await storeInMemory();
-    final run = _run(tester);
+    final run = speedRun(tester);
     await tester.pumpWidget(SpeedApp(run: run));
     final over = run.start();
-    await _pumpUntil(
+    await pumpSpeedUntil(
       tester,
       () => run.value is SpeedDone || run.value is SpeedBroken,
     );
@@ -219,12 +154,12 @@ void main() {
     testWidgets(
       'a run that gets stuck with $finger says so, and in which moment',
       (tester) async {
-        _asAPhone(tester);
+        asAPhone(tester);
         await storeInMemory();
-        final run = _run(tester);
+        final run = speedRun(tester);
         await tester.pumpWidget(SpeedApp(run: run));
         final over = run.start();
-        await _pumpUntil(
+        await pumpSpeedUntil(
           tester,
           () => switch (run.value) {
             SpeedPlaying(:final table) => table.step == 'look',
@@ -237,7 +172,7 @@ void main() {
           await touch.up();
         }
         await tester.pumpWidget(const SizedBox());
-        await _pumpUntil(tester, () => run.value is SpeedBroken);
+        await pumpSpeedUntil(tester, () => run.value is SpeedBroken);
         await over;
 
         await tester.pumpWidget(SpeedApp(run: run));
@@ -253,10 +188,10 @@ void main() {
   testWidgets('a recording that does not load is said, and asked for again', (
     tester,
   ) async {
-    _asAPhone(tester);
+    asAPhone(tester);
     await storeInMemory();
     var asked = 0;
-    final run = _run(
+    final run = speedRun(
       tester,
       load: () async {
         asked++;
@@ -277,13 +212,13 @@ void main() {
   testWidgets('a recording that never comes is said, and is no run', (
     tester,
   ) async {
-    _asAPhone(tester);
+    asAPhone(tester);
     await storeInMemory();
     var comes = false;
-    final run = _run(
+    final run = speedRun(
       tester,
       load: () => comes
-          ? Future.value(Recording.parse(_text()))
+          ? Future.value(Recording.parse(recordedText()))
           : Completer<Recording>().future,
     );
 
@@ -296,7 +231,7 @@ void main() {
 
     comes = true;
     final over = run.start();
-    await _pumpUntil(tester, () => run.value is SpeedDone);
+    await pumpSpeedUntil(tester, () => run.value is SpeedDone);
     await over;
     expect((run.value as SpeedDone).result.run, 1);
     await tester.pumpWidget(const SizedBox());
@@ -306,9 +241,9 @@ void main() {
   testWidgets('each game is told of the fingers down in it, and no other', (
     tester,
   ) async {
-    _asAPhone(tester);
+    asAPhone(tester);
     await storeInMemory();
-    final run = _run(tester);
+    final run = speedRun(tester);
     final tables = <RecordedTable>[];
     run.addListener(() {
       if (run.value case SpeedPlaying(:final table)) tables.add(table);
@@ -316,13 +251,13 @@ void main() {
     await tester.pumpWidget(SpeedApp(run: run));
     final resting = await tester.startGesture(const Offset(5, 5));
     final over = run.start();
-    await _pumpUntil(tester, () => tables.length == 2);
+    await pumpSpeedUntil(tester, () => tables.length == 2);
     await tester.pump(const Duration(milliseconds: 100));
     await resting.up();
-    await _pumpUntil(tester, () => tables.length == 4);
+    await pumpSpeedUntil(tester, () => tables.length == 4);
     final touch = await tester.startGesture(const Offset(5, 5));
     await touch.up();
-    await _pumpUntil(tester, () => run.value is SpeedDone);
+    await pumpSpeedUntil(tester, () => run.value is SpeedDone);
     await over;
 
     final told = (run.value as SpeedDone).result.toJson()['rounds']! as List;
@@ -340,18 +275,18 @@ void main() {
   testWidgets('a run that gets stuck in the rest keeps its first four', (
     tester,
   ) async {
-    _asAPhone(tester);
+    asAPhone(tester);
     await storeInMemory();
-    final run = _run(tester);
+    final run = speedRun(tester);
     var games = 0;
     run.addListener(() {
       if (run.value is SpeedPlaying) games++;
     });
     await tester.pumpWidget(SpeedApp(run: run));
     final over = run.start();
-    await _pumpUntil(tester, () => games == 3);
+    await pumpSpeedUntil(tester, () => games == 3);
     await tester.pumpWidget(const SizedBox());
-    await _pumpUntil(tester, () => run.value is! SpeedPlaying);
+    await pumpSpeedUntil(tester, () => run.value is! SpeedPlaying);
     await over;
     await tester.pumpWidget(SpeedApp(run: run));
 
@@ -373,7 +308,7 @@ void main() {
   });
 
   test('what was not recorded fails on the phone and is named', () async {
-    final table = RecordedTable(Recording.parse(_text()));
+    final table = RecordedTable(Recording.parse(recordedText()));
     final dio = Dio(BaseOptions(baseUrl: '${RecordedTable.origin}/api'))
       ..httpClientAdapter = table;
     await expectLater(dio.get<void>('/other/'), throwsA(isA<DioException>()));
@@ -390,7 +325,7 @@ void main() {
       }
     }
 
-    for (final step in (jsonDecode(_text()) as Map)['steps'] as List) {
+    for (final step in (jsonDecode(recordedText()) as Map)['steps'] as List) {
       final {'name': String name, 'reads': Map<String, dynamic> reads} =
           step as Map<String, dynamic>;
       for (final MapEntry(key: path, value: body) in reads.entries) {
