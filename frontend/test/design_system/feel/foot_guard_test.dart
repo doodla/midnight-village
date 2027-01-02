@@ -122,6 +122,12 @@ class _Table {
   Finder get button => find.widgetWithText(PrimaryButton, 'next');
 
   Future<void> press(Offset at) => pressAtLikeAFinger(tester, at);
+
+  /// Where a press that is no repeat of the one before lands: each time on
+  /// another spot of the button.
+  Offset get aim =>
+      tester.getCenter(button) + Offset((_aimed = !_aimed) ? 60 : -60, 0);
+  var _aimed = false;
 }
 
 /// The phone's own clock now, as it stamps a frame and a finger.
@@ -132,11 +138,14 @@ Future<Duration> _now(WidgetTester tester) async {
 }
 
 /// A quick tap that landed on [at] when the phone's clock said [landed], heard
-/// by the app only now: a phone busy drawing hands its fingers over late.
+/// by the app only now: a phone busy drawing hands its fingers over late. It
+/// was [lifted] as long after, and that is [heard] as long after this.
 Future<void> _finger(
   WidgetTester tester,
   Offset at, {
   required Duration landed,
+  int lifted = 16,
+  int heard = 16,
 }) async {
   final binding = tester.binding;
   final before = binding.shouldPropagateDevicePointerEvents;
@@ -161,9 +170,9 @@ Future<void> _finger(
       );
   hands(ui.PointerChange.add, 0);
   hands(ui.PointerChange.down, 0);
-  await tester.pump(_ms * 16);
-  hands(ui.PointerChange.up, 16);
-  hands(ui.PointerChange.remove, 16);
+  await tester.pump(_ms * heard);
+  hands(ui.PointerChange.up, lifted);
+  hands(ui.PointerChange.remove, lifted);
   await tester.pump(_ms * 16);
   binding.shouldPropagateDevicePointerEvents = before;
 }
@@ -252,20 +261,149 @@ void main() {
     }
   }
 
+  /// Taps on [at] one after the other until [until], each soon after the last.
+  Future<void> tapOn(
+    WidgetTester tester,
+    Offset at, {
+    required Duration until,
+  }) async {
+    final clock = tester.binding.clock.stopwatch()..start();
+    while (clock.elapsed < until) {
+      await pressAtLikeAFinger(tester, at);
+      await tester.pump(_ms * 120);
+    }
+  }
+
+  group('a finger that taps on and on', () {
+    for (final change in TableChanges.declared) {
+      for (final still in [false, true]) {
+        testWidgets('${change.name}${still ? ', reduce motion' : ''}: presses '
+            'nothing for 1.5 s, then it does', (tester) async {
+          final table = await _changed(tester, change: change, still: still);
+          final button = tester.getCenter(table.button);
+          final end = Motion.tapsRunOn - _ms * 220;
+          await tapOn(tester, button, until: end);
+          expect(table.presses, isEmpty);
+          await tapOn(tester, button, until: _ms * 440);
+          expect(table.presses, isNotEmpty);
+        });
+      }
+    }
+
+    testWidgets('after the player\'s own tap too', (tester) async {
+      final table = _Table(tester, change: TableChanges.dawn, byHand: true);
+      await table.show('last');
+      await table.press(
+        tester.getCenter(find.widgetWithText(PrimaryButton, 'last')),
+      );
+      await table.goOn();
+      expect(table.presses, ['last']);
+      final button = tester.getCenter(table.button);
+      await tapOn(tester, button, until: _ms * 1200);
+      expect(table.presses, ['last']);
+    });
+
+    testWidgets('is heard a thumb further on', (tester) async {
+      final table = await _changed(tester);
+      final button = tester.getCenter(table.button);
+      await tester.pump(_ms * 400);
+      await table.press(button - const Offset(40, 0));
+      expect(table.presses, isEmpty);
+      await tester.pump(_ms * 20);
+      await table.press(button + const Offset(40, 0));
+      expect(table.presses, ['next']);
+    });
+
+    /// The phone takes the finger away before it lifts.
+    Future<void> takenAway(WidgetTester tester, Offset at) async {
+      final finger = await tester.startGesture(at);
+      await tester.pump(fingerFrame);
+      await finger.cancel();
+      await tester.pump();
+    }
+
+    testWidgets('is heard after a tap elsewhere, as long after its own', (
+      tester,
+    ) async {
+      final table = await _changed(tester);
+      final button = tester.getCenter(table.button);
+      await tester.pump(_ms * 200);
+      await table.press(button);
+      await tester.pump(_ms * 400);
+      await table.press(const Offset(400, 100));
+      await tester.pump(_ms * 150);
+      await table.press(button);
+      expect(table.presses, ['next board', 'next']);
+    });
+
+    testWidgets('is heard after the phone took the finger away', (
+      tester,
+    ) async {
+      final table = await _changed(tester);
+      final button = tester.getCenter(table.button);
+      await tester.pump(_ms * 200);
+      await takenAway(tester, button);
+      await tester.pump(kDoubleTapTimeout);
+      await table.press(button);
+      expect(table.presses, ['next']);
+    });
+
+    for (final away in [false, true]) {
+      testWidgets('is forgotten by the next change'
+          '${away ? ', the phone took the finger away' : ''}', (tester) async {
+        final table = await _changed(tester);
+        final button = tester.getCenter(table.button);
+        await tester.pump(_ms * 200);
+        await (away ? takenAway(tester, button) : table.press(button));
+        await tester.pump(const Duration(seconds: 10));
+        await table.show('last');
+        await tester.pump(fingerFrame);
+        await tester.pump(_ms * 600);
+        if (!away) await table.press(const Offset(400, 100));
+        await tester.pump(_ms * 150);
+        await table.press(
+          tester.getCenter(find.widgetWithText(PrimaryButton, 'last')),
+        );
+        expect(table.presses, [if (!away) 'last board', 'last']);
+      });
+    }
+
+    testWidgets('is heard after a pause whose lift was heard late', (
+      tester,
+    ) async {
+      final table = await _played(tester);
+      final button = tester.getCenter(table.button);
+      await tester.pump(_ms * 200);
+      final landed = await _now(tester);
+      await _finger(tester, button, landed: landed, lifted: 50, heard: 600);
+      await _finger(tester, button, landed: landed + _ms * 550);
+      expect(table.presses, ['next']);
+    });
+
+    testWidgets('is heard after a pause', (tester) async {
+      final table = await _changed(tester);
+      final button = tester.getCenter(table.button);
+      await tester.pump(_ms * 200);
+      await table.press(button);
+      await tester.pump(kDoubleTapTimeout);
+      await table.press(button);
+      expect(table.presses, ['next']);
+    });
+  });
+
   testWidgets('a slow phone whose first picture still has the last foot: the '
       'half second starts at the one with the new foot', (tester) async {
     final table = await _changed(tester, change: TableChanges.playAgain);
     await tester.pump(_ms * 100);
     await tester.pump(_ms * 520);
-    final button = tester.getCenter(table.button);
     await tester.pump(_ms * 200);
-    await table.press(button);
+    await table.press(table.aim);
     expect(table.presses, isEmpty);
     await tester.pump(_ms * 180);
-    await table.press(button);
+    await table.press(table.aim);
     expect(table.presses, isEmpty);
     await tester.pump(_ms * 100);
-    await table.press(button);
+    await table.press(table.aim);
     expect(table.presses, ['next']);
   });
 
@@ -274,12 +412,13 @@ void main() {
   ) async {
     final table = await _changed(tester);
     await tester.pump(_ms * 400);
-    await table.press(tester.getCenter(table.button));
+    await table.press(table.aim);
     expect(table.presses, isEmpty);
     await tester.pump(_ms * 20);
-    await table.press(tester.getCenter(table.button));
+    final again = table.aim;
+    await table.press(again);
     expect(table.presses, ['next'], reason: 'pressed again, and heard');
-    await table.press(tester.getCenter(table.button));
+    await table.press(again);
     expect(table.presses, ['next'], reason: 'the double tap is one');
   });
 
@@ -326,10 +465,9 @@ void main() {
         await tester.pump(_ms * landed);
         final at = await _now(tester);
         await tester.pump(_ms * (heard - landed));
-        final button = tester.getCenter(table.button);
-        await _finger(tester, button, landed: at);
+        await _finger(tester, table.aim, landed: at);
         expect(table.presses, isEmpty);
-        await _finger(tester, button, landed: await _now(tester));
+        await _finger(tester, table.aim, landed: await _now(tester));
         expect(table.presses, ['next'], reason: 'the next one is theirs');
       });
     }
@@ -377,12 +515,11 @@ void main() {
           frameNumber: tester.binding.platformDispatcher.frameData.frameNumber,
         ),
       ]);
-      final button = tester.getCenter(table.button);
       await tester.pump(_ms * 300);
-      await _finger(tester, button, landed: await _now(tester));
+      await _finger(tester, table.aim, landed: await _now(tester));
       expect(table.presses, isEmpty);
       await tester.pump(_ms * 200);
-      await _finger(tester, button, landed: await _now(tester));
+      await _finger(tester, table.aim, landed: await _now(tester));
       expect(table.presses, ['next']);
     });
   }
@@ -420,8 +557,7 @@ void main() {
 
     Future<List<String>> pressed(WidgetTester tester, _Table table) async {
       final landed = SchedulerBinding.instance.currentSystemFrameTimeStamp;
-      final button = tester.getCenter(table.button);
-      await _finger(tester, button, landed: landed);
+      await _finger(tester, table.aim, landed: landed);
       return table.presses;
     }
 
@@ -628,10 +764,10 @@ void main() {
     await tester.pump(_ms * 200);
     expect(find.text('last'), findsNothing, reason: 'its button is gone');
     await table.goOn();
-    await table.press(tester.getCenter(table.button));
+    await table.press(table.aim);
     expect(table.presses, isEmpty);
     await tester.pump(_ms * 100);
-    await table.press(tester.getCenter(table.button));
+    await table.press(table.aim);
     expect(table.presses, ['next']);
   });
 
@@ -658,10 +794,9 @@ void main() {
     await table.goOn();
     table.presses.clear();
     await tester.pump(_ms * 500);
-    final button = tester.getCenter(table.button);
-    await _finger(tester, button, landed: at);
+    await _finger(tester, table.aim, landed: at);
     expect(table.presses, isEmpty);
-    await _finger(tester, button, landed: await _now(tester));
+    await _finger(tester, table.aim, landed: await _now(tester));
     expect(table.presses, ['next']);
   });
 

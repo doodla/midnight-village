@@ -6,7 +6,7 @@ from django.urls import path
 
 from rest_framework_simplejwt.views import TokenObtainPairView
 
-from . import converters, rename, views  # noqa: F401  (converters: ``<code:code>``)
+from . import converters, rename, use_offer, views  # noqa: F401  (converters: ``<code:code>``)
 from .auth import AccountTokenRefreshView
 
 app_name = "core"
@@ -41,6 +41,11 @@ urlpatterns = [
         "lobbies/<code:code>/rename/",
         rename.LobbyRenameView.as_view(),
         name="lobby-rename",
+    ),
+    path(
+        "lobbies/<code:code>/use-offer/",
+        use_offer.LobbyUseOfferView.as_view(),
+        name="lobby-use-offer",
     ),
     path("stats/online/", views.OnlineStatsView.as_view(), name="online-stats"),
     path("me/table/", views.MyTableView.as_view(), name="my-table"),

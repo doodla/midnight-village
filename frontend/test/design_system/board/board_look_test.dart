@@ -225,6 +225,7 @@ void main() {
     for (final (size, inset) in const [
       (Size(411, 915), 0.0),
       (Size(390, 844), 0.0),
+      (Size(375, 720), 44.0),
       (Size(375, 812), 44.0),
       (Size(390, 844), 47.0),
       (Size(393, 852), 59.0),

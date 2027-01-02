@@ -33,12 +33,13 @@ like is its picture (`just look <state>`, `just screens`); what it says is the c
    never red. It never covers a letter, and a name is never cut.
    - **08:** every player's tag (`NameTag`, `TagState`) lies on the board between the deck and My night. Still to go:
      bright, raised, the hourglass at its end. Done: pressed flat and dimmed. Phone silent past the grace period
-     (`progress.gone`; most often locked, its player still there): dark and whole, never torn, `CommonCopy.away` at its end, smaller than the name. The lines are filled in seat order; to save a line, a
+     (`progress.gone`; most often locked, its player still there): dark and whole, never torn, their sigil kept, a small
+     phone face down (`PhoneMark`) at its end and no word; a screen reader says `SpokenCopy.away`. The lines are filled in seat order; to save a line, a
      short name goes up into an earlier gap. Where names need more room the deck's portraits are smaller, then My night is
      a lower note (`SealedNote.low`, whatever the role), then the tags are smaller; only then are the deck's cards
      names alone, and last the deck scrolls. The tags never scroll, fade or shrink under 14 px.
    - **04:** under the button, a tag for each player still to go.
-   - **09:** the row of a player still to vote ends in the hourglass, of one whose phone is away in `CommonCopy.away`. Your own
+   - **09:** the row of a player still to vote ends in the hourglass, of one whose phone is silent in the phone face down. Your own
      name is on no row, and the plaque asks for your vote. The rows never change places. Where they do not all
      fit, whoever is still to vote is on screen without a scroll:
      once you have voted, their tags stand over the plaque, from when they fit on two lines to the vote's end; one
@@ -252,6 +253,8 @@ The faces: `frontend/lib/design_system/faces/face_content.dart`.
   players before the deck. The phone holds no deck-size rule.
 - **The deck is always face up** (owner, 21 November 2026: everybody sees which characters
   are selected), for host and guests; a deck that does not fit is said once, by the main button.
+- When friends go or come, a host's own deck changes only by the host's tap: the server offers the cards (`deal.offer`),
+  they stand lifted, and one tap on them or the button uses them. No offer: the button opens 03.
 - Guest: waiting is said by the shape, not a sentence.
 - A dropped member's token dims, with no words; a host handover changes that phone's layout, with no words.
 - A tap on your own name opens the sheet you change it on (issue #34), until a game starts; nothing on the screen
@@ -281,12 +284,12 @@ The faces: `frontend/lib/design_system/faces/face_content.dart`.
 **04 Your card**
 - Hold the card, or tap it. `CardCopy.ready` unlocks the moment the card has turned over; until then it says
   `CardCopy.readyLocked` (23 November 2026: a locked button says what unlocks it). Under its words stands
-  `CommonCopy.progress` (playtest: a bare count read as cards), and under the button, beside the settings' cog, the tags of those still to go (rule 8), the button in one place in every state.
+  `CommonCopy.progress` (playtest: a bare count read as cards), and under the button, beside the cog, the tags of those still to go (rule 8), the button in one place in every state.
   After Ready it stays pressed, and the title says what comes (rule 8). The tags' room is the whole table's from the first frame, so
   the card is one size before Ready and after, and its cream frame hugs it. A tag that is done fades and its row
   closes up; the rows keep their places. Too many tags scroll. The held face comes down to the button, and where the tags leave the card
   low (a small phone, a big table) into the button's and the tags' room as far as reading needs: one height whatever
-  the role. While the card is held, the button, every tag and the settings' cog are out of sight and take no press, on
+  the role. While the card is held, the button, every tag and the cog are out of sight and take no press, on
   every phone; let go, they are back at once, and nothing on the page has moved.
 - The host has no "Don't wait": the backstop covers it.
 - Clock: the look stage's time left, in every state (owner, 24 November 2026: some stages showed no timer though

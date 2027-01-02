@@ -67,6 +67,7 @@ class RoleCard extends StatelessWidget {
     this.onLongPress,
     this.onRemove,
     this.removeLabel,
+    this.tapLabel,
   });
 
   final RoleId role;
@@ -77,6 +78,9 @@ class RoleCard extends StatelessWidget {
   final VoidCallback? onLongPress;
   final VoidCallback? onRemove;
   final String? removeLabel;
+
+  /// What a tap does, for a screen reader, after the card's name.
+  final String? tapLabel;
 
   /// How long a press lasts before it is a hold ([onLongPress]): shorter is
   /// a tap. Not the platform's half second: in the owner's recording (22
@@ -98,7 +102,7 @@ class RoleCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final card = Semantics(
-      label: role.displayName,
+      label: [role.displayName, ?tapLabel].join(', '),
       button: onTap != null,
       selected: size == RoleCardSize.small && onTap != null ? lit : null,
       excludeSemantics: true,
@@ -321,8 +325,7 @@ class RoleCard extends StatelessWidget {
   }
 }
 
-/// The grid card's minus: a disc in the ground's ink with a minus in it,
-/// lifted like the count badge, never amber.
+/// The grid card's minus ([SignDisc]) and its touch.
 class _Minus extends StatelessWidget {
   const _Minus({required this.onTap, this.label});
 
@@ -351,15 +354,13 @@ class _Minus extends StatelessWidget {
                   child: child,
                 ),
           // No detector, icon or label when the whole card adds the role.
-          child: tap == null ? null : _disc(context, tap),
+          child: tap == null ? null : _disc(tap),
         ),
       ),
     );
   }
 
-  Widget _disc(BuildContext context, VoidCallback tap) {
-    final ground = context.ground;
-    final side = RoleCard._removeDisc.size;
+  Widget _disc(VoidCallback tap) {
     return GestureDetector(
       onTap: tap,
       behavior: HitTestBehavior.opaque,
@@ -367,22 +368,33 @@ class _Minus extends StatelessWidget {
         alignment: Alignment.topLeft,
         child: Padding(
           padding: const EdgeInsets.all(Space.xs),
-          child: Container(
-            width: side,
-            height: side,
-            decoration: BoxDecoration(
-              color: ground.mark,
-              shape: BoxShape.circle,
-              boxShadow: ground.elevation.badge.litBy(context),
-            ),
-            child: Icon(
-              Icons.remove,
-              size: side * Sizes.glyphInDisc,
-              color: ground.onMark,
-            ),
-          ),
+          child: const SignDisc(Icons.remove),
         ),
       ),
+    );
+  }
+}
+
+/// A minus or a plus on a card's corner: a disc in the ground's ink, lifted
+/// like the count badge, never amber.
+class SignDisc extends StatelessWidget {
+  const SignDisc(this.sign, {super.key});
+
+  final IconData sign;
+
+  @override
+  Widget build(BuildContext context) {
+    final ground = context.ground;
+    final side = RoleCard._removeDisc.size;
+    return Container(
+      width: side,
+      height: side,
+      decoration: BoxDecoration(
+        color: ground.mark,
+        shape: BoxShape.circle,
+        boxShadow: ground.elevation.badge.litBy(context),
+      ),
+      child: Icon(sign, size: side * Sizes.glyphInDisc, color: ground.onMark),
     );
   }
 }

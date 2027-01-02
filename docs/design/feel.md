@@ -13,7 +13,7 @@ costing usability; with vibration. What moves and how is the code (`Motion`, `Pr
    its words already say what is missing.
 2. **Motion never blocks and never waits.** The arriving screen takes every touch from its first frame, where things
    rest: a touch finishes the motion and is that control's press. Only its foot lets go a press meant for the last
-   screen's (`FootGuard`). Every stage length is the table's setting.
+   screen's, and taps that run on there (`FootGuard`). Every stage length is the table's setting.
 3. **Reduce motion gets the same information, instantly.** Slides, lifts, scales, wipes, staggers, flips and
    breathing become a cut to the end state. A colour or outline change still shows.
 4. **Night is silent and still.** From the deal to the last night window: no vibration, no sound that only some
@@ -47,9 +47,8 @@ neighbour who acted or what role someone holds.
   after a reveal was disliked and went.
 - Never: at night (04's Ready included); on 01 to 03; on a banner, error, disabled tap, timer, reconnect or a
   player coming or going; for anything only one phone gets.
-- This phone's "Vibration" turned on gives one `light`, never on a night screen.
 - A vibration goes with a visible change on its frame, never alone, and only through `Haptics`
-  (`haptics_only_here_test.dart`). With no motor the screen is complete without it. The settings rule, the system's over ours.
+  (`haptics_only_here_test.dart`). With no motor the screen is complete without it; the system's setting rules.
 
 ## 4. The micro-interactions
 

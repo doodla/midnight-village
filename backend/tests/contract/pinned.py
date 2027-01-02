@@ -51,6 +51,9 @@ LOBBY_CODES = (
     # The knock table's run.table() slot (never a lobby's code). The knock table
     # (knock_scenarios, last) takes its code from the create's answer.
     "Q4TC7E",
+    # The run.table() slot (never a lobby's code) of the table that is offered cards
+    # (offer_scenarios, last), which the generator gives this one or an earlier one.
+    "Q5TC7E",
 )
 # Stand-ins for the game ids, in the order the games are dealt.
 GAME_IDS = (

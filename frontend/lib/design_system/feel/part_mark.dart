@@ -34,7 +34,7 @@ class PartMark extends SingleChildRenderObjectWidget {
   final double air;
   final PartRoll? roll;
 
-  /// A screen's foot: takes no press while it is asleep.
+  /// A screen's foot: takes no press the guard lets go.
   final FootGuard? guard;
 
   @override
@@ -87,7 +87,7 @@ class RenderPartMark extends RenderProxyBox {
 
   @override
   bool hitTest(BoxHitTestResult result, {required Offset position}) {
-    if (!(_guard?.asleep ?? false)) {
+    if (!(_guard?.letsGo(localToGlobal(position)) ?? false)) {
       return super.hitTest(result, position: position);
     }
     if (!size.contains(position)) return false;

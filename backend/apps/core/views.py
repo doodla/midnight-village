@@ -185,9 +185,10 @@ class LobbyDetailView(RetrieveAPIView):
             given = kept
             stored = lobby.settings if isinstance(lobby.settings, dict) else {}
             merged = {**stored, **given}
+            present = lobby.players.count()
             errors = hooks.validate_settings(
                 merged,
-                lobby.players.count(),
+                present,
                 changed=set(given),
                 max_players=lobby.max_players,
             )
@@ -197,7 +198,7 @@ class LobbyDetailView(RetrieveAPIView):
                     status=status.HTTP_400_BAD_REQUEST,
                 )
 
-            lobby.settings = merged
+            lobby.settings = hooks.noted_settings(stored, merged, present)
             lobby.asked = ask.noted(lobby.asked, list(given), request.user.id, asked)
             lobby.save(update_fields=["settings", "asked", "updated_at"])
             data = told_body(lobby)  # one bump: the answer and lobby_update

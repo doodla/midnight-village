@@ -20,6 +20,10 @@
         "Werewolf": 2,
         "Insomniac": 1,
         "Troublemaker": 1
+      },
+      "by_hand": {
+        "Hunter": 1,
+        "Insomniac": 1
       }
     },
     "players": [
@@ -94,7 +98,8 @@
       "ok": true,
       "need": 9,
       "have": 9,
-      "seats": null
+      "seats": null,
+      "offer": null
     },
     "seats_range": [
       6,

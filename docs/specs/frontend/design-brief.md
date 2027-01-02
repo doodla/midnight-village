@@ -135,7 +135,6 @@ The Daybreak expansion is not covered. Some of its roles put something on the ta
 
 - Trivia, quizzes, rumours and mini-games while waiting.
 - Tablet and landscape layouts.
-- A settings screen for the app. (This phone's own: `frontend/lib/features/settings/README.md`.)
 - Remote play as a designed mode. It may work, but nothing is built for it.
 
 ## 9. Decided
