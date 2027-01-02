@@ -28,6 +28,7 @@ from rest_framework.test import APIClient
 
 from apps.core import host, presence
 from apps.core import practice as core_practice
+from apps.core.consumers import LobbyConsumer
 from apps.core.models import Lobby, LobbyMember, LobbySocket, User
 from apps.onuw import game_presence
 from apps.onuw.models import Game, Phase, PlayerRole, SocketPresence
@@ -98,9 +99,11 @@ def _in_the_lobby(t: Table, names: list[str]) -> None:
     t.fire(t.lobby_presence_key(last))  # tells the table
     for _ in range(2):  # the first beat sits the phone down again, the next is a beat
         with t._capture_on_commit(execute=True):
-            host.refresh_lobby_connection(
-                t.code, t.pid(last), f"lobby-socket.{t.pid(last)}"
-            )
+            beats: Any = LobbyConsumer()
+            beats.lobby_code = t.code
+            beats.scope = {"user": User.objects.get(id=t.pid(last))}
+            beats.channel_name = f"lobby-socket.{t.pid(last)}"
+            beats._beat_work()
 
 
 def _a_hand(t: Table, names: list[str], seed: int) -> None:
