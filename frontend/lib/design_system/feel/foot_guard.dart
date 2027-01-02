@@ -29,6 +29,11 @@ import '../layout/space.dart';
 /// As long, no tap presses anything of the arriving screen where a button of the
 /// last one's foot was ([ButtonMark]): a finger on its way to Ready ticked the centre card
 /// that came in its place. A hold and a scroll are nobody's mistake.
+///
+/// A finger that goes on tapping was not meant for the new screen either: a
+/// press that soon follows one let go, on the same spot, is let go too, until
+/// [Motion.tapsRunOn] of the change are over. Anywhere else it is heard.
+///
 /// The rest of the screen answers from the first frame, and so does all of it
 /// after a screen that had no foot, once a half second begun is over.
 ///
@@ -121,7 +126,23 @@ class FootGuard with WidgetsBindingObserver {
 
   /// Whether a finger landing [at] was on its way to a button that has just
   /// gone.
-  bool lastButton(Offset at) => asleep && _last.any((was) => was.contains(at));
+  bool lastButton(Offset at) =>
+      _last.any((was) => was.contains(at)) && letsGo(at);
+
+  /// Whether the foot lets a press [at] go: it sleeps, or the press is one more
+  /// of those it let go.
+  bool letsGo(Offset at) => asleep || _runsOn(at);
+
+  /// The last press of this change that was let go.
+  _LetGoPress? _before;
+
+  bool _runsOn(Offset at) {
+    final (before, began) = (_before, _began);
+    if (before == null || began == null) return false;
+    return (at - before.at).distance <= Sizes.finger &&
+        began.elapsed - _Fingers.late < Motion.tapsRunOn &&
+        before.justNow;
+  }
 
   bool _inFoot(RenderObject button) {
     for (RenderObject? at = button; at != null; at = at.parent) {
@@ -172,6 +193,7 @@ class FootGuard with WidgetsBindingObserver {
     final acted = _acted?.elapsed;
     final lifted = _lifted?.elapsed;
     _acted = null;
+    _before = null;
     _seen = null;
     _frame = null;
     _glass = null;
@@ -258,11 +280,44 @@ class FootGuard with WidgetsBindingObserver {
     return landed < glass + again;
   }
 
-  void drop(PointerDownEvent event) => _dropped = event.pointer;
+  void drop(PointerDownEvent event) {
+    _dropped = event.pointer;
+    _letGo(event);
+  }
+
+  void _letGo(PointerDownEvent event) => _before = _LetGoPress(event);
 
   /// Whether a foot let [event]'s press go: whoever hears every touch on the
   /// screen asks this first (the foot hears it before they do).
   static bool dropped(PointerDownEvent event) => event.pointer == _dropped;
+}
+
+/// A press that was let go, until its own finger is off the glass: lifted, or
+/// taken away by the phone.
+class _LetGoPress {
+  _LetGoPress(PointerDownEvent down) : at = down.position {
+    GestureBinding.instance.pointerRouter.addRoute(down.pointer, _hears);
+  }
+
+  final Offset at;
+
+  /// Since its finger was heard to go, and how late that was heard.
+  Stopwatch? _gone;
+  var _late = Duration.zero;
+
+  void _hears(PointerEvent event) {
+    if (event is! PointerUpEvent && event is! PointerCancelEvent) return;
+    GestureBinding.instance.pointerRouter.removeRoute(event.pointer, _hears);
+    _gone = FootGuard._start();
+    _late = _Fingers.lateOff;
+  }
+
+  /// The finger landing now comes as soon after it as a double tap's second.
+  bool get justNow {
+    final gone = _gone;
+    return gone == null ||
+        gone.elapsed + _late - _Fingers.late < kDoubleTapTimeout;
+  }
 }
 
 extension on FrameTiming {
@@ -288,6 +343,9 @@ abstract final class _Fingers {
   static const _latest = Duration(seconds: 10);
 
   static var late = Duration.zero;
+
+  /// The same of a finger that goes.
+  static var lateOff = Duration.zero;
 
   static var _clock = FootGuard._start();
 
@@ -316,12 +374,18 @@ abstract final class _Fingers {
       final ahead = finger.timeStamp - _clock.elapsed;
       final most = _ahead;
       if (most == null || most < ahead) _ahead = ahead;
-      if (finger.change != PointerChange.down) continue;
       final behind = _ahead! - ahead;
-      late = behind < _latest ? behind : Duration.zero;
+      final by = behind < _latest ? behind : Duration.zero;
+      switch (finger.change) {
+        case PointerChange.down:
+          late = by;
+        case PointerChange.up || PointerChange.cancel:
+          lateOff = by;
+        case _:
+      }
     }
     _next?.call(packet);
-    late = Duration.zero;
+    late = lateOff = Duration.zero;
   }
 }
 
@@ -402,10 +466,7 @@ class _RenderButtonMark extends RenderProxyBox {
   @override
   bool hitTest(BoxHitTestResult result, {required Offset position}) {
     final guard = _guard;
-    if (!takes ||
-        guard == null ||
-        !guard.asleep ||
-        !guard.lastButton(localToGlobal(position))) {
+    if (!takes || guard == null || !guard.lastButton(localToGlobal(position))) {
       return super.hitTest(result, position: position);
     }
     if (!super.hitTest(BoxHitTestResult(), position: position)) return false;
@@ -415,7 +476,9 @@ class _RenderButtonMark extends RenderProxyBox {
 
   @override
   void handleEvent(PointerEvent event, BoxHitTestEntry entry) {
-    if (entry is LetGo && event is PointerDownEvent) _nothing.addPointer(event);
+    if (entry is! LetGo || event is! PointerDownEvent) return;
+    _guard?._letGo(event);
+    _nothing.addPointer(event);
   }
 
   @override
