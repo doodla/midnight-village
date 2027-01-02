@@ -66,6 +66,7 @@ class HeldFace extends StatelessWidget {
     this.announce = false,
     this.fill = false,
     this.slide,
+    this.larger = 1,
   });
 
   final FaceContent content;
@@ -83,6 +84,9 @@ class HeldFace extends StatelessWidget {
 
   /// Slides a role's card that is taller than its room.
   final ScrollController? slide;
+
+  /// Its words are this much larger than the phone's text size.
+  final double larger;
 
   /// The widest a face drawn over the screen gets (a tablet).
   static const maxWidth = 420.0;
@@ -205,12 +209,11 @@ class HeldFace extends StatelessWidget {
     FaceContent content,
     Size size, {
     required bool fill,
+    double larger = 1,
   }) {
     final steps = content.pages.first.steps;
     if (steps == null || size.width <= padding.horizontal) return;
-    final scaler = MediaQuery.textScalerOf(
-      context,
-    ).clamp(maxScaleFactor: maxTextScale);
+    final scaler = _scaler(context, larger);
     final width = size.width - padding.horizontal;
     final room = math.max(0.0, size.height - padding.vertical);
     RoleStepsPlan.of(
@@ -230,14 +233,23 @@ class HeldFace extends StatelessWidget {
     return Size(width, width * portraitShape);
   }
 
+  static TextScaler _scaler(BuildContext context, double larger) {
+    final own = MediaQuery.textScalerOf(
+      context,
+    ).clamp(maxScaleFactor: maxTextScale);
+    return larger == 1 ? own : TextScaler.linear(own.scale(1) * larger);
+  }
+
   @override
   Widget build(BuildContext context) {
     final shown = content.pages.first;
     final more = content.pages.skip(1).toList();
     final card = GroundScope(
       ground: GroundKind.night,
-      child: MediaQuery.withClampedTextScaling(
-        maxScaleFactor: maxTextScale,
+      child: MediaQuery(
+        data: MediaQuery.of(
+          context,
+        ).copyWith(textScaler: _scaler(context, larger)),
         child: LayoutBuilder(
           builder: (context, constraints) {
             final width = constraints.hasBoundedWidth

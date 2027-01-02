@@ -80,7 +80,7 @@ void main() {
     testWidgets(description, (tester) async {
       _phone(tester, const Size(360, 640));
       final lost = stock
-          ? BoardPictures.front(skinsUnderTest.values.first.art)
+          ? BoardPictures.own(skinsUnderTest.values.first.art)
           : const ArtImage('private-role.webp', pixels: Size(576, 768));
       final pictures = [if (!stock) lost];
       final strict = AskedAgain.debugOnError;

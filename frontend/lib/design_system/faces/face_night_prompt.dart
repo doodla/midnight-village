@@ -19,6 +19,7 @@ enum NightPrompt {
     pass: NightCopy.skip,
     seats: NightCopy.seerSeats,
     strip: NightCopy.seerCenter,
+    whole: NightCopy.seerWhole,
   ),
   robber(
     'robber',
@@ -75,6 +76,7 @@ enum NightPrompt {
     required this.pass,
     this.seats,
     this.strip,
+    this.whole,
   });
 
   /// The server's name for it.
@@ -99,6 +101,10 @@ enum NightPrompt {
   /// for every other prompt, whose board keeps the room empty.
   final String? seats;
   final String? strip;
+
+  /// The title on a board with no such labels (the painted one): it says both
+  /// kinds of pick itself. Null: [title] says it all.
+  final String? whole;
 
   /// The prompt of [kind]; a kind this app does not know is the plain
   /// [generic] board, logged (a player is never thrown out mid-game for

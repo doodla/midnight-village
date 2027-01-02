@@ -70,9 +70,6 @@ abstract final class BoardPictures {
   static ArtImage back(ArtSet art, CardBack back) =>
       PieceShape.card.art(art, back.fileName);
 
-  /// The blank front of the viewer's own card.
-  static ArtImage front(ArtSet art) => PieceShape.card.art(art, 'front');
-
   /// The paper of the viewer's own sign, and of a friend's in [shape].
   static ArtImage own(ArtSet art) => PieceShape.signs.first.art(art, 'own');
   static ArtImage sign(ArtSet art, PieceShape shape) => shape.art(art, 'sign');
@@ -80,7 +77,6 @@ abstract final class BoardPictures {
   /// The board's own pieces, the same on every evening and every stage: always
   /// there, no stage names them.
   static List<ArtImage> stock(ArtSet art) => [
-    front(art),
     own(art),
     for (final shape in PieceShape.signs) sign(art, shape),
   ];

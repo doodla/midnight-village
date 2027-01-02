@@ -1,7 +1,7 @@
+import 'package:flutter/foundation.dart';
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../core/perf/perf.dart';
@@ -11,7 +11,6 @@ import '../feel/press.dart';
 import '../layout/space.dart';
 import '../primitives/hanging_lantern.dart';
 import '../primitives/hold_press.dart';
-import '../primitives/paper_mark.dart';
 import '../primitives/screen_lantern.dart';
 import '../skin/skin.dart';
 import 'board_places.dart';
@@ -280,60 +279,21 @@ mixin WaitCounted<T extends StatefulWidget> on State<T> {
   }
 }
 
-/// At the board's foot for a player the night asks nothing of: the hourglass
-/// where it does not ask [yet]. Under the open card ([opened]) nothing is
-/// said: the card may say something to do.
-class BoardRests extends StatelessWidget {
-  const BoardRests({
-    super.key,
-    required this.places,
-    required this.yet,
-    required this.opened,
-  });
-
-  final BoardPlaces places;
-  final bool yet;
-  final ValueListenable<bool> opened;
-
-  static const _mark = 40.0;
-
-  @override
-  Widget build(BuildContext context) => Positioned(
-    left: 0,
-    right: 0,
-    top: places.size.height - places.foot,
-    height: places.foot,
-    child: ValueListenableBuilder(
-      valueListenable: opened,
-      builder: (_, open, said) => open ? const SizedBox.shrink() : said!,
-      child: Center(
-        child: yet
-            ? Semantics(
-                label: SpokenCopy.wait,
-                child: const WaitingMark(size: _mark),
-              )
-            : Text(
-                NightCopy.nothingToDo,
-                textAlign: TextAlign.center,
-                style: context.skin.typography.bodyStrong.copyWith(
-                  color: context.ground.text,
-                ),
-              ),
-      ),
-    ),
-  );
-}
-
 /// Reads the open face aloud to someone who opened it with a screen reader, a
 /// switch or the keyboard. A finger's hold says nothing at the table.
-class FaceAloud extends StatelessWidget {
-  const FaceAloud({super.key, required this.shown, required this.content});
+class FaceAloud extends AnimatedWidget {
+  const FaceAloud({
+    super.key,
+    required ValueListenable<bool> shown,
+    required this.content,
+  }) : super(listenable: shown);
 
-  final bool shown;
+  bool get _shown => (listenable as ValueListenable<bool>).value;
+
   final FaceContent content;
 
   @override
-  Widget build(BuildContext context) => !shown || HoldPress.of(context)
+  Widget build(BuildContext context) => !_shown || HoldPress.of(context)
       ? const SizedBox.expand()
       : Semantics(
           container: true,

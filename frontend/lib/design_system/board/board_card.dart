@@ -5,34 +5,56 @@ import 'dart:ui' as ui;
 import 'package:flutter/widgets.dart';
 
 import '../faces/face_content.dart';
-import '../layout/set_words.dart';
+import '../faces/held_face.dart';
 import '../layout/space.dart';
 import '../skin/art_set.dart';
 import '../skin/skin.dart';
 import 'board_host.dart';
 import 'board_pictures.dart';
-import 'board_sign.dart';
-import 'board_type.dart';
 import 'frame_shown.dart';
+
+/// How far a card steps back into the dark, in its own paint: no layer.
+enum Shade {
+  none(null),
+
+  /// A tap would pick it instead of what is picked.
+  instead(Color(0xFFA3A5B8)),
+
+  /// A tap does nothing.
+  shut(Color(0xFF5A5C70));
+
+  const Shade(this.ink);
+
+  final Color? ink;
+}
 
 /// A paper piece at its place: its picture stretched over the box this is
 /// given, its shadow round it. It is plain paper while that is not here.
 class PieceImage extends StatelessWidget {
-  const PieceImage(this.image, {super.key, required this.shape});
+  const PieceImage(
+    this.image, {
+    super.key,
+    required this.shape,
+    this.shade = Shade.none,
+  });
 
   final ui.Image? image;
   final PieceShape shape;
+
+  final Shade shade;
 
   static const plain = Color(0xFFE8E2D0);
 
   @override
   Widget build(BuildContext context) => image == null
-      ? const ColoredBox(color: plain)
+      ? ColoredBox(color: shade.ink ?? plain)
       : CustomSingleChildLayout(
           delegate: _Round(shape),
           child: RawImage(
             image: image,
             fit: BoxFit.fill,
+            color: shade.ink,
+            colorBlendMode: BlendMode.modulate,
             filterQuality: FilterQuality.medium,
           ),
         );
@@ -41,14 +63,21 @@ class PieceImage extends StatelessWidget {
 /// The board's own piece [art] in its [shape], built again only when that
 /// picture comes.
 class BoardPiece extends StatelessWidget {
-  const BoardPiece(this.art, {super.key, required this.shape});
+  const BoardPiece(
+    this.art, {
+    super.key,
+    required this.shape,
+    this.shade = Shade.none,
+  });
 
   final ArtImage art;
   final PieceShape shape;
 
+  final Shade shade;
+
   @override
   Widget build(BuildContext context) =>
-      PieceImage(BoardHost.picture(context, art), shape: shape);
+      PieceImage(BoardHost.picture(context, art), shape: shape, shade: shade);
 }
 
 /// The board's picture [art] as it is, built again only when that one changes;
@@ -83,33 +112,26 @@ class BoardPicture extends StatelessWidget {
   );
 }
 
-/// The face of the own card, with its picture as the board has it.
+/// The face of the own card: everything today's night tells on it, on the torn
+/// paper of every secret, its words as much larger as the card is wider.
 class OwnFront extends StatelessWidget {
-  const OwnFront(
-    this.content,
-    this.front,
-    this.portrait, {
-    super.key,
-    required this.over,
-  });
-
-  /// [CardFront.over].
-  final double over;
+  const OwnFront(this.content, {super.key, this.larger = 1, this.slide});
 
   final FaceContent content;
-  final ArtImage front;
-  final ArtImage portrait;
+
+  /// [HeldFace.larger].
+  final double larger;
+
+  /// Slides a card that is taller than its place.
+  final ScrollController? slide;
 
   @override
-  Widget build(BuildContext context) => CardFront(
+  Widget build(BuildContext context) => HeldFace(
     content: content,
-    paper: PieceImage(
-      BoardHost.picture(context, front),
-      shape: PieceShape.card,
-    ),
-    shape: PieceShape.card,
-    portrait: BoardHost.picture(context, portrait),
-    over: over,
+    page: 0,
+    fill: true,
+    larger: larger,
+    slide: slide,
   );
 }
 
@@ -237,183 +259,6 @@ class _PieceAssetState extends State<PieceAsset> {
       PieceImage(_image, shape: _shape ?? widget.shape);
 }
 
-/// The front of the viewer's own card: the portrait, and under it on paper the
-/// role's name and what the card tells them now. In the tree only while the
-/// card is open.
-class CardFront extends StatelessWidget {
-  const CardFront({
-    super.key,
-    required this.content,
-    required this.paper,
-    required this.shape,
-    required this.portrait,
-    required this.over,
-  });
-
-  final FaceContent content;
-
-  /// Its blank front, in [shape].
-  final PieceImage paper;
-  final PieceShape shape;
-  final ui.Image? portrait;
-
-  /// The size of the title over the board: the role's name is larger.
-  final double over;
-
-  static const _larger = 1.16;
-
-  /// The part of its size the role's name keeps where the card is too small
-  /// for its words.
-  static const _nameLeast = 0.7;
-
-  /// The part of the portrait that is shown: a square one with the whole of
-  /// what the role holds, the Seer's lantern as well.
-  static const _share = 0.76;
-  static const _seen = Alignment(0, 0.17);
-
-  static const _round = EdgeInsets.symmetric(
-    horizontal: Space.sm,
-    vertical: Space.xs,
-  );
-
-  /// How much of the card's height its words may take as they grow with the
-  /// phone's text size; at their own size they may take it all.
-  static const _most = 0.8;
-
-  /// [written] as large as the phone's text size asks, or as large under that
-  /// as [room] holds whole; the role's name gives way before its words do. The
-  /// portrait has what they leave.
-  static TextSpan _fitting(
-    BuildContext context,
-    TextSpan Function(double scale, double named) written,
-    Size room,
-  ) {
-    bool fits(double scale, double named, [double most = 1]) {
-      final set = SetWords(
-        written(scale, named),
-        scaler: TextScaler.noScaling,
-        direction: TextDirection.ltr,
-      ).sizeIn(room.width - _round.horizontal);
-      return set.height + _round.vertical <= room.height * most;
-    }
-
-    double largest(double least, double asked, bool Function(double) fits) {
-      if (asked <= least || fits(asked)) return asked;
-      var (low, high) = (least, asked);
-      while (high - low > 0.02) {
-        final middle = (low + high) / 2;
-        fits(middle) ? low = middle : high = middle;
-      }
-      return low;
-    }
-
-    final asked = MediaQuery.textScalerOf(context).scale(1);
-    final scale = largest(1, asked, (scale) => fits(scale, 1, _most));
-    final named = largest(_nameLeast, 1, (named) => fits(scale, named));
-    return written(scale, named);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final type = context.skin.typography;
-    final first = content.pages.first;
-    final name = first.name;
-    final told = [
-      if (first.steps case final card?)
-        if (card.told case final team?) team else ...card.text.night.lines
-      else
-        ...first.lines,
-      for (final page in content.pages.skip(1)) ...page.lines,
-    ];
-    TextStyle named(double size) =>
-        type.headline.sized(size, color: BoardPaper.ink);
-    TextSpan written(double scale, double share, double width) {
-      final body = type.body.sized(
-        type.body.fontSize! * scale,
-        color: BoardPaper.ink,
-      );
-      final size = name == null
-          ? over
-          : math.min(
-              over * _larger * share,
-              (width - _round.horizontal - 1) / wideIn(name, named),
-            );
-      return TextSpan(
-        style: named(size),
-        children: [
-          if (name != null) TextSpan(text: name),
-          for (final (i, line) in told.indexed)
-            TextSpan(
-              text: i == 0 && name == null ? line : '\n$line',
-              style: body,
-            ),
-        ],
-      );
-    }
-
-    return LayoutBuilder(
-      builder: (context, room) {
-        final unit = room.maxWidth / shape.size.width;
-        final inside = Size(
-          room.maxWidth - 8 * unit,
-          room.maxHeight - 8 * unit,
-        );
-        return Stack(
-          clipBehavior: Clip.none,
-          fit: StackFit.expand,
-          children: [
-            paper,
-            Padding(
-              padding: EdgeInsets.all(4 * unit),
-              child: Column(
-                children: [
-                  Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.only(top: Space.xs),
-                      child: FittedBox(
-                        child: ClipRect(
-                          child: Align(
-                            alignment: _seen,
-                            heightFactor: _share,
-                            child: RawImage(
-                              image: portrait,
-                              filterQuality: FilterQuality.medium,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                  ConstrainedBox(
-                    constraints: BoxConstraints(maxHeight: inside.height),
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Container(
-                        width: inside.width,
-                        padding: _round,
-                        child: Text.rich(
-                          _fitting(
-                            context,
-                            (scale, share) =>
-                                written(scale, share, inside.width),
-                            inside,
-                          ),
-                          textAlign: TextAlign.center,
-                          textScaler: TextScaler.noScaling,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        );
-      },
-    );
-  }
-}
-
 /// A card on its way from the board to its player's hand and back: [open] is 0
 /// where it hangs at [rest], tilted, face down, and 1 where it is held up at
 /// [hand], straight, its face to the player. Both sides are laid out once at
@@ -486,8 +331,9 @@ class _Way extends FlowDelegate {
     final turned = HandCard._turns.transform(open);
     final shown = HandCard.shows(open) && context.childCount > 2;
     final at = Offset.lerp(card.rest.center, card.hand.center, moved)!;
-    final small = card.rest.width / card.hand.width;
-    final scale = small + (1 - small) * moved;
+    double grown(double from) => from + (1 - from) * moved;
+    final wide = grown(card.rest.width / card.hand.width);
+    final high = grown(card.rest.height / card.hand.height);
     final angle = math.pi * (shown ? turned - 1 : turned);
     context.paintChild(
       shown ? 2 : 0,
@@ -498,7 +344,7 @@ class _Way extends FlowDelegate {
             ..setEntry(3, 2, 1 / Sizes.eye)
             ..rotateY(angle),
         )
-        ..scaleByDouble(scale, scale, 1, 1)
+        ..scaleByDouble(wide, high, 1, 1)
         ..translateByDouble(-card.hand.width / 2, -card.hand.height / 2, 0, 1),
     );
     if (card.open.value == 0) context.paintChild(1, transform: sign);

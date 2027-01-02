@@ -7,6 +7,8 @@ import 'package:midnight_village/design_system/board/board_light.dart';
 import 'package:midnight_village/design_system/board/board_sign.dart';
 import 'package:midnight_village/design_system/board/board_title.dart';
 import 'package:midnight_village/design_system/board/bold_night.dart';
+import 'package:midnight_village/design_system/board/pick_card.dart';
+import 'package:midnight_village/design_system/faces/held_face.dart';
 
 import '../../helpers/sheet/sheet_data.dart';
 import 'bold_harness.dart';
@@ -32,6 +34,8 @@ class _Paints {
     BoardTitle,
     BoardPiece,
     HandCard,
+    HeldFace,
+    PickCard,
     BoldNight,
   };
 
@@ -126,8 +130,14 @@ void main() {
       for (final part in [BoardLight, BoardPiece, BoardSign, BoardTitle]) {
         expect(paints.of(part), 0, reason: '$part: $why');
       }
-      // 272 as the card went back.
-      expect(paints.all, lessThan(120), reason: why);
+      // 272 as the card went back. What it says is painted once ([HeldFace]),
+      // and its dip under the finger is over in a dozen frames ([PickCard]).
+      expect(
+        paints.all - paints.of(HeldFace) - paints.of(PickCard),
+        lessThan(120),
+        reason: why,
+      );
+      expect(paints.of(PickCard, RenderTransform), lessThan(14), reason: why);
     }
 
     late TestGesture finger;
@@ -137,10 +147,21 @@ void main() {
       );
       await tester.pump(const Duration(milliseconds: 200));
     });
-    expect(paints.of(HandCard, RenderParagraph), 1, reason: 'its words, once');
+    final words = find.descendant(
+      of: find.byType(HandCard),
+      matching: find.descendant(
+        of: find.byType(HeldFace),
+        matching: find.byType(RichText),
+      ),
+    );
+    expect(
+      paints.of(HeldFace, RenderParagraph),
+      tester.widgetList(words).length,
+      reason: 'its words, once',
+    );
     alone();
     await paints.during(tester, finger.up);
-    expect(paints.of(HandCard, RenderParagraph), 0);
+    expect(paints.of(HeldFace), 0);
     alone();
   });
 

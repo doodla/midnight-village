@@ -30,7 +30,7 @@ void main() {
   void hangsWhole(WidgetTester tester, Map<String, dynamic> me) {
     final signs = tester.widgetList<BoardSign>(find.byType(BoardSign));
     expect(signs, hasLength(friends(me)));
-    expect(find.byType(CenterSign), findsOneWidget);
+    expect(find.byType(CenterSign), findsNWidgets(4));
     expect(find.byKey(BoldNight.ownKey), findsOneWidget);
     for (final seat in NightSeat.seatsOf(me)) {
       if (seat.id != selfIn(me)) expect(findName(seat.name), findsOneWidget);
@@ -59,7 +59,6 @@ void main() {
           .length;
 
   for (final lost in const [
-    'board/front_80x100',
     'board/moon_80x100',
     'board/own_',
     'board/sign_100x30',
@@ -72,7 +71,6 @@ void main() {
     'board/lamp_night',
     'board/title_',
     '/tokens/',
-    '/roles/seer',
   ]) {
     for (final losses in const [1, 3]) {
       testWidgets('$lost lost ${losses == 1 ? 'once' : '$losses times'}: the '

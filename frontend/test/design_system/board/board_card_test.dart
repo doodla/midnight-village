@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -40,10 +38,10 @@ void main() {
 
     final finger = await _press(tester);
     expect(await way(), 1, reason: 'the way up');
-    expect(find.byType(CardFront), findsOneWidget);
+    expect(find.byType(OwnFront), findsOneWidget);
     await finger.up();
     expect(await way(), 2, reason: 'the way back: its start and its end');
-    expect(find.byType(CardFront), findsNothing);
+    expect(find.byType(OwnFront), findsNothing);
     debugOnRebuildDirtyWidget = null;
   });
 
@@ -71,49 +69,22 @@ void main() {
         await tester.pump(HandCard.way);
         await tester.pump(const Duration(milliseconds: 50));
 
+        final front = tester.getRect(find.byType(OwnFront)).inflate(0.5);
         final words = find.descendant(
-          of: find.byType(CardFront),
+          of: find.byType(OwnFront),
           matching: find.byType(RichText),
         );
-        final text = tester.renderObject<RenderParagraph>(words);
-        final said = text.text.toPlainText();
-        expect(said, said.trim(), reason: '$turn: no empty line');
-        final front = tester.getRect(find.byType(CardFront));
-        final written = tester.getRect(words);
-        expect(front.contains(written.topLeft), isTrue, reason: turn);
-        expect(front.contains(written.bottomRight), isTrue, reason: turn);
-        expect(text.didExceedMaxLines, isFalse, reason: turn);
-        final sizes = <double>[];
-        final shrunk = tester.getRect(words).width / text.size.width;
-        text.text.visitChildren((span) {
-          if (span case TextSpan(
-            text: final line?,
-            style: TextStyle(:final fontSize?),
-          ) when line.trim().isNotEmpty) {
-            sizes.add(fontSize * shrunk);
-            expect(
-              fontSize * shrunk,
-              greaterThanOrEqualTo(13.9),
-              reason: '$turn: "${line.trim()}"',
-            );
-          }
-          return true;
-        });
-        final name =
-            ((text.text as TextSpan).children!.single as TextSpan)
-                .style!
-                .fontSize! *
-            shrunk;
-        final card = tester.widget<CardFront>(find.byType(CardFront));
-        if (card.content.pages.first.name != null) {
-          expect(name, greaterThan(sizes.reduce(math.max)), reason: turn);
-        }
-        if (scale == 2) {
-          expect(
-            sizes.reduce(math.min),
-            greaterThan(16),
-            reason: '$turn: the words grow with the reader\'s text size',
+        expect(words, findsWidgets, reason: turn);
+        for (final element in words.evaluate()) {
+          final text = element.renderObject! as RenderParagraph;
+          final said = text.text.toPlainText();
+          final at = MatrixUtils.transformRect(
+            text.getTransformTo(null),
+            Offset.zero & text.size,
           );
+          expect(text.didExceedMaxLines, isFalse, reason: '$turn: $said');
+          expect(at.left, greaterThanOrEqualTo(front.left), reason: said);
+          expect(at.right, lessThanOrEqualTo(front.right), reason: said);
         }
         await finger.up();
         await tester.pump(const Duration(seconds: 1));

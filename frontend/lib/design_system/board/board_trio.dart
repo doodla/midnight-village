@@ -116,3 +116,40 @@ class BoardTrio {
   /// The paper "Center", wholly under them.
   final Rect? paper;
 }
+
+/// The small papers on the feet of the center cards: which is Left, which
+/// Middle and which Right.
+class CenterWords {
+  CenterWords(this._centers, this._card, double textScale)
+    : size = [
+        // They grow with the card and with the phone's text, as far as the card
+        // and "Middle" between the other two have room.
+        math.max(_least, _card.width * 0.22) * math.min(textScale, 1.3),
+        math.max(_least, _card.width * 0.36),
+        (_centers[1].dx - _centers[0].dx - _apart - _ends) / _wide[1],
+      ].reduce(math.min);
+
+  final List<Offset> _centers;
+  final Size _card;
+
+  /// The size of the words.
+  final double size;
+
+  Rect at(int index) {
+    final height = size * _room;
+    return Rect.fromLTWH(
+      _centers[index].dx - (size * _wide[index] + _ends) / 2,
+      _centers[index].dy + _card.height / 2 + 1 - height,
+      size * _wide[index] + _ends,
+      height,
+    );
+  }
+
+  static const _least = 12.0;
+  static const _ends = 4.0;
+  static const _apart = 1.0;
+  static const _room = 1.4;
+
+  /// "Left", "Middle" and "Right" at size 1.
+  static const _wide = [2.0, 3.2, 2.5];
+}

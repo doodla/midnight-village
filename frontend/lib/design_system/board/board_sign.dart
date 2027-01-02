@@ -3,7 +3,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/widgets.dart';
 
-import '../copy/copy.dart';
+import '../feel/press.dart';
 import '../layout/set_words.dart';
 import '../primitives/clock_banner.dart';
 import '../primitives/countdown.dart';
@@ -298,21 +298,39 @@ BoardPiece signPaper(Skin skin, Size size) {
   return BoardPiece(BoardPictures.sign(skin.art, shape), shape: shape);
 }
 
-/// Where a finger takes a card that hangs, said aloud by its [name].
+/// A card that hangs, with its sign, where a finger takes it, said aloud by its
+/// [name]. It answers a finger wherever something in it is drawn, and hands the
+/// [builder] the press.
 class BoardTouch extends StatelessWidget {
-  const BoardTouch(this.name, {super.key, required this.onTap});
+  const BoardTouch(
+    this.name, {
+    super.key,
+    this.picked = false,
+    this.hint,
+    required this.onTap,
+    required this.builder,
+  });
 
   final String name;
+  final bool picked;
+  final String? hint;
   final VoidCallback onTap;
+  final Widget Function(Animation<double> press) builder;
 
   @override
   Widget build(BuildContext context) => Semantics(
     container: true,
+    button: true,
+    selected: picked,
     label: name,
-    child: GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      excludeFromSemantics: true,
-      onTap: onTap,
+    hint: hint,
+    onTap: onTap,
+    child: Pressable(
+      builder: (context, press, _) => GestureDetector(
+        excludeFromSemantics: true,
+        onTap: onTap,
+        child: builder(press),
+      ),
     ),
   );
 }
@@ -348,9 +366,15 @@ class BoardFigure extends StatelessWidget {
 /// "Center", once for the three center cards. The cards themselves are read out
 /// one by one, so this is only seen.
 class CenterSign extends StatelessWidget {
-  const CenterSign({super.key, required this.places, required this.paper});
+  const CenterSign(
+    this.words, {
+    super.key,
+    required this.size,
+    required this.paper,
+  });
 
-  final BoardPlaces places;
+  final String words;
+  final double size;
   final Widget paper;
 
   @override
@@ -363,9 +387,9 @@ class CenterSign extends StatelessWidget {
           paper,
           Center(
             child: Text(
-              NightCopy.centerLabel,
+              words,
               style: context.skin.typography.body.sized(
-                places.names.size,
+                size,
                 color: BoardPaper.ink,
                 height: 1,
               ),

@@ -65,8 +65,11 @@ its line out.
   (`board_places_test.dart`); "Center" stays away where it has no room.
 - A sign is as wide as its name is written (`NameFit.widest`). One name over 12 letters with a space puts each such name on two lines. The
   longest word sets the size. The viewer's own is blue (`BoardPaper`).
-- The open card leaves the center cards and "You" free at every size; on 320x568 and 360x640 it covers part of the first two rows' names.
-  For large text its portrait gives up height before its words do.
+- Choosing and its words are `NightTurn`'s, the same on today's night board: a turn's rule is changed there, once.
+- A picked card comes off the cloth with the tick. One that a tap would pick instead is a little darker, one no tap can take is dark (`Shade`).
+- Each center card says Left, Middle or Right on its foot (`CenterWords`): the button and the morning name them so.
+- The open card is the torn paper of every secret and says all that today's says (`OwnFront`). It covers a name whole or not at all
+  (`BoardPlaces.hand`), and its words are larger where it is wider. For large text it slides under the finger that holds it.
 - What stands still is not painted again (`board_paints_test.dart` counts): what fades, moves or lies in a `LayoutBuilder` has its own layer.
 - The app loads its papers and draws none: `frontend/tool/board_papers.py` cuts them.
 - No picture may go up to the graphics side inside a movement: `frontend/tool/board_moment.py --check` counts them, by hand, not on GitHub.
