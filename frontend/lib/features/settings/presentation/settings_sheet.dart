@@ -9,7 +9,6 @@ import '../../../design_system/feel/sounds.dart';
 import '../../../design_system/layout/space.dart';
 import '../../../design_system/primitives/paper_card.dart';
 import '../../../design_system/primitives/setting_row.dart';
-import '../../../design_system/primitives/sound_switch.dart';
 import '../phone_settings.dart';
 
 /// This phone's settings, one row each. A row is there only where it does
@@ -32,7 +31,7 @@ List<Widget> settingRows(
           label: SpokenCopy.sound,
           on: on,
           onTap: () => Sounds.turnHeard(on: !on),
-          control: (press) => SoundSwitch.mark(on: on, press: press),
+          control: (press) => PaperSwitch(on: on, press: press),
         ),
       ),
     if (ref.watch(phoneVibratesProvider))

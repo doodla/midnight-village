@@ -84,9 +84,9 @@ class SettingRow extends StatelessWidget {
   );
 }
 
-/// A switch cut from navy paper: a slot with a disc in it. On, the disc is at
-/// the right, light, and wears the one tick; off, it is at the left, dim and
-/// bare: its place and its tick say it, never its colour alone.
+/// A switch cut from paper: a slot with a light disc in it. On, the slot is
+/// navy and the disc is at the right and wears the one tick; off, the slot is
+/// pale and the disc is at the left and bare: never said by colour alone.
 class PaperSwitch extends StatelessWidget {
   const PaperSwitch({super.key, required this.on, this.press});
 
@@ -103,6 +103,7 @@ class PaperSwitch extends StatelessWidget {
       size: size,
       child: _Slip(
         id: #paperSwitch,
+        fill: on ? null : night.faintText,
         press: press,
         child: AnimatedAlign(
           duration: Motion.within(context, Motion.quick),
@@ -122,13 +123,13 @@ class PaperSwitch extends StatelessWidget {
                         ? PaperPiece(
                             part: PaperPart.disc,
                             id: #paperSwitchOff,
-                            fill: night.faintText,
+                            fill: night.text,
                             child: const SizedBox.expand(),
                           )
                         : DecoratedBox(
                             decoration: ShapeDecoration(
                               shape: const CircleBorder(),
-                              color: night.faintText,
+                              color: night.text,
                             ),
                           ),
                   ),
@@ -174,9 +175,12 @@ class SlipWord extends StatelessWidget {
 
 /// What a control is cut from: navy paper, or a plain navy pill.
 class _Slip extends StatelessWidget {
-  const _Slip({required this.id, required this.child, this.press});
+  const _Slip({required this.id, required this.child, this.press, this.fill});
 
   final Object id;
+
+  /// Null: navy.
+  final Color? fill;
   final Widget child;
   final Animation<double>? press;
 
@@ -186,13 +190,14 @@ class _Slip extends StatelessWidget {
           part: PaperPart.nameTag,
           id: id,
           level: true,
+          fill: fill,
           press: press,
           child: child,
         )
       : DecoratedBox(
           decoration: ShapeDecoration(
             shape: const StadiumBorder(),
-            color: context.skin.night.panel,
+            color: fill ?? context.skin.night.panel,
           ),
           child: child,
         );

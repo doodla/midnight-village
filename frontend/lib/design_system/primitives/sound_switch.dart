@@ -36,14 +36,6 @@ class SoundSwitch extends StatelessWidget {
   static const paper = Space.xl + Space.xs;
   static const sign = Space.xl;
 
-  /// The loudspeaker on its paper alone, for a control with a tap and a spoken
-  /// word of its own (a `SettingRow`).
-  static Widget mark({
-    required bool on,
-    required Animation<double> press,
-    bool onPanel = false,
-  }) => _Mark(on: on, press: press, onPanel: onPanel);
-
   @override
   Widget build(BuildContext context) => Semantics(
     toggled: on,
