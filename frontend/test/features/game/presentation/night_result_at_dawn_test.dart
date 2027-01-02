@@ -175,7 +175,7 @@ Future<void> _fold(WidgetTester tester, ShellSetup s) async {
 }
 
 /// The Doppelganger's nights, her window closing under a card that is up or
-/// with nothing up: the board outlives the window exactly while she reads.
+/// with nothing up: the card stays, over the turn that runs.
 enum _Close { windowTwo, talk }
 
 /// What she picks as the copy that acts at once: her act, then her pass.
@@ -209,13 +209,14 @@ Future<void> _wait(WidgetTester tester, ShellSetup s) async {
 Future<ShellSetup> _herLook(WidgetTester tester, RoleId role) async {
   final s = await ShellSetup.pump(
     tester,
-    recordedMe('me_choose_prompt_doppelganger_look'),
+    roomToRead(recordedMe('me_choose_prompt_doppelganger_look')),
     learned: Cue.values.toSet(),
+    clock: herEnd.subtract(herWindow),
   );
   await s.settle(tester);
   s
     ..answerPost('/action/', 'game/choose_submitted_doppelganger_look')
-    ..answerMe(lookAnswered(role));
+    ..answerMe(roomToRead(lookAnswered(role)));
   await _choose(tester, [copiedName(role)]);
   await s.settle(tester);
   expect(_held, findsOneWidget, reason: 'the role she is now opens');
@@ -243,7 +244,7 @@ Future<void> _herTurn(
   (after['action_prompt'] as Map)
     ..['chosen'] = 2
     ..['chooses_left'] = 0;
-  s.answerMe(after);
+  s.answerMe(roomToRead(after));
   await _choose(
     tester,
     turn == HerTurn.acted ? _herPicks[role]! : [NightCopy.you],
@@ -407,7 +408,7 @@ void main() {
     });
 
     for (final answerFirst in [false, true]) {
-      testWidgets("the Doppelganger's follow-up: window 2 waits for her touch "
+      testWidgets("the Doppelganger's follow-up: window 2 runs under her card "
           '(${answerFirst ? 'the answer first' : 'window 2 first'})', (
         tester,
       ) async {
@@ -428,13 +429,12 @@ void main() {
         await tester.pump(const Duration(seconds: 3));
         await s.settle(tester);
         expect(_held, findsOneWidget, reason: 'her look stays until a touch');
-        expect(_board.prompt.window, 1);
-        expect(_board.countdown?.secondsNow, 0);
+        expect(_board.prompt.window, 2);
+        expect(_board.countdown?.secondsNow, isNot(0));
         final finger = await tester.startGesture(const Offset(10, 300));
         await tester.pump(const Duration(milliseconds: 500));
         await s.settle(tester);
         expect(_held, findsNothing, reason: 'the touch puts it away');
-        expect(_board.prompt.window, 1, reason: 'window 2 waits for the lift');
         await finger.up();
         await s.settle(tester);
         await tester.pump(const Duration(seconds: 3));

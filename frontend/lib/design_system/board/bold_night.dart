@@ -208,8 +208,7 @@ class _BoldNightState extends ConsumerState<BoldNight>
     if (!listEquals(friends, _friends)) _friends = friends;
     _follow();
     if (_waits) return _open.reset();
-    if (old.prompt case final before?) {
-      if (before.stage != widget.prompt!.stage) _open.tellNoMore();
+    if (old.prompt != null) {
       if ((widget.told && !old.told) || (widget.became && !old.became)) {
         _open.tell();
       }

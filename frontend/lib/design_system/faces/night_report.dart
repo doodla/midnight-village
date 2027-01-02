@@ -105,12 +105,14 @@ class NightReport {
 
   /// "You" on the board for [prompt] holds what this phone's turn showed: the
   /// result window 2 told (first, or a team under the role's name), or the
-  /// Doppelganger's follow-up's in window 1.
+  /// Doppelganger's follow-up's.
   /// The board opens it by itself when a choose's answer brings it.
-  bool toldOn(ChoosePrompt prompt) => switch (windowOne) {
-    final CopiedResult look when prompt.window == 1 => _tells(look.followUp),
-    _ => prompt.window == 2 && _tells(saw),
-  };
+  bool toldOn(ChoosePrompt prompt) =>
+      prompt.window == 2 && _tells(saw) ||
+      switch (windowOne) {
+        CopiedResult(:final followUp) => _tells(followUp),
+        _ => false,
+      };
 
   /// "You" on [prompt]'s turn opens by itself on a board that last showed
   /// [before]: what the turn showed ([toldOn]) or the role the Doppelganger's

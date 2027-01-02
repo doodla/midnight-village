@@ -13,6 +13,7 @@ mixin _NightBoardPieces on ConsumerState<NightBoard> {
   bool get _opened;
   bool get _peeked;
   bool get _asksToLook;
+  bool get _asksAgain;
   int get _lifts;
   void _looks();
   bool _slowTap();
@@ -76,9 +77,10 @@ mixin _NightBoardPieces on ConsumerState<NightBoard> {
                 child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
                   excludeFromSemantics: true,
-                  // Looked at on a tap, a finger resting on it keeps it.
+                  // Looked at on a tap, or over her question ([_asksAgain]),
+                  // a finger resting on it keeps it.
                   onTapDown: (_) {
-                    if (_opened) _putAway();
+                    if (_opened && !_asksAgain) _putAway();
                   },
                 ),
               ),

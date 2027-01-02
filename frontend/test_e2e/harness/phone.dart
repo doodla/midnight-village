@@ -358,14 +358,15 @@ class Phone {
     expect(resultUp, isFalse, reason: 'a touch put her card away');
   }
 
-  /// The board kept on a turn the table has moved past.
+  /// The board kept on the night's last turn once it is over.
   bool get boardKept =>
       shows<NightScreen>() &&
       tester.widget<NightScreen>(find.byType(NightScreen)).kept != null;
 
   /// [rest] (the rest of the table, through the API) ends the window. When
   /// the phone's Choose [broughtAResult], it is up by itself: inside the night
-  /// the board stays with it until the player touches it away; the talk comes
+  /// the board goes to the next window under it, and it stays until the player
+  /// touches it away; the talk comes
   /// under it, an early finger keeps it there and the next touch puts it into
   /// My night.
   Future<void> tableMovesOn(
@@ -374,13 +375,16 @@ class Phone {
   }) async {
     if (!broughtAResult) return api(rest);
     await ui.pumpUntil(() => resultUp, reason: 'the result, up by itself');
+    final window = board.prompt.window;
+    bool nextWindow() =>
+        shows<NightBoard>() && board.prompt.window == window + 1;
     await api(rest);
     await ui.pumpUntil(
-      () => boardKept || shows<TalkScreen>(),
+      () => boardKept || nextWindow() || shows<TalkScreen>(),
       reason: 'the table has moved on',
     );
     expect(resultUp, isTrue, reason: 'the result stays until touched');
-    if (boardKept) {
+    if (boardKept || nextWindow()) {
       await shoot('result-stays');
       await tester.tapAt(tester.getCenter(find.byType(UntilTouched).first));
       return tester.pump();

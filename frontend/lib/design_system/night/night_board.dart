@@ -141,8 +141,9 @@ class NightBoard extends ConsumerStatefulWidget {
 
   /// [face] is the role the Doppelganger copied (`NightReport.became`). When
   /// it turns true on a board already up, the face opens by itself as for
-  /// [told], whatever the turn: her look's answer arms her follow-up too, and
-  /// a look that timed out comes with the next window.
+  /// [told], whatever the turn, and lies over the turn that runs. Where her
+  /// new role asks her for a choice, it opens only if reading it leaves that
+  /// a third of the time, and covers by itself once it was read.
   final bool became;
 
   /// The cards the server says this turn took (`NightReport.tookOn`), read as
@@ -219,6 +220,7 @@ class _NightBoardState extends ConsumerState<NightBoard>
   var _picked = false;
 
   /// Choose was pressed here this turn, its result still to come.
+  @override
   var _awaiting = false;
 
   /// This turn's result has come.
@@ -229,6 +231,10 @@ class _NightBoardState extends ConsumerState<NightBoard>
 
   /// A whole pick lies here unconfirmed: the turn's end may play it.
   bool get _mayPlay => _counts && !_heard && widget.prompt.rule.fits(_picks);
+
+  @override
+  bool _played(NightBoard old) =>
+      old.prompt.picks != null && !_heard && old.prompt.rule.fits(_picks);
 
   /// Whether the server did something for this turn, as its result says.
   bool? _done;
@@ -261,11 +267,11 @@ class _NightBoardState extends ConsumerState<NightBoard>
   /// for it: the talk takes it over ([BoardKeep.looks]).
   @override
   var _peeked = false;
+  @override
   Timer? _covers;
 
   /// Runs while a touch is still meant for the card that covered itself.
   Timer? _late;
-  var _resting = false;
 
   /// The card shows, in whatever way.
   @override
@@ -298,19 +304,22 @@ class _NightBoardState extends ConsumerState<NightBoard>
     setState(() => _peeked = _looked = true);
     _covers?.cancel();
     if (MediaQuery.accessibleNavigationOf(context)) return;
-    _covers = Timer(
-      widget.face.readingTime(MediaQuery.textScalerOf(context)),
-      () {
-        if (_resting) return;
-        _putAway();
-        _late = Timer(lateTouch, () {});
-      },
-    );
+    _covers = Timer(_reading, () {
+      if (!_resting) _coverItself();
+    });
   }
 
-  /// A finger came down on the result while it was up: the board keeps until
-  /// it lifts, so the dawn comes after the touch, not under the finger.
-  var _lifting = false;
+  @override
+  void _coverItself() {
+    _putAway();
+    _passes();
+  }
+
+  @override
+  void _passes() {
+    _late?.cancel();
+    _late = Timer(lateTouch, () {});
+  }
 
   /// The last layout and what it was worked out from: the board is rebuilt
   /// every second (the countdown) and on every tap, and measures its names
@@ -340,38 +349,22 @@ class _NightBoardState extends ConsumerState<NightBoard>
       old.link?.taken.removeListener(_handedOver);
       widget.link?.taken.addListener(_handedOver);
     }
-    final newTurn =
+    final turned =
         old.prompt.stage != widget.prompt.stage ||
         old.prompt.turn != widget.prompt.turn;
-    if (newTurn) {
+    final opens = _brings(old, turned: turned);
+    if (turned) {
       _done = null;
       _picks = _given;
+      // A result that comes with her follow-up's turn is not that turn's.
       _looked = _picked = _awaiting = _heard = false;
-      // Her look's answer and her follow-up's turn come one after the other:
-      // the new turn arms the board under the face she is reading.
-      if (old.prompt.stage != widget.prompt.stage) _opened = false;
-    } else {
-      final told = widget.told && !old.told;
-      if (told || (widget.became && !old.became)) _follow();
-      if (told) {
-        _covers?.cancel();
-        _peeked = false;
-        _opened = _heard = true;
-        widget.link?.finger.told();
-        _awaiting = false;
-      } else if (!_picked && _counts) {
-        _picks = _given;
-      }
+    } else if (opens) {
+      _follow();
+      _heard = true;
+    } else if (!_picked && _counts) {
+      _picks = _given;
     }
-    if (widget.became && !old.became) {
-      _covers?.cancel();
-      _peeked = false;
-      _opened = true;
-      // Come with her follow-up's turn: that turn has no result yet.
-      if (!newTurn) _heard = true;
-      widget.link?.finger.told();
-      _awaiting = false;
-    }
+    _tells(opens: opens, turned: turned);
   }
 
   /// The cards tapped before, as the server gives them back.
@@ -413,23 +406,9 @@ class _NightBoardState extends ConsumerState<NightBoard>
   @override
   void _putAway() {
     _covers?.cancel();
+    _due = false;
     if (mounted && (_opened || _peeked)) {
       setState(() => _opened = _peeked = false);
-    }
-  }
-
-  void _fingerDown(PointerDownEvent event) {
-    _touches(event);
-    if (_opened) _lifting = true;
-    if (_peeked) _resting = true;
-  }
-
-  void _fingerUp(PointerEvent event) {
-    _leaves(event);
-    if (_lifting && mounted) setState(() => _lifting = false);
-    if (_resting) {
-      _resting = false;
-      _putAway();
     }
   }
 
@@ -444,10 +423,8 @@ class _NightBoardState extends ConsumerState<NightBoard>
 
   @override
   void _tap(NightPick pick) {
-    // Its finger came down before the result opened: it was meant for the
-    // board, and must not take the result away.
-    if (_opened) return;
-    if (_late?.isActive ?? false) return;
+    // A finger older than the card that opened over it, or meant for it.
+    if (_opened || (_late?.isActive ?? false)) return;
     if (widget.prompt.sleeps) {
       if (pick is SelfPick) return _peek();
       setState(() => _fidgets[pick] = ++_taps);
@@ -531,6 +508,7 @@ class _NightBoardState extends ConsumerState<NightBoard>
           clock: _clock,
           title: _title,
           titleAtZero: _titleAtZero,
+          titleHeard: _hears,
           countdown: widget.countdown,
           stripExtra: _stripExtra(context),
           minBodyHeight: NightBoard.leastBodyHeight,

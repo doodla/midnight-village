@@ -66,15 +66,17 @@ Future<void> pumpBecameHeld(
 Map<String, dynamic> get _look =>
     sheet.recordedMe('me_choose_prompt_doppelganger_look');
 
-Future<ShellSetup> _shell(WidgetTester tester, Map<String, dynamic> me) async {
+Future<ShellSetup> _shell(
+  WidgetTester tester,
+  Map<String, dynamic> me, {
+  Duration left = const Duration(seconds: 14),
+}) async {
   final setup = await ShellSetup.pump(
     tester,
     me,
     learned: const {Cue.hold},
-    // As at 14 s before the deadline: a picture does not depend on the clock.
-    clock: DateTime.parse(
-      me['deadline'] as String,
-    ).subtract(const Duration(seconds: 14)),
+    // [left] before the deadline: a picture does not depend on the clock.
+    clock: DateTime.parse(me['deadline'] as String).subtract(left),
   );
   await setup.settle(tester);
   return setup;
@@ -85,12 +87,13 @@ Future<void> _looked(
   Map<String, dynamic> look,
   Map<String, dynamic> after,
 ) async {
-  final setup = await _shell(tester, look);
+  // A window with room to read in: in a short one her card stays down.
+  final setup = await _shell(tester, roomToRead(look), left: herWindow);
   final board = tester.widget<NightBoard>(find.byType(NightBoard));
   final other = board.seats.firstWhere((s) => s.id != board.selfId);
   setup
     ..answerPost('/action/', 'game/choose_submitted_doppelganger_look')
-    ..answerMe(after);
+    ..answerMe(roomToRead(after));
   // The card opening by itself is pictured at its moment, timed from the taps.
   const timed = 'the card opening by itself is pictured at its moment';
   await plainTap(tester, find.text(other.name).last, why: timed);

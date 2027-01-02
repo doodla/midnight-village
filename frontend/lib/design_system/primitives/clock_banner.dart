@@ -48,7 +48,7 @@ class ClockBanner extends RetainedArt {
     super.key,
     required this.title,
     required this.countdown,
-    this.titleHeard = false,
+    this.titleHeard,
     this.semanticLabel,
   });
 
@@ -59,8 +59,8 @@ class ClockBanner extends RetainedArt {
   /// What it counts down ([ClockTick] reads it, nothing else).
   final Countdown? countdown;
 
-  /// A screen reader says the title as it comes, unasked.
-  final bool titleHeard;
+  /// [TitleWords.heard].
+  final bool? titleHeard;
 
   /// Read out instead of the number.
   final String? semanticLabel;

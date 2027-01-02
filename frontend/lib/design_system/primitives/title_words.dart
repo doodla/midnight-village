@@ -13,16 +13,17 @@ class TitleWords extends StatefulWidget {
   const TitleWords(
     this.title, {
     super.key,
-    this.heard = false,
+    this.heard,
     required this.style,
     required this.maxLines,
   });
 
   final String title;
 
-  /// It cannot wait (the night's clock is at 0): it comes and goes at once, no
-  /// fade, and a screen reader says it as it comes, unasked.
-  final bool heard;
+  /// True: it cannot wait (the night's clock is at 0): it comes and goes at
+  /// once, no fade, and a screen reader says it as it comes, unasked. False:
+  /// it is not said yet (a card lies over it). Null: a new title is.
+  final bool? heard;
   final TextStyle style;
   final int maxLines;
 
@@ -52,7 +53,7 @@ class _TitleWordsState extends State<TitleWords>
     super.didUpdateWidget(old);
     if (old.title == widget.title) return;
     _told = true;
-    if (widget.heard || old.heard) {
+    if (widget.heard == true || old.heard == true) {
       _old = null;
       _change.value = 1;
       return;
@@ -84,7 +85,7 @@ class _TitleWordsState extends State<TitleWords>
   @override
   Widget build(BuildContext context) => Semantics(
     header: true,
-    liveRegion: _told || widget.heard,
+    liveRegion: widget.heard ?? _told,
     child: Stack(
       children: [
         if (_old case final old?)

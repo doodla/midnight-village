@@ -32,15 +32,28 @@ Finder get _youAreNow =>
 NightBoard _board(WidgetTester tester) =>
     tester.widget<NightBoard>(find.byType(NightBoard));
 
-Future<ShellSetup> _at(WidgetTester tester, Map<String, dynamic> me) async {
-  final s = await ShellSetup.pump(tester, me, learned: Cue.values.toSet());
+Future<ShellSetup> _at(
+  WidgetTester tester,
+  Map<String, dynamic> me, {
+  DateTime? clock,
+}) async {
+  final s = await ShellSetup.pump(
+    tester,
+    me,
+    learned: Cue.values.toSet(),
+    clock: clock,
+  );
   await s.settle(tester);
   return s;
 }
 
-/// Her board with the look sent, its answer held.
+/// Her board with the look sent, its answer held, and time to read it.
 Future<(ShellSetup, HeldReplies)> _looked(WidgetTester tester) async {
-  final s = await _at(tester, recordedMe(_look));
+  final s = await _at(
+    tester,
+    roomToRead(recordedMe(_look)),
+    clock: herEnd.subtract(herWindow),
+  );
   s.answerPost('/action/', 'game/choose_submitted_doppelganger_look');
   final held = s.http.hold(
     method: 'POST',
@@ -80,7 +93,7 @@ void main() {
   ) async {
     final (s, held) = await _looked(tester);
     expect(_held, findsNothing);
-    s.answerMe(recordedMe(_followUp));
+    s.answerMe(roomToRead(recordedMe(_followUp)));
     held.releaseAll();
     await s.settle(tester);
     expect(_youAreNow, findsOneWidget);
@@ -119,7 +132,7 @@ void main() {
       'once and stays', (tester) async {
     final (s, held) = await _looked(tester);
     s
-      ..answerMe(recordedMe(_followUp))
+      ..answerMe(roomToRead(recordedMe(_followUp)))
       ..socket(connected: false)
       ..socket(connected: true);
     await s.settle(tester);
@@ -135,8 +148,8 @@ void main() {
   for (final chose in [true, false]) {
     testWidgets(
       '${chose ? 'a look that closes the window' : 'the time ran '
-                'out and the server looked for her'}: it opens and window 2 waits '
-      'for her touch, then does not open it again',
+                'out and the server looked for her'}: it opens over window 2 and '
+      'stays until her touch, then does not open it again',
       (tester) async {
         final ShellSetup s;
         if (chose) {
@@ -179,7 +192,7 @@ void main() {
 
     final (s, held) = await _looked(tester);
     final lookKind = _board(tester).prompt.kind;
-    s.answerMe(recordedMe(_followUp));
+    s.answerMe(roomToRead(recordedMe(_followUp)));
     final me = s.http.hold(method: 'GET', path: '/onuw/games/${s.gameId}/me/');
     held.releaseAll();
     for (var i = 0; i < 10; i++) {
@@ -223,7 +236,7 @@ void main() {
 
       for (final role in copiedNights.keys) {
         final (s, answer) = await _looked(tester);
-        s.answerMe(lookAnswered(role));
+        s.answerMe(roomToRead(lookAnswered(role)));
         answer.releaseAll();
         await s.settle(tester);
         clear('${role.name}, up by itself');
