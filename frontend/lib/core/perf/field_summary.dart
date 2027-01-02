@@ -37,7 +37,8 @@ const mostSummaryBytes = 7000;
 const coldBootOver = 700.0;
 const coldConnectOver = 250.0;
 
-/// Return a bounded report of completed taps, requests and outcomes.
+/// Return a bounded report of completed taps, requests, outcomes and what
+/// broke.
 /// [environment] stands in for the recorder's own (the quiet mode reads it
 /// only when a first summary is made, never at the app's start).
 String? fieldSummaryJson(
@@ -82,7 +83,11 @@ Map<String, Object?>? fieldSummary(
   final done = r.taps.where((t) => t.done).toList();
   final asked = r.requests.where((q) => q.doneAt != null).toList();
   final drops = droppedSockets(r);
-  if (done.isEmpty && asked.isEmpty && !r.hasTapCounts && drops == 0) {
+  if (done.isEmpty &&
+      asked.isEmpty &&
+      !r.hasTapCounts &&
+      drops == 0 &&
+      r.errors.byScreen.isEmpty) {
     return null;
   }
 
@@ -201,6 +206,16 @@ Map<String, Object?>? fieldSummary(
               'server_error': n,
           },
       },
+    if (r.errors.byScreen.isNotEmpty)
+      'errors': {
+        for (final MapEntry(key: screen, value: kinds)
+            in _most<Map<String, int>>(
+              r.errors.byScreen,
+              entries,
+              (kinds) => kinds.values.fold(0, (sum, n) => sum + n),
+            ))
+          screen: Map.fromEntries(_most<int>(kinds, entries, (n) => n)),
+      },
     if (lost.lost.isNotEmpty || lost.landed.isNotEmpty)
       'lost_taps': {
         for (final kind in PlayerTap.values)
@@ -216,6 +231,16 @@ Map<String, Object?>? fieldSummary(
     },
   };
 }
+
+/// The [entries] of [all] that [count] the most, the most first.
+Iterable<MapEntry<String, T>> _most<T>(
+  Map<String, T> all,
+  int entries,
+  int Function(T) count,
+) =>
+    (all.entries.toList()
+          ..sort((a, b) => count(b.value).compareTo(count(a.value))))
+        .take(entries);
 
 Map<String, Object?> _pace(FieldPacing pacing, int entries) {
   Map<String, Object?> part(Map<String, PaceStats> all, Set<String> votes) {

@@ -1,7 +1,7 @@
 import 'dart:ui' show FrameTiming;
 
 import 'package:flutter/rendering.dart' show RenderParagraph;
-import 'package:flutter/widgets.dart' show RichText, Size;
+import 'package:flutter/widgets.dart' show RichText, Size, TextStyle;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/core/perf/field_pacing.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
@@ -226,6 +226,7 @@ void main() {
       addTearDown(tester.view.reset);
       await storeInMemory();
       final run = SpeedRun(
+        letters: const TextStyle(),
         load: () => throw StateError('not asked for'),
         picturesReady: Future.value(),
         wakelock: FakeWakelockService(),
@@ -240,6 +241,13 @@ void main() {
       expect(find.text('Smooth 100 of 100.'), findsOneWidget);
       expect(find.text(SpeedCopy.notMeasured), findsNothing);
       expect(find.text(SpeedCopy.touched), findsNothing);
+    });
+
+    testWidgets('shows the version the copied result has', (tester) async {
+      final result = _result([round(), round()]);
+      await show(tester, result);
+
+      expect(find.text('Test ${result.toJson()['v']}.'), findsOneWidget);
     });
 
     testWidgets('says that the screen was touched', (tester) async {

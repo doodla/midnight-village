@@ -271,12 +271,12 @@ abstract final class TableChanges {
 
   /// The vote ending (the vote to the end board): dusk. The vote's parts tip
   /// flat; the sun sets behind the roofs and the sky reddens (`SkyStage`). The
-  /// end board stands as one piece in front of the village, which goes as one
-  /// to the band over it; then the
-  /// board's header (its roof and furled banner); its ground comes in last,
-  /// as the village comes to rest. The board's reveal starts once the board
-  /// is up. The results late, the board's waiting frame stands instead and
-  /// the board stands on it when they come ([boardLands]).
+  /// end board stands as one piece in front of the village as that goes, as
+  /// one, to the band over it; then the board's header (its roof and furled
+  /// banner) and its ground come in, as the village comes to rest. The
+  /// board's reveal starts once the board is up. The results late, the board's
+  /// waiting frame stands instead, its lantern let down only after the change,
+  /// and the board stands on it when they come ([boardLands]).
   static const voteEnds = PhaseChange(
     'vote_ends',
     lasts: Motion.voteEnds,
@@ -570,13 +570,15 @@ abstract final class TableChanges {
       };
 
   /// Whose the change is (`SceneSwitcher.byHand`): the deck is opened and
-  /// left by hand; the end of the night and of the vote is never the player's,
-  /// the last one to act and a phone that missed the vote included; for any
-  /// other their tap may have brought it (null).
+  /// left by hand; the end of a stage is never the player's, the last one to
+  /// act (who presses again as nothing seems to happen) and a phone that missed
+  /// the vote included; for any other their tap may have brought it (null).
   static bool? byHand(AppScreen? from, AppScreen? to) => switch ((from, to)) {
     (AppScreen.table, AppScreen.deck) ||
     (AppScreen.deck, AppScreen.table) => true,
+    (AppScreen.yourCard, AppScreen.nightBoard) ||
     (AppScreen.yourCard || AppScreen.nightBoard, AppScreen.talk) ||
+    (AppScreen.talk, AppScreen.vote) ||
     (AppScreen.talk || AppScreen.vote, AppScreen.end) => false,
     _ => null,
   };
