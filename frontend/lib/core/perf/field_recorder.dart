@@ -7,16 +7,12 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
+import 'breakage.dart';
 import 'field_pacing.dart';
 import 'perf.dart';
 import 'perf_records.dart';
 
 part 'field_marks.dart';
-
-/// Names what a finger went down on: a kind of control (`main_button`,
-/// `player_row`), or null when nothing there takes a tap. Never words from
-/// the screen.
-typedef ControlAt = String? Function(Offset position, int viewId);
 
 /// The recorder the live app runs quietly: everything is kept in memory on
 /// this phone, and leaves it only as a summary (`FieldBeacon`).
@@ -80,6 +76,8 @@ class FieldRecorder implements PerfRecorder {
     final counts = voteRoutes[lock ? 'lock' : 'pick'] ??= {};
     counts[route.name] = (counts[route.name] ?? 0) + 1;
   }
+
+  final errors = Broken();
 
   late final pacing = FieldPacing(
     now: now,
@@ -154,6 +152,7 @@ class FieldRecorder implements PerfRecorder {
     screens.clear();
     frames.clear();
     lostTaps.clear();
+    errors.byScreen.clear();
     voteRoutes.clear();
     pacing.clear();
   }
@@ -325,6 +324,10 @@ class FieldRecorder implements PerfRecorder {
 
   @override
   void tapLanded(PlayerTap kind) => lostTaps.add(lostTaps.landed, kind);
+
+  @override
+  void broke(BrokeWhere where, BrokeWhat what) =>
+      errors.add(_screen, where, what);
 
   void _answered(HttpRecord record) {
     _activity(record.doneAt!);
@@ -591,10 +594,5 @@ class FieldRecorder implements PerfRecorder {
     _closeRest(at);
     _screenSince = at;
     if (_lastActivity + busyFor < at) _lastActivity = at - busyFor;
-  }
-
-  static void _keep<T>(List<T> list, T item, int most) {
-    list.add(item);
-    if (list.length > most) list.removeAt(0);
   }
 }

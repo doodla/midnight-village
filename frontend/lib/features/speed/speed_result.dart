@@ -56,6 +56,9 @@ class SpeedResult {
   /// from the phone's runs.
   static const tooClose = 10, momentTooClose = 15;
 
+  /// Changes when results before and after it are not comparable.
+  static const version = 4;
+
   final List<SpeedRound> rounds;
 
   /// Why the rest of the game was not played to its end, or null: the rounds
@@ -138,6 +141,9 @@ class SpeedResult {
   ///   where the animations are off or a moment had no pictures. `worst`: null
   ///   where they are off. `stopped`: why the rest was not played to its end;
   ///   `smooth` is null then, and `first_four` stands.
+  /// - Before `"v": 4` the run's own finger let a picture come only every second
+  ///   turn of the screen: the `scroll`, `drag` and `board` of those runs, and
+  ///   so their `smooth`, are not to be set beside later ones.
   /// - `touched`: one for each game of the round, the first four's and then the
   ///   rest's.
   /// - A moment's numbers stand in the order of `columns`. `smooth_own_rate`:
@@ -154,10 +160,57 @@ class SpeedResult {
   ///   the first four comes after two games, which have already loaded the table
   ///   and the night board.
   Map<String, Object?> toJson() {
-    final agent = '${phone['agent'] ?? ''}';
     final worst = this.worst;
     return {
-      'v': 3,
+      ...facts(
+        phone: phone,
+        period: period,
+        reducedMotion: reducedMotion,
+        textScale: textScale,
+      ),
+      'run_since_open': run,
+      'visit': visit,
+      if (stopped case final stopped?) 'stopped': '$stopped',
+      'smooth': smooth,
+      'first_four': firstFour,
+      'worst': worst == null
+          ? null
+          : {
+              'round': worst.round,
+              'moment': worst.moment.name,
+              'smooth': share(worst.stats),
+              'ms': worst.stats.worst.round(),
+            },
+      'columns': columns,
+      'rounds': [
+        for (final round in rounds)
+          {
+            'touched': round.touched,
+            'pictures_ready_before_deal': round.picturesReady,
+            'moments': {
+              for (final MapEntry(:key, :value) in round.moments.entries)
+                key.name: count(value, period),
+            },
+            if (round.restless.isNotEmpty)
+              'never_still': [for (final moment in round.restless) moment.name],
+            if (round.missed.isNotEmpty)
+              'not_recorded': {...round.missed}.toList(),
+          },
+      ],
+      'notes': 'frontend/lib/features/speed/speed_result.dart',
+    };
+  }
+
+  /// What the copied text says first, of the test and the phone.
+  static Map<String, Object?> facts({
+    required Map<String, Object?> phone,
+    required double period,
+    required bool reducedMotion,
+    required double textScale,
+  }) {
+    final agent = '${phone['agent'] ?? ''}';
+    return {
+      'v': version,
       'commit': BuildId.mine,
       for (final name in const [
         'renderer',
@@ -177,40 +230,10 @@ class SpeedResult {
       'screen_hz': (1000 / period).round(),
       'reduced_motion': reducedMotion,
       'text_scale': textScale,
-      'run_since_open': run,
-      'visit': visit,
-      if (stopped case final stopped?) 'stopped': '$stopped',
-      'smooth': smooth,
-      'first_four': firstFour,
-      'worst': worst == null
-          ? null
-          : {
-              'round': worst.round,
-              'moment': worst.moment.name,
-              'smooth': share(worst.stats),
-              'ms': worst.stats.worst.round(),
-            },
-      'columns': _columns,
-      'rounds': [
-        for (final round in rounds)
-          {
-            'touched': round.touched,
-            'pictures_ready_before_deal': round.picturesReady,
-            'moments': {
-              for (final MapEntry(:key, :value) in round.moments.entries)
-                key.name: _count(value),
-            },
-            if (round.restless.isNotEmpty)
-              'never_still': [for (final moment in round.restless) moment.name],
-            if (round.missed.isNotEmpty)
-              'not_recorded': {...round.missed}.toList(),
-          },
-      ],
-      'notes': 'frontend/lib/features/speed/speed_result.dart',
     };
   }
 
-  static const _columns = [
+  static const columns = [
     'smooth',
     'smooth_own_rate',
     'pictures',
@@ -225,8 +248,8 @@ class SpeedResult {
     'over_100_ms',
   ];
 
-  /// [stats] in the order of [_columns].
-  List<int?> _count(PaceStats stats) => [
+  /// [stats] in the order of [columns], on a screen whose turn is [period] ms.
+  static List<int?> count(PaceStats stats, double period) => [
     share(stats),
     percent([stats], period),
     stats.pictures,

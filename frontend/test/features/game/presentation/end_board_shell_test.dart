@@ -77,6 +77,8 @@ Future<ShellSetup> _fromVote(
   for (var i = 0; i < 60 && _driver(tester) == null; i++) {
     await tester.pump(_ms);
   }
+  // The first picture that shows any of it.
+  await tester.pump(fingerFrame);
   await tester.pump(Motion.voteEnds + _ms * 2);
   await tester.pump();
   return s;
@@ -135,11 +137,11 @@ bool _tagged(WidgetTester tester, String word) => tester
     .widgetList<InkStamp>(find.byType(InkStamp))
     .any((t) => t.label == word);
 
-/// The guest's Play again, once marked: the Go again stamp on the foot.
+/// The guest's Play again, once marked: pressed down.
 Finder _marked() => find.descendant(
   of: find.byType(EndFootBand),
   matching: find.byWidgetPredicate(
-    (w) => w is InkStamp && w.label == EndCopy.againTag,
+    (w) => w is PrimaryButton && w.phase == ButtonPhase.on,
   ),
 );
 
