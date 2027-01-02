@@ -54,11 +54,14 @@ NAMES = ("Ana", "Ben", "Cleo", "Dev", "Esme", "Fin", "Gus", "Hana", "Ida", "Jon"
 SIZES = (3, 6, 10)
 # What the kinds of request of the hand with a player gone end with (``Cost.label``).
 ONE_GONE = " (one gone)"
+# Kept before the recorder puts its own in its place: how the live server sends.
+_real_arm = timers._arm
 
 LOBBY = "/lobbies/{code}/"
 ME = "/onuw/games/{game_id}/me/"
 LEAVE = "/lobbies/{code}/leave/"
 MY_TABLE = "/me/table/"
+USE_OFFER = "/lobbies/{code}/use-offer/"
 ACTION = "/onuw/games/{game_id}/action/"
 READY = "/onuw/games/{game_id}/ready/"
 VOTE = "/onuw/games/{game_id}/vote/"
@@ -265,7 +268,7 @@ def metered(run: Recording) -> Generator[MeteredTable]:
     try:
         with (
             override_settings(ONUW_TIMER_BACKEND=timers.BACKEND_QUEUE),
-            patch.object(timers, "_arm", side_effect=timers.send_message),
+            patch.object(timers, "_arm", _real_arm),
         ):
             yield table
     finally:
@@ -366,6 +369,9 @@ def play(run: Recording, players: int) -> list[Cost]:
             t.connect_lobby(name)
         t.call("GET", names[-1], LOBBY)
         t.call("GET", names[-1], MY_TABLE)
+        too_few = {"deck": "custom", "roles": {"Werewolf": 2, "Villager": 1}}
+        table = t.call("PATCH", names[0], LOBBY, {"settings": too_few})
+        t.call("POST", names[0], USE_OFFER, {"offer": table["deal"]["offer"]})
         deck = {"deck": "custom", "roles": _deck(players), "discussion_seconds": 240}
         t.call("PATCH", names[0], LOBBY, {"settings": deck})
         t.call("GET", names[-1], LOBBY)

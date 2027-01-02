@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/faces/held_face.dart';
+import 'package:midnight_village/design_system/primitives/countdown.dart';
 import 'package:midnight_village/features/game/presentation/end/end_board_view.dart';
 import 'package:midnight_village/features/game/presentation/shell/table_shell.dart';
 import 'package:midnight_village/features/lobby/presentation/at_table_screen.dart';
@@ -28,17 +29,28 @@ void main() {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(390, 844);
     addTearDown(tester.view.reset);
-    await pumpNightTeamHeld(tester, 'me_choose_prompt_minion', copied: true);
+    final phone = await pumpNightTeamHeld(
+      tester,
+      'me_choose_prompt_minion',
+      copied: true,
+    );
     for (var i = 0; i < 15; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
+    List<int?> seconds() => [
+      for (final clock in tester.widgetList<ClockTick>(find.byType(ClockTick)))
+        clock.countdown?.secondsNow,
+    ];
+    final before = seconds();
     final card = tester.renderObject(find.byType(HeldFace));
     final work = await recordWork(() async {
       for (var i = 0; i < 30; i++) {
         await tester.binding.delayed(const Duration(milliseconds: 100));
+        phone.waited += const Duration(milliseconds: 100);
         if (tester.binding.hasScheduledFrame) await tester.pump();
       }
     });
+    expect(seconds(), [for (final was in before) was! - 3]);
     expect(tester.renderObject(find.byType(HeldFace)), same(card));
     expect(work.painted, isNotEmpty, reason: 'the clock must tick');
     expect(work.painted.where((r) => r == card).length, 0);

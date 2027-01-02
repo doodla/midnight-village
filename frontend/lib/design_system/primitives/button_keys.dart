@@ -1,11 +1,11 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// The keyboard's focus and its keys for a `PrimaryButton`, round everything
-/// that is built anew when the button changes (the ink under it takes only the
-/// finger): the focus stays while a tap is on its way ([held]), and after the
-/// answer where the button can be tapped again. A key held down is one tap,
-/// like a finger.
+/// The keyboard's focus and its keys for a button (`PrimaryButton`, the night's
+/// "Go on"), round everything that is built anew when the button changes (the
+/// ink under it takes only the finger): the focus stays while a tap is on its
+/// way ([held]), and after the answer where the button can be tapped again. A
+/// key held down is one tap, like a finger.
 class ButtonKeys extends StatelessWidget {
   const ButtonKeys({
     super.key,

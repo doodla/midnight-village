@@ -9,6 +9,9 @@ abstract final class SpokenCopy {
   /// answer.
   static const working = Words._('Working');
 
+  /// A screen that broke, beside its "Try again".
+  static const broke = Words._('Something broke');
+
   /// Ready, pressed down (04, 08), before the count it carries.
   static const isPressed = Words._('Pressed');
   static const pressedWith = Template('Pressed, {count}');
@@ -25,6 +28,11 @@ abstract final class SpokenCopy {
   /// After the name of a player the table still waits on (04, 08, 09): the
   /// hourglass, said.
   static const stillToGo = Words._('Still to go');
+
+  /// After the name of a player whose phone is silent (08, 09): the phone face
+  /// down, said. Most often it is locked with its player still there, so it
+  /// never says they left: that is the end board's ([EndCopy.leftTag]).
+  static const away = Words._('Away');
 
   /// The hourglass in the button's place on 06, while the Doppelganger looks.
   static const wait = Words._('Wait');

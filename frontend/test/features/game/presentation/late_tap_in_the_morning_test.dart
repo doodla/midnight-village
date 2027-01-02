@@ -26,7 +26,7 @@ Finder get _ready => find.descendant(
 );
 
 /// The Seer has chosen, her card is open, and [read] later the night ends:
-/// the talk's first frame, and where "Chosen" was.
+/// the talk's first picture, and where "Chosen" was.
 Future<(ShellSetup, Offset)> _morning(
   WidgetTester tester, {
   required Duration read,
@@ -59,6 +59,8 @@ Future<(ShellSetup, Offset)> _morning(
     await tester.pump(_ms * 5);
   }
   expect(find.byType(TalkScreen), findsOneWidget);
+  // The first picture that shows any of it.
+  await tester.pump(fingerFrame);
   return (s, choose);
 }
 

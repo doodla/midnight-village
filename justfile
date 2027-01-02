@@ -190,15 +190,19 @@ test-contract:
 phone-frames *args:
     tool/jobs.py front phone-frames -- tool/heavy.py --alone --name phone-frames -- tool/phone_frames/run.sh "$@"
 
+# The speed run (/speed: a recorded game on the real screens, its pictures measured) in this machine's Chrome, on the release build; prints the JSON it copies. Alone in the heavy queue. Exit 0 printed, 3 it stopped or asked another address, 2 not run. Usage: just speed-lab [--renderer wasm|js] [--ratio 0.5] [--screen 320x568] [--pictures <folder>]
+[positional-arguments]
+speed-lab *args:
+    tool/jobs.py front speed-lab -- tool/heavy.py --alone --name speed-lab -- tool/speed_run/lab.sh "$@"
+
+# Remake the speed run's recorded game (frontend/assets/speed_run/ten.json) from a game of ten on a local server
+speed-record:
+    tool/jobs.py front speed-record -- tool/heavy.py --name speed-record -- uv run --quiet tool/speed_run/record.py
+
 # One bot game filmed at the owner's phone width (411), the branch (default HEAD) merged with main beside main's own film (made once per main commit, kept): strips side by side, READ-ME-FIRST.md (what differs, changed pages first), rules.md (what the play-tester judges by) and changed.json, in frontend/build/play-through/<branch>/; one slot of the heavy queue. Exit 0 filmed or nothing a player sees changed, 3 a moment lost (named), 2 not played or the merge has conflicts. Usage: just play-through [<branch>] [--always] [--table four] [--moments a,b] [--slow-at a,b] [--intent <file or words>]
 [positional-arguments]
 play-through *args:
     tool/jobs.py front play-through -- tool/heavy.py --name play-through -- tool/phone_frames/play_through.py "$@"
-
-# The play-tester's exam (issue #236; tool/play_exam.py): prepare plays eleven folders (about an hour), refresh rebuilds them unplayed, score judges the saved reports per model, a reader's read outside its folder voiding its report. Usage: just play-exam prepare|refresh --key-dir <dir> [--out <dir>] | just play-exam score <reports> --key-dir <dir> --transcripts <dir>
-[positional-arguments]
-play-exam *args:
-    uv run --quiet tool/play_exam.py "$@"
 
 # Is a change faster or slower on a phone? <base> against <head> (default: this tree), alternated, N runs a side, one command holding every slot of the heavy queue: per moment better / level / worse with each side's median and range, a sentence for the owner, verdict.json beside it. Exit 0 when measured, whatever the verdict. It holds the whole machine about 34 min (no other heavy job runs): run it when nothing else does, never as a routine step. Usage: just speed-verdict origin/main [<head>] [--moments a,b] [--runs N] | just speed-verdict --list
 [positional-arguments]
@@ -209,26 +213,14 @@ speed-verdict *args:
 tap-hold *args:
     tool/jobs.py front tap-hold -- tool/heavy.py -- tool/tap_hold/run.sh {{args}}
 
-# The live server's round trips and socket events, with three throwaway guests at one throwaway table (read-mostly, no load)
-phone-frames-live *args:
-    uv run --quiet tool/phone_frames/live_rtt.py {{args}}
-
 # What real phones measured in real play (the live app's summaries: one at each game's end, one of the play before a hidden tab): per kind of tap the median and 90th percentile of each leg by device, slowest screens, cold starts. The owner's only: needs FIELD_REPORT_KEY (the server's same key). Usage: FIELD_REPORT_KEY=... just field-report [--last N] [--commit HEX] [--renderer skwasm|canvaskit|unknown] [--groups N] [--evenings N] [--json] [--api origin]
 field-report *args:
     uv run --quiet tool/field_report.py {{args}}
-
-# The week's numbers for the owner's board, read from GitHub (REST, about 2 minutes): hours from opened to merged, rounds of fixes, false alarms, check minutes per merged pull request. Usage: just week-numbers [--end YYYY-MM-DD] [--json]
-week-numbers *args:
-    uv run --quiet tool/week_numbers.py {{args}}
 
 # Boot the harness backend, then run the end-to-end harness (API + UI runners)
 # against it and tear it down (needs Postgres; see docs/dev/debug-harness/)
 test-harness:
     {{frontend_just}} test-harness
-
-# Tap to guest screen on a slowed phone (deal, play again) against a budget; own backend, web build, Chrome. About 5 minutes. Usage: just phone-timing [rounds]
-phone-timing *args:
-    tool/jobs.py front phone-timing -- tool/heavy.py -- tool/phone_timing/run.sh {{args}}
 
 # --- Code Quality ---
 
@@ -293,25 +285,9 @@ clean:
 # Frontend justfile delegation helper
 frontend_just := "just --justfile frontend/justfile --working-directory frontend"
 
-# Run Flutter app (web)
-flutter-run:
-    {{frontend_just}} run
-
-# Run Flutter code generation
-flutter-build-runner:
-    {{frontend_just}} gen
-
-# Run Flutter code generation (watch mode)
-flutter-watch:
-    {{frontend_just}} watch
-
 # Run Flutter tests
 flutter-test:
     {{frontend_just}} flutter-test
-
-# Analyze Flutter code
-flutter-analyze:
-    {{frontend_just}} analyze
 
 # Render every app screen to PNG next to its mock (see frontend/test/README.md)
 screens *args:
@@ -333,10 +309,6 @@ playtest-pack *args:
 # Uses flutter drive because flutter test does not support web devices
 flutter-test-integration:
     {{frontend_just}} flutter-test-integration
-
-# Run Flutter integration tests in headless mode (CI)
-flutter-test-integration-ci:
-    {{frontend_just}} test-integration-ci
 
 # --- Every recipe from the root ---
 #
@@ -368,10 +340,6 @@ build-web *args:
 card-back-art *args:
     {{frontend_just}} card-back-art {{args}}
 
-# (frontend) Usage: just card-frames [folder] [label]
-card-frames *args:
-    {{frontend_just}} card-frames {{args}}
-
 # (frontend) A web build with no --dart-define must not contain the /debug toolbar
 check-release *args:
     {{frontend_just}} check-release {{args}}
@@ -379,14 +347,6 @@ check-release *args:
 # (frontend) view this instead of opening screens one by one. Usage: just contact-sheet [folder] [out.png]
 contact-sheet *args:
     {{frontend_just}} contact-sheet {{args}}
-
-# (frontend) Usage: just end-night-frames [folder] [width]
-end-night-frames *args:
-    {{frontend_just}} end-night-frames {{args}}
-
-# (frontend) into <folder>. Usage: just end-pictures [folder]
-end-pictures *args:
-    {{frontend_just}} end-pictures {{args}}
 
 # (frontend) Usage: just end-reveal-frames [folder] [width]
 end-reveal-frames *args:
@@ -416,25 +376,9 @@ gen *args:
 gen-check *args:
     {{frontend_just}} gen-check {{args}}
 
-# (frontend) Usage: just loading-clips [folder]
-loading-clips *args:
-    {{frontend_just}} loading-clips {{args}}
-
 # (frontend) contact sheet. Usage: just look <state> [width] [height]   (default 412 915)
 look *args:
     {{frontend_just}} look {{args}}
-
-# (frontend) Usage: just paper-components [folder]
-paper-components *args:
-    {{frontend_just}} paper-components {{args}}
-
-# (frontend) 390) into <folder>. Usage: just paper-dress [folder]
-paper-dress *args:
-    {{frontend_just}} paper-dress {{args}}
-
-# (frontend) Usage: just paper-parts [folder]
-paper-parts *args:
-    {{frontend_just}} paper-parts {{args}}
 
 # (frontend) test/design_system/asset_release_test.dart holds the bundle to this list.
 record-assets *args:
@@ -456,10 +400,6 @@ skin-art *args:
 story-pictures *args:
     {{frontend_just}} story-pictures {{args}}
 
-# (frontend) the host's phone, into <folder>. Usage: just talk-pictures [folder]
-talk-pictures *args:
-    {{frontend_just}} talk-pictures {{args}}
-
 # (frontend) Run integration tests in headless mode for CI
 test-integration-ci *args:
     {{frontend_just}} test-integration-ci {{args}}
@@ -471,10 +411,6 @@ test-widgets *args:
 # (frontend) <folder>/<label>/vote. Usage: just vote-frames [folder] [label] [width]
 vote-frames *args:
     {{frontend_just}} vote-frames {{args}}
-
-# (frontend) the vote at several table sizes) into <folder>. Usage: just vote-pictures [folder] [width]
-vote-pictures *args:
-    {{frontend_just}} vote-pictures {{args}}
 
 # (frontend) Run code generation (watch mode)
 watch *args:
@@ -523,10 +459,6 @@ test-marker *args:
 # (backend) The migration tests, against a database built by the real migrations (no coverage)
 test-migrations *args:
     {{backend_just}} test-migrations {{args}}
-
-# (frontend) Usage: just end-link-pictures [folder]
-end-link-pictures *args:
-    {{frontend_just}} end-link-pictures {{args}}
 
 # (backend) What each request of a game costs the server at 3, 6 and 10 seats (`sql`: the queries)
 server-timing *args:

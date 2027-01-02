@@ -1,4 +1,5 @@
 import 'package:flutter/scheduler.dart';
+import 'package:flutter/widgets.dart';
 
 import '../../../../design_system/night/night_board.dart' show BoardKeep;
 import '../../../../design_system/night/night_card.dart';
@@ -23,6 +24,10 @@ class BoardTurn {
   /// The board's open card, and since when it is open.
   var link = NightCardLink();
   DateTime? _openedAt;
+
+  /// Where that card lay as the talk was named: the board may be gone before
+  /// the talk has loaded.
+  Rect? _lay;
 
   /// What this phone's night still had to show as the talk came: the game's
   /// id with it, for that game's talk alone.
@@ -96,7 +101,15 @@ class BoardTurn {
   /// Insomniac's look) opens there. A phone that was away as the talk came
   /// ([missed]) finds it in My night: nothing plays.
   void named(AppScreen? screen, GameMe? me, {required bool missed}) {
-    if (screen != AppScreen.talk) {
+    final talk = screen == AppScreen.talk;
+    // Opened in this very frame, the night has not drawn it: it is up, and
+    // lies nowhere yet.
+    if (talk && !link.stays.value) {
+      _lay = link.place;
+      if (!link.up || _lay == null) link.finger.comesLate();
+    }
+    link.stays.value = talk;
+    if (!talk) {
       _card = null;
       return;
     }
@@ -110,27 +123,42 @@ class BoardTurn {
     if (missed) return;
     final report = board!.withNightOf(me).report;
     final news = report.opensAfter((_keptBoard ?? board).report, turn);
-    // Let go of while the talk's `/me/` was still loading, it stays covered.
-    final open =
-        keeps.shows && !(link.finger.value == null && link.finger.putAway);
-    if (!news && !open) return;
+    final held = link.finger.value != null;
+    // Covered while the talk's `/me/` was still loading, it stays covered.
+    final open = link.up && (held || keeps.shows && !link.finger.putAway);
+    // Not a hold yet: the same finger gets the card once it is.
+    final onHold = !news && !open && link.finger.mayHold;
+    if (!news && !open && !onHold) return;
     final asked = keeps == BoardKeep.coming || keeps == BoardKeep.looksComing;
     // The next game's board has its own.
-    final taken = link;
+    final taken = link..stays.value = false;
     link = NightCardLink();
     _card = (
       me.gameId,
       NightCard(
         face: report.you(turn),
-        place: news ? null : taken.place,
-        opened: news ? null : _openedAt,
+        place: news || onHold ? null : taken.place ?? _lay,
+        opened: news || !keeps.shows ? null : _openedAt,
         waits: news && !asked,
         finger: news ? null : taken.finger,
+        onHold: onHold,
+        own: news || keeps == BoardKeep.open ? null : taken.own,
       ),
     );
     SchedulerBinding.instance.addPostFrameCallback(
       (_) => taken.taken.value = true,
     );
+  }
+
+  /// A finger lands while the talk loads, over a board that takes none any
+  /// more: on the open card, or where "You" was, it is the card's.
+  void early(PointerDownEvent event) {
+    final on = [
+      link.place ?? _lay,
+      link.own,
+    ].any((place) => place?.contains(event.position) ?? false);
+    if (!on || !link.up || link.finger.putAway) return;
+    link.finger.early(event, told: keeps == BoardKeep.open);
   }
 
   /// The screen [shown] is up, under [key], with [me].
@@ -150,7 +178,10 @@ class BoardTurn {
       keeps = BoardKeep.nothing;
       return;
     }
-    if (this.key != key) keeps = BoardKeep.nothing;
+    if (this.key != key) {
+      keeps = BoardKeep.nothing;
+      link.shows(false);
+    }
     _board = me;
     _keptBoard = null;
     this.key = key;

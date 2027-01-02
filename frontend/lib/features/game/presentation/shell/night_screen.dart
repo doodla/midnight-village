@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -17,7 +18,8 @@ import '../stage_seconds.dart';
 /// seats, this phone's prompt, the face of "You", the seconds left by the
 /// server's deadline) and its Choose sent through the game's outbox
 /// ([LiveGameNotifier.choose], answered as the board reads it,
-/// [TapOutcome.forBoard]). What the board shows of that choose is
+/// [TapOutcome.forBoard]). Each tapped card goes there too, unconfirmed
+/// ([LiveGameNotifier.pick]). What the board shows of that choose is
 /// [LiveGame.tapOf], handed down as one value ([NightBoard.choose]).
 ///
 /// While this game's `/me/` has not loaded (a cold start in the night), or
@@ -42,7 +44,12 @@ class NightScreen extends ConsumerWidget {
 
   /// The painted board ([BoldNight]) in place of today's: the one place the
   /// switch is read. It is its own wait, from before the first `/me/` on.
-  static const bold = boldBoard;
+  static bool get bold =>
+      (kDebugMode ? debugBold : null) ?? (boldBoard || boldBoardTried);
+
+  /// The switch for a test, which no released build reads.
+  @visibleForTesting
+  static bool? debugBold;
 
   final String gameId;
 
@@ -74,6 +81,7 @@ class NightScreen extends ConsumerWidget {
       final deadline = me?.inWindow ?? false ? me!.deadline : null;
       if (bold) {
         return BoldNight.waiting(
+          game: gameId,
           countdown: stageCountdown(notifier, deadline: deadline),
           failing: failing,
           offline: offline,
@@ -104,6 +112,7 @@ class NightScreen extends ConsumerWidget {
     };
     if (bold) {
       return BoldNight(
+        game: gameId,
         seats: me.seats,
         selfId: me.playerId,
         prompt: prompt,
@@ -129,6 +138,8 @@ class NightScreen extends ConsumerWidget {
       took: took,
       countdown: countdown,
       extraSeconds: me.nightExtraSeconds,
+      onPick: notifier.pick,
+      held: game?.pickHeld ?? false,
       onChoose: onChoose,
       choose: choose,
       onKeep: onKeep,

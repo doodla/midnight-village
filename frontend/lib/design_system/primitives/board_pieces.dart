@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 
 import '../models/role.dart';
 import '../skin/dress.dart';
+import '../skin/elevation.dart';
 import '../skin/end_art.dart';
 import '../skin/werewolf_portrait.dart';
 import '../skin/skin.dart';
@@ -17,6 +18,7 @@ import 'torn_paper.dart';
 import 'retained_art.dart';
 
 export 'board_card_back.dart';
+export 'board_light.dart';
 
 // The end board's own pieces beside the parts of piece 1: a player's card on
 // the board, the small card tucked behind it, the three cards in the middle,
@@ -24,6 +26,18 @@ export 'board_card_back.dart';
 // Sizes are the caller's (the layout is `features/game/domain/end_board.dart`);
 // every colour, alpha and shadow is the skin's (`PaperParts`) or the one
 // light's (`OneLight`).
+
+/// Whether the board's two upward shadows are the stepped paper shadow in place
+/// of a blurred one. Only `/speed?trial=1` sets it.
+var steppedBoardShadows = false;
+
+List<BoxShadow> _castUp(double rise, Color ink, {required double blur}) => [
+  if (steppedBoardShadows)
+    for (final step in PaperShadow.of(Offset(0, rise), ink))
+      BoxShadow(color: step.color, offset: -step.offset)
+  else
+    BoxShadow(color: ink, blurRadius: blur, offset: Offset(0, -rise)),
+];
 
 /// Which paper a board card is cut from.
 enum BoardPaper {
@@ -244,13 +258,7 @@ class BoardCard extends RetainedArt {
             color: fill,
             boxShadow: nameOnly
                 ? null
-                : [
-                    BoxShadow(
-                      color: parts.boardShade.withValues(alpha: 0.35),
-                      blurRadius: 2,
-                      offset: const Offset(0, -1),
-                    ),
-                  ],
+                : _castUp(1, parts.boardShade.withValues(alpha: 0.35), blur: 2),
           ),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: stripPad),
@@ -381,137 +389,6 @@ class DealtCard extends StatelessWidget {
   }
 }
 
-/// The lantern's light on the board: a warm pool on each of [pools] (the living
-/// winners' cards, pulled a little toward the light, laid on with the screen
-/// blend), and two darkenings, round the lantern and at the board's edges, so
-/// one light falls off. Everything is in the board's coordinates and scrolls
-/// with it; nothing is worked out again while it moves.
-class BoardLight extends StatelessWidget {
-  const BoardLight({
-    super.key,
-    required this.size,
-    required this.light,
-    required this.pools,
-  });
-
-  final Size size;
-  final Offset light;
-  final List<Rect> pools;
-
-  @override
-  Widget build(BuildContext context) {
-    if (!context.dress.isPaper) return const SizedBox.shrink();
-    final parts = context.skin.parts;
-    return IgnorePointer(
-      child: ExcludeSemantics(
-        child: CustomPaint(
-          size: size,
-          painter: _LightPainter(
-            light: light,
-            pools: pools,
-            shade: parts.boardShade,
-            warm: parts.poolColor.withValues(alpha: parts.poolAlpha),
-            pull: parts.poolPull,
-            lanternShade: parts.vignetteLantern,
-            edgeShade: parts.vignetteEdge,
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _LightPainter extends CustomPainter {
-  const _LightPainter({
-    required this.light,
-    required this.pools,
-    required this.shade,
-    required this.warm,
-    required this.pull,
-    required this.lanternShade,
-    required this.edgeShade,
-  });
-
-  final Offset light;
-  final List<Rect> pools;
-  final Color shade;
-  final Color warm;
-  final double pull;
-  final double lanternShade;
-  final double edgeShade;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final board = Offset.zero & size;
-    // Dark at the edges.
-    canvas.drawRect(
-      board,
-      Paint()
-        ..shader = RadialGradient(
-          center: Alignment.center,
-          radius: 0.95,
-          colors: [
-            shade.withValues(alpha: 0),
-            shade.withValues(alpha: 0),
-            shade.withValues(alpha: edgeShade),
-          ],
-          stops: const [0, 0.55, 1],
-        ).createShader(board),
-    );
-    // Dark far from the lantern, light near it.
-    final reach = math.max(size.width, size.height) * 0.9;
-    canvas.drawRect(
-      board,
-      Paint()
-        ..shader = RadialGradient(
-          colors: [
-            shade.withValues(alpha: 0),
-            shade.withValues(alpha: 0),
-            shade.withValues(alpha: lanternShade * 0.5),
-          ],
-          stops: const [0, 0.22, 1],
-        ).createShader(Rect.fromCircle(center: light, radius: reach)),
-    );
-    // Warm on the winners, laid on with the screen blend.
-    for (final pool in pools) {
-      final centre = Offset.lerp(pool.center, light, pull)!;
-      final radius = math.max(pool.width, pool.height) * 0.95;
-      canvas.drawCircle(
-        centre,
-        radius,
-        Paint()
-          ..blendMode = BlendMode.screen
-          ..shader = RadialGradient(
-            colors: [
-              warm,
-              warm.withValues(alpha: warm.a * 0.4),
-              warm.withValues(alpha: 0),
-            ],
-            stops: const [0, 0.5, 1],
-          ).createShader(Rect.fromCircle(center: centre, radius: radius)),
-      );
-    }
-  }
-
-  @override
-  bool shouldRepaint(_LightPainter old) =>
-      light != old.light ||
-      warm != old.warm ||
-      shade != old.shade ||
-      pull != old.pull ||
-      lanternShade != old.lanternShade ||
-      edgeShade != old.edgeShade ||
-      !_same(pools, old.pools);
-
-  static bool _same(List<Rect> a, List<Rect> b) {
-    if (a.length != b.length) return false;
-    for (var i = 0; i < a.length; i++) {
-      if (a[i] != b[i]) return false;
-    }
-    return true;
-  }
-}
-
 /// The ground under the board's foot: the cobbles, with a torn lip along the
 /// top edge and a soft shadow thrown up onto the board. [height] is the
 /// whole of it, lip included. Its top is the edge a lantern on it hangs from
@@ -550,13 +427,11 @@ class BoardFoot extends StatelessWidget {
                   decoration: TornPaper(
                     shape: shape,
                     color: context.ground.ground,
-                    shadows: [
-                      BoxShadow(
-                        color: parts.boardShade.withValues(alpha: 0.55),
-                        blurRadius: 10,
-                        offset: const Offset(0, -3),
-                      ),
-                    ],
+                    shadows: _castUp(
+                      3,
+                      parts.boardShade.withValues(alpha: 0.55),
+                      blur: 10,
+                    ),
                   ),
                 ),
                 DeckleClip(

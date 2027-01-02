@@ -13,7 +13,7 @@ costing usability; with vibration. What moves and how is the code (`Motion`, `Pr
    its words already say what is missing.
 2. **Motion never blocks and never waits.** The arriving screen takes every touch from its first frame, where things
    rest: a touch finishes the motion and is that control's press. Only its foot lets go a press meant for the last
-   screen's (`FootGuard`). Every stage length is the table's setting.
+   screen's, and taps that run on there (`FootGuard`). Every stage length is the table's setting.
 3. **Reduce motion gets the same information, instantly.** Slides, lifts, scales, wipes, staggers, flips and
    breathing become a cut to the end state. A colour or outline change still shows.
 4. **Night is silent and still.** From the deal to the last night window: no vibration, no sound that only some
@@ -33,7 +33,7 @@ costing usability; with vibration. What moves and how is the code (`Motion`, `Pr
 new timing adds it to `Motion` first. Every loop goes through `Ambient`, every press through `Pressable`. The moon
 at dawn is drawn at 0.85 of its cut (owner, 4 December 2026: the moon felt much bigger than the sun).
 `Motion.nightfall` (2200 ms) is the dawn the other way: no sun, the table's own evening, the moon alone.
-`Motion.voteOpens` and `Motion.voteEnds` (2000 ms each) are the day going on and the dusk on the same stage.
+`Motion.voteOpens` (2000 ms) and `Motion.voteEnds` (850 ms) are the day going on and the dusk on the same stage.
 
 ## 3. Vibration
 

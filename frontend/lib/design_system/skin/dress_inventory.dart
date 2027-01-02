@@ -4,8 +4,8 @@ export 'dress_not_components.dart';
 
 /// Every shared component of the design system and what it looks like in each
 /// dress: the table `dress_inventory_test.dart` holds the code to (every
-/// primitive file is here or in [notAComponent]; every entry has a sample on
-/// the parts page, `test_screens/paper_parts_test.dart`) and
+/// primitive file is here or in [notAComponent]; every entry has a sample in
+/// `partsCatalogue`) and
 /// `paper_strokes_test.dart` paints in paper dress, failing on
 /// any stroke, outline or border outside a `Drawn`.
 ///
@@ -329,6 +329,13 @@ const inventory = <PartEntry>[
         'the one sign for still to go: a drop of navy wax with an hourglass cut from bone paper on it (filled, with a shadow; no ring), on a tag\'s or a plaque\'s corner or at the end of a vote\'s slip',
   ),
   PartEntry(
+    'PhoneMark',
+    'primitives/phone_mark.dart',
+    plain: 'the same as in paper',
+    paper:
+        'a small phone face down with two lenses, in the ink of the tag or slip it lies on: a friend whose phone is silent',
+  ),
+  PartEntry(
     'PaperSeal',
     'primitives/paper_seal.dart',
     plain: 'a scalloped bone seal with a red impression',
@@ -482,7 +489,7 @@ const inventory = <PartEntry>[
     plain:
         'the player\'s sigil, their name and, while they are still to go, the hourglass; no paper',
     paper:
-        'a player\'s name on a tag of bone paper set square, their sigil before it (yours: "You" on a navy plate); still to go, raised with the hourglass over its corner, past the last letter; done, flat and dimmed, the sigil printed in ink; left, torn and dark with "Left" after the name; as wide in every state; not a button',
+        'a player\'s name on a tag of bone paper set square, their sigil before it (yours: "You" on a navy plate); still to go, raised with the hourglass over its corner, past the last letter; done, flat and dimmed, the sigil printed in ink; phone silent, dark, a phone face down where the hourglass was; as wide in every state; not a button',
   ),
   PartEntry(
     'DeckPile',
@@ -513,7 +520,7 @@ const inventory = <PartEntry>[
     plain:
         'the vote\'s `PlayerRow` (picked: lift and outline; given: red with a seal)',
     paper:
-        'a player on the vote\'s board (09): a slip of bone paper laid on the felt, one soft shadow, no pin, the sigil a cut disc and the name in the name face (set smaller, never cut); pressed it sinks, picked it lifts with the navy-wax mark on its corner, given it is cut in dried-blood red with the wax seal on its sigil (the owner\'s red row; the one red that is not a team\'s), the others stay as they are; its player still to vote, it ends in the hourglass, one who left in "Left"; `VoteSlip.noOne`, the last row, is the same paper with the coiled rope on the sigil\'s disc',
+        'a player on the vote\'s board (09): a slip of bone paper laid on the felt, one soft shadow, no pin, the sigil a cut disc and the name in the name face (set smaller, never cut); pressed it sinks, picked it lifts with the navy-wax mark on its corner, given it is cut in dried-blood red with the wax seal on its sigil (the owner\'s red row; the one red that is not a team\'s), the others stay as they are; its player still to vote, it ends in the hourglass, one whose phone is silent in a phone face down; `VoteSlip.noOne`, the last row, is the same paper with the coiled rope on the sigil\'s disc',
   ),
   PartEntry(
     'EndLantern',

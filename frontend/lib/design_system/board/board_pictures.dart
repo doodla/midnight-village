@@ -7,7 +7,10 @@ import '../load_once_bundle.dart';
 import '../primitives/asked_again.dart';
 import '../skin/art_set.dart';
 import '../skin/card_back.dart';
-import 'board_host.dart' show BoardStage, BoardView;
+import 'board_ground.dart' show BoardGround;
+import 'board_host.dart' show BoardHost, BoardStage;
+import 'board_hour.dart';
+import 'board_shape.dart';
 
 /// The shapes the board's paper pieces are drawn in ahead, as files: each with
 /// its rim or torn edge, its grain and its shadow in the picture. A piece takes
@@ -60,7 +63,7 @@ enum PieceShape {
 
 /// The board's papers, by what they are for. A stage names what it needs of
 /// them ([BoardStage.pictures]) and asks the board for each where it draws it
-/// ([BoardView]). The app makes none itself: a picture made while it runs is
+/// ([BoardHost.picture]). The app makes none itself: a picture made while it runs is
 /// dear, most of all on an iPhone.
 abstract final class BoardPictures {
   /// Any card face down.
@@ -191,10 +194,60 @@ class PictureReader {
   }
 }
 
+/// The painted night's pictures read before there is a board, for a speed trial
+/// that must not time their reading. The app itself never does this: its board
+/// reads what it needs as it comes.
+abstract final class BoardAhead {
+  static final _read = <String, ui.Image>{};
+
+  /// Done once every picture of the night on a [screen] of this size is
+  /// decoded: dusk's and night's light, the next one's, which
+  /// the night reads while it stands, every paper, the [back] of the game's
+  /// cards, the friends' [tokens] and the [faces] the own card will show. A
+  /// picture that does not come is an error, not a wait.
+  static Future<void> night(
+    ArtSet art, {
+    required Size screen,
+    required CardBack back,
+    required Iterable<TokenId> tokens,
+    required Iterable<ArtImage> faces,
+    required AssetBundle bundle,
+  }) => Future.wait([
+    for (final picture in {
+      for (final hour in [
+        BoardHour.dusk,
+        BoardHour.night,
+        BoardHour.night.next,
+      ])
+        ...hour.pictures(art, BoardShape.nearest(screen)),
+      BoardGround.moon(art),
+      ...BoardPictures.stock(art),
+      for (final shape in PieceShape.titles) shape.art(art, 'title'),
+      BoardPictures.back(art, back),
+      for (final token in tokens) art.token(token),
+      ...faces,
+    })
+      if (!_read.containsKey(picture.path))
+        readPicture(
+          picture,
+          bundle,
+        ).then((image) => _read[picture.path] = image),
+  ]);
+
+  /// Lets go of them; a board that has taken one keeps its own.
+  static void letGo() {
+    for (final image in _read.values) {
+      image.dispose();
+    }
+    _read.clear();
+  }
+}
+
 /// The picture [art] as it is in its file, the caller's to dispose. It never
 /// enters Flutter's picture cache, which would hold one that is let go of until
 /// the next frame, and on a still screen none comes.
 Future<ui.Image> readPicture(ArtImage art, AssetBundle bundle) async {
+  if (BoardAhead._read[art.path] case final image?) return image.clone();
   final codec = await PaintingBinding.instance.instantiateImageCodecWithSize(
     await bundle.loadBuffer(art.path),
   );

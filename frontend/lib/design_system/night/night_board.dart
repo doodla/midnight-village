@@ -72,6 +72,10 @@ part 'night_board_pieces.dart';
 /// - At 0 in the night's second turn, a phone that still owes a choice reads
 ///   in the title that a moment is left and what is missing; the cards and
 ///   the button work on until the server ends the turn.
+/// - A tapped card counts without Choose: every change of the picks goes to
+///   the server ([onPick]), with no sign here. At 0 the title says of a whole
+///   pick the server has ([held]) that it counts, and its result opens as
+///   after Choose.
 /// - One Choose per turn. The board re-arms only when [prompt]'s stage or
 ///   turn changes ([ChoosePrompt.turn]: the Doppelganger's look giving way
 ///   to her follow-up), never on the prompt's counts.
@@ -97,6 +101,8 @@ class NightBoard extends ConsumerStatefulWidget {
     this.took,
     required this.countdown,
     this.extraSeconds = 0,
+    this.onPick,
+    this.held = false,
     required this.onChoose,
     this.choose = ChooseState.none,
     this.onKeep,
@@ -162,6 +168,14 @@ class NightBoard extends ConsumerStatefulWidget {
   /// `GameMe.nightExtraSeconds`; 0: nothing, and no word of it.
   final int extraSeconds;
 
+  /// Hears the picks each time a tap changes them, whole or not. What the
+  /// server has of them comes back as [ChoosePrompt.picks]: until the first
+  /// tap here (a page opened again) those lie on the board.
+  final void Function(String stage, List<NightPick> picks)? onPick;
+
+  /// The server has [ChoosePrompt.picks] as they stand.
+  final bool held;
+
   /// Sends the picks, in tap order, with the prompt's stage; again for "Try
   /// again". It turns [choose] to [ChooseState.sending] at once. Its answer
   /// teaches the board's cue when [ChooseAnswer.taken], and nothing else.
@@ -192,8 +206,7 @@ class _NightBoardState extends ConsumerState<NightBoard>
   @override
   final _replay = CueReplay();
 
-  /// The clock banner, which a team told at waking and the card a
-  /// Doppelganger became never cover.
+  /// The clock banner, which no open card covers.
   @override
   final _clock = GlobalKey();
   @override
@@ -203,9 +216,25 @@ class _NightBoardState extends ConsumerState<NightBoard>
   final _fidgets = <NightPick, int>{};
   var _taps = 0;
 
+  /// A tap or Choose was made here this turn: the picks are this board's.
+  var _picked = false;
+
   /// Choose was pressed here this turn, its result still to come.
   @override
   var _awaiting = false;
+
+  /// This turn's result has come.
+  var _heard = false;
+
+  @override
+  bool get _counts => _picking && widget.prompt.picks != null;
+
+  /// A whole pick lies here unconfirmed: the turn's end may play it.
+  bool get _mayPlay => _counts && !_heard && widget.prompt.rule.fits(_picks);
+
+  @override
+  bool _played(NightBoard old) =>
+      old.prompt.picks != null && !_heard && old.prompt.rule.fits(_picks);
 
   /// Whether the server did something for this turn, as its result says.
   bool? _done;
@@ -250,7 +279,8 @@ class _NightBoardState extends ConsumerState<NightBoard>
 
   @override
   void _shows(bool shown) {
-    shown ? widget.link?.finger.opened() : _putAway();
+    widget.link?.shows(shown);
+    if (!shown) _putAway();
     void show() {
       if (mounted && shown != _showing) setState(() => _showing = shown);
     }
@@ -308,6 +338,7 @@ class _NightBoardState extends ConsumerState<NightBoard>
   @override
   void initState() {
     super.initState();
+    _picks = _given;
     widget.link?.taken.addListener(_handedOver);
   }
 
@@ -323,22 +354,28 @@ class _NightBoardState extends ConsumerState<NightBoard>
         old.prompt.turn != widget.prompt.turn;
     final opens = _brings(old, turned: turned);
     if (turned) {
-      _picks = [];
-      _looked = false;
-      _awaiting = false;
       _done = null;
+      _picks = _given;
+      // A result that comes with her follow-up's turn is not that turn's.
+      _looked = _picked = _awaiting = _heard = false;
     } else if (opens) {
       _follow();
+      _heard = true;
+    } else if (!_picked && _counts) {
+      _picks = _given;
     }
     _tells(opens: opens, turned: turned);
   }
 
-  /// This pressed turn's result is here: the picks and the button are what the
+  /// The cards tapped before, as the server gives them back.
+  List<NightPick> get _given => [if (_counts) ...?widget.prompt.picks];
+
+  /// This turn's result is here: the picks and the button are what the
   /// server did, whatever was tapped. "You" alone takes no card, so a result
   /// that names none agrees with it.
   void _follow() {
     final took = widget.took;
-    if (took == null || !_awaiting || _onItsWay) return;
+    if (took == null || !(_awaiting || _counts) || _onItsWay) return;
     final kept = _picks.length == 1 && _picks.single is SelfPick;
     _done = took.isNotEmpty || kept;
     if (took.isEmpty ? !kept : !took.containsAll(_picks)) _picks = [...took];
@@ -346,9 +383,10 @@ class _NightBoardState extends ConsumerState<NightBoard>
 
   void _tellKeep() {
     final coming =
+        _mayPlay ||
         _awaiting &&
-        widget.choose != ChooseState.lost &&
-        (_chosen || _onItsWay);
+            widget.choose != ChooseState.lost &&
+            (_chosen || _onItsWay);
     final keep = _opened
         ? BoardKeep.open
         : _lifting
@@ -396,7 +434,13 @@ class _NightBoardState extends ConsumerState<NightBoard>
       if (pick is SelfPick) _chosen ? _peek() : _lift();
       return;
     }
-    setState(() => _picks = widget.prompt.rule.tap(_picks, pick));
+    final picks = widget.prompt.rule.tap(_picks, pick);
+    if (listEquals(picks, _picks)) return;
+    setState(() {
+      _picks = picks;
+      _picked = true;
+    });
+    widget.onPick?.call(widget.prompt.stage, picks);
   }
 
   /// [card] bobbing once for its latest idle tap.
@@ -414,7 +458,7 @@ class _NightBoardState extends ConsumerState<NightBoard>
 
   @override
   Future<void> _send() async {
-    setState(() => _awaiting = true);
+    setState(() => _awaiting = _picked = true);
     final answer = await widget.onChoose(widget.prompt.stage, _picks);
     if (answer != ChooseAnswer.taken || !mounted) return;
     unawaited(ref.read(learnedCuesProvider.notifier).learn(Cue.nightChoose));
@@ -512,18 +556,6 @@ class _NightBoardState extends ConsumerState<NightBoard>
           actions: [_button()],
         );
       },
-    );
-  }
-
-  /// A table of three has two cards a row as wide as the phone allows, and on a
-  /// tall phone air to spare: the village strip takes some of it (it is only a
-  /// picture; nothing a neighbour could read moves).
-  double _stripExtra(BuildContext context) {
-    if (widget.seats.length != NightBoard.smallTable) return 0;
-    final height = MediaQuery.sizeOf(context).height;
-    return ((height - NightBoard.tallPhone) * NightBoard.stripShare).clamp(
-      0.0,
-      NightBoard.stripMost,
     );
   }
 }

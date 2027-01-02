@@ -6,8 +6,7 @@ mixin _NightBoardButton
     on ConsumerState<NightBoard>, _NightBoardPieces, SentTap<NightBoard> {
   // What this part uses of the rest, defined in [_NightBoardState].
   CueReplay get _replay;
-  bool get _chosen;
-  bool get _onItsWay;
+  bool get _counts;
   bool get _showing;
   @override
   abstract bool _opened;
@@ -110,12 +109,15 @@ mixin _NightBoardButton
   static bool _moved(NightBoard board) =>
       board.became && board.face.pages.first.name == null;
 
+  /// The cards tapped in [old]'s turn were its choice as it ended.
+  bool _played(NightBoard old);
+
   /// The board has news to open by itself since [old]. As a turn changes, only
   /// a result still awaited, or the card the server moved for her; a team told
   /// at waking is looked at on a tap.
   bool _brings(NightBoard old, {required bool turned}) =>
       widget.became && !old.became ||
-      widget.told && !old.told && (!turned || _awaiting) ||
+      widget.told && !old.told && (!turned || _awaiting || _played(old)) ||
       turned && _moved(widget) && !_moved(old);
 
   /// News opens, unless her question would be left too little time: then the
@@ -180,20 +182,24 @@ mixin _NightBoardButton
         : kind.go.fill({'cards': _picks.map(_caption).join(', ')});
   }
 
-  String get _title => widget.prompt.sleeps && widget.prompt.window == 1
-      ? NightCopy.nightFalls
-      : widget.prompt.kind.title;
+  String get _title => widget.prompt.title;
 
   /// The title once the clock stands at 0, on a phone that still owes a
   /// choice; null: the turn's own stays. A choose on its way is a choice
-  /// made; one the player was told is lost is owed until it lands, as its
+  /// made; a whole pick the server has counts as it lies, and is told so;
+  /// one the player was told is lost is owed until it lands, as its
   /// button says "Try again"; a board kept past its turn ([Countdown.over])
   /// owes nothing any more.
   String? get _titleAtZero {
     if (widget.extraSeconds == 0 || !widget.prompt.mayFinishLate) return null;
     if (_chosen || widget.countdown == Countdown.over) return null;
     if (_onItsWay && !_sentTap.again) return null;
-    if (widget.prompt.rule.fits(_picks)) return NightCopy.momentLeft;
+    if (widget.prompt.rule.fits(_picks)) {
+      final counted =
+          _counts && widget.held && listEquals(widget.prompt.picks, _picks);
+      if (!counted) return NightCopy.momentLeft;
+      return _picks.length == 1 ? NightCopy.cardCounts : NightCopy.cardsCount;
+    }
     return [
       NightCopy.momentLeft,
       _picks.isEmpty ? _asked.line : NightCopy.momentMore,
@@ -219,7 +225,7 @@ mixin _NightBoardButton
       // Nothing is said under the open card: it may say something to do.
       return Visibility.maintain(
         visible: !_showing && !_peeked,
-        child: widget.prompt.window == 1
+        child: widget.prompt.notYet
             ? _NotYet(onTap: _lift)
             : const PrimaryButton.done(
                 label: NightCopy.nothingToDo,

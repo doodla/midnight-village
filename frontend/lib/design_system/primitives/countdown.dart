@@ -7,6 +7,7 @@ import 'package:flutter/widgets.dart';
 
 import '../skin/dress.dart';
 
+part 'clock_reader.dart';
 part 'clock_zero.dart';
 
 /// What a clock counts down: a stage's deadline by the server's clock, or a
@@ -174,7 +175,7 @@ class ClockTick extends StatefulWidget {
   static void debugTickAll() {
     // The registries below are filled in debug and test builds only.
     for (final face in _ClockFaceState._shown.toList()) {
-      face._onTick();
+      face._redraw();
     }
     for (final scope in _ClockScopeElement._mounted.toList()) {
       scope._flushNow();
@@ -275,65 +276,42 @@ class _ClockFace extends StatefulWidget {
   State<_ClockFace> createState() => _ClockFaceState();
 }
 
-class _ClockFaceState extends State<_ClockFace> {
+class _ClockFaceState extends State<_ClockFace> with _ClockReader<_ClockFace> {
   static final _shown = <_ClockFaceState>{};
-  Timer? _tick;
 
   @override
   void initState() {
     super.initState();
     assert(_shown.add(this));
-    widget.countdown?.moved?.addListener(_onMoved);
-  }
-
-  @override
-  void didUpdateWidget(_ClockFace old) {
-    super.didUpdateWidget(old);
-    if (old.countdown?.moved != widget.countdown?.moved) {
-      old.countdown?.moved?.removeListener(_onMoved);
-      widget.countdown?.moved?.addListener(_onMoved);
-    }
   }
 
   @override
   void dispose() {
     assert(_shown.remove(this));
-    widget.countdown?.moved?.removeListener(_onMoved);
-    _tick?.cancel();
     super.dispose();
   }
 
-  /// What the face drew last: the number, so a re-read that finds the same
-  /// one only sets the next tick again.
+  @override
+  Countdown? countdownOf(_ClockFace widget) => widget.countdown;
+
+  /// The number drawn last.
   int? _drawn;
 
-  /// The server's clock was re-read and moved: the clock reads again now. A
-  /// number that is the same needs no build, only its timer set again (a
-  /// clock at 0 s has none, and may have time left by the new reading).
-  void _onMoved() {
-    if (!mounted) return;
+  @override
+  bool _look() {
     final reading = widget.fewest.read(widget.countdown);
     final seconds = reading?.seconds;
     if (seconds == _drawn && _ClockTickState._form(seconds) == widget.form) {
       _arm(reading?.next);
-    } else {
-      _onTick();
+      return false;
     }
+    _redraw();
+    return true;
   }
 
-  void _arm(Duration? next) {
-    _tick?.cancel();
-    if (next == null) return;
-    _tick = Timer(
-      Duration(microseconds: math.max(1, next.inMicroseconds)),
-      _onTick,
-    );
-  }
-
-  /// The number drops: the face alone is built again, unless the clock
-  /// changes form (its room is measured again, from [ClockTick]).
-  void _onTick() {
-    if (!mounted) return;
+  /// The face alone is built again, unless the clock changes form (its room
+  /// is measured again, from [ClockTick]).
+  void _redraw() {
     final seconds = widget.fewest.read(widget.countdown)?.seconds;
     if (_ClockTickState._form(seconds) != widget.form) {
       widget.reform();

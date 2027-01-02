@@ -85,18 +85,30 @@ abstract class Resending<R, O> {
   @protected
   bool goesAgain(R reply) => true;
 
+  /// It has no backoff left ([goesAgain] is false), so the server being heard
+  /// brings a copy even after an error of the server's ([heard]).
+  @protected
+  bool get onlyWhenHeard => false;
+
   /// Can the first unanswered sending be repeated without a reconnect?
   @protected
   bool get retryOnSilence => false;
 
-  /// A short first wait can race a silent socket against HTTP without
-  /// shortening the window for subsequent HTTP retries.
+  /// Whether the sending about to leave goes over another transport than the
+  /// rest (a game's socket). Asked once for each. One that fails is made
+  /// again at once, one that hangs after [quickWait].
   @protected
-  Duration get firstWait => _timing.doubtAfter;
+  bool takesQuickWay() => false;
 
-  /// A failed first sending over a different transport can switch at once.
   @protected
-  bool get fallbackOnFailure => false;
+  Duration get quickWait => _timing.doubtAfter;
+
+  /// The sending that took the quick way has had no answer for [quickWait].
+  @protected
+  void quickWayHangs() {}
+
+  @protected
+  bool get quick => _quick;
 
   /// The phone itself says it is on no network: the player is told sooner. It
   /// goes again all the same.
@@ -126,6 +138,7 @@ abstract class Resending<R, O> {
   int _failures = 0;
   bool _newestOut = false;
   bool _young = false;
+  bool _quick = false;
   bool _owed = false;
   bool _onSign = false;
   bool _reached = false;
@@ -177,9 +190,10 @@ abstract class Resending<R, O> {
   /// The server was heard (an event, or a read that left after the newest
   /// sending). A weaker sign, and a frequent one: it brings one more copy of
   /// a sending that hangs, never one while the server itself answers with
-  /// errors.
+  /// errors, unless nothing else would bring it ([onlyWhenHeard]).
   void heard() {
-    if (_ended || _last || (_newestOut ? _onSign : _reached)) return;
+    final enough = _newestOut ? _onSign : _reached && !onlyWhenHeard;
+    if (_ended || _last || enough) return;
     if (_young) {
       _owed = true;
     } else {
@@ -219,7 +233,8 @@ abstract class Resending<R, O> {
     _onSign = onSign;
     _young = _newestOut = true;
     _out++;
-    _youngTimer = Timer(_sent == 0 ? firstWait : _timing.doubtAfter, _aged);
+    _quick = takesQuickWay();
+    _youngTimer = Timer(_quick ? quickWait : _timing.doubtAfter, _aged);
     unawaited(_answerTo(++_sent));
   }
 
@@ -255,7 +270,7 @@ abstract class Resending<R, O> {
     if (_ended) return;
     final reached = wasReached(reply);
     final again = !_last && goesAgain(reply);
-    if (again && _sent == 1 && fallbackOnFailure) {
+    if (again && _quick) {
       _send(onSign: false);
       return;
     }
@@ -273,13 +288,17 @@ abstract class Resending<R, O> {
 
   void _aged() {
     _young = false;
+    if (_quick) quickWayHangs();
     if (retryOnSilence && !offline) {
       // A queued vote replaces this one, even if a socket event also
-      // asked for a retry. Only the first attempt gets a timer-only retry.
+      // asked for a retry. Only the first attempt, and one that took the
+      // quick way, get a timer-only retry.
       _onStuck();
-      if (!isLast && (_owed || _sent == 1)) _send(onSign: _owed);
+      if (!isLast && (_owed || _quick || _sent == 1)) _send(onSign: _owed);
     } else if (_owed) {
-      _send(onSign: true);
+      // A queued tap takes this one's place here too.
+      _onStuck();
+      if (!isLast) _send(onSign: true);
     } else {
       _onStuck();
       if (offline) _setLost(true);

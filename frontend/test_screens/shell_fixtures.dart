@@ -117,6 +117,10 @@ Future<void> pumpYourCardHeldTenLong(WidgetTester tester) async {
   await holdDown(tester, find.byType(FaceDownCard));
 }
 
+/// 04 at ten with first and last names, everyone still to look.
+Future<void> pumpYourCardTenFull(WidgetTester tester) =>
+    _shell(tester, sheet.tenFull(sheet.recordedMe('me_look_stage')));
+
 /// 04 after Ready, as `/me/` has it (a restart lands here too).
 Future<void> pumpYourCardReady(WidgetTester tester) =>
     _shell(tester, sheet.recordedMe('me_look_ready'));
@@ -286,7 +290,7 @@ Future<void> pumpNightChosenSeen(
 /// [only]: so many are told of (a value changed); 0: a lone Mason, a Minion
 /// with no Werewolves. [copied]: a Doppelganger copied her way onto it: three
 /// Werewolves or Masons in all, the most there can be.
-Future<void> pumpNightTeamHeld(
+Future<ShellSetup> pumpNightTeamHeld(
   WidgetTester tester,
   String recordedPrompt, {
   bool long = false,
@@ -308,8 +312,9 @@ Future<void> pumpNightTeamHeld(
         renamed[name] ?? name,
     ],
   );
-  await _shell(tester, me);
+  final setup = await _shell(tester, me);
   await _holdYou(tester);
+  return setup;
 }
 
 /// Holds the board's "You" card down, when the board drew one: a board with

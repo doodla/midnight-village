@@ -141,8 +141,16 @@ String _declared(String name) {
   return 'frontend/$file:${at + 1}';
 }
 
+/// How many faces are drawn in this frame, the right way up.
+int _facesUp(WidgetTester tester) => find
+    .byType(HeldFace)
+    .evaluate()
+    .where((e) => _painted(e.renderObject!))
+    .length;
+
 /// 04 paints no face and no role art from the frame its card takes off, the
-/// finger let go [release] into the flight; one own card is drawn.
+/// finger let go [release] into the flight; one own card is drawn, and the
+/// face is nowhere in the tree, painted or not.
 void _faceAway(WidgetTester tester, Duration release, Duration elapsed) {
   Iterable<Element> on04(Type type) => find
       .descendant(of: find.byType(YourCardScreen), matching: find.byType(type))
@@ -165,6 +173,11 @@ void _faceAway(WidgetTester tester, Duration release, Duration elapsed) {
         '$shown while its back flies to the board: two own cards, one face up. '
         'Fix: CardFlightFrom keeps all of its child hidden from a take-off '
         'until it is disposed.',
+  );
+  expect(
+    find.byType(HeldFace, skipOffstage: false),
+    findsNothing,
+    reason: '$when: the face closed in the frame its screen began to go',
   );
   expect(
     _ownBacks(tester),
@@ -210,10 +223,10 @@ Rect _onScreen(Element element) {
   );
 }
 
-/// Starts at 04 for [c] and lets the night open: returns 04's card rect in
-/// the last frame before the board and the shell, at the frame the board is
-/// first drawn.
-Future<(Rect, ShellSetup)> _open(
+/// Starts at 04 for [c] and lets the night open: returns 04's card rect and
+/// how many faces were up in the last frame before the board, and the shell,
+/// at the frame the board is first drawn.
+Future<(Rect, int, ShellSetup)> _open(
   WidgetTester tester,
   _Case c, {
   bool disableAnimations = false,
@@ -234,12 +247,14 @@ Future<(Rect, ShellSetup)> _open(
   s.answerMe(_at(sheet.recordedMe('me_choose_prompt_seer'), c.seats));
   s.resume();
   var last = tester.getRect(_onCard);
+  var up = _facesUp(tester);
   for (var i = 0; i < 40 && find.byType(NightBoard).evaluate().isEmpty; i++) {
     last = tester.getRect(_onCard);
+    up = _facesUp(tester);
     await tester.pump(const Duration(milliseconds: 5));
   }
   expect(find.byType(NightBoard), findsOneWidget);
-  return (last, s);
+  return (last, up, s);
 }
 
 void _near(Rect drawn, Rect expected, String what) {
@@ -264,7 +279,7 @@ void main() {
           'text x${c.scale}: one card, from 04\'s rect to "You" by the clock', (
         tester,
       ) async {
-        final (from, s) = await _open(tester, c);
+        final (from, _, s) = await _open(tester, c);
         expect(_ownBacks(tester), [
           'the flying card',
         ], reason: 'the frame the board opens');
@@ -324,17 +339,13 @@ void main() {
         'let go ${release.inMilliseconds} ms into it',
         (tester) async {
           final fingers = <TestGesture>[];
-          final (_, s) = await _open(
+          final (_, up, s) = await _open(
             tester,
             first,
             before: () async =>
                 fingers.add(await holdDown(tester, find.byType(FaceDownCard))),
           );
-          expect(
-            find.byType(HeldFace),
-            findsOneWidget,
-            reason: 'the face was up as the night came',
-          );
+          expect(up, 1, reason: 'the face was up as the night came');
           _faceAway(tester, release, Duration.zero);
           var elapsed = Duration.zero;
           Future<void> frame() async {
@@ -365,7 +376,7 @@ void main() {
     }) async {
       TestGesture? finger;
       var from = Size.zero;
-      final (_, s) = await _open(
+      final (_, _, s) = await _open(
         tester,
         first,
         before: () async {
@@ -415,8 +426,8 @@ void main() {
 
     testWidgets('the board, whole, takes a press during the flight, and a '
         'finger on "You" lands it at once', (tester) async {
-      final (_, s) = await _open(tester, first);
-      await tester.pump(Motion.settle);
+      final (_, _, s) = await _open(tester, first);
+      await tester.pump(fingerFrame);
       expect(_flying, findsOneWidget);
       final seat = find.ancestor(
         of: find.text(sheet.ben.name).last,
@@ -438,7 +449,7 @@ void main() {
     testWidgets('with reduce motion the card is simply in its place', (
       tester,
     ) async {
-      final (_, s) = await _open(tester, first, disableAnimations: true);
+      final (_, _, s) = await _open(tester, first, disableAnimations: true);
       expect(_flying, findsNothing);
       expect(_ownBacks(tester), ['the board\'s "You"']);
       await tester.pump(const Duration(milliseconds: 16));

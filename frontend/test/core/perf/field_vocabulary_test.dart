@@ -1,10 +1,13 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:midnight_village/core/perf/breakage.dart';
 import 'package:midnight_village/core/perf/field_beacon.dart';
 import 'package:midnight_village/core/perf/perf_records.dart';
 import 'package:midnight_village/features/game/domain/screen_table.dart';
+import 'package:midnight_village/features/game/presentation/shell/table_changes.dart';
 
+import '../../helpers/lib_scan.dart';
 import 'perf_kit.dart';
 
 /// The words a summary may hold are the server's closed lists
@@ -30,6 +33,25 @@ void main() {
       ...places,
       'opening',
     });
+  });
+
+  test('every declared change of screen is one the server keeps', () {
+    final written = {
+      for (final file in libFiles())
+        for (final m in RegExp(
+          r"\bPhaseChange\(\s*'(\w+)'",
+        ).allMatches(file.code))
+          m.group(1)!,
+    };
+    expect(
+      written,
+      containsAll([
+        for (final change in TableChanges.declared) change.name,
+        TableChanges.ontoBoard.name,
+      ]),
+      reason: 'the scan found the declarations',
+    );
+    expect(quotedWords(vocabulary, 'CHANGES'), written);
   });
 
   test('every kind of control is one the server keeps', () {
@@ -66,6 +88,15 @@ void main() {
     expect(apiWords, words);
   });
 
+  test('what broke, and where, is said in words the server keeps', () {
+    expect(quotedWords(vocabulary, 'ERROR_WHERE'), {
+      for (final where in BrokeWhere.values) where.name,
+    });
+    expect(quotedWords(vocabulary, 'ERROR_WHAT'), {
+      for (final what in BrokeWhat.values) what.name,
+    });
+  });
+
   test('the parts of a summary have the names the server keeps', () {
     expect(quotedWords(summary, 'CHANGE_LEGS'), {'first', 'content'});
     expect(quotedWords(summary, 'REQUEST_LEGS'), {
@@ -78,6 +109,16 @@ void main() {
       'wait',
     });
     expect(quotedWords(summary, 'TAP_COUNTS'), {'idle'});
+    expect(quotedWords(summary, 'PACE_COUNTS'), {
+      'pictures',
+      'late',
+      'over_50',
+      'over_100',
+      'page',
+      'drawing',
+      'due',
+      'missed',
+    });
     expect(quotedWords(summary, 'ENDS'), {
       FieldBeacon.endOfGame,
       'hidden',

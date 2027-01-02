@@ -15,9 +15,9 @@ main has exactly the tree that was checked, so the release job need not check it
 
 **Turns.** A newer merge replaces main's running checks, so merges in a steady stream would
 leave main never checked and nothing would go live. Merging refuses while one of main's own
-check runs is going or about to begin, or while the release job still moves the live branches,
-and says whose it is and about how long is left. It waits for the try of the live game only
-when the last one failed, or 20 changes went in without one. A way back (`just revert-release`) after a failed live
+check runs is going or about to begin, or until the release run has ended: the live branches have
+moved, Vercel has built them, and the live game is tried when a try is due. It says whose run
+it is and about how long is left. A way back (`just revert-release`) after a failed live
 check does not wait.
 
 Joining refuses: more than four changes; one that is not open, ready, aimed at main and
@@ -25,6 +25,10 @@ green; two that do not merge cleanly in that order; **any migration**; any chang
 required checks or the release run (it could vouch for itself and for the others); and a tool
 beside a change that sends players something (tool/train.py). The first two merge one at a
 time with `--merge`; tools go together. All of these wait for main's own checks.
+
+One change that merges by itself, and was not checked with all of main, is first tried
+together with main here (tool/joined_try.py, a minute or two): what breaks merges nothing.
+A group is tried the same way while GitHub checks it, for three minutes at most.
 
 When the joined checks are red nothing merges, and it says who steps out and how to go on.
 
@@ -44,10 +48,11 @@ import time
 from collections.abc import Callable
 from datetime import datetime
 
+import joined_try
 import promote_live
 import train
 from change_base import MAIN
-from live_proof import AT_MOST, LIVE_CHECK, MOVE_STEP, RELEASE, Doubt, NotYet, Proof
+from live_proof import LIVE_CHECK, RELEASE, Doubt, NotYet, Proof
 
 REPO = "doodla/midnight-village"
 MOST = 4
@@ -199,33 +204,40 @@ def start(numbers: list[str], say=print) -> None:
     say(f"Joined and pushed as {branch}. GitHub checks it now (about ten minutes).")
     say(f"Once green: just release --merge {' '.join(numbers)}")
     say("Until then nobody merges anything else, or it must be joined again.")
+    try_joined(pulls, made, say)
+
+
+def try_joined(pulls: list[dict], made: list[str], say) -> None:
+    """The quick checks on the joined code, here, while GitHub runs all of them: a red they
+    see is known minutes earlier. GitHub stays the judge: no answer here stops nothing."""
+    say("The quick checks on the joined code run here meanwhile.")
+    base, tip, within = f"{made[0]}^", made[-1], joined_try.GROUP_LIMIT
+    try:
+        broken = joined_try.what_breaks(promote_live.ROOT, base, tip, within)
+    except (joined_try.NotJudged, OSError, subprocess.CalledProcessError) as late:
+        say(f"They did not finish here, so GitHub alone says it: {late}")
+        return
+    if not broken:
+        say("The quick checks pass on the joined code.")
+        return
+    named = train.named_in(broken, files_of(pulls))
+    who = "; ".join(f"#{n} changed {name}" for n, name in named.items())
+    raise Refused(
+        "this group breaks when joined; do not wait for GitHub."
+        f" {f'Look first at: {who}' if who else 'The checks name no file of theirs'}."
+        " Who is at fault steps out, the rest go on: just release <the others>."
+        f" The checks said:\n{broken}"
+    )
 
 
 def seconds(at: str) -> float:
     return datetime.fromisoformat(at).timestamp()
 
 
-def overdue(proved: Proof) -> bool:
-    """The next try of the live game may not be cut off: the last one failed, or was too
-    many changes ago."""
-    try:
-        run, passed = next(proved.tries())
-        return not passed or proved.since(run["head_sha"], MAIN) >= AT_MOST
-    except Doubt, StopIteration:
-        return True
-
-
-def moved(proved: Proof, run: dict) -> bool:
-    """Whether this release job is done moving the live branches: the rest of it reads."""
-    steps = [s for job in proved.jobs_of(run) for s in job.get("steps") or []]
-    return any(s["name"] == MOVE_STEP and s["status"] == "completed" for s in steps)
-
-
 def in_the_way(proved: Proof) -> list[str]:
     """Main's own runs a merge now would cut off late: whose, and about how long is left."""
     found = []
     tip, merged = git("show", "-s", "--format=%H %ct", MAIN).stdout.split()
-    must_try = overdue(proved)
     for path in (*proved.workflows(MAIN), LIVE_CHECK):
         name = path.rsplit("/", 1)[-1]
         runs = proved.on_main(name)
@@ -245,8 +257,6 @@ def in_the_way(proved: Proof) -> list[str]:
                 or run["event"] == "pull_request"
                 or run["head_repository"]["full_name"] != REPO
             ):
-                continue
-            if path == LIVE_CHECK and not must_try and moved(proved, run):
                 continue
             left = (statistics.median(took) if took else 600) - age
             found.append(
@@ -380,10 +390,43 @@ def is_checked(
     return True
 
 
+def try_on_main(proved: Proof, pull: dict, merged: str, say) -> None:
+    """One change nobody tried together with all of main: the quick checks, joined, first.
+    A way back does not wait for them; nor does anything while main is red, or each half of
+    its mend would be refused for the other's fault. Main's own checks judge those."""
+    if checked_by_itself(proved, pull, merged) or is_way_back(proved, [pull]):
+        return
+    number, again = pull["number"], f"just release --merge {pull['number']}"
+    try:
+        proved.main_is_not_red(merged)
+    except Doubt as red:
+        if str(red).startswith("main is red"):  # a GitHub that did not answer says less
+            say(f"#{number} goes on without the quick checks: {red}.")
+            return
+    say(f"#{number}: the quick checks on it together with main as it is now.")
+    try:
+        broken = joined_try.what_breaks(promote_live.ROOT, f"{merged}^", merged)
+    except joined_try.NotJudged as late:
+        raise Refused(
+            f"the quick checks did not finish, so #{number} was not merged. Unless a fault is"
+            f" named below, nothing is known against it: again when this machine is quieter:"
+            f" {again}\n{late}"
+        ) from late
+    if broken:
+        raise Refused(
+            f"#{number} breaks main as it is now; nothing was merged. Join main into it,"
+            f" mend it and push. The checks said:\n{broken}"
+        )
+    git("fetch", "-q", "origin", MAIN.split("/", 1)[1])
+    if tree(MAIN) != tree(f"{merged}^"):
+        raise Refused(f"main moved during the quick checks: {again}")
+
+
 def finish(numbers: list[str], say=print) -> None:
     proved, pulls, made, branch = joined(numbers, merging=True)
     git("fetch", "-q", "origin", *promote_live_branches())
-    is_checked(proved, pulls, made, branch, say)
+    if not is_checked(proved, pulls, made, branch, say) and len(pulls) == 1:
+        try_on_main(proved, pulls[0], made[0], say)
     if len(pulls) > 1:
         proved.main_is_not_red(made[0])
         live = max(

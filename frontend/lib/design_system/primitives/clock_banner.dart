@@ -127,6 +127,18 @@ class ClockBanner extends RetainedArt {
         ScreenLantern.wordsTop(title, style, scaler),
       );
 
+  /// How tall the banner is on this screen, the phone's inset in it.
+  static double heightOf(BuildContext context, String title) {
+    final type = context.skin.typography;
+    final scaler = MediaQuery.textScalerOf(
+      context,
+    ).clamp(maxScaleFactor: maxScale);
+    return MediaQuery.paddingOf(context).top +
+        titleTop(title, type.screenTitle, scaler) +
+        lineHeight(type, scaler) +
+        Space.md;
+  }
+
   @override
   bool sameDrawing(ClockBanner previous) =>
       previous.title == title &&

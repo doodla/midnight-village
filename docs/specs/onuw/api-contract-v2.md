@@ -60,6 +60,15 @@ commit.
   requests a phone sends.
 - **Settings** are merged per key and only the keys given are validated, so a stored value nobody touches never
   blocks a change. A deck being built is stored card by card; `deal` reports whether it fits.
+- **The cards the game offers (`deal.offer`).** While the table waits with an own set that does not fit: `{"seats",
+  "out", "in"}`, the cards to take out or put in so that the deal is accepted, else null. For the table's number,
+  or who is here at an open table; with fewer here than the number but enough to play, for them, and `seats` is that
+  count. Never a Werewolf, nor one Mason alone; cards the host put in one by one go last (`settings.by_hand`, the
+  server's own note; a phone never sends it).
+- **Using the offer.** `POST /lobbies/<code>/use-offer/`, `{"offer", "asked"}`, the offer as it was shown (the app always
+  sends `asked`), host-only: all of it is applied if the game still offers the same. Answers the lobby body.
+  `409 offer_moved` (another offer now, or none), `409 lobby_in_game`, `409 stale_request`, `400 bad_request`, `403`,
+  `404 lobby_not_found`: nothing changes.
 - **Tokens** come from a permutation seeded by the table code, kept across play again.
 
 ## 3. The deal
@@ -177,14 +186,14 @@ socket alone, and is a message it knows already.
 | Socket | `at` | Sent when | Message |
 |---|---|---|---|
 | game | `<phase>.<window>`, in the beat's words (`night.2`, `discussion.0`) | the table is at a later stage than that (`protocol.is_later`: section 4's order) | `me`, the body of `GET /me/` now; at the results then `game_results`, as the table heard it |
-| game | `none`: no game loaded | always | the same |
+| game | `none`: no game loaded, or at its results without them | always | the same |
 | lobby | `waiting`: for the deal | a game of the table is running and this player is in it | `game_started` |
 
 **At the end** `game_results` follows that `me` and comes before the first beat: `data.results` is the body of
 `GET .../results/` now, from the same read as the `me`, for whoever that endpoint would answer (one test,
-`results.refusal`). `results.0` brings neither: a phone that has its `me` of the results but not yet the results must
-say `none` or an earlier stage to be sent them (today's app says `results.0`, and reads them). They can come twice, from `at` and as the game ends: the second changes
-nothing. Results that cannot be built are left out, and the phone reads them (`test_game_socket_at_results.py`).
+`results.refusal`). `results.0` brings neither: a phone that has its `me` of the results but not yet the results
+says `none` to be sent them (an older app says `results.0`, and reads them). They can come twice, from `at` and as the
+game ends: the second changes nothing. Results that cannot be built are left out, and the phone reads them (`test_game_socket_at_results.py`).
 
 This `game_started` comes whatever stage that game is in, the talk or the vote too: a phone must not take it for the
 start of the night. It can come twice, once for `at` and once from the deal itself: the same `game_id` again changes nothing.
@@ -207,8 +216,8 @@ socket costs one read, never a stuck screen. The work beside it, every 15 s, als
 ### Private game commands
 
 With `actions=1` and a valid access token, a game socket may offer
-`{"type":"actions","version":1}` after its first beat. Use that connection for the first
-attempt of each command below. Lobby, host, sign-in and recovery reads use HTTP.
+`{"type":"actions","version":1}` after its first beat. Send each command below on it
+once (three offers at most). Lobby, host, sign-in and recovery reads use HTTP.
 
 Send one JSON text frame ≤16 KiB. Its only fields are `type` (`action`), `id` (integer
 1…2^53 − 1), `kind` (path suffix below) and `body` (the POST body).
@@ -227,22 +236,22 @@ covers duplicates, including lost replies. Refusals and stale clocks follow HTTP
 
 Resend the same body over HTTP immediately on disconnect, failed send, expired token
 or server failure. Without an offer use HTTP directly. For silence wait 250 ms (vote
-lock), 450 ms (pick) or 2 s (other). Either vote reply can win. Only the latest request
+lock), 450 ms (pick) or 2 s (other). Either reply can win. Only the latest request
 can retry or update the displayed vote. Locks send their target immediately, superseding
-pending picks and locks. Reconnect once immediately, then back off. Reconcile with the server
-and wait for a fresh offer before sending socket commands.
+pending picks and locks. Reconnect once immediately, then back off. Reconcile with the server.
+A fresh offer gets each unanswered command at once, unchanged.
 
 While voting in foreground on an offered socket, ping after 500 ms of silence. Replace
 after another 900 ms of silence. `{"type":"ping"}` gets one ordered private
 `{"type":"pong"}` without changing presence or game state.
 
-When HTTP starts for an unanswered vote, check the sender. Ping with a 900 ms deadline
-even during incoming updates. Keep an active probe’s deadline. If that probe predates
-a newer unanswered vote, check that vote when the earlier probe answers. Account for
-older pings first. A lost pong can cause a reconnect. A private reply for the checked
-vote or a known newer command also proves the sender works, even after HTTP wins.
-Do not apply a late result twice.
-Leaving voting or hiding cancels the check. Heartbeat and disconnect grace stay unchanged.
+Check the sender once per command, as its HTTP copy starts, in any stage. Ping
+with a 900 ms deadline even during incoming updates. Keep an active probe’s deadline. If it
+predates a newer unanswered command, check that when it answers. Account for older pings
+first. A private reply for the checked or a known newer command proves the sender works.
+An HTTP answer ends the check, except a vote’s. Do not apply a late result twice.
+Leaving voting or hiding cancels the check; on return, check again.
+Heartbeat and disconnect grace stay unchanged.
 
 ## 9. Sending a request twice
 
@@ -252,7 +261,8 @@ A phone whose answer is lost sends the request again; the game ends as if sent o
 answers `false`, or knocks again once 5 s have passed. After its
 first copy ended the stage it is `409 wrong_stage`. A second `join` is `400 already_in_lobby` (also at a full or dealt
 table), a `leave` `400 not_in_lobby` (`404` once the table is gone), a `start` `400 lobby_not_waiting`: the app counts
-its resend as done and rereads the table. A second `play-again` is 200 and changes nothing (409 once a game runs).
+its resend as done and rereads the table. A second `play-again` is 200 and changes nothing (409 once a game runs); so
+is a second `use-offer` with the same `asked`; a new tap `409 offer_moved`.
 Very late is a new tap: after "Play again" a `start` deals (403 if the host role moved), after the next game a
 `play-again` reopens the table, unless it carries `after_game`.
 
@@ -260,9 +270,9 @@ Very late is a new tap: after "Play again" a `start` deals (403 if the host role
 given, or null if the player is not in it. If no longer so, nothing changes: `409 game_dealt`. `404`, `not_in_lobby`
 and the host's `403` come first. Left out, nothing is asked. Another type: `400`; an unreadable body: `400`, `415`.
 
-**A late request (`asked`).** A settings `PATCH`, `practice`, `vote` and `ready` may, and a night `pick` must, carry `asked`: when the tap was
-made, by that phone's own clock, always rising. The server compares it only with the highest `asked` it judged for the
-same thing (in a game: and stage; a `pick`: and `chosen`) from the same player, also one that changed nothing (not one refused for another
+**A late request (`asked`).** A settings `PATCH`, `use-offer`, `practice`, `vote` and `ready` may, and a night `pick` must, carry
+`asked`: when the tap was made, by that phone's own clock, always rising. The server compares it only with the highest `asked`
+it judged for the same thing (in a game: and stage; a `pick`: and `chosen`) from the same player, also one that changed nothing (not one refused for another
 reason), never with its own clock and never between two people. An older one changes nothing: `409 stale_request` with
 `newest`, always the caller's own number, also when it repeats the vote that stands. An equal one is the same tap and
 gets the same answer. The app sends it with every `vote` and `ready`. A phone whose NEWEST tap is answered stale may

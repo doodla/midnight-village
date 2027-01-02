@@ -109,6 +109,25 @@ void main() {
     await s.close(tester);
   });
 
+  testWidgets('her look and her follow-up came in one: her two center cards '
+      'still open by themselves', (tester) async {
+    final (s, held) = await _looked(tester);
+    s.answerMe(recordedMe(_followUp));
+    held.releaseAll();
+    await s.settle(tester);
+    await _touch(tester, s);
+    expect(_held, findsNothing);
+
+    await pressLikeAFinger(tester, find.text(NightCopy.left).last);
+    await tester.pump();
+    await pressLikeAFinger(tester, find.text(NightCopy.middle).last);
+    await s.settle(tester);
+    _windowTwoOpens(s, recordedMe(_windowTwo));
+    await s.settle(tester);
+    expect(_held, findsOneWidget);
+    await s.close(tester);
+  });
+
   testWidgets('a reconnect reads her view before the answer comes: it opens '
       'once and stays', (tester) async {
     final (s, held) = await _looked(tester);

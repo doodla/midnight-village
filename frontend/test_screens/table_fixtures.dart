@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/core/healing/healing.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/models/role.dart';
+import 'package:midnight_village/design_system/primitives/broken_part.dart';
 import 'package:midnight_village/design_system/primitives/player_row.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/design_system/primitives/role_card.dart';
@@ -18,6 +19,7 @@ import 'package:midnight_village/features/lobby/presentation/scan/code_scanner.d
 import '../test/helpers/contract/contract_samples.dart';
 import '../test/helpers/fake_code_scanner.dart';
 import '../test/helpers/mock_http_client.dart';
+import '../test/helpers/pump_skinned.dart';
 import '../test/helpers/table_setup.dart';
 
 // 01 Join, 02 Table, 03 Deck and 03b through the app's real routes and
@@ -76,6 +78,11 @@ Future<void> pumpHomeUnanswered(WidgetTester tester) => TableSetup.pump(
   tester,
   authState: const AuthState.initial(unanswered: true),
 );
+
+/// A screen whose build threw, as a release build shows it: the night's ground,
+/// the lantern out and "Try again".
+Future<void> pumpBroken(WidgetTester tester) =>
+    pumpSkinned(tester, BrokenPart(startOver: () {}));
 
 /// The opening in its first frame: the village and the title, and not yet a
 /// sign (an answer that comes now shows none, so nothing flashes).
@@ -597,7 +604,7 @@ Future<void> pumpTableSeatsSeven(WidgetTester tester) => TableSetup.pump(
   viewer: 'Tia',
 );
 
-/// "Play with 7" tapped: set for seven, the deck for eight now one over.
+/// "Play with 7" tapped: set for seven, the deck's one too many lifted.
 Future<void> pumpTableSeatsLowered(WidgetTester tester) async {
   final setup = await TableSetup.pump(
     tester,
@@ -613,12 +620,22 @@ Future<void> pumpTableSeatsLowered(WidgetTester tester) async {
 }
 
 /// 02 at the blocked table, the host's: set for seven, her own deck of eleven
-/// one over: "Remove 1 card", no "Edit", no second count.
+/// one over: the card the server offers is lifted, "Take out a Villager".
 Future<void> pumpTableLowered(WidgetTester tester) => TableSetup.pump(
   tester,
   lobby: v2Lobby('settings_seats_lowered'),
   viewer: 'Tia',
 );
+
+/// The blocked table with [out] offered, or nothing ("Remove 1 card", no
+/// "Edit": the button is the way to the cards).
+Future<void> pumpTableOffered(WidgetTester tester, Map<String, int>? out) {
+  final lobby = v2Lobby('settings_seats_lowered');
+  (lobby['deal'] as Map)['offer'] = out == null
+      ? null
+      : {'seats': null, 'out': out, 'in': <String, int>{}};
+  return TableSetup.pump(tester, lobby: lobby, viewer: 'Tia');
+}
 
 /// The same blocked table on a guest's phone (set for seven, the host's deck
 /// of eleven one over): the same places and cards, no button to fix it.

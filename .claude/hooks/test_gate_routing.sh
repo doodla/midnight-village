@@ -44,7 +44,7 @@ expect_route "guardrails"               .claude/hooks/git/pre-commit
 # Python outside backend/ is linted, formatted and type-checked by `just check`, as GitHub does
 expect_route "backend guardrails"       .claude/hooks/git_guard.py .claude/guardrails/tests/test_heavy.py
 expect_route "backend guardrails"       tool/astral_only.py tool/phone_frames/film.py
-expect_route "backend frontend"         frontend/tool/layers/lib.py
+expect_route "backend frontend"         frontend/tool/skin_art.py
 expect_route "backend"                  docs/design/art/tool.py
 expect_route "backend frontend guardrails" justfile
 expect_route "guardrails"               .github/workflows/flutter-tests.yml

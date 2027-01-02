@@ -11,7 +11,7 @@ from django.core.exceptions import ValidationError
 
 from channels.db import database_sync_to_async
 
-from apps.core import timers
+from apps.core import failures, timers
 from apps.core.channel_layer import BatchingRedisChannelLayer
 from apps.core.consumers import TidyStep, TolerantJsonWebsocketConsumer
 from apps.core.middleware import handshake_worker, query_values, socket_pool
@@ -71,10 +71,8 @@ class GameConsumer(TolerantJsonWebsocketConsumer):
     a new one goes live) is dropped by ``TolerantJsonWebsocketConsumer``.
     """
 
-    # The table's token for the next beat frame (``beat.py``), and whether the
-    # game is at its results (then no beat elects or repairs).
+    # The table's token for the next beat frame (``beat.py``).
     _beat_token = None
-    _at_results = False
     # Set before the row is written: a connection that ends meanwhile takes it out.
     _presence_counted = False
     _action_token: str | None = None
@@ -150,10 +148,13 @@ class GameConsumer(TolerantJsonWebsocketConsumer):
     async def _join(self):
         try:
             await _presence_job(self.game_id, self._count_presence)
-        except Exception:
+        except Exception as error:
             logger.exception("Game socket registration failed for %s", self.game_id)
+            if self._tidying is not None:
+                return  # the phone has left: nothing to close, no failed socket
             # Daphne rejects 1011 from apps. Use a private close code for registration failure.
-            await self.close(code=4011)
+            await self.close(code=4011)  # raises if the phone has just gone
+            failures.tell_beside("socket_failed", error)
 
     def tidy_steps(self) -> list[TidyStep]:
         steps: list[TidyStep] = []
@@ -443,10 +444,9 @@ class GameConsumer(TolerantJsonWebsocketConsumer):
         connection, closed at the end whatever happened. True when the row was
         gone and the socket came back."""
         from . import beat, game_presence, repair
-        from .models import Phase
 
         try:
-            found = beat.refresh(self.channel_name, elect=not self._at_results)
+            found = beat.refresh(self.channel_name)
             came_back = False
             if found.found:
                 presence.ensure_check_timer("game", self.game_id, self.user_id)
@@ -458,8 +458,7 @@ class GameConsumer(TolerantJsonWebsocketConsumer):
                 token = beat.token(self.game_id)
             if token is not None:
                 self._beat_token = token
-                self._at_results = token["phase"] == Phase.RESULTS
-            if found.oldest and not self._at_results:
+            if found.oldest:
                 repair.repair_on_beat(self.game_id)
             return came_back
         finally:

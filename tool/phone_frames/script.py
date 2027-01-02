@@ -37,7 +37,7 @@ import re
 from types import SimpleNamespace
 
 import deck_scroll
-from app_words import keys_only, ready_shows, say, starts, whole
+from app_words import deck_edit, keys_only, ready_shows, say, starts, whole
 from moment_plan import plain as plain
 from tables import (  # noqa: F401
     GUEST,
@@ -206,10 +206,7 @@ async def host_leg(run, t, table, games):
     # The deck panel is one button; its "Edit" is at the top right.
     await run.tap(
         "Edit -> 03 set-up",
-        # The player's own row also starts with "Edit" ("Edit your name").
-        f"(?!{starts('SpokenCopy.changeName')})"
-        + starts("TableCopy.editDeck")
-        + r"(?:\s|$)",
+        deck_edit(),
         [say("DeckCopy.chips[1]")],
         at=(0.92, 0.15),
         screen=True,

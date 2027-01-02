@@ -493,6 +493,20 @@ void main() {
       await s.close(tester);
     });
 
+    testWidgets('a tap on it as the talk comes was meant for the night: it '
+        'stays to be read', (tester) async {
+      final (s, held) = await _pressed(tester, _roles.first);
+      held.releaseAll();
+      await s.settle(tester);
+      _dawn(s, recordedMe(_roles.first.talk));
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.tapAt(tester.getCenter(_held.last));
+      await s.settle(tester);
+      await tester.pump(const Duration(seconds: 3));
+      expect(_letter, findsOneWidget);
+      await s.close(tester);
+    });
+
     testWidgets('a finger resting on it keeps it; the lift puts it in', (
       tester,
     ) async {

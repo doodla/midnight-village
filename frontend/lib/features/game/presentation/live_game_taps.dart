@@ -36,7 +36,27 @@ mixin _LiveGameTaps on _$LiveGameNotifier, _LiveGameSending {
           : const Declined(DeclineReason.alreadyChosen);
     }
     if (prompt.used) return const Declined(DeclineReason.alreadyChosen);
+    _dropPicks();
     return _submit(OutboxLane.choose, key, ChooseRequest.of(prompt, picks));
+  }
+
+  /// The night board's cards as a tap leaves them ([picks], whole or not): at
+  /// the turn's end the server takes them if nothing was confirmed. Each goes
+  /// at once, behind none on its way: the turn could end on it. Nothing is
+  /// ever said of it: Choose carries the cards itself.
+  /// A server whose prompt lists no `picks` is an older one, and is not asked.
+  void pick(String stage, List<NightPick> picks) {
+    final server = _game.server;
+    final prompt = server.prompt;
+    if (prompt == null || prompt.stage != stage) return;
+    if (prompt.sleeps || prompt.used || prompt.picks == null) return;
+    final box = _game.outbox;
+    final key = laneKey(OutboxLane.pick, server)!;
+    if (box.shown(OutboxLane.choose)?.key == key) return;
+    final request = PickRequest.of(prompt, picks);
+    final last = box.shown(OutboxLane.pick);
+    if (last?.request == request && last?.leg != Leg.notStored) return;
+    unawaited(_submit(OutboxLane.pick, key, request));
   }
 
   /// 04's "Ready" (true only: looking is one way) and 08's "Ready to vote"

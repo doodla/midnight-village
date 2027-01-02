@@ -57,6 +57,7 @@ SettingsLane _take(SettingsLane lane) => lane.taken();
 /// What the request of [change] carries.
 Object _body(LaneChange change) => switch (change) {
   SettingsChange(:final patch) => patch,
+  OfferChange(:final offer) => offer.toJson(),
   PracticeChange(:final ask) => ask,
 };
 
