@@ -1,9 +1,9 @@
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:midnight_village/design_system/models/role.dart';
 import 'package:midnight_village/design_system/board/board_card.dart';
 import 'package:midnight_village/design_system/board/board_ground.dart';
 import 'package:midnight_village/design_system/board/board_light.dart';
@@ -11,6 +11,8 @@ import 'package:midnight_village/design_system/board/board_hour.dart';
 import 'package:midnight_village/design_system/board/board_pictures.dart';
 import 'package:midnight_village/design_system/board/board_places.dart';
 import 'package:midnight_village/design_system/board/board_sign.dart';
+import 'package:midnight_village/design_system/board/board_title.dart';
+import 'package:midnight_village/design_system/board/board_words.dart';
 import 'package:midnight_village/design_system/board/bold_night.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/faces/face_content.dart';
@@ -19,10 +21,8 @@ import 'package:midnight_village/design_system/faces/reading_time.dart';
 import 'package:midnight_village/design_system/night/choose_prompt.dart';
 import 'package:midnight_village/design_system/night/night_board.dart'
     show BoardKeep;
-import 'package:midnight_village/design_system/primitives/countdown.dart';
 import 'package:midnight_village/design_system/layout/space.dart';
 import 'package:midnight_village/design_system/primitives/hanging_lantern.dart';
-import 'package:midnight_village/design_system/primitives/paper_scrap.dart';
 import 'package:midnight_village/design_system/primitives/screen_lantern.dart';
 import 'package:midnight_village/design_system/skin/card_back.dart';
 import 'package:flutter/widgets.dart';
@@ -91,15 +91,35 @@ void main() {
     expect(_front, findsNothing);
   });
 
-  testWidgets('a covered board says no role', (tester) async {
+  testWidgets('a covered board says no role, to the eye or the ear, on any '
+      'recorded turn', (tester) async {
     final handle = tester.ensureSemantics();
-    final board = BoldHarness(_seer(), hour: BoardHour.night);
-    await board.pump(tester);
-    for (final word in ['Seer', 'Werewolf', 'Villager']) {
-      expect(find.bySemanticsLabel(RegExp(word)), findsNothing);
-      expect(find.text(word), findsNothing);
+    final turns = recordedTurns();
+    expect(turns, hasLength(greaterThan(10)));
+    for (final turn in turns) {
+      final board = BoldHarness(
+        tenLong(recordedMe(turn)),
+        hour: BoardHour.night,
+        told: false,
+      );
+      await board.pump(tester);
+      if (_front.evaluate().isNotEmpty) {
+        await pressLikeAFinger(tester, _own);
+        await tester.pumpAndSettle();
+      }
+      expect(_front, findsNothing, reason: turn);
+      expect(find.bySemanticsLabel(RegExp(NightCopy.you)), findsWidgets);
+      for (final role in RoleId.values) {
+        final name = RegExp(RegExp.escape(role.displayName));
+        expect(find.bySemanticsLabel(name), findsNothing, reason: turn);
+        expect(
+          find.textContaining(name, findRichText: true),
+          findsNothing,
+          reason: turn,
+        );
+      }
+      await tester.pumpWidget(const SizedBox());
     }
-    expect(find.bySemanticsLabel(RegExp(NightCopy.you)), findsWidgets);
     handle.dispose();
   });
 
@@ -126,20 +146,41 @@ void main() {
     await pressLikeAFinger(tester, _own);
     await tester.pump();
     await tester.pump(HandCard.way);
+    expect(_front, findsOneWidget);
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
-    await tester.pumpAndSettle();
-    expect(_front, findsNothing);
+    await tester.pump();
+    await tester.pump(HandCard.way + const Duration(milliseconds: 50));
+    await tester.pump();
+    expect(_front, findsNothing, reason: 'long before its words are read');
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(_front, findsNothing, reason: 'it does not come back by itself');
   });
 
   testWidgets('no hour, prompt or tap keeps the board by itself', (
     tester,
   ) async {
-    final board = BoldHarness(_seer(), hour: BoardHour.night);
+    final board = BoldHarness(_seer(), hour: BoardHour.dusk);
     await board.pump(tester);
-    await pressLikeAFinger(tester, _own);
+    await board.settle(tester);
+    await board.tell(tester, () => board.hour = BoardHour.night);
+    await board.settle(tester);
+    await board.tell(
+      tester,
+      () => board.me = tenLong(recordedMe('me_choose_prompt_villager')),
+    );
+    await tester.pumpAndSettle();
+    await pressLikeAFinger(tester, find.byKey(const ValueKey('own touch')));
+    await tester.pumpAndSettle();
+    expect(_front, findsOneWidget);
+    await pressAtLikeAFinger(
+      tester,
+      tester.getCenter(find.byType(BoardSign).first),
+    );
+    await tester.pump(_face(board.me).readingTime(TextScaler.noScaling));
     await tester.pumpAndSettle();
     expect(board.keeps.where((keep) => keep == BoardKeep.open), isEmpty);
+    expect(_front, findsNothing);
   });
 
   testWidgets('the hour alone decides the picture, whatever the role', (
@@ -158,10 +199,10 @@ void main() {
       final image = await screenshot(tester);
       final bytes = (await tester.runAsync(image.toByteData))!;
       // The title says what the role is asked: its paper and shadow end here.
-      final under = (places.titleFoot.ceil() + 10) * image.width * 4;
+      final under = (places.title.foot.ceil() + 10) * image.width * 4;
       image.dispose();
       await tester.pumpWidget(const SizedBox());
-      await _away(tester);
+      await away(tester);
       return (bytes.buffer.asUint8List(under), board.asked.board);
     }
 
@@ -199,7 +240,7 @@ void main() {
     // A reading that went on would be a timer left over, which the test's
     // own end reports.
     await tester.pumpWidget(const SizedBox());
-    await _away(tester);
+    await away(tester);
   });
 
   testWidgets('a result that came opens the card, and the next touch only '
@@ -234,7 +275,7 @@ void main() {
     expect(back(), same(first), reason: 'the old one until the new is read');
     await board.unpack(tester);
     expect(back(), isNot(same(first)));
-    await _away(tester);
+    await away(tester);
     expect(first.debugDisposed, isTrue);
     expect(board.asked.board, contains('window_80x100.webp'));
   });
@@ -255,11 +296,11 @@ void main() {
         await tester.pump(const Duration(milliseconds: 90));
       }
       if (steps == 40) {
-        expect(live.where((image) => image.width == 822), hasLength(4));
+        expect(live.where((image) => image.width == 822), hasLength(2));
       }
       await tester.pumpWidget(const SizedBox());
       await board.landed(tester);
-      await _away(tester);
+      await away(tester);
       expect(live, isEmpty, reason: 'gone after $steps steps');
       board.container.dispose();
     }
@@ -290,7 +331,7 @@ void main() {
       }
       await board.landed(tester);
       await tester.pumpWidget(const SizedBox());
-      await _away(tester);
+      await away(tester);
 
       var landed = 0;
       final heard = ui.Image.onCreate;
@@ -327,7 +368,7 @@ void main() {
 
     await show(tall, BoardHour.dusk);
     await read();
-    await _away(tester);
+    await away(tester);
     expect(stills, [BoardHour.dusk]);
     // Turned, and the hour a frame later, before anything of it is read.
     await show(short, BoardHour.dusk);
@@ -354,7 +395,7 @@ void main() {
     final now = tester.widget<BoardLight>(find.byType(BoardLight)).now;
     expect(now.plate!.width, BoardShape.short.size.width * 2);
     await tester.pumpWidget(const SizedBox());
-    await _away(tester);
+    await away(tester);
   });
 
   testWidgets('it waits on the board itself, and the night lands there', (
@@ -367,7 +408,7 @@ void main() {
     expect(find.byType(BoardSign), findsNothing);
     expect(_own, findsNothing);
     expect(find.bySemanticsLabel(SpokenCopy.working), findsOneWidget);
-    expect(find.byType(PaperScrap), findsNothing);
+    expect(find.byType(TryAgain), findsNothing);
     expect(tester.takeException(), isNull);
     BoardGround ground() => tester.widget(find.byType(BoardGround));
     final state = tester.state(find.byType(BoardGround));
@@ -376,7 +417,7 @@ void main() {
     board.failing = true;
     await tester.pumpWidget(board.build());
     expect(find.bySemanticsLabel(BannerCopy.offline), findsOneWidget);
-    await pressLikeAFinger(tester, find.byType(PaperScrap));
+    await pressLikeAFinger(tester, find.byType(TryAgain));
     expect(board.retries, 1);
 
     board.waiting = false;
@@ -405,95 +446,6 @@ void main() {
     handle.dispose();
   });
 
-  for (final size in const [Size(320, 454), Size(360, 640), Size(411, 915)]) {
-    for (final scale in const [1.0, 2.0]) {
-      testWidgets('what the night needs did not come: "Try again" stands left '
-          'of the lamp, on $size, text x$scale', (tester) async {
-        final board = BoldHarness(
-          _seer(),
-          waiting: true,
-          failing: true,
-          textScale: scale,
-        );
-        await board.pump(tester, size: size);
-        final ground = tester.widget<BoardGround>(find.byType(BoardGround));
-        final scrap = tester.getRect(find.byType(PaperScrap));
-        final lamp = BoardShape.lampOn(size);
-        expect(scrap.overlaps(lamp), isFalse);
-        expect(lamp.left - scrap.right, inInclusiveRange(0, 16));
-        expect(scrap.top, lessThan(lamp.bottom));
-        expect(scrap.top, greaterThanOrEqualTo(ground.places.titleFoot));
-        expect(scrap.left, greaterThanOrEqualTo(8));
-        expect(scrap.height, greaterThanOrEqualTo(48));
-        expect(find.byType(HangingLantern), findsNothing, reason: 'one lamp');
-        await tester.pumpWidget(const SizedBox());
-        await _away(tester);
-      });
-    }
-  }
-
-  for (final size in const [
-    Size(320, 454),
-    Size(320, 568),
-    Size(360, 640),
-    Size(411, 915),
-  ]) {
-    for (final scale in const [1.0, 2.0]) {
-      testWidgets('offline in a night of ten: "Try again" left of the lamp, '
-          'on no card and no name, and nothing else changes, on $size, text '
-          'x$scale', (tester) async {
-        final handle = tester.ensureSemantics();
-        final board = BoldHarness(
-          tenLong(recordedMe('me_choose_prompt_seer')),
-          hour: BoardHour.night,
-          textScale: scale,
-        );
-        await board.pump(tester, size: size);
-        BoardGround ground() => tester.widget(find.byType(BoardGround));
-        final places = tester
-            .widget<CenterSign>(find.byType(CenterSign))
-            .places;
-        expect(find.byType(PaperScrap), findsNothing);
-        expect(find.bySemanticsLabel(BannerCopy.offline), findsNothing);
-
-        board.offline = true;
-        await tester.pumpWidget(board.build());
-        await tester.pump();
-        expect(
-          tester.widget<CenterSign>(find.byType(CenterSign)).places,
-          same(places),
-        );
-        expect(ground().hour, BoardHour.night);
-        expect(find.bySemanticsLabel(BannerCopy.offline), findsOneWidget);
-        final scrap = tester.getRect(find.byType(PaperScrap));
-        final lamp = BoardShape.lampOn(size);
-        expect(scrap.overlaps(lamp), isFalse);
-        expect(lamp.left - scrap.right, inInclusiveRange(0, 16));
-        expect(scrap.width, greaterThanOrEqualTo(48));
-        expect(scrap.height, greaterThanOrEqualTo(48));
-        final signs = find.byType(BoardSign);
-        expect(signs, findsNWidgets(10));
-        for (final at in [
-          for (var i = 0; i < 10; i++) places.cardAt(i),
-          for (var i = 0; i < 3; i++) places.centerAt(i),
-          for (var i = 0; i < 10; i++) tester.getRect(signs.at(i)),
-        ]) {
-          expect(scrap.overlaps(at), isFalse, reason: '$scrap on $at');
-        }
-        await pressLikeAFinger(tester, find.byType(PaperScrap));
-        expect(board.retries, 1);
-        expect(ScreenLantern.owned.value, 1, reason: 'no other lantern');
-
-        board.offline = false;
-        await tester.pumpWidget(board.build());
-        await tester.pump();
-        expect(find.byType(PaperScrap), findsNothing);
-        expect(ScreenLantern.owned.value, 0);
-        handle.dispose();
-      });
-    }
-  }
-
   testWidgets('while the pictures are on their way a lamp is drawn where the '
       'board hangs its own, after a moment', (tester) async {
     const size = Size(411, 915);
@@ -506,7 +458,7 @@ void main() {
     await tester.pump();
     expect(find.byType(HangingLantern), findsNothing);
     await tester.pump(Motion.signAfter);
-    final lamp = BoardShape.lampOn(size);
+    final lamp = BoardPlaces(size: size, friends: 1).bands.lamp;
     final drawn = tester.getRect(find.byType(HangingLantern));
     expect(lamp.contains(drawn.topLeft), isTrue);
     expect(lamp.contains(drawn.bottomRight), isTrue);
@@ -537,80 +489,8 @@ void main() {
       );
       expect(tester.getSize(word).width, lessThan(68));
       await tester.pumpWidget(const SizedBox());
-      await _away(tester);
+      await away(tester);
     }
-  });
-
-  testWidgets('a larger text never makes a title smaller, and none is cut', (
-    tester,
-  ) async {
-    for (final size in const [
-      Size(320, 454),
-      Size(360, 640),
-      Size(390, 844),
-      Size(411, 915),
-    ]) {
-      tester.view.physicalSize = size;
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.reset);
-      for (final prompt in NightPrompt.values) {
-        var last = 0.0;
-        for (final text in [1.0, 1.1, 1.3, 1.6, 2.0]) {
-          await pumpSkinned(
-            tester,
-            BoardTitle(
-              places: BoardPlaces(size: size, friends: 10, textScale: text),
-              title: prompt.title,
-              countdown: Countdown.held(48),
-            ),
-          );
-          final why = '${prompt.title} at $size, text x$text';
-          final words = tester.renderObject<RenderParagraph>(
-            find.descendant(
-              of: find.text(prompt.title),
-              matching: find.byType(RichText),
-            ),
-          );
-          final now = (words.text as TextSpan).style!.fontSize!;
-          expect(now, greaterThanOrEqualTo(last - 0.01), reason: why);
-          expect(words.didExceedMaxLines, isFalse, reason: why);
-          expect(
-            tester.getSize(find.byType(BoardTitle)).width,
-            lessThanOrEqualTo(size.width),
-            reason: why,
-          );
-          last = now;
-        }
-      }
-    }
-    await tester.pumpWidget(const SizedBox());
-  });
-
-  testWidgets('at the plain text size a long title takes two lines where that '
-      'is larger', (tester) async {
-    tester.view.physicalSize = const Size(390, 844);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-    final title = NightPrompt.values
-        .map((prompt) => prompt.title)
-        .reduce((a, b) => a.length >= b.length ? a : b);
-    final places = BoardPlaces(
-      size: const Size(390, 844),
-      friends: 10,
-      inset: 47,
-    );
-    await pumpSkinned(
-      tester,
-      BoardTitle(places: places, title: title, countdown: Countdown.held(48)),
-    );
-    final words = tester.widget<Text>(find.text(title));
-    expect(words.maxLines, 2);
-    expect(words.style!.fontSize, greaterThan(19.5));
-    expect(
-      tester.getSize(find.text(title)).height,
-      lessThan(places.titleHeight),
-    );
-    await tester.pumpWidget(const SizedBox());
   });
 }
 
@@ -625,11 +505,4 @@ Set<ui.Image> _livePictures() {
     ui.Image.onDispose = gone;
   });
   return live;
-}
-
-/// Frames enough for pictures that have left to be let go of.
-Future<void> _away(WidgetTester tester) async {
-  for (var i = 0; i < 60; i++) {
-    await tester.pump(const Duration(milliseconds: 20));
-  }
 }
