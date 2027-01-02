@@ -118,7 +118,7 @@ blocks the Werewolf team's win condition.
 | Condition | Winners |
 |-----------|---------|
 | No one dies | Village wins |
-| Someone dies (non-Minion, non-Tanner) | Village loses (someone died). See Minion special rules below. |
+| Someone dies (non-Minion, non-Tanner) | Village loses (someone died); with no Minion, no team wins. See Minion special rules below. |
 | Only the Minion dies | No team wins (Village fails no-death condition; Minion fails someone-else-dies condition) |
 | Tanner dies | Tanner wins; Village loses (someone died). If only the Tanner dies, the Minion does **not** win (see Minion special rules) |
 
@@ -128,7 +128,7 @@ If the host selected no Werewolf role cards for the game:
 | Condition | Winners |
 |-----------|---------|
 | No one dies | Village wins |
-| Someone dies | Village loses |
+| Someone dies | Village loses; with no Minion, no team wins |
 
 ### Minion Special Rules
 
@@ -176,7 +176,6 @@ among the players a Tanner's death blocks the Werewolf win.
 
 **Notes:**
 - The Minion is on the Werewolf team. The Minion wins when "Werewolf" is in the winners list.
-- Special case: if no Werewolves are among players and only the Minion dies, the Minion does **not** win.
 - Hunter chain kills do **not** recurse. If the Hunter kills a Doppelganger-as-Hunter, that second "Hunter" does not trigger a further chain.
 
 ## Complete Resolution Example
@@ -208,23 +207,3 @@ Alice→Carol, Bob→Alice, Carol→Bob, Dave→Alice, Eve→Alice
 5. **Win check:** Werewolf players = [Carol]. Carol is alive. No Werewolf died. → **Werewolf team wins.**
 
 The village was misled by stale information — Bob saw Alice as Werewolf, but Carol robbed Alice before Bob's information could be used.
-
-## Edge Cases Summary
-
-| Edge Case | Resolution |
-|-----------|------------|
-| All votes tied (everyone gets 1 vote) | No one dies |
-| 3-way tie at 2+ votes each | All three die |
-| Hunter dies in a tie | Hunter kills their vote target too (no recursive chain — if target is also a Hunter-type, it does NOT trigger again) |
-| Hunter's vote target already dying in same tie | No additional effect |
-| No Werewolves in game, no one dies | Village wins |
-| No Werewolves in game, non-Minion dies, Minion present | Minion (Werewolf team) wins |
-| No Werewolves in game, someone dies, no Minion | No team wins (village loses, no WW team to win) |
-| No Werewolves in game, only Minion dies | No team wins |
-| Tanner dies with a Werewolf | Both Tanner and Village win |
-| Tanner dies alone, Werewolves survive | **Tanner wins only** — Werewolf team does NOT win |
-| Player disconnects before voting | A stored pick counts; without one, no vote |
-| Doppelganger-as-Hunter dies | Doppelganger's vote target also dies |
-| Doppelganger-as-Tanner dies | Doppelganger wins as Tanner |
-| Robber stole Werewolf card | Robber is now Werewolf; original holder is Robber |
-| Drunk swapped with Werewolf from center | Drunk is now Werewolf (doesn't know it) |
