@@ -57,6 +57,15 @@ def leave_table(run: Recording) -> None:
         status=200,
         about="/me/ for another player after that: `progress` is the same count.",
     )
+    t.record(
+        "game/me_discussion_beside_left",
+        "GET",
+        "Dev",
+        ME,
+        status=200,
+        about="/me/ in the same talk for another seat (a Villager): a phone that one is "
+        "compared with.",
+    )
     t.clock.advance(20)
     t.record(
         "lobby/join_back_in_game",

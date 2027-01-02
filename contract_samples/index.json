@@ -658,6 +658,14 @@
       "description": "/me/ in the talk: a Villager who slept, beside the doppelganger werewolf."
     },
     {
+      "name": "http/game/me_discussion_beside_left",
+      "kind": "http",
+      "method": "GET",
+      "path": "/onuw/games/{game_id}/me/",
+      "status": 200,
+      "description": "/me/ in the same talk for another seat (a Villager): a phone that one is compared with."
+    },
+    {
       "name": "http/game/me_discussion_beside_minion_no_werewolves",
       "kind": "http",
       "method": "GET",
