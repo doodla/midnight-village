@@ -6,7 +6,7 @@ import '../logging/app_logger.dart';
 import '../perf/perf.dart';
 import '../storage/token_storage.dart';
 import 'live_websocket_channel.dart';
-import 'vote_pings.dart';
+import 'sender_pings.dart';
 import 'websocket_channel.dart';
 
 /// Factory type for creating underlying WebSocket channels.
@@ -148,7 +148,7 @@ class ReconnectingWebSocket implements WebSocketChannelInterface {
   /// ([_openTimeout]): the server reads its database between accepting and
   /// its first beat. Null: this server sends none.
   Duration? get _patience {
-    if (_probing) return VotePings.patience;
+    if (_probing) return SenderPings.patience;
     // A server test reads the next line (backend/tests/app_socket.py).
     if (_beatEvery != null) return _beatEvery! * 2.5;
     return expectsBeat && !_beatless ? _openTimeout : null;
@@ -170,21 +170,28 @@ class ReconnectingWebSocket implements WebSocketChannelInterface {
     _watch(_patience);
   }
 
-  // A busy ballot can still have a broken sending path.
-  late final _pings = VotePings(send, () => _dropCurrent?.call());
+  // A line that still brings frames can have a broken sending path.
+  late final _pings = SenderPings(send, () => _dropCurrent?.call());
   bool _probing = false;
 
   set probeWhenQuiet(bool enabled) {
     if (_disposed || enabled == _probing) return;
     _probing = enabled;
+    if (!enabled) _pings.stop();
     _watch(_patience);
   }
 
-  /// Check the sender once when an unanswered vote first needs HTTP.
-  void probeAfterVote(int id) {
-    if (_probing && !_disposed && !_paused && _dropCurrent != null) {
+  /// Called once for a tap without an answer: nothing else pings outside the
+  /// ballot.
+  void checkSender(int id) {
+    if (!_disposed && !_paused && _dropCurrent != null) {
       _pings.missing(id);
     }
+  }
+
+  /// The tap needs no answer on this connection any more.
+  void endCheck(int id) {
+    if (_pings.settled(id) && _probing) _watch(_patience);
   }
 
   /// Proof of the sending path only. The outbox decides what was stored.
@@ -196,15 +203,9 @@ class ReconnectingWebSocket implements WebSocketChannelInterface {
   void _watch(Duration? due) {
     _silence?.cancel();
     _silence = null;
-    if (due == null || _paused || _dropCurrent == null) {
-      _pings.stop();
-      return;
-    }
-    if (_probing) {
-      _pings.watch(due);
-      return;
-    }
-    _pings.stop();
+    if (_paused || _dropCurrent == null) return _pings.stop();
+    if (due == null) return;
+    if (_probing) return _pings.watch(due);
     _silence = Timer(due, () {
       logger.w('WebSocket silent for too long: opening it again');
       if (!_heardBeat && ++_beatlessInARow >= 2) {

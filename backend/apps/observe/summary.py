@@ -22,10 +22,13 @@ and one on disconnect or tab hide. This keeps only:
   was in a game it did not end normally.
 * ``failed``: per request, how many got ``no_answer`` and how many a ``server_error``
   (5xx); ``lost_taps``: per kind of tap (``vocabulary.LOST_TAPS``), how many were
-  ``lost`` and how many ``landed`` later by themselves (one lost in the summary before
-  may land in this one). ``vote_transport`` counts pick and lock messages by
-  transport and outcome. A late vote acknowledgement or a lost tap can be
-  the only measurement since the previous report. Never what was picked.
+  ``lost`` and how many of those ``landed`` later, by themselves or by Try again (one
+  lost in the summary before may land in this one). A pick is a ``vote``, given or not;
+  the same name again while the first is unanswered is one loss, another name is a
+  second. An ``ack`` counts only for a player with night results. ``vote_transport``
+  counts pick and lock messages by transport and outcome. A late vote acknowledgement
+  or a lost tap can be the only measurement since the previous report. Never what was
+  picked.
 * ``pace``: per screen and per declared change of screen (``vocabulary.CHANGES``), the
   gaps between pictures while something moved: how many (``pictures``), their sum
   (``ms``), the ``worst``, how many were ``late`` (over 25 ms), ``over_50`` and
