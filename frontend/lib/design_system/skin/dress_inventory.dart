@@ -482,7 +482,7 @@ const inventory = <PartEntry>[
     plain:
         'the player\'s sigil, their name and, while they are still to go, the hourglass; no paper',
     paper:
-        'a player\'s name on a tag of bone paper set square, their sigil before it (yours: "You" on a navy plate); still to go, raised with the hourglass over its corner, past the last letter; done, flat and dimmed, the sigil printed in ink; phone away, dimmed too, no sigil, "Away" after the name; as wide in every state; not a button',
+        'a player\'s name on a tag of bone paper set square, their sigil before it (yours: "You" on a navy plate); still to go, raised with the hourglass over its corner, past the last letter; done, flat and dimmed, the sigil printed in ink; phone away, dark, no sigil, "Away" after the name; as wide in every state; not a button',
   ),
   PartEntry(
     'DeckPile',

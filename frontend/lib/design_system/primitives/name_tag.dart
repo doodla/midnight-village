@@ -28,8 +28,9 @@ enum TagState {
   /// Done: pressed flat and dimmed.
   done,
 
-  /// Their phone has been silent too long to wait for (locked, or off): flat and
-  /// dimmed, "Away" on it. They may sit at the table, so nothing says they left.
+  /// Their phone has been silent too long to wait for (locked, or off): dark
+  /// and flat, "Away" on it, so it reads as neither ready nor still to go.
+  /// They may sit at the table, so nothing says they left.
   gone,
 }
 
@@ -161,6 +162,8 @@ class NameTag extends RetainedArt {
     final gone = state == TagState.gone;
     final ink = !paper
         ? context.ground.text
+        : gone
+        ? skin.night.text
         : PaperPiece.inkOf(context, PaperPart.scrap);
     final duration = Motion.within(context, Motion.settle);
     final content = SizedBox(
@@ -199,11 +202,14 @@ class NameTag extends RetainedArt {
         child: !paper
             ? content
             : PaperPiece(
+                // Dark in one frame: bone never fades through grey.
+                key: ValueKey(gone),
                 part: PaperPart.scrap,
                 id: name,
                 level: true,
                 fill: switch (state) {
-                  TagState.done || TagState.gone => skin.parts.donePaper,
+                  TagState.gone => skin.parts.awayPaper,
+                  TagState.done => skin.parts.donePaper,
                   TagState.plain || TagState.pending => null,
                 },
                 flat: state == TagState.done || gone,
