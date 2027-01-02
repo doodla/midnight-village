@@ -140,8 +140,9 @@ Tokens are from `docs/design/feel.md` section 2 (`Motion`). No literal durations
 - **A mover that moved nothing has its step:** `StoryCopy.passes`, or `StoryCopy.inMiddle`, one step for those whose
   cards lay in the middle. Passing and sending nothing read the same.
 - **Every card the step is about is whole on screen before it plays** (`nightViewOf`).
-- **A center card a player touches is lifted onto the board for its step** (the owner: a thread to the foot swept a
-  long way); never a bare "Left", "Right" or "Middle"; lifting covers no name, card, seal or tag.
+- **A center card a player touches lies on the board for its step, right under that player** (`nightLayOf`), the rows
+  below sliding down; never on a card, never a bare "Left", "Right" or "Middle". A window too low keeps it in the
+  foot.
 - **Links** are one part, `CardLink`, clear of every other card; a take and a swap solid, a look and a team gapped
   (red for the Werewolves and the Minion, bone for the Masons).
 - **Nothing moves when faces change** (card widths count the night), and the settled board comes back as it stood.
