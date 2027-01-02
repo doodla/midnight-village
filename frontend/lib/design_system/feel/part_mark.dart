@@ -22,12 +22,16 @@ class PartMark extends SingleChildRenderObjectWidget {
   const PartMark({
     super.key,
     required this.name,
+    this.air = 0,
     this.roll,
     this.guard,
     super.child,
   });
 
   final Object name;
+
+  /// `ChangePart.air`.
+  final double air;
   final PartRoll? roll;
 
   /// A screen's foot: takes no press while it is asleep.
@@ -35,12 +39,13 @@ class PartMark extends SingleChildRenderObjectWidget {
 
   @override
   RenderPartMark createRenderObject(BuildContext context) =>
-      RenderPartMark(name, roll, guard);
+      RenderPartMark(name, roll, guard)..air = air;
 
   @override
   void updateRenderObject(BuildContext context, RenderPartMark renderObject) =>
       renderObject
         ..name = name
+        ..air = air
         ..roll = roll;
 }
 
@@ -50,7 +55,11 @@ class RenderPartMark extends RenderProxyBox {
   RenderPartMark(this.name, this._roll, this._guard);
 
   Object name;
+  double air = 0;
   PartRoll? _roll;
+
+  /// Where its picture is, in its own box.
+  Rect get place => Offset.zero & Size(size.width, size.height - air);
 
   /// Its screen's, for as long as it is in it ([PartMark.guard]).
   final FootGuard? _guard;
@@ -66,13 +75,13 @@ class RenderPartMark extends RenderProxyBox {
   void attach(PipelineOwner owner) {
     super.attach(owner);
     _roll?._marks.add(this);
-    _guard?.feet++;
+    _guard?.feet.add(this);
   }
 
   @override
   void detach() {
     _roll?._marks.remove(this);
-    _guard?.feet--;
+    _guard?.feet.remove(this);
     super.detach();
   }
 
@@ -82,22 +91,17 @@ class RenderPartMark extends RenderProxyBox {
       return super.hitTest(result, position: position);
     }
     if (!size.contains(position)) return false;
-    result.add(_LetGo(this, position));
+    result.add(LetGo(this, position));
     return true;
   }
 
   @override
   void handleEvent(PointerEvent event, BoxHitTestEntry entry) {
-    if (entry is _LetGo && event is PointerDownEvent) _guard?.drop(event);
+    if (entry is LetGo && event is PointerDownEvent) _guard?.drop(event);
   }
 
   @override
   void paint(PaintingContext context, Offset offset) {
     if (!(_roll?.apart?.call(this) ?? false)) super.paint(context, offset);
   }
-}
-
-/// A finger landing on a foot asleep.
-class _LetGo extends BoxHitTestEntry {
-  _LetGo(super.target, super.localPosition);
 }

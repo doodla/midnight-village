@@ -115,17 +115,17 @@ quote in this section that repeats a key's words. Words with no key (a pass line
   every phone sees a board in it. Her board re-arms when her look's answer arrives, under the face that opens
   by itself (section 7).
 - **Window 2** always runs; it closes when every present phone with a choice has chosen once and nobody with a team
-  has still to look who is with them (never before the table's minimum; such a look never holds it past the clock's zero), else when the table's extra night time
-  after the deadline is over (the clock stays at zero).
-  Cards
-  tapped by then count unconfirmed; a Drunk who tapped none gets the seeded swap. Then every phone goes to 08.
+  has still to look who is with them (never before the table's minimum; such a look never holds it past the clock's
+  zero), else when the table's extra night time after the deadline is over (the clock stays at zero). Cards
+  tapped by then count unconfirmed (each tap is sent, silently; a reload keeps them); a Drunk who tapped none gets the
+  seeded swap. Then every phone goes to 08.
 - **Extra time** (`DeckCopy.nightExtra`, the host's length on 03): at window 2's deadline those who still owe a choice
   get it, and the window closes as soon as the last has chosen. The deadline does not move: the clock stays at 0, taps
   and Choose go on. The title of a phone that owes a choice becomes `NightCopy.momentLeft` with what is missing
   (`NightCopy.momentNone`, `NightCopy.momentTwo` where every pick is two cards, `NightCopy.momentCards` where picks
-  differ in size; then `NightCopy.momentMore`; nothing after a whole pick); every other phone stays as it is. The
-  phone reads the length from its own `/me/` (`night_extra_seconds`, always sent): at 0
-  no line shows and the window closes at the deadline. A server without this length has no row on 03.
+  differ in size; then `NightCopy.momentMore`; nothing after a whole pick); every other phone stays as it is. A whole
+  pick the server has says `NightCopy.cardCounts` (`NightCopy.cardsCount` for two) instead. At length 0 no line
+  shows and the window closes at the deadline.
 - **The host moves the game on** (`host_moves_on`, the table's switch, off unless set): the clock runs to 0, stays
   there and ends nothing; every stage goes on until everyone present is done or the host moves on, window 1 always
   until the host does. Taps after 0 count and there is no extra time.

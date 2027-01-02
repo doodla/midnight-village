@@ -285,6 +285,7 @@ class _FaceDownCardState extends State<FaceDownCard>
         // by paint of its own).
         child: Pressable(
           enabled: widget.onTap != null,
+          outlives: widget.hold != null,
           builder: (context, press, _) => GestureDetector(
             onTap: widget.onTap == null ? null : _tap,
             behavior: HitTestBehavior.opaque,
