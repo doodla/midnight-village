@@ -15,8 +15,11 @@ from channels.db import database_sync_to_async
 from channels.testing import HttpCommunicator
 from rest_framework_simplejwt.exceptions import ExpiredTokenError
 
+from apps.core import failures
 from apps.core.models import User
-from apps.onuw import game_presence
+from apps.observe.models import ServerCount
+from apps.onuw import game_presence, socket_actions
+from apps.onuw.consumers import GameConsumer
 from apps.onuw.groups import player_group
 from apps.onuw.models import Phase, PlayerRole, SocketPresence
 from apps.onuw.protocol import stage_token
@@ -52,6 +55,12 @@ async def send(socket, frame):
         reply = await heard(socket)
         if reply["type"] != "player_presence":
             return reply
+
+
+async def counted():
+    """What the server has counted of its own failures, once it has finished."""
+    await asyncio.gather(*failures._telling)
+    return [row async for row in ServerCount.objects.values_list("word", "n")]
 
 
 async def over_http(game, user, frame):
@@ -244,6 +253,18 @@ async def test_failure_is_private_and_socket_can_still_answer():
             reply = await send(socket, frame)
             assert reply["status"] == 500 and "internal" not in str(reply)
         assert (await send(socket, frame))["status"] == 200
+    assert await counted() == [("request_failed", 1)]
+
+
+async def test_a_tap_that_fails_on_the_socket_is_counted_in_the_database():
+    game, _, ana = await database_sync_to_async(seat_game)(
+        ROLES, phase=Phase.DISCUSSION
+    )
+    frame = action("ready", {"stage": stage_token(game), "ready": True, "asked": 8})
+    async with phone(game, ana) as socket:
+        with patch.object(socket_actions, "_post", side_effect=RuntimeError("ours")):
+            assert (await send(socket, frame))["status"] == 500
+        assert await counted() == [("request_failed", 1)]
 
 
 async def test_eight_concurrent_voters_with_identical_http_fallback_reveal_once():
@@ -359,6 +380,42 @@ async def test_failed_registration_closes_the_negotiated_socket_and_cleans_up():
                 break
         await socket.disconnect()
     assert not await SocketPresence.objects.filter(game=game, user=ana).aexists()
+    assert await counted() == [("socket_failed", 1)]
+
+
+@pytest.mark.parametrize("breaks", [False, True])
+async def test_a_phone_that_left_while_joining_is_no_failed_socket(breaks):
+    game, _, ana = await database_sync_to_async(seat_game)(ROLES, phase=Phase.VOTING)
+    started, release = asyncio.Event(), threading.Event()
+    loop = asyncio.get_running_loop()
+    register = game_presence.register_connection
+    wait_for_join = GameConsumer._wait_for_join
+
+    async def let_go(consumer):
+        release.set()  # the registration ends after the phone has left
+        await wait_for_join(consumer)
+
+    def stall(*args):
+        loop.call_soon_threadsafe(started.set)
+        assert release.wait(10)
+        if breaks:
+            raise RuntimeError("registration broke")
+        return register(*args)
+
+    with (
+        patch.object(game_presence, "register_connection", stall),
+        patch.object(GameConsumer, "_wait_for_join", let_go),
+    ):
+        socket = dialled(f"/ws/game/{game.id}/", signed(ana), b"&actions=1")
+        try:
+            await up_to_the_beat(socket)
+            assert (await heard(socket))["type"] == "actions"
+            await asyncio.wait_for(started.wait(), 3)
+            await socket.disconnect(timeout=5)
+        finally:
+            release.set()
+    assert not await SocketPresence.objects.filter(game=game, user=ana).aexists()
+    assert await counted() == []
 
 
 async def test_missed_vote_reaches_its_player_before_the_first_offer():
