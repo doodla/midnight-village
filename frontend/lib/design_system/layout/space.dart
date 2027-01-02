@@ -358,7 +358,8 @@ abstract final class Motion {
 
   /// A wait's lantern (`Waiting`) comes down after this: an answer that
   /// arrives sooner shows no lantern at all, so a quick load never flashes
-  /// one. It delays the lantern only, never what is loading.
+  /// one. It delays the lantern only, never what is loading. After the last
+  /// vote it is [voteEnds] instead (`waits.dart`).
   static const signAfter = Duration(milliseconds: 300);
 
   /// One swing of a lit lantern there and back (`HangingLantern`), while

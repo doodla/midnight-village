@@ -5,7 +5,7 @@ import 'package:flutter/scheduler.dart';
 
 import '../../core/perf/perf.dart';
 import '../copy/copy.dart';
-import '../feel/phase_change.dart';
+import '../feel/leaving.dart';
 import '../layout/space.dart';
 import 'hanging_lantern.dart';
 import 'paper_scrap.dart';
@@ -89,7 +89,7 @@ class _WaitingState extends State<Waiting> with LostRegistration {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _leaving = ChangeScope.maybeOf(context)?.leaving ?? false;
+    _leaving = LeavingScope.of(context);
     // The change was taken back: it waits on.
     if (_due && !_leaving) _signed = true;
   }

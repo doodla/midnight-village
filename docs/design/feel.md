@@ -65,7 +65,7 @@ Each moment lives in the code and its tests; these are the rulings a picture doe
 - **Vote (09):** a pick lifts its row. The seal starts landing at the tap.
   The whole row turns red as soon as the server confirms the vote.
   When others vote, the count changes and the hourglass leaves their row.
-- **Waiting:** nothing shows for the first `signAfter` (after the last vote: until the change is over), so nothing flashes; it delays the sign, never the loading.
+- **Waiting:** nothing shows for the first `signAfter` (after the last vote: for `Motion.voteEnds`), so nothing flashes; it delays the sign, never the loading.
   A failure is calm: no shake, no red, no vibration.
 - **A disabled tap** presses and returns as any does; its words say what is missing.
 - **Tap targets** are 48 px wherever 320 wide holds it, else 44 and named in the pass (22 November 2026).
