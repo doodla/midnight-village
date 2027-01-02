@@ -32,7 +32,9 @@ import time
 import urllib.parse
 
 HEAR = 5.0  # seconds a listener may take to hear an event sent because of another's request
-LATE = 5.0  # seconds a clock may ring after its time
+# Seconds after a game socket opened in which nothing mends a lost clock: its first
+# beat, at 15 s (ONUW_PRESENCE_HEARTBEAT_SECONDS), sends one again that is overdue.
+UNMENDED = 14.0
 PLAYED = 150.0  # seconds a game of these lengths may take to reach its results
 GUEST_NAMES = ("Deploy check A", "Deploy check B", "Deploy check C")
 # Six cards for three players; nobody has to act at night for the game to go on. With
@@ -187,14 +189,15 @@ def clock_over_the_socket(
     which that sets, of night window 1, rings by itself."""
     me = call("read the game", "GET", f"/api/onuw/games/{game}/me/", (200,), tokens[0])
     ready = {"stage": me[1].get("stage"), "ready": True}
+    for token in tokens[:-1]:
+        path = f"/api/onuw/games/{game}/ready/"
+        call("ready", "POST", path, (200,), token, ready)
     line = Listener(
         socket_url(api, f"/ws/game/{game}/", tokens[-1]) + "&actions=1",
         origin or api,
     )
+    opened = time.monotonic()
     try:
-        for token in tokens[:-1]:
-            path = f"/api/onuw/games/{game}/ready/"
-            call("ready", "POST", path, (200,), token, ready)
         what = "the game's socket offers no taps (is ONUW_SOCKET_ACTIONS off?)"
         line.hear(lambda e: e.get("type") == "actions", HEAR)
         body = {**ready, "asked": int(time.time() * 1000)}
@@ -208,7 +211,7 @@ def clock_over_the_socket(
         window = LENGTHS["night_doppelganger_window_seconds"]
         line.hear(
             lambda e: e.get("type") == "night_window" and e.get("window") == 2,
-            window + LATE,
+            opened + UNMENDED - time.monotonic(),
         )
         waited = time.monotonic() - sent
         if waited < window - 1:
@@ -219,6 +222,7 @@ def clock_over_the_socket(
         line.close()
     say(
         f"  a clock of {window} s set over the game's socket rang {waited:.2f} s after the tap"
+        f" ({waited - window:.2f} s late)"
     )
 
 

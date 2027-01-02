@@ -9,6 +9,7 @@ import json
 import multiprocessing
 from pathlib import Path
 
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.test import override_settings
 
@@ -132,12 +133,15 @@ class TheSocketLeg(ChannelsLiveServerTestCase):
         # the abandoned game ended by its own short timers, and the guests left
         assert Lobby.objects.count() == 0
 
+    def test_a_lost_clock_is_called_lost_before_a_beat_mends_it(self):
+        assert deployed_sockets.UNMENDED < settings.ONUW_PRESENCE_HEARTBEAT_SECONDS
+
     def test_a_clock_set_over_the_games_socket_that_does_not_ring_fails(self):
-        original = deployed_sockets.LATE
-        deployed_sockets.LATE = -3.0  # gives up before its time
+        original = deployed_sockets.UNMENDED
+        deployed_sockets.UNMENDED = 4.0  # gives up before its time
         try:
             with pytest.raises(deployed_check.Failed, match="did not ring"):
                 deployed_check.deal_is_heard(self.live_server_url, say=lambda _: None)
         finally:
-            deployed_sockets.LATE = original
+            deployed_sockets.UNMENDED = original
         assert Lobby.objects.count() == 0
