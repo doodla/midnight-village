@@ -148,23 +148,6 @@ class TestNothingIsOffered:
         assert t.get(code)["deal"]["offer"] is None
         assert answer(use(t, code, TWO_OUT)) == MOVED
 
-    def test_fewer_than_the_automatic_decks_number(self, four) -> None:
-        """... are offered its cards for them, and it stays automatic."""
-        t, code = four
-        change(t, code, {"deck": "auto", "deck_chip": "classic", "seats": 5})
-        offer = t.get(code)["deal"]["offer"]
-        gone = {"Drunk": 1, "Insomniac": 1}
-        assert offer == {"seats": 4, "out": gone, "in": {"Villager": 1}}
-
-        reply = use(t, code, offer)
-
-        assert (reply.data["settings"]["deck"], reply.data["settings"]["seats"]) == (
-            "auto",
-            4,
-        )
-        assert not gone.keys() & reply.data["deck_cards"].keys()
-        assert reply.data["deal"]["ok"] is True
-
     def test_the_cards_dealt_stay_noted_for_the_next_game(self, four) -> None:
         t, code = four
         change(t, code, {"deck": "auto"})

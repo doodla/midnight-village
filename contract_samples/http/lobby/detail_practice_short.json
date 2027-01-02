@@ -79,14 +79,7 @@
     "need": 9,
     "have": 9,
     "seats": 6,
-    "offer": {
-      "seats": 4,
-      "out": {
-        "Insomniac": 1,
-        "Villager": 1
-      },
-      "in": {}
-    }
+    "offer": null
   },
   "seats_range": [
     4,

@@ -37,8 +37,6 @@ final _pages02 = <ScreenEntry>[
     '-gone': const _NoMain(_guest, pumpTableGone),
     '-gone-x1.6': const _AtText(1.6, pumpTableGone),
     '-gone-host': pumpTableGoneHost,
-    '-own-lifted': pumpTableOwnLifted,
-    '-own-lifted-x1.6': const _AtText(1.6, pumpTableOwnLifted),
     '-seats-full': pumpTableSeatsFull,
     '-practice': pumpTablePractice,
     '-practice-guest': _NoMain(

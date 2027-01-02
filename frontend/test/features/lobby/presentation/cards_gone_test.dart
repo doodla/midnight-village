@@ -1,11 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/models/role.dart';
 import 'package:midnight_village/design_system/primitives/role_card.dart';
 import 'package:midnight_village/features/lobby/domain/cards_gone.dart';
 
-import '../../../helpers/finger.dart';
-import '../../../helpers/mock_http_client.dart';
 import '../../../helpers/table_setup.dart';
 
 // No card leaves the table unseen: the app's own cards lift too before they
@@ -20,7 +17,6 @@ const _dealt = {
 };
 
 /// The app's Classic for six with five here: the Drunk and the Insomniac come.
-Map<String, dynamic> _automatic() => v2Lobby('offer_automatic');
 
 void main() {
   String? gone(Map<RoleId, int> cards) => cardsGone(_dealt, cards)?.toString();
@@ -82,44 +78,6 @@ void main() {
       await setup.close(tester);
     });
   }
-
-  testWidgets('02: "Play with 5" lifts what leaves the app\'s own cards; one '
-      'more tap takes it and the number changes with it', (tester) async {
-    final lobby = _automatic();
-    final offer = (lobby['deal'] as Map)['offer'] as Map<String, dynamic>;
-    final setup = await TableSetup.pump(tester, lobby: lobby, viewer: 'Ana');
-    Finder lifted() => find.byWidgetPredicate(
-      (w) => w is RoleCard && w.size == RoleCardSize.mini,
-    );
-    final play = find.text(TableCopy.playWith.fill({'n': 5}));
-    expect(lifted(), findsNothing);
-
-    await pressLikeAFinger(tester, play);
-    await setup.settle(tester);
-    final out = (offer['out'] as Map).values.fold<int>(
-      0,
-      (n, of) => n + (of as int),
-    );
-    expect(lifted(), findsNWidgets(out), reason: 'only those that go');
-    expect(play, findsNothing);
-    expect(
-      setup.http.requests.where((r) => r.method != 'GET'),
-      isEmpty,
-      reason: 'nothing has changed yet',
-    );
-
-    final path = '/lobbies/${setup.code}/use-offer/';
-    setup.http.answer('POST', path, v2Lobby('use_offer_automatic'));
-    final take = DeckCopy.takeOut.fill({
-      'cards': DeckCopy.someCards.fill({'n': out}),
-    });
-    await pressLikeAFinger(tester, find.text(take));
-    await setup.settle(tester);
-    final sent = setup.http.requests.singleWhere((r) => r.path.endsWith(path));
-    expect((sent.data! as Map)['offer'], offer);
-    expect(lifted(), findsNothing);
-    await setup.close(tester);
-  });
 
   testWidgets('02: a card that goes is seen going; with reduced motion it is '
       'just gone', (tester) async {

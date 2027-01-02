@@ -57,12 +57,8 @@ class CardOffer {
     };
   }
 
-  /// How many cards too many ([out]) or, below 0, too few the deck holds.
-  int get off => _count(out) - _count(add);
-
   /// What the button says over [deck]: "Take out the Hunter", "Take out a
-  /// Villager" (of several), "Add 2 cards". Where some go and others come (the
-  /// app's own cards) it is those that go.
+  /// Villager" (of several), "Add 2 cards".
   Words wordsOver(Map<RoleId, int> deck) => out.isNotEmpty
       ? DeckCopy.takeOut.fill({'cards': _said(out, deck)})
       : DeckCopy.putIn.fill({'cards': _said(add)});

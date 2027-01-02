@@ -16,7 +16,6 @@ class AtTableView extends StatelessWidget {
     this.away = const {},
     this.dealing = false,
     this.still,
-    this.lifts,
     this.leaving = false,
     this.notSent = false,
     this.leaveFailure,
@@ -51,9 +50,6 @@ class AtTableView extends StatelessWidget {
   /// the offered cards: it opens nothing in the deck.
   final ValueGetter<bool>? still;
 
-  /// The cards of the app's own set that go with "Play with {n}", tapped just
-  /// now: they lift, and the next tap takes them.
-  final CardOffer? lifts;
   final bool leaving;
   final bool notSent;
 
@@ -78,11 +74,6 @@ class AtTableView extends StatelessWidget {
   final ValueChanged<BuildContext>? onRename;
 
   bool get _host => lobby.hostId == viewerId;
-
-  DealState get _deal => switch (lifts) {
-    final lifts? => DeckDoesNotFit(lifts.off, lifts),
-    null => DealState.of(lobby),
-  };
 
   /// Nothing is taking this phone off the waiting table.
   bool get _staying =>
@@ -198,7 +189,6 @@ class AtTableView extends StatelessWidget {
                 children: [
                   // Fewer came: one tap sets the number to who is here.
                   if (host &&
-                      lifts == null &&
                       seats != null &&
                       present >= minSeats &&
                       present < seats)
@@ -212,7 +202,7 @@ class AtTableView extends StatelessWidget {
                   // The game as set up, face up for everyone; the host's opens 03.
                   _SetupPanel(
                     lobby: lobby,
-                    deal: _deal,
+                    deal: DealState.of(lobby),
                     host: host,
                     still: still ?? () => false,
                     onEdit: onEditDeck,
@@ -257,7 +247,7 @@ class AtTableView extends StatelessWidget {
         else if (host &&
             refused != null &&
             refused != _dealWords() &&
-            _deal is! DeckDoesNotFit)
+            DealState.of(lobby) is! DeckDoesNotFit)
           Notice(message: refused)
         else if (copied)
           const Notice(message: BannerCopy.copied),
@@ -313,7 +303,7 @@ class AtTableView extends StatelessWidget {
 
   /// The deal button's words, from the server's verdict ([DealState]): a
   /// button that cannot be taken says what to do, in place.
-  Words _dealWords() => switch (_deal) {
+  Words _dealWords() => switch (DealState.of(lobby)) {
     CanDeal() || CanDealSoon() || CannotDeal() => TableCopy.start,
     NeedPlayers() => TableCopy.needPlayers,
     WaitingFor(:final missing) => TableCopy.needMore.fill({'n': missing}),
@@ -337,7 +327,7 @@ class AtTableView extends StatelessWidget {
     }
     final link = this.link;
     final share = onShare;
-    return switch (_deal) {
+    return switch (DealState.of(lobby)) {
       CanDeal() || CannotDeal() => PrimaryButton(label: label, onPressed: deal),
       DeckDoesNotFit(:final offer?) => PrimaryButton(
         label: label,
