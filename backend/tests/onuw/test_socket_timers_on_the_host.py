@@ -424,22 +424,23 @@ class TestTheKeptToken:
         assert timer_threads.armed("game:1:x")
         assert queue_send.usable() == [ours]
 
-    def test_with_no_project_to_compare_with_none_is_kept(
-        self, sent, monkeypatch, caplog
+    @pytest.mark.parametrize("unnamed", ["by the host", "in the token"])
+    def test_with_no_project_to_compare_it_is_kept_and_said_once(
+        self, unnamed, sent, monkeypatch, caplog
     ):
-        """The library then finds the request's own, as it does by itself."""
-        queue_send._say_none_is_kept.cache_clear()
-        monkeypatch.delenv("VERCEL_PROJECT_ID")
-        theirs = host_token(HOUR)
-        host_headers.set_headers({"x-vercel-oidc-token": theirs})
-        try:
-            timers.schedule("game:1:x", 60, "presence_check", {})
-        finally:
-            host_headers.set_headers(None)
-        assert queue_send.usable() == []
-        assert sent == [(theirs, "game:1:x")]
+        """Better than a table whose clocks, set from an open socket, never fire."""
+        queue_send._say_nothing_to_compare.cache_clear()
+        if unnamed == "by the host":
+            monkeypatch.delenv("VERCEL_PROJECT_ID")
+        named = "prj_ours" if unnamed == "by the host" else ""
+        token = host_token(HOUR, project=named)
+        for _ in range(2):
+            queue_send.let_go()
+            queue_send.keep(token)
+        timers.schedule("game:1:x", 60, "presence_check", {})
+        assert sent == [(token, "game:1:x")]
         said = [r.message for r in caplog.records if "VERCEL_PROJECT_ID" in r.message]
-        assert len(said) == 1 and theirs not in caplog.text
+        assert len(said) == 1 and token not in caplog.text
 
     def test_a_far_off_timer_is_held_until_it_is_due(self, sent):
         queue_send.keep(host_token(HOUR))
