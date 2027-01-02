@@ -11,6 +11,7 @@ mixin _LiveGameEvents on _$LiveGameNotifier, _LiveGameSending, _LiveGameTaps {
   abstract bool _wasDisconnected;
   abstract String? _tableAskedAt;
   abstract String? _meAskedAt;
+  abstract Timer? _outcomeTimer;
   void _set(LiveGame next);
   void _afterApply(GameMe me, {bool told});
   void _loadedByView();
@@ -48,8 +49,8 @@ mixin _LiveGameEvents on _$LiveGameNotifier, _LiveGameSending, _LiveGameTaps {
   /// player), and nothing is taken.
   ///
   /// No results are asked for: as the game ends the table's `game_results`,
-  /// just after it, brings them; as a socket opens the beat just after it does
-  /// ([_beatSays]).
+  /// just after it, brings them, and as a socket opens too; should they not
+  /// come, the beat just after reads them ([_beatSays]).
   bool _acceptView(GameMe me) {
     if (me.gameId != gameId || me.playerId != _viewer) return false;
     final current = state.value;
@@ -122,19 +123,26 @@ mixin _LiveGameEvents on _$LiveGameNotifier, _LiveGameSending, _LiveGameTaps {
     }
   }
 
+  /// The stage the seat told while a read of `/me/` was out ([_compareTable]).
+  int? _tableAhead;
+
   /// This phone is still behind the beat heard while a read was out, as that
   /// read comes back: another is due.
-  bool get _behindBeat {
-    final at = _beatAhead;
-    return at != null && at > state.requireValue.server.place;
-  }
+  bool get _behindBeat => _behind(_beatAhead);
+  bool get _behindTable => _behind(_tableAhead);
+
+  bool _behind(int? at) => at != null && at > state.requireValue.server.place;
 
   /// The table heard the game end: its results with it (`game_results`
-  /// carries them), else, at the results with none, they are read.
+  /// carries them; a line that opens on a phone without them brings it too,
+  /// [GamePlace]), and a read of them still to come is not made; else, at the
+  /// results with none, they are read.
   void _results(GameOutcome? results) {
     final current = state.requireValue;
     if (current.outcome != null) return;
     if (results != null) {
+      _outcomeTimer?.cancel();
+      _outcomeTimer = null;
       _update((s) => s.copyWith(outcome: results, outcomeFailing: false));
     } else if (current.server.phase == GamePhase.results) {
       _loadOutcomeSoon();
@@ -142,7 +150,8 @@ mixin _LiveGameEvents on _$LiveGameNotifier, _LiveGameSending, _LiveGameTaps {
   }
 
   /// `/me/table/` and `/me/` agree on the game's phase. When the table is
-  /// ahead, `/me/` is read again (once per mismatch). When `/me/` is ahead (a
+  /// ahead, `/me/` is read again (once per mismatch; with a read of it out,
+  /// after that one, unless this phone has caught up by then). When `/me/` is ahead (a
   /// stage changed: the server said so), the table is where the game is now,
   /// and nothing is asked ([MyTable.inGameAt]: a game at its results is a
   /// finished table). Unless a read of the seat is out: it was asked because
@@ -156,7 +165,11 @@ mixin _LiveGameEvents on _$LiveGameNotifier, _LiveGameSending, _LiveGameTaps {
     final at = '${own.stage}|${phase.server}';
     if (phase.index > own.phase.index && _meAskedAt != at) {
       _meAskedAt = at;
-      unawaited(refresh());
+      if (_loop == null) {
+        unawaited(refresh());
+      } else {
+        _tableAhead = GameMe.placeOf(phase, 0);
+      }
     } else if (own.phase.index > phase.index && _tableAskedAt != at) {
       final viewer = _viewer;
       if (!_named || viewer == null) return;
