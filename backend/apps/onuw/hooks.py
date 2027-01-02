@@ -12,6 +12,7 @@ from apps.core.games import EndBoard, GameHooks
 
 from . import deal, groups, presence, readiness
 from .basics import DEFAULT_DISCONNECT_GRACE_SECONDS
+from .engine.offer import with_by_hand, with_offer
 from .engine.validation import SETTING_KEYS, seats_of, validate_onuw_settings
 from .models import Game, Phase, PlayerRole
 
@@ -46,6 +47,12 @@ class OnuwHooks(GameHooks):
 
     def known_settings(self) -> frozenset[str]:
         return SETTING_KEYS
+
+    def noted_settings(
+        self, stored: dict[str, Any], merged: dict[str, Any], player_count: int
+    ) -> dict[str, Any]:
+        size = deal.table_size(stored, player_count)
+        return with_by_hand(merged, deal.deck_cards(stored, size))
 
     def default_settings(self, name: str) -> dict[str, Any] | None:
         return dict(APP_DEFAULTS) if name == "v2" else None
@@ -89,6 +96,12 @@ class OnuwHooks(GameHooks):
 
     def lobby_extras(self, lobby) -> dict[str, Any]:
         return deal.lobby_extras(lobby)
+
+    def apply_offer(self, lobby, offer: dict[str, Any]) -> dict[str, Any] | None:
+        now = deal.offer_now(lobby, list(lobby.players.all()))
+        if now is None or now != offer:
+            return None
+        return with_offer(lobby.settings, now)
 
     def seat_limit(self, lobby) -> int | None:
         """The number of players the table is set for (``seats``; None when open)."""

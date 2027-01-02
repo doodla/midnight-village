@@ -44,7 +44,8 @@ class NightScreen extends ConsumerWidget {
 
   /// The painted board ([BoldNight]) in place of today's: the one place the
   /// switch is read. It is its own wait, from before the first `/me/` on.
-  static bool get bold => (kDebugMode ? debugBold : null) ?? boldBoard;
+  static bool get bold =>
+      (kDebugMode ? debugBold : null) ?? (boldBoard || boldBoardTried);
 
   /// The switch for a test, which no released build reads.
   @visibleForTesting

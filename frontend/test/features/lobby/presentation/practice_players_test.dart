@@ -72,6 +72,7 @@ class _Table {
         'need': n + 3,
         'have': n >= 3 ? n + 3 : 0,
         'seats': null,
+        'offer': null,
       },
     });
     // Sent only while switched on (a table that never used them: as before).

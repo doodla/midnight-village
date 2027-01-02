@@ -2178,6 +2178,22 @@
       "description": "A table code that does not exist (or was closed)."
     },
     {
+      "name": "http/lobby/offer_for_fewer",
+      "kind": "http",
+      "method": "GET",
+      "path": "/lobbies/{code}/",
+      "status": 200,
+      "description": "An own set for six at a table set for six, and four are here: `deal.offer` has the cards to take out and `seats`, the number it is for."
+    },
+    {
+      "name": "http/lobby/offer_for_more",
+      "kind": "http",
+      "method": "GET",
+      "path": "/lobbies/{code}/",
+      "status": 200,
+      "description": "An open table that one more joined: `deal.offer` has the card to put in."
+    },
+    {
       "name": "http/lobby/play_again",
       "kind": "http",
       "method": "POST",
@@ -2394,6 +2410,14 @@
       "description": "Someone other than the host changes the deck."
     },
     {
+      "name": "http/lobby/settings_offer",
+      "kind": "http",
+      "method": "PATCH",
+      "path": "/lobbies/{code}/",
+      "status": 200,
+      "description": "Set for five with cards for five while four are here: a change's answer carries the offer too."
+    },
+    {
       "name": "http/lobby/settings_seats",
       "kind": "http",
       "method": "PATCH",
@@ -2432,6 +2456,46 @@
       "path": "/lobbies/{code}/",
       "status": 200,
       "description": "The host sets the deck."
+    },
+    {
+      "name": "http/lobby/use_offer",
+      "kind": "http",
+      "method": "POST",
+      "path": "/lobbies/{code}/use-offer/",
+      "status": 200,
+      "description": "The host uses the offer: the cards and the number change together, and every phone there hears the same body as `lobby_update`."
+    },
+    {
+      "name": "http/lobby/use_offer_bad_request",
+      "kind": "http",
+      "method": "POST",
+      "path": "/lobbies/{code}/use-offer/",
+      "status": 400,
+      "description": "A use-offer without the offer."
+    },
+    {
+      "name": "http/lobby/use_offer_in_game",
+      "kind": "http",
+      "method": "POST",
+      "path": "/lobbies/{code}/use-offer/",
+      "status": 409,
+      "description": "A use-offer once the game is dealt: nothing changes."
+    },
+    {
+      "name": "http/lobby/use_offer_moved",
+      "kind": "http",
+      "method": "POST",
+      "path": "/lobbies/{code}/use-offer/",
+      "status": 409,
+      "description": "An offer the game no longer makes, here the same tap again: `offer_moved`, nothing changes."
+    },
+    {
+      "name": "http/lobby/use_offer_not_host",
+      "kind": "http",
+      "method": "POST",
+      "path": "/lobbies/{code}/use-offer/",
+      "status": 403,
+      "description": "A guest cannot use the offer."
     },
     {
       "name": "http/observe/report",

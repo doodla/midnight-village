@@ -49,8 +49,12 @@ class BoardGround extends StatefulWidget {
   final VoidCallback? onReady;
 
   /// Told each time an hour has come, everything stands still and the next
-  /// hour's pictures, if it has any, are in or did not come at once.
+  /// hour's pictures, if it has any, are in or did not come at once; told
+  /// again of the same hour where another [next] is read.
   final ValueChanged<BoardHour>? onStill;
+
+  static ArtImage moon(ArtSet art) =>
+      ArtImage('${art.folder}/board/moon.webp', pixels: const Size(250, 282));
 
   static const moonGoes = Duration(milliseconds: 900);
   static const lanternSwings = LanternSwing.takes;
@@ -158,6 +162,7 @@ class _BoardGroundState extends State<BoardGround>
       !_asked &&
       widget.hour == _shown &&
       _lit == _shown &&
+      !_swing.isAnimating &&
       _now?.plate != null;
 
   void _follow() {
@@ -259,12 +264,7 @@ class _BoardGroundState extends State<BoardGround>
     tell();
   }
 
-  Future<PictureRead> _readMoon() => _read(
-    ArtImage(
-      '${context.skin.art.folder}/board/moon.webp',
-      pixels: const Size(250, 282),
-    ),
-  );
+  Future<PictureRead> _readMoon() => _read(BoardGround.moon(context.skin.art));
 
   void _seen() {
     if (_ready) return;
