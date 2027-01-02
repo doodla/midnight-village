@@ -5,7 +5,9 @@
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:midnight_village/design_system/layout/space.dart';
 import 'package:midnight_village/design_system/night/night_board.dart';
+import 'package:midnight_village/design_system/night/own_night_card.dart';
 import 'package:midnight_village/design_system/primitives/face_down_card.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/design_system/teach/learned_store.dart';
@@ -30,9 +32,9 @@ typedef _Turn = Map<String, dynamic> Function();
 Map<String, dynamic> _night() => recordedMe('me_choose_prompt_seer');
 
 /// The look of the same Seer, the card seen: Ready is open.
-Map<String, dynamic> _look() {
+Map<String, dynamic> _look({Map<String, dynamic>? of}) {
   final look = recordedMe('me_look_stage');
-  return withValues(_night(), {
+  return withValues(of ?? _night(), {
     for (final key in [
       'stage',
       'ready',
@@ -77,17 +79,15 @@ bool _reaches(WidgetTester tester, Offset at) {
   return tester.renderObjectList(_cards).any((card) => hit.contains(card));
 }
 
-/// The phone of [size] and [text] goes from [from] to [to] by itself; where
-/// its button was is pressed all over within the guard's time. Answers how
-/// many cards lie there.
-Future<int> _pressed(
+/// The phone of [size] and [text] goes from [from] to [to] by itself: its
+/// first frame there, and where the button before was.
+Future<(ShellSetup, Rect)> _opened(
   WidgetTester tester,
   Size size,
   double text, {
   required _Turn from,
   required _Turn to,
 }) async {
-  final phone = '${sizeLabel(size)}, text x$text';
   sweepPhone(tester, size);
   final me = from();
   final s = await ShellSetup.pump(
@@ -118,7 +118,21 @@ Future<int> _pressed(
   for (var i = 0; i < 100 && !there(); i++) {
     await tester.pump(_ms * 5);
   }
-  expect(there(), isTrue, reason: phone);
+  expect(there(), isTrue, reason: '${sizeLabel(size)}, text x$text');
+  return (s, button);
+}
+
+/// Where the button was is pressed all over within the guard's time. Answers
+/// how many cards lie there.
+Future<int> _pressed(
+  WidgetTester tester,
+  Size size,
+  double text, {
+  required _Turn from,
+  required _Turn to,
+}) async {
+  final phone = '${sizeLabel(size)}, text x$text';
+  final (s, button) = await _opened(tester, size, text, from: from, to: to);
   final spots = [
     button.center,
     ..._under(tester, button).take(2).map((card) => card.center),
@@ -149,7 +163,70 @@ Future<int> _pressed(
   return under.length;
 }
 
+bool _ticked(WidgetTester tester) =>
+    tester.widgetList<FaceDownCard>(_cards).any((card) => card.selected);
+
+/// The middle of every card a tap ticks on the board at rest, but for those
+/// where [button] was.
+Future<List<Offset>> _free(WidgetTester tester, Rect button) async {
+  final free = <Offset>[];
+  for (final at in [
+    for (final card in _cards.evaluate())
+      tester.getCenter(find.byElementPredicate((e) => e == card)),
+    tester.getCenter(find.byKey(OwnNightCard.boardKey)),
+  ]) {
+    if (button.inflate(Space.md).contains(at) || !_reaches(tester, at)) {
+      continue;
+    }
+    await pressAtLikeAFinger(tester, at);
+    if (!_ticked(tester)) continue;
+    free.add(at);
+    await pressAtLikeAFinger(tester, at);
+    expect(_ticked(tester), isFalse, reason: 'taken back');
+  }
+  return free;
+}
+
 void main() {
+  for (final size in const [Size(411, 760), Size(360, 640), Size(320, 568)]) {
+    for (final role in ['seer', 'robber']) {
+      testWidgets('ten at the table, ${sizeLabel(size)}, the $role: 50 ms into '
+          'the night every card that is not where Ready was takes its tap', (
+        tester,
+      ) async {
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        Map<String, dynamic> night() =>
+            tenLong(recordedMe('me_choose_prompt_$role'));
+        Map<String, dynamic> look() => tenLong(_look(of: night()));
+        Future<(ShellSetup, Rect)> opens() =>
+            _opened(tester, size, 1, from: look, to: night);
+        final (first, button) = await opens();
+        await first.settle(tester);
+        final cards = await _free(tester, button);
+        final own = tester.getCenter(find.byKey(OwnNightCard.boardKey)).dy;
+        await first.close(tester);
+        expect(cards.length, greaterThan(5));
+        expect(
+          cards.where((at) => (at.dy - own).abs() < Space.xl),
+          isNotEmpty,
+          reason: 'a card in the lower row, where the names were',
+        );
+        for (final at in cards) {
+          final (s, _) = await opens();
+          await tester.pump(_ms * 50);
+          await pressAtLikeAFinger(tester, at);
+          expect(
+            _ticked(tester),
+            isTrue,
+            reason: 'a tap at $at, the button at $button',
+          );
+          await s.close(tester);
+        }
+      });
+    }
+  }
+
   for (final (name, table) in <(String, _Turn Function(_Turn))>[
     ('five at the table', (turn) => turn),
     (

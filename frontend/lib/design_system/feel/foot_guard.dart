@@ -26,8 +26,8 @@ import '../layout/space.dart';
 /// as it is there, but for the second half of a double tap. A press let go
 /// does nothing at all: it shows no press and does not settle the change.
 ///
-/// As long, no tap presses anything of the arriving screen where the last one's
-/// foot was ([ButtonMark]): a finger on its way to Ready ticked the centre card
+/// As long, no tap presses anything of the arriving screen where a button of the
+/// last one's foot was ([ButtonMark]): a finger on its way to Ready ticked the centre card
 /// that came in its place. A hold and a scroll are nobody's mistake.
 /// The rest of the screen answers from the first frame, and so does all of it
 /// after a screen that had no foot, once a half second begun is over.
@@ -47,6 +47,9 @@ class FootGuard with WidgetsBindingObserver {
 
   /// The feet on the screen now.
   final feet = <RenderBox>{};
+
+  /// The buttons on the screen now ([ButtonMark]).
+  final _buttons = <RenderBox>{};
 
   FootGuard() {
     _Fingers.listen();
@@ -112,12 +115,20 @@ class FootGuard with WidgetsBindingObserver {
   static Stopwatch _start() =>
       GestureBinding.instance.samplingClock.stopwatch()..start();
 
-  /// Where the last screen's foot lay as it went.
+  /// Where the buttons of the last screen's foot lay as it went: no more of
+  /// it, as names may stand there too.
   var _last = const <Rect>[];
 
-  /// Whether a finger landing [at] was on its way to the foot that has just
+  /// Whether a finger landing [at] was on its way to a button that has just
   /// gone.
-  bool lastFoot(Offset at) => asleep && _last.any((foot) => foot.contains(at));
+  bool lastButton(Offset at) => asleep && _last.any((was) => was.contains(at));
+
+  bool _inFoot(RenderObject button) {
+    for (RenderObject? at = button; at != null; at = at.parent) {
+      if (feet.contains(at)) return true;
+    }
+    return false;
+  }
 
   /// The fingers down on a button of the screen now, each its tap to be.
   final pressing = <int>{};
@@ -150,11 +161,11 @@ class FootGuard with WidgetsBindingObserver {
     }
     // A thumb beside the button was on its way to it too.
     _last = [
-      for (final foot in feet)
-        if (foot.hasSize)
+      for (final button in _buttons)
+        if (button.hasSize && _inFoot(button))
           MatrixUtils.transformRect(
-            foot.getTransformTo(null),
-            Offset.zero & foot.size,
+            button.getTransformTo(null),
+            Offset.zero & button.size,
           ).inflate(Space.md),
     ];
     final arrival = ++_arrivals;
@@ -342,7 +353,7 @@ class LetGo extends BoxHitTestEntry {
 }
 
 /// Round a button that can be pressed by mistake: a finger that was on its way
-/// to the last screen's foot ([FootGuard.lastFoot]) presses nothing in
+/// to the last screen's button ([FootGuard.lastButton]) presses nothing in
 /// [child]. Only its tap is taken from it: what lies round the button (a hold,
 /// a scroll) has the finger as ever.
 class ButtonMark extends SingleChildRenderObjectWidget {
@@ -377,12 +388,24 @@ class _RenderButtonMark extends RenderProxyBox {
   late final _nothing = TapGestureRecognizer(debugOwner: this)..onTap = () {};
 
   @override
+  void attach(PipelineOwner owner) {
+    super.attach(owner);
+    _guard?._buttons.add(this);
+  }
+
+  @override
+  void detach() {
+    _guard?._buttons.remove(this);
+    super.detach();
+  }
+
+  @override
   bool hitTest(BoxHitTestResult result, {required Offset position}) {
     final guard = _guard;
     if (!takes ||
         guard == null ||
         !guard.asleep ||
-        !guard.lastFoot(localToGlobal(position))) {
+        !guard.lastButton(localToGlobal(position))) {
       return super.hitTest(result, position: position);
     }
     if (!super.hitTest(BoxHitTestResult(), position: position)) return false;
