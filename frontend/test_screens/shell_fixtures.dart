@@ -117,6 +117,10 @@ Future<void> pumpYourCardHeldTenLong(WidgetTester tester) async {
   await holdDown(tester, find.byType(FaceDownCard));
 }
 
+/// 04 at ten with first and last names, everyone still to look.
+Future<void> pumpYourCardTenFull(WidgetTester tester) =>
+    _shell(tester, sheet.tenFull(sheet.recordedMe('me_look_stage')));
+
 /// 04 after Ready, as `/me/` has it (a restart lands here too).
 Future<void> pumpYourCardReady(WidgetTester tester) =>
     _shell(tester, sheet.recordedMe('me_look_ready'));

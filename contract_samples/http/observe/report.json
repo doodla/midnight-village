@@ -149,6 +149,57 @@
       "why": "none"
     }
   ],
+  "pace": {
+    "screens": [
+      {
+        "screen": "talk",
+        "device": "android chrome",
+        "smooth": 0.95,
+        "per_second": 57.1,
+        "pictures": 800,
+        "late": 20,
+        "over_50": 5,
+        "over_100": 1,
+        "page": 6,
+        "drawing": 12,
+        "due": 840,
+        "missed": 42,
+        "worst": 180.0
+      },
+      {
+        "screen": "vote",
+        "device": "android chrome",
+        "smooth": 1.0,
+        "per_second": 60.0,
+        "pictures": 120,
+        "late": 0,
+        "over_50": 0,
+        "over_100": 0,
+        "page": 0,
+        "drawing": 0,
+        "due": 120,
+        "missed": 0,
+        "worst": 17.5
+      }
+    ],
+    "changes": [
+      {
+        "change": "vote_opens",
+        "device": "android chrome",
+        "smooth": 0.8,
+        "per_second": 50.0,
+        "pictures": 50,
+        "late": 8,
+        "over_50": 2,
+        "over_100": 0,
+        "page": 3,
+        "drawing": 7,
+        "due": 60,
+        "missed": 12,
+        "worst": 84.0
+      }
+    ]
+  },
   "requests": [
     {
       "path": "POST /api/onuw/games/·/ready/",
@@ -436,6 +487,57 @@
           "why": "none"
         }
       ],
+      "pace": {
+        "screens": [
+          {
+            "screen": "talk",
+            "device": "android chrome",
+            "smooth": 0.95,
+            "per_second": 57.1,
+            "pictures": 800,
+            "late": 20,
+            "over_50": 5,
+            "over_100": 1,
+            "page": 6,
+            "drawing": 12,
+            "due": 840,
+            "missed": 42,
+            "worst": 180.0
+          },
+          {
+            "screen": "vote",
+            "device": "android chrome",
+            "smooth": 1.0,
+            "per_second": 60.0,
+            "pictures": 120,
+            "late": 0,
+            "over_50": 0,
+            "over_100": 0,
+            "page": 0,
+            "drawing": 0,
+            "due": 120,
+            "missed": 0,
+            "worst": 17.5
+          }
+        ],
+        "changes": [
+          {
+            "change": "vote_opens",
+            "device": "android chrome",
+            "smooth": 0.8,
+            "per_second": 50.0,
+            "pictures": 50,
+            "late": 8,
+            "over_50": 2,
+            "over_100": 0,
+            "page": 3,
+            "drawing": 7,
+            "due": 60,
+            "missed": 12,
+            "worst": 84.0
+          }
+        ]
+      },
       "requests": [
         {
           "path": "POST /api/onuw/games/·/ready/",
@@ -568,5 +670,33 @@
     }
   ],
   "filter": {},
-  "server": {}
+  "server": {
+    "last_day": {},
+    "last_30_days": {}
+  },
+  "would_have_rung": {
+    "since": "2027-01-03T00:00:00Z",
+    "summaries_at_game_end": 0,
+    "days_played": 0,
+    "at": {
+      "2": {
+        "days": 0,
+        "server": 0,
+        "requests": 0,
+        "lost_taps": 0
+      },
+      "3": {
+        "days": 0,
+        "server": 0,
+        "requests": 0,
+        "lost_taps": 0
+      },
+      "5": {
+        "days": 0,
+        "server": 0,
+        "requests": 0,
+        "lost_taps": 0
+      }
+    }
+  }
 }

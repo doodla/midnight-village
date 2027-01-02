@@ -5,7 +5,7 @@ target-version = "py314"
 # what they import, whatever Python that machine has) keeps 3.12's syntax:
 # .claude/guardrails/tests/test_python_floor.py keeps this list whole.
 per-file-target-version = { ".claude/**" = "py312", "tool/change_base.py" = "py312", "tool/foreground.py" = "py312" }
-src = ["backend", "tool", "tool/phone_frames", "tool/tap_hold", ".claude/hooks", ".claude/guardrails/tests", "frontend/tool", "frontend/tool/layers"]
+src = ["backend", "tool", "tool/phone_frames", "tool/tap_hold", ".claude/hooks", ".claude/guardrails/tests", "frontend/tool"]
 
 extend-exclude = [
     "migrations",
@@ -44,8 +44,6 @@ ignore = [
 "{tool,frontend/tool,.claude/hooks,.claude/guardrails,docs/design}/**/*.py" = ["T201", "S101", "S310", "S311", "S603", "S606", "S607", "N818"]
 ".claude/guardrails/tests/*.py" = ["N802"]
 "tool/{phone_frames,tap_hold}/*.py" = ["N803", "N806"]
-"frontend/tool/layers/{s04_layers2,s04_export2,s08_c,s08_d,s08_export}.py" = ["F821", "S102", "E402"]
-"frontend/tool/layers/*.py" = ["F403", "F405", "N803", "N806", "N816", "E741"]
 
 [lint.isort]
 known-first-party = ["apps", "config"]

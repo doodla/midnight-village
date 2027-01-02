@@ -4,11 +4,12 @@ It is worked out, not listed: a test file can see a change when it, or anything 
 (followed all the way down), is one of the changed files. Each changed file runs the tests
 nearest to it and the test of its own name, and every test file you edited runs. A test
 that reads a file of the other side by its path runs when that file changed: an app test
-by `choose`, a server test by `server_tests`. GitHub
-runs the far ones, and the sweeps (`sweeps`: a test that goes over the screens or several
-phones, minutes a file).
+by `choose`, a server test by `server_tests`. A test that reads all of lib/ sees every change
+there and imports none of it: `scans`. GitHub runs the far ones, and the sweeps (`sweeps`:
+a test that goes over the screens or several phones, minutes a file).
 """
 
+import os
 import re
 from pathlib import Path
 from typing import NamedTuple
@@ -25,6 +26,8 @@ SIZE = re.compile(r"\bSize\(\s*([\d.]+),\s*([\d.]+),?\s*\)")
 SWEPT_PHONES = 3
 # One part of a test cut into files because it is long (its cases are in `X_run.dart`).
 PART = re.compile(r"_\d+of\d+_test\.dart$")
+# The one listing of lib/ that every rule over the app's code reads (`scans`).
+SCAN_IMPORT = re.compile(r"""^import\s+['"](?:[^'"]*/)?lib_scan\.dart['"]""", re.M)
 # How many names a line of `left_out` holds.
 SHOWN_LEFT = 6
 # The harness's own tests and runner: a change to them is proved by running them.
@@ -144,6 +147,20 @@ def sweeps(test: Path) -> bool:
     )
 
 
+def scans(root: Path, changed: list[str]) -> list[str]:
+    """The app's tests, from frontend/, that read all of lib/, when code in it changed. A
+    new file breaks their rules without one import leading to it. All 25 take about a
+    minute together (2 Jan 2027), the sweeps among them too."""
+    if not any(c.startswith("frontend/lib/") and c.endswith(".dart") for c in changed):
+        return []
+    top = root / "frontend"
+    return sorted(
+        str(test.relative_to(top))
+        for test in (top / "test").rglob("*_test.dart")
+        if SCAN_IMPORT.search(test.read_text(errors="ignore"))
+    )
+
+
 class Choice(NamedTuple):
     """The app's tests for a change: test files from frontend/, changed files from the root."""
 
@@ -172,6 +189,7 @@ def choose(root: Path, changed: list[str]) -> Choice:
     others = [
         c for c in changed if not c.startswith(("frontend/", "contract_samples/"))
     ]
+    app = f"{top / 'lib'}{os.sep}"  # asked a million times: `in here.parents` is slow
     cache: dict = {}
     reads_samples: dict[Path, bool] = {}
     reads_others: dict[Path, bool] = {}
@@ -184,7 +202,7 @@ def choose(root: Path, changed: list[str]) -> Choice:
         stack, seen = [test], set()
         while stack:
             here = stack.pop()
-            if here in seen or (top / "lib") in here.parents:
+            if here in seen or str(here).startswith(app):
                 continue
             seen.add(here)
             if here not in known:
@@ -298,7 +316,8 @@ def left_out(root: Path, changed: list[str]) -> list[str]:
     if choice.unseen:
         files = [c.removeprefix("frontend/") for c in choice.unseen]
         lines.append(f"no app test here sees ({len(files)}): {few(files)}")
-    if choice.left:
-        tests = [Path(t).stem for t in choice.left]
+    run_anyway = scans(root, changed)
+    if left := [t for t in choice.left if t not in run_anyway]:
+        tests = [Path(t).stem for t in left]
         lines.append(f"sweeps left to GitHub ({len(tests)}): {few(tests)}")
     return lines

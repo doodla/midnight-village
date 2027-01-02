@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 
 import '../../../../design_system/copy/copy.dart';
 import '../../../../design_system/feel/phase_change.dart';
+import '../../../../design_system/layout/space.dart';
 import '../../../../design_system/primitives/clock_banner.dart';
 import '../../../../design_system/primitives/screen_frame.dart';
 import '../../../../design_system/skin/art_set.dart';
@@ -21,6 +22,7 @@ class CardFrame extends StatelessWidget {
     required this.board,
     this.boardAt = Alignment.center,
     this.actions = const [],
+    this.actionsToEdge = false,
   });
 
   /// `ScreenFrame.dress`; null: as the screen above it.
@@ -40,6 +42,9 @@ class CardFrame extends StatelessWidget {
   final Alignment boardAt;
   final List<Widget> actions;
 
+  /// The [actions] bring [underFoot] themselves.
+  final bool actionsToEdge;
+
   // The game's column is wider than it is tall, even after limiting
   // its width. Give the card the spare margins without moving it into
   // a scrollable or replacing its gesture detector on a resize.
@@ -48,6 +53,28 @@ class CardFrame extends StatelessWidget {
     return window.width > window.height &&
         window.height - MediaQuery.paddingOf(context).vertical <
             ScreenFrame.maxWidth;
+  }
+
+  /// Between the [actions] and the screen's edge.
+  static double underFoot(BuildContext context) =>
+      (tight(context) ? Space.sm : Space.screenBottom) +
+      MediaQuery.paddingOf(context).bottom;
+
+  /// How tall the [actions] may be for the [board] under [title] to keep
+  /// [least].
+  static double footMost(
+    BuildContext context, {
+    required Words title,
+    required double least,
+  }) {
+    final margins = tight(context)
+        ? Space.xxs + Space.xs
+        : ScreenFrame.underSlot + ScreenFrame.overActions;
+    return MediaQuery.sizeOf(context).height -
+        underFoot(context) -
+        ClockBanner.heightOf(context, title) -
+        margins -
+        least;
   }
 
   @override
@@ -68,5 +95,6 @@ class CardFrame extends StatelessWidget {
       ),
     ),
     actions: actions,
+    actionsAir: actionsToEdge ? underFoot(context) : null,
   );
 }
