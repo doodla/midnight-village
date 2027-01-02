@@ -77,13 +77,16 @@ jobs:
         run: just prove-guards
 
       - name: Setup Node
+        if: ${{ !cancelled() }}
         uses: actions/setup-node@v7
         with:
           node-version: "22"
 
       - name: Install Playwright and Chromium
+        if: ${{ !cancelled() }}
         run: just web-smoke-setup
 
       # On a pull request only where the speed page changed (frontend/tool/web_smoke/run.sh).
       - name: The speed page's finger is as smooth as a real touch
+        if: ${{ !cancelled() }}
         run: node --test frontend/tool/web_smoke/finger.test.cjs
