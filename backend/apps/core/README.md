@@ -10,12 +10,12 @@ durable timers: the parts any game uses. What each request and event carries:
 | Module | What it holds |
 |---|---|
 | `games.py` | how a game plugs in: `GameHooks` per `Lobby.game_type`, registered from `AppConfig.ready` (ONUW: `backend/apps/onuw/hooks.py`) |
-| `lobbies.py` | joins (a person past the table's own number raises it, up to `max_players`: `one_more_seat`), play again, where am I (`current_table`), the lobby's number (`told_body`, `bump_rev`) |
-| `keeps_nothing.py`, `take_over.py` | the seats whose browser keeps nothing, noted in `Lobby.asked`; such a friend, back as a new guest of the same name, gets their own seat (their phone gone, the table waiting), and the old account's open lines there close (4004) |
+| `lobbies.py` | joins, play again, where am I (`current_table`), the lobby's number (`told_body`, `bump_rev`) |
+| `keeps_nothing.py`, `take_over.py` | the same seat after a reload, for a browser that keeps nothing (contract, section 2) |
 | `rename.py` | a player's own new name at a waiting table |
-| `leaving.py` | a member goes: their own Leave or the host's take-off, one shared body; a take-off (4010), and a Leave during a game (4012), then closes their open sockets on the lobby and all its games |
+| `leaving.py` | a member goes: their own Leave or the host's take-off, one shared body |
 | `coming_back.py` | the way back into a running game they left |
-| `host.py` | host handover and the owner leaving: the table goes to the next in join order, or to the acting host who took the owner off |
+| `host.py` | host handover and the owner leaving |
 | `again.py` | the end board's "Play again" marks and leaves, told on the finished game's socket (`GameHooks.end_board`) |
 | `consumers.py`, `middleware.py` | the lobby's socket (a phone that says it still waits, `at=waiting`, is told of a running game as it opens), and what the game's socket shares with it (`TolerantJsonWebsocketConsumer`); who a socket is, and what its address says |
 | `presence.py`, `online.py` | socket rows with heartbeats (a frame to the phone every 5 s, database work every 15 s); the players-at-tables count |

@@ -55,9 +55,6 @@ commit.
   whatever the grace period. Their card stays; a complete tapped card, a stored vote and a tap already being taken in
   still count. Their sockets here close with **4012**, and that game answers them `403`. While it runs, a join gives
   them their seat and card back, with `game` (`contract_samples/http/lobby/join_back_in_game.json`).
-  A server from before this, beside a new one during a deploy, takes only the seat at the table: the game waits for them
-  as for a dropped phone, a join back is `400 lobby_closed`, and their lines there stay open; a leave taken by a new
-  server while their line is on an old one leaves that line open, and its beat may show them as here until it closes.
 - **The table's number** (`settings.seats`; null or absent: open) is a target. A person who joins
   past it takes a practice player's seat; with none there, they sit down and `seats` becomes the number here. The
   answer and `lobby_update` carry it, with `deal.seats`, `seats_range` and the automatic deck for one more;
