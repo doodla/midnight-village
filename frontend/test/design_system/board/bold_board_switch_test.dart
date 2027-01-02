@@ -39,8 +39,30 @@ void main() {
       for (final file in libFiles())
         if (file.text.contains(words)) file.path,
     ];
-    expect(having(RegExp(r'\bboldBoard;')), [_screen]);
+    expect(having(RegExp(r'\bboldBoard( \|\||;|\))')), [_screen]);
     expect(having('config/bold_board.dart'), [_screen]);
+  });
+
+  test('while the app runs only the speed page may turn it on', () {
+    expect(boldBoardTried, isFalse);
+    final told = {
+      for (final file in libFiles())
+        if (file.text.contains('boldBoardTried')) file.path,
+    };
+    expect(told, containsAll([_switch, _screen]));
+    expect(
+      told.difference({_switch, _screen}),
+      everyElement(startsWith('lib/features/speed/')),
+    );
+    for (final path in [_switch, _screen]) {
+      expect(
+        RegExp(
+          r'boldBoardTried = (?!false;)',
+        ).hasMatch(File(path).readAsStringSync()),
+        isFalse,
+        reason: path,
+      );
+    }
   });
 
   test('the board alone sets words at a size of its own', () {
