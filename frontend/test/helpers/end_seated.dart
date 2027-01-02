@@ -178,7 +178,7 @@ Map<String, dynamic> endFourPeeked() => seatedEnd(
   center: ['Werewolf', 'Villager', 'Drunk'],
 );
 
-/// Eight with no Werewolf among them, and Ada hanged: nobody wins, so every
+/// Eight with no Werewolf among them, and Hal hanged: nobody wins, so every
 /// card is small, and Bea the Seer, beside the lantern, looks at two.
 Map<String, dynamic> endEightByTheLantern() => seatedEnd(
   [
@@ -187,9 +187,9 @@ Map<String, dynamic> endEightByTheLantern() => seatedEnd(
       ('Dan', 'Villager'), ('Eve', 'Villager'), ('Fay', 'Hunter'),
       ('Gil', 'Mason'), ('Hal', 'Mason'),
     ])
-      (name: name, role: role, votes: name == 'Ada' ? 'Cal' : 'Ada'),
+      (name: name, role: role, votes: name == 'Hal' ? 'Ada' : 'Hal'),
   ],
-  hanged: ['Ada'],
+  hanged: ['Hal'],
   peeked: (by: 'Bea', role: 'Seer', centers: [0, 1]),
   center: ['Troublemaker', 'Werewolf', 'Werewolf'],
 );
