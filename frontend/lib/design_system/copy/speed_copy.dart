@@ -62,4 +62,30 @@ abstract final class SpeedCopy {
   static const stuck = Words._('The run stopped early.');
   static const stoppedAt = Template('It stopped at {moment}.');
   static const notLoaded = Words._('The game did not load.');
+
+  /// `/speed?trial=1`: short games, as today and with a change in turn, the page
+  /// loaded again before each.
+  static const trialTitle = Words._('Speed trial');
+  static const trialLede = Template(
+    '{n} short games, about two minutes. The page reloads between them. '
+    'Start, then put the phone down.',
+  );
+  static const game = Template('Game {n} of {all}');
+
+  /// As [test]: two trials are only comparable with the same numbers here.
+  static const trialTest = Template('Test {n}, trial {trial}.');
+  static const trialDone = Words._('All games played.');
+  static const brokenOff = Words._('The trial was broken off.');
+  static const noKeeping = Words._('This browser forgets between games.');
+
+  static const plain = Words._('today');
+  static const changed = Words._('new');
+  static const kindOf = Template('{n} {kind}');
+  static const readCells = Words._(
+    'Longest pause in ms, late pictures of all.',
+  );
+  static const late = Template('{ms} ms\n{late} of {pictures}');
+  static const pieces = Template(
+    'Getting ready, game {n}. Longest step {longest} ms, usual {middle} ms.',
+  );
 }
