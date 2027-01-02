@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../skin/ground.dart';
@@ -25,6 +27,10 @@ enum ButtonSize {
 
   /// Minimum heights; a button grows with larger text.
   final double primaryHeight;
+
+  /// [primaryHeight], or more where the button lies down by [sunk]: a finger
+  /// finds it where it rests, and what it is drawn on of that is 48 still.
+  double heightOf({double sunk = 0}) => math.max(primaryHeight, 48 + sunk);
   final double secondaryHeight;
 
   /// The ground's primary shadow, times this (5,5 regular: 6,6 and 4,4).
