@@ -15,6 +15,7 @@ and the next is tried. None is ever stored, logged or named in an error.
 from __future__ import annotations
 
 import base64
+import contextvars
 import json
 import math
 import os
@@ -87,7 +88,7 @@ def keep_from(headers: Iterable[tuple[bytes, bytes]]) -> None:
 
 def to_vercel(topic: str, payload: dict[str, Any], delay_seconds: float) -> None:
     """Send ``payload``, to arrive after the delay (the package is imported only here)."""
-    from vercel.headers import get_headers
+    from vercel.headers import get_headers, set_headers
     from vercel.queue import ForbiddenError, QueueClient, UnauthorizedError
 
     from .loop_calls import async_to_sync
@@ -103,5 +104,11 @@ def to_vercel(topic: str, payload: dict[str, Any], delay_seconds: float) -> None
             return
         except UnauthorizedError, ForbiddenError:
             let_go(token)
-    # The library looks for one by itself, and says what it misses.
-    async_to_sync(QueueClient().send)(topic, payload, delay=delay)
+
+    def without_ours() -> None:
+        # The library looks for one by itself, and says what it misses; but not in this
+        # request's headers, where one was not ours or was refused.
+        set_headers(None)
+        async_to_sync(QueueClient().send)(topic, payload, delay=delay)
+
+    contextvars.copy_context().run(without_ours)

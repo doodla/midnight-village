@@ -372,6 +372,17 @@ class TestTheKeptToken:
         queue_send.keep(host_token(HOUR, project="prj_theirs"))
         assert queue_send.newest() is None
 
+    def test_nor_is_it_sent_with_when_there_is_no_other(self, sent):
+        """The library by itself would take it from the request it came with."""
+        theirs = host_token(HOUR, project="prj_theirs")
+        host_headers.set_headers({"x-vercel-oidc-token": theirs})
+        try:
+            timers.schedule("game:1:x", 60, "presence_check", {})
+        finally:
+            host_headers.set_headers(None)
+        assert sent == []
+        assert timer_threads.armed("game:1:x")
+
     def test_forged_ones_cost_a_table_nothing(self, sent):
         """More of them than are kept, each said to outlast ours, which every other
         request brings again."""
