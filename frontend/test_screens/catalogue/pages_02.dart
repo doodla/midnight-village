@@ -35,7 +35,7 @@ final _pages02 = <ScreenEntry>[
     '-blocked-x1.6': const _AtText(1.6, pumpTableLowered),
     '-blocked-guest': const _NoMain(_guest, pumpTableLoweredGuest),
     '-gone': const _NoMain(_guest, pumpTableGone),
-    '-gone-x1.6': const _AtText(1.6, pumpTableGone),
+    '-gone-x1.6': const _AtText(1.6, pumpTableGoneBelow),
     '-gone-host': pumpTableGoneHost,
     '-seats-full': pumpTableSeatsFull,
     '-practice': pumpTablePractice,

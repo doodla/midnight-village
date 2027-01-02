@@ -655,6 +655,13 @@ Future<void> pumpTableGone(WidgetTester tester, {String viewer = 'Ben'}) {
   return TableSetup.pump(tester, lobby: lobby, viewer: viewer);
 }
 
+/// The same, scrolled to the line: at large text it is below the fold.
+Future<void> pumpTableGoneBelow(WidgetTester tester) async {
+  await pumpTableGone(tester);
+  await tester.ensureVisible(find.byType(RoleCard).last);
+  await tester.pump();
+}
+
 Future<void> pumpTableGoneHost(WidgetTester tester) =>
     pumpTableGone(tester, viewer: 'Ana');
 

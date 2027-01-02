@@ -3,7 +3,7 @@ import '../../../design_system/models/role.dart';
 import 'lobby_state.dart';
 
 /// What the table says of the cards missing since the last game: "No Drunk,
-/// no Insomniac this time". From [dealt] (`settings.dealt`) and the very
+/// no Insomniac". From [dealt] (`settings.dealt`) and the very
 /// [cards] the row shows, so a card in the row is never called gone. "Only 1
 /// Werewolf" while one stays; of the Villagers the row's own number says it.
 ///
@@ -25,7 +25,7 @@ Words? cardsGone(Map<String, int> dealt, Map<RoleId, int> cards) {
   ].nonNulls.toList();
   if (said.isEmpty || said.length > mostGone) return null;
   final all = said.join(', ');
-  return TableCopy.thisTime.fill({
+  return TableCopy.gone.fill({
     'cards': all[0].toUpperCase() + all.substring(1),
   });
 }

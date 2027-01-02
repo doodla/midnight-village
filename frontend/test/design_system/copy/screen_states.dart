@@ -413,7 +413,7 @@ final screens = <String, Screen>{
           text(DeckCopy.talk),
           text(DeckCopy.minutes),
           text(gone),
-          text(TableCopy.thisTime),
+          text(TableCopy.gone),
           button(TableCopy.editDeck),
           button(TableCopy.start),
           button(CommonCopy.leave),

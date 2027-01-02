@@ -32,18 +32,18 @@ void main() {
 
   test('the line names the cards wholly gone, and how many stay of two', () {
     expect(gone(all), isNull);
-    expect(gone({...all, RoleId.drunk: 0}), 'No Drunk this time');
+    expect(gone({...all, RoleId.drunk: 0}), 'No Drunk');
     expect(
       gone({...all, RoleId.drunk: 0, RoleId.insomniac: 0}),
-      'No Drunk, no Insomniac this time',
+      'No Drunk, no Insomniac',
     );
-    expect(gone({...all, RoleId.werewolf: 1}), 'Only 1 Werewolf this time');
+    expect(gone({...all, RoleId.werewolf: 1}), 'Only 1 Werewolf');
     expect(
       gone({...all, RoleId.werewolf: 1, RoleId.drunk: 0}),
-      'Only 1 Werewolf, no Drunk this time',
+      'Only 1 Werewolf, no Drunk',
     );
     expect(gone({...all, RoleId.villager: 1}), isNull, reason: 'its number');
-    expect(gone({...all, RoleId.villager: 0}), 'No Villager this time');
+    expect(gone({...all, RoleId.villager: 0}), 'No Villager');
     expect(gone({...all, RoleId.hunter: 1}), isNull, reason: 'one came');
     expect(
       cardsGone(const {'Seer': 1, 'Villager': 3}, const {}),
@@ -71,7 +71,7 @@ void main() {
         lobby: lobby,
         viewer: host ? 'Ana' : 'Ben',
       );
-      final line = find.text('No Drunk, no Hunter this time');
+      final line = find.text('No Drunk, no Hunter');
       expect(line, findsOneWidget);
       final row = find.byType(RoleCard);
       expect(
