@@ -29,7 +29,7 @@ imports only the ones before it (`backend/tests/onuw/test_module_directions.py`)
 | `results.py` | the results of a finished game, and who may read them (`refusal`): one answer for the endpoint and for a socket that opens behind the end |
 | `own_view.py`, `groups.py` | each player's own view as a stage opens; the socket group names (the table's, a player's own) |
 | `choose_night.py`, `settled.py` | the night's requests (a tapped card, a choice, the prompt, the look at who is with you); early results |
-| `night_asks.py` | who with a team has still to look who is with them: the word every phone sends, and when window 2 waits for it |
+| `night_asks.py` | who with a team has still to look who is with them, and when window 2 waits for it |
 | `night_picks.py` | cards tapped and not confirmed: how picks are read and kept, and counted at the close |
 | `views.py` | HTTP: dealing a game, a player's own page (`GET /me/`), the timer sweep |
 | `socket_actions.py` | Game command allowlist, POST dispatch and private replies |
@@ -54,13 +54,12 @@ The engine (`engine/`) is pure Python with no Django; `backend/apps/onuw/engine/
   never rescheduled), so its length says nothing about her. Window 2 closes when every present
   phone with a choice has chosen and nobody with a team has still to look who is with them (`night_asks.asking`, only to
   the shown deadline), never sooner than `night_min_window_seconds`, never later than `night_extra_seconds` after that
-  deadline. Every other stage ends when everyone present is done, or at its deadline. The real end is
-  `basics.stage_ends_at`, and only that (a lost timer, once mended, gives phones 15 s to return).
-- **Whether a clock ends a stage at all is asked in one place**, `basics.clock_ends_stages` (the table's switch
-  `host_moves_on`); lengths are read as played (`validation.as_played`). Never test the setting anywhere else.
+  deadline. Every other stage ends when everyone present is done, or at its deadline. The real end is `basics.stage_ends_at`, and only that.
+- **Whether a clock ends a stage at all is asked in one place**, `basics.clock_ends_stages` (`host_moves_on`);
+  lengths are read as played (`validation.as_played`). Never test the setting anywhere else.
 - **"Gone" starts at the last sign of a phone, and the first one is the deal**, which stamps every person as away
   (`readiness.deal_stamp`); opening the game's socket clears it. Who never opens it is gone
-  `disconnect_grace_seconds` after the deal, or `ONUW_PRESENCE_STALE_SECONDS` later if a line of theirs was fresh then.
+  `disconnect_grace_seconds` after the deal (`ONUW_PRESENCE_STALE_SECONDS` later if a line was fresh then).
   A phone with no socket yet that reads `GET /me/`, taps Ready or votes is here for now (`readiness.note_life`, which
   says why a night choice, or a read in window 1, is no such sign). A tool whose players open no socket sets the grace
   period to 0.
@@ -68,8 +67,8 @@ The engine (`engine/`) is pure Python with no Django; `backend/apps/onuw/engine/
   one reader of a stored pick, and writes every row whoever tapped. A pick sets no `has_acted`, sends
   nothing, logs nothing and is no sign of life. One stored for an earlier `chosen` is never read: a build
   without picks takes a choose and leaves the pick in the row.
-- **A look at who is with you is the same work for every card**: every phone's word is stored and answered alike, and a
-  request that settles nothing never sets the window's timer again (a sleeper could tell that from a slow choice).
+- **A look at who is with you is the same work for every card**, and a request that settles nothing never sets the
+  window's timer again (a sleeper could tell that from a slow choice).
 - **Nothing per player goes on the game's group.** A window opens with one group event; each
   player's own view goes on their own group only (`own_view.py`, `groups.py`). A vote pick sends
   no event (from a player who was gone, the count: they are back); a lock sends the count and who is
@@ -85,8 +84,8 @@ The engine (`engine/`) is pure Python with no Django; `backend/apps/onuw/engine/
   `voting_deadline`, core's `grace_expired`, `presence_check`, `host_handover`): a job queued by
   the previous build runs here. A new job is scheduled only when its setting is on (the `card_look`
   timer only when `card_look_seconds > 0`), so an old instance never gets one it cannot run.
-- **A stage every phone had left waits for those behind** (`readiness.nobody_here`, `first_one_back`), whoever owes what:
-  at night a wait given only when needed would tell a card (contract, section 5, "The first phone back").
+- **A stage every phone had left waits for those behind** (`readiness.nobody_here`), whoever owes what: at night a
+  wait given only when needed would tell a card (contract, section 5, "The first phone back").
 - **A finished grace period is dealt with once** (`readiness.GONE_TOLD`): no timer is planned for that drop again,
   unless the firing was lost or failed, or the stage should have ended (`recovery._drops_to_time`).
 - **Practice players** are played through the functions a phone's request calls

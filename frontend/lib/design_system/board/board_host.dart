@@ -350,6 +350,7 @@ class _BoardHostState extends State<BoardHost> {
                       _tellReady();
                     },
                     onStill: (hour) {
+                      if (_still == hour) return;
                       _still = hour;
                       _told = null;
                       _tell();

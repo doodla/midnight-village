@@ -41,10 +41,9 @@ mixin _LiveGameTaps on _$LiveGameNotifier, _LiveGameSending {
   }
 
   /// The night board's cards as a tap leaves them ([picks], whole or not): at
-  /// the turn's end the server takes them if nothing was confirmed. At once,
-  /// and the latest behind one on its way, so however fast the taps, one
-  /// request is out; but a card taken back waits for none, as the turn could
-  /// end on it. Nothing is ever said of it: Choose carries the cards itself.
+  /// the turn's end the server takes them if nothing was confirmed. Each goes
+  /// at once, behind none on its way: the turn could end on it. Nothing is
+  /// ever said of it: Choose carries the cards itself.
   /// A server whose prompt lists no `picks` is an older one, and is not asked.
   void pick(String stage, List<NightPick> picks) {
     final server = _game.server;
@@ -57,12 +56,7 @@ mixin _LiveGameTaps on _$LiveGameNotifier, _LiveGameSending {
     final request = PickRequest.of(prompt, picks);
     final last = box.shown(OutboxLane.pick);
     if (last?.request == request && last?.leg != Leg.notStored) return;
-    final out = box.current(OutboxLane.pick)?.request;
-    final takenBack =
-        out is PickRequest &&
-        prompt.rule.fits(out.picks) &&
-        !prompt.rule.fits(picks);
-    unawaited(_submit(OutboxLane.pick, key, request, waits: !takenBack));
+    unawaited(_submit(OutboxLane.pick, key, request));
   }
 
   /// 04's "Ready" (true only: looking is one way) and 08's "Ready to vote"

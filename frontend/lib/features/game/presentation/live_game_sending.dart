@@ -90,14 +90,13 @@ mixin _LiveGameSending on _$LiveGameNotifier {
 
   /// Sends [request] for [lane] now, or queues it as the latest behind the
   /// one in flight (replacing an older queued tap) until that one is answered
-  /// or stuck; at once if it never [waits]. A new tap takes the place of any
-  /// other of its lane.
+  /// or stuck; a tapped card at once, as its tap time puts it over any older
+  /// one that lands later. A new tap takes the place of any other of its lane.
   Future<TapOutcome> _submit(
     OutboxLane lane,
     String key,
-    StageRequest request, {
-    bool waits = true,
-  }) async {
+    StageRequest request,
+  ) async {
     final item = OutboxItem(
       id: ref.read(gamePlaceProvider(gameId)).nextTapId(),
       lane: lane,
@@ -114,8 +113,8 @@ mixin _LiveGameSending on _$LiveGameNotifier {
     // delayed pick cannot undo a lock and an older lock cannot undo a
     // newer one, even when the socket and HTTP requests cross.
     final confirms = request is VoteRequest && request.lock;
-    if (waits &&
-        !confirms &&
+    if (!confirms &&
+        lane != OutboxLane.pick &&
         box.current(lane)?.leg == Leg.inFlight &&
         !(_sendings[lane]?.stuck ?? true)) {
       _setOutbox(box.withQueued(item));
@@ -200,10 +199,7 @@ mixin _LiveGameSending on _$LiveGameNotifier {
           if (sentAs != asked) continue;
           _newestHeld = math.max(_newestHeld, newest);
           _lastAsked = math.max(_lastAsked, newest);
-          // Only the newest tapped cards go again: those waiting, if any.
-          final waits =
-              lane == OutboxLane.pick && _game.outbox.queued(lane) != null;
-          if (raised || waits) return reply;
+          if (raised) return reply;
           // This tap is this phone's newest, so what the server holds came
           // from another phone of this player's, its clock ahead.
           raised = true;

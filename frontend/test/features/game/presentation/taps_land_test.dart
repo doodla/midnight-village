@@ -10,6 +10,7 @@ import 'package:midnight_village/features/game/presentation/live_game.dart';
 
 import '../../../helpers/contract/contract_samples.dart';
 import '../../../helpers/contract/server_json.dart';
+import '../../../helpers/game_events.dart';
 import '../../../helpers/live_game_setup.dart';
 import '../../../helpers/mock_http_client.dart';
 
@@ -716,5 +717,33 @@ void main() {
     await setup.wait(testHealTiming.maxRetry * 3);
     expect(setup.posts('/vote/'), 1);
     expect(setup.game.me.myVote, isNull);
+  });
+
+  test('Ready taken back while its sending hangs, and the server heard from '
+      'since: the newer tap goes next, not the old one again', () {
+    fakeAsync((time) {
+      const timing = HealTiming();
+      final setup = LiveGameSetup.create(
+        ContractSamples.map('http/game/me_discussion_choose_villager'),
+        timing: timing,
+      );
+      unawaited(setup.load());
+      time.elapse(const Duration(seconds: 1));
+      final sends = hold(setup, 'ready');
+      setup.answerPost('/ready/', 'game/ready_talk');
+      List<Object?> sent() => [
+        for (final body in bodies(setup, 'ready')) body['ready'],
+      ];
+      unawaited(setup.notifier.setReady(true));
+      time.elapse(Duration.zero);
+      unawaited(setup.notifier.setReady(false));
+      setup.ws.addServerEvent(GameEvents.beat());
+      time.elapse(timing.doubtAfter - const Duration(milliseconds: 1));
+      expect(sent(), [true]);
+      time.elapse(const Duration(milliseconds: 1));
+      expect(sent(), [true, false]);
+      sends.releaseAll();
+      setup.dispose();
+    });
   });
 }

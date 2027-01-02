@@ -20,7 +20,7 @@ durable timers: the parts any game uses. What each request and event carries:
 | `consumers.py`, `middleware.py` | the lobby's socket, and what the game's socket shares with it (`TolerantJsonWebsocketConsumer`); who a socket is, and what its address says |
 | `presence.py`, `online.py` | socket rows with heartbeats (a frame to the phone every 5 s, database work every 15 s); the players-at-tables count |
 | `timers.py`, `queue_worker.py` | durable timers (`ScheduledTimer`) and the Vercel Queues subscriber |
-| `effects.py`, `channel_layer.py` | every message to a table, sent after the commit, one batch per call: one that cannot be sent is logged and the tap still answers as done; how long a silent Redis is waited for (`Patience`, `hurry`) |
+| `effects.py`, `channel_layer.py` | every message to a table, sent after the commit, one batch per call; one that cannot be sent is logged, the tap still counts; waits for a silent Redis: `Patience`, `hurry` |
 | `loop_calls.py` | the only `async_to_sync` our code uses: it never waits for an event loop that has ended |
 | `practice.py`, `tokens.py`, `seed.py` | practice seats; the ten seat tokens; a seeded table (DEBUG) |
 | `auth.py`, `throttles.py`, `asked.py`, `after_game.py` | renewing a sign-in; request limits; a late tap never overwriting a newer one, nor acting on a later game |
@@ -36,7 +36,7 @@ durable timers: the parts any game uses. What each request and event carries:
   closes locks its games after the Lobby, and a take-off deletes the friend's game socket rows
   under it: the games are all over.
 - **Who shows as here at a table** (`lobbies.connected_members`) is the picture only: a friend who has just sat down
-  shows as here before their line opens (`lobbies.line_awaited`). The host's role and a take-over ask for a line.
+  shows as here before their line opens; the host's role and a take-over ask for a line.
 - **Several socket rows of one user are locked by id first** (`presence.locked`).
 - **How long an absent host keeps the role**: `GameHooks.handover_seconds`.
 - **Every host-only check calls `Lobby.is_host(user_id)`** (the effective host: `acting_host`,
