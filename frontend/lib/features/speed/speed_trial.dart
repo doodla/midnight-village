@@ -57,6 +57,7 @@ class TrialGame {
 /// - The `new` deal and card turn show the small picture, the `new` dawn the
 ///   shadow. Not wholly: in the lab 2 of the dawn's 25 effects, and 1 of
 ///   nightfall's 3, were among those the small picture had built.
+///   And the deal still builds 1 of its own on a screen of 2.625, 3 at 320 x 568.
 /// - Chrome keeps built effects in memory and on the disk, by their text, so a
 ///   later game may find them ready. Set the first game beside the fourth, which
 ///   is of the same kind: where the fourth is much faster, only the first tells

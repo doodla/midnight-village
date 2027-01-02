@@ -134,8 +134,10 @@ void main() {
   });
 
   testWidgets('one Start plays four games over the page loads, the new ones '
-      'with both changes, and gives one result', (tester) async {
-    asAPhone(tester);
+      'with both changes, and gives one result, on the smallest phone', (
+    tester,
+  ) async {
+    asAPhone(tester, const Size(320, 568));
     await storeInMemory();
     final page = _Page();
     await speedRun(tester, trial: SpeedTrial(page: page)).start();
