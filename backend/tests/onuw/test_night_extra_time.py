@@ -10,6 +10,7 @@ into the past.
 from __future__ import annotations
 
 import threading
+from collections.abc import Iterator
 from datetime import datetime, timedelta
 from typing import Any
 from unittest.mock import patch
@@ -54,6 +55,13 @@ ROLES = {
     "villager": "Villager",
 }
 WITH_CHOICE = ("wolf", "seer", "robber")
+
+
+@pytest.fixture
+def clock_held() -> Iterator[None]:
+    """No time passes in the test, however slow the machine: the delays are exact."""
+    with patch("django.utils.timezone.now", return_value=timezone.now()):
+        yield
 
 
 def open_window_two(make_night: Any, **settings: Any) -> Night:
@@ -166,6 +174,7 @@ class TestWindowTwoCloses:
             night.post(name, "skip")
         assert night.refresh().phase == Phase.DISCUSSION
 
+    @pytest.mark.usefixtures("clock_held")
     def test_an_early_close_that_no_longer_holds_goes_back_to_the_real_end(
         self, make_night
     ) -> None:
@@ -185,7 +194,7 @@ class TestWindowTwoCloses:
             early()
 
         assert night.refresh().phase == Phase.NIGHT
-        assert [round(d) for d in night.timer_delays(2)] == [EXTRA - 1]
+        assert night.timer_delays(2) == [EXTRA - 1]
         clock_ran_out(night, EXTRA)
         with night.committed():
             early()
@@ -347,6 +356,7 @@ class TestNoOtherStageHasExtraTime:
         assert night.game.current_wave == 2
         assert night.timer_delays(2) == [WAVE + 60]
 
+    @pytest.mark.usefixtures("clock_held")
     def test_a_lost_timer_of_the_doppelgangers_window_gets_no_extra(
         self, make_night
     ) -> None:
@@ -358,7 +368,7 @@ class TestNoOtherStageHasExtraTime:
         night.start()
         night.scheduled.clear()
         me(night, "s")
-        assert [round(d) for d in night.timer_delays(1)] == [40]
+        assert night.timer_delays(1) == [40]
 
     def test_the_look_the_talk_and_the_vote_end_at_their_clock(
         self, make_night
@@ -382,6 +392,7 @@ class TestNoOtherStageHasExtraTime:
 
 
 class TestALostTimer:
+    @pytest.mark.usefixtures("clock_held")
     def test_before_zero_it_is_mended_for_the_real_end(self, make_night) -> None:
         night = open_window_two(make_night)
         deadline = night.game.phase_deadline
@@ -389,9 +400,10 @@ class TestALostTimer:
 
         me(night, "seer")
 
-        assert [round(d) for d in night.timer_delays(2)] == [WAVE + EXTRA]
+        assert night.timer_delays(2) == [WAVE + EXTRA]
         assert night.refresh().phase_deadline == deadline
 
+    @pytest.mark.usefixtures("clock_held")
     def test_close_to_zero_the_clock_gets_the_reconnect_time_as_before(
         self, make_night
     ) -> None:
@@ -405,8 +417,9 @@ class TestALostTimer:
         assert shown is not None
         left = (shown - timezone.now()).total_seconds()
         assert ALLOWANCE - 1 < left <= ALLOWANCE
-        assert [round(d) for d in night.timer_delays(2)] == [ALLOWANCE + EXTRA]
+        assert night.timer_delays(2) == [ALLOWANCE + EXTRA]
 
+    @pytest.mark.usefixtures("clock_held")
     @pytest.mark.parametrize(
         ("ago", "extra", "closes_in"),
         [(3, 10, ALLOWANCE), (3, 60, 57), (300, 10, ALLOWANCE), (3, 0, ALLOWANCE)],
@@ -423,8 +436,9 @@ class TestALostTimer:
 
         assert night.refresh().phase_deadline == deadline
         assert datetime.fromisoformat(body["deadline"]) <= timezone.now()
-        assert [round(d) for d in night.timer_delays(2)] == [closes_in]
+        assert night.timer_delays(2) == [closes_in]
 
+    @pytest.mark.usefixtures("clock_held")
     def test_after_a_restart_past_zero_nobody_is_closed_out_before_reconnecting(
         self, make_night
     ) -> None:
@@ -440,7 +454,7 @@ class TestALostTimer:
         with night.committed():
             recovery.recover_timers()
 
-        assert [round(d) for d in night.timer_delays(2)] == [ALLOWANCE]
+        assert night.timer_delays(2) == [ALLOWANCE]
         connect(night, "seer")
         connect(night, "wolf")
         connect(night, "robber")
@@ -684,10 +698,11 @@ class TestClosersAtTheSameMoment:
         assert len(night.timer_delays_for("discussion")) == 1
 
 
+@pytest.mark.usefixtures("clock_held")
 def test_a_missing_key_in_a_running_game_reads_as_the_default(make_night) -> None:
     night = open_window_two(make_night)
     assert KEY not in night.game.settings
     night.scheduled.clear()
     with patch("apps.core.timers.is_scheduled", return_value=False):
         me(night, "villager")
-    assert [round(d) for d in night.timer_delays(2)] == [WAVE + 10]
+    assert night.timer_delays(2) == [WAVE + 10]
