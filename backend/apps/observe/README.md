@@ -25,7 +25,9 @@ No game logic; imports `apps.core.throttles` and `apps.core.wire` only.
   90th percentile and worst, and `idle`; per phone the screens with most long frames and
   the screen changes timed from their cause (`uncaused` counts the rest); requests, with
   `setup`, `before` and `wait` where `Timing-Allow-Origin` allows; cold starts; `failed`, `lost_taps`, `errors`,
-  `stalls` and `restarts`; `pace` (below); and `server`: the server's own counts over 30 days. `by` splits them per (commit,
+  `stalls` and `restarts`; `pace` (below); `server`: the server's own counts, `last_day` and `last_30_days`;
+  `would_have_rung`: on how many days an alarm raised by play would have rung (`rehearsal.py`; nothing
+  rings). `by` splits them per (commit,
   renderer, device, `isolated`, `fallback`; none is "unknown"), newest first, `groups=N` of them
   (6; at most 12), `groups_left_out` the rest. `commit` and `renderer` pick the summaries before
   `last`; a bad value is 400. Allowance: `field_report`, 60 an hour.
@@ -41,13 +43,14 @@ No game logic; imports `apps.core.throttles` and `apps.core.wire` only.
   socket messages make anyway (`rider` of `backend/apps/core/channel_layer.py`), so a move pays no trip, and a failed
   one is dropped. SWITCHED OFF until the game's owner says so (`diary.ON`). `GET /api/observe/diary/?last=N` (1; at most 20) gives the newest, behind the
   report's key and allowance; `just field-report --evenings N` prints them (`tool/field_evenings.py`).
-- `FieldSummary` (migration 0001): `received_at`, `commit`, `device`, `body` (JSON: a new key needs no migration).
-- `ServerCount` (migration 0002): `word` (one of `vocabulary.SERVER_COUNTS`), `hour`, `n`.
-  `counts.add(word)` is one statement (this hour's row made or raised; its word's rows past
-  30 days go). A game app calls it for what the owner must see beyond the logs' one hour:
-  `repair_failed` (`backend/apps/onuw/repair.py`).
-  No game, player or table.
+- `FieldSummary`: `received_at`, `commit`, `device`, `body` (JSON).
+- `ServerCount`: `word` (one of `vocabulary.SERVER_COUNTS`), `hour`, `n`; no game, player or table.
+  `counts.add(word)` is one statement, which also clears its word past 30 days: what the owner must
+  see beyond the logs' one hour. A game app calls it (`repair_failed`,
+  `backend/apps/onuw/repair.py`); `apps.core.failures` tells `counts.on_failure` of `request_failed`
+  (a 500, which waits at most 0.3 s for it; not an unknown address), `timer_failed` (each failed
+  delivery) and `socket_failed` (also a game socket closed with 4011). From a socket at most four are told at
+  once, the rest lost. A database down or full counts none.
 
-Samples: `contract_samples/http/observe/` (`backend/tests/contract/observe_scenarios.py`) and
-`contract_samples/app/field_summary.json`. Tests: `backend/tests/observe`,
-`backend/tests/core/test_open_routes.py`.
+Samples: `contract_samples/http/observe/` (`backend/tests/contract/observe_scenarios.py`),
+`contract_samples/app/field_summary.json`. Tests: `backend/tests/observe`, `backend/tests/core/test_open_routes.py`.
