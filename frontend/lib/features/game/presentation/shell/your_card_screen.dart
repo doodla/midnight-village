@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../design_system/copy/copy.dart';
 import '../../../../design_system/feel/card_flight.dart';
+import '../../../../design_system/feel/small_fade.dart';
 import '../../../../design_system/layout/set_words.dart';
 import '../../../../design_system/layout/space.dart';
 import '../../../../design_system/faces/held_face.dart';
@@ -248,26 +249,29 @@ class _YourCardScreenState extends ConsumerState<YourCardScreen>
   /// stays up until it is put down, and in a browser nothing says it moved on.
   Widget _foot(BuildContext context, GameMe me) => _OutOfReach(
     when: _held || _justCovered,
-    child: AnimatedOpacity(
-      opacity: _held ? 0 : 1,
+    child: TweenAnimationBuilder<double>(
+      tween: Tween(end: _held ? 0 : 1),
       duration: Motion.within(
         context,
         _held ? PaperFlip.turn : PaperFlip.turnBack,
       ),
-      alwaysIncludeSemantics: true,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: _actionGap,
-        children: [
-          _button(me),
-          if (WaitingTags.shows(me))
-            WaitingTags(
-              me,
-              planner: _tags,
-              most: _tagsMost(context, me),
-              under: CardFrame.underFoot(context),
-            ),
-        ],
+      builder: (context, shown, foot) =>
+          SmallFade(opacity: shown, alwaysIncludeSemantics: true, child: foot),
+      child: RepaintBoundary(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: _actionGap,
+          children: [
+            _button(me),
+            if (WaitingTags.shows(me))
+              WaitingTags(
+                me,
+                planner: _tags,
+                most: _tagsMost(context, me),
+                under: CardFrame.underFoot(context),
+              ),
+          ],
+        ),
       ),
     ),
   );

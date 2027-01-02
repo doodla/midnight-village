@@ -105,6 +105,9 @@ its line out.
   A boundary saves Flutter paint work. Skwasm can still replay its paths on every frame.
   `TornPaper` owns the optional image of a static decoration and drops it on movement or memory pressure.
   Text, game information and controls stay outside that image.
+- Fade a small thing with `SmallFade`, never `Opacity`, `AnimatedOpacity` or `FadeTransition`: in a browser those can
+  take a surface as large as the screen. Where nothing overlaps, put the strength in the paint's own colour instead.
+  `full_surfaces_test.dart` counts the screen-sized ones in each moment of a game, and what a small one cuts off.
 - Add a catalogue example. Use `recordWork` from `frontend/test/helpers/still_screen.dart` around the update
   or animation in a widget test. Check the changed state, a tap during movement and an unchanged update.
   Compare a real release in Chrome using the [phone bench](../../../docs/dev/chrome-performance.md).

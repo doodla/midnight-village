@@ -24,12 +24,13 @@ class YouSeal extends StatelessWidget {
   /// How much of the sigil shows over the wax: it is pressed, not painted.
   static const sigilAlpha = 0.78;
 
-  /// A matrix that takes the colour out of a picture.
-  static const grey = ColorFilter.matrix(<double>[
+  /// A matrix that takes the colour out of a picture and leaves [sigilAlpha]
+  /// of it: one filter, so no opacity layer stands round it.
+  static const _pressed = ColorFilter.matrix(<double>[
     0.2126, 0.7152, 0.0722, 0, 0, //
     0.2126, 0.7152, 0.0722, 0, 0,
     0.2126, 0.7152, 0.0722, 0, 0,
-    0, 0, 0, 1, 0,
+    0, 0, 0, sigilAlpha, 0,
   ]);
 
   /// A sigil's art as its shape alone, printed in [ink]: its light figure
@@ -77,14 +78,11 @@ class YouSeal extends StatelessWidget {
               ),
               ArtPicture(skin.art.end.piece(EndPiece.seal)),
               if (sigil != null)
-                Opacity(
-                  opacity: sigilAlpha,
-                  child: ColorFiltered(
-                    colorFilter: grey,
-                    child: SizedBox.square(
-                      dimension: size * sigilShare,
-                      child: sigil,
-                    ),
+                ColorFiltered(
+                  colorFilter: _pressed,
+                  child: SizedBox.square(
+                    dimension: size * sigilShare,
+                    child: sigil,
                   ),
                 ),
             ],

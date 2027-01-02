@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 
+import '../feel/small_fade.dart';
 import '../skin/art_set.dart';
 import '../skin/skin.dart';
 import 'art_picture.dart';
@@ -126,11 +127,11 @@ class PlayerToken extends RetainedArt {
       return ExcludeSemantics(
         child: _rope
             ? disc
-            : Opacity(opacity: away ? skin.dimmed : 1, child: disc),
+            : SmallFade(opacity: away ? skin.dimmed : 1, child: disc),
       );
     }
     return ExcludeSemantics(
-      child: Opacity(
+      child: SmallFade(
         opacity: away ? skin.dimmed : 1,
         child: Container(
           width: side,

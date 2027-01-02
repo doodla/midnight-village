@@ -12,6 +12,7 @@ import '../../../design_system/primitives/waiting_sign.dart';
 import '../../../design_system/primitives/pending.dart';
 import '../../../design_system/copy/copy.dart';
 import '../../../design_system/feel/control_taps.dart';
+import '../../../design_system/feel/small_fade.dart';
 import '../../../design_system/feel/sounds.dart';
 import '../../../design_system/layout/space.dart';
 import '../../../design_system/models/role.dart';

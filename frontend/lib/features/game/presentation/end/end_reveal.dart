@@ -4,6 +4,7 @@ import 'dart:ui' show lerpDouble;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
+import '../../../../design_system/feel/small_fade.dart';
 import '../../../../design_system/layout/space.dart';
 import '../../../../design_system/primitives/board_pieces.dart';
 import '../../../../design_system/primitives/paper_flip.dart';
@@ -68,23 +69,26 @@ class EndRevealScope extends InheritedWidget {
 
 /// Its child painted, on each tick of [clock], through [transform] (in the
 /// child's own coordinates; null for none) at [opacity] (0 paints nothing).
-/// Nothing is built or laid out on a tick.
+/// Nothing is built or laid out on a tick. It fades on a surface of its own
+/// size ([SmallFades.paintFaded]), with [room] round the child for its shadow.
 class RevealPaint extends SingleChildRenderObjectWidget {
   const RevealPaint({
     super.key,
     required this.clock,
     this.opacity,
     this.transform,
+    this.room = SmallFade.defaultRoom,
     super.child,
   });
 
   final Listenable clock;
   final double Function()? opacity;
   final Matrix4? Function(Size size)? transform;
+  final double room;
 
   @override
   RenderRevealPaint createRenderObject(BuildContext context) =>
-      RenderRevealPaint(clock, opacity, transform);
+      RenderRevealPaint(clock, opacity, transform, room);
 
   @override
   void updateRenderObject(
@@ -93,15 +97,17 @@ class RevealPaint extends SingleChildRenderObjectWidget {
   ) => renderObject
     ..clock = clock
     ..opacity = opacity
-    ..transform = transform;
+    ..transform = transform
+    ..room = room;
 }
 
 class RenderRevealPaint extends RenderProxyBox {
-  RenderRevealPaint(this._clock, this.opacity, this.transform);
+  RenderRevealPaint(this._clock, this.opacity, this.transform, this.room);
 
   Listenable _clock;
   double Function()? opacity;
   Matrix4? Function(Size size)? transform;
+  double room;
 
   set clock(Listenable value) {
     if (identical(value, _clock)) return;
@@ -155,11 +161,13 @@ class RenderRevealPaint extends RenderProxyBox {
             m,
             (context, offset) => context.paintChild(child, offset),
           );
-    if (o >= 1) {
-      moved(context, offset);
-    } else {
-      context.pushOpacity(offset, (o * 255).round(), moved);
-    }
+    final drawn = (Offset.zero & size).inflate(room);
+    context.paintFaded(
+      offset,
+      m == null ? drawn : MatrixUtils.transformRect(m, drawn),
+      (o * 255).round(),
+      moved,
+    );
   }
 
   // The moving pieces are seen, not touched: a touch settles the reveal.
@@ -174,12 +182,14 @@ Widget revealPaint(
   EndRevealDriver driver, {
   double Function()? opacity,
   Matrix4? Function(Size size)? transform,
+  double room = SmallFade.defaultRoom,
   required Widget child,
 }) => RepaintBoundary(
   child: RevealPaint(
     clock: driver.clock,
     opacity: opacity,
     transform: transform,
+    room: room,
     child: RepaintBoundary(child: child),
   ),
 );

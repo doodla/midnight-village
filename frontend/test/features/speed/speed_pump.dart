@@ -24,11 +24,16 @@ class _Numbered extends FieldPacing {
     required super.screenAt,
     required super.movesAt,
     super.intervals,
+    this.onPicture,
   });
 
+  final void Function(String moment)? onPicture;
+
   @override
-  void frameEnded(int number, {required bool wantsMore}) =>
-      super.frameEnded(_frame, wantsMore: wantsMore);
+  void frameEnded(int number, {required bool wantsMore}) {
+    super.frameEnded(_frame, wantsMore: wantsMore);
+    onPicture?.call(screenAt(now()));
+  }
 }
 
 Future<void> pumpSpeedUntil(WidgetTester tester, bool Function() over) async {
@@ -63,8 +68,11 @@ void asAPhone(WidgetTester tester, [Size size = const Size(411, 914)]) {
   addTearDown(tester.view.reset);
 }
 
+/// [onPicture] is called after each picture of a game with the moment it
+/// belongs to ('' between two).
 SpeedRun speedRun(
   WidgetTester tester, {
+  void Function(String moment)? onPicture,
   Future<Recording> Function()? load,
   FakeWakelockService? wakelock,
   SpeedTrial? trial,
@@ -82,7 +90,19 @@ SpeedRun speedRun(
     picturesReady: Future.value(),
     wakelock: wakelock ?? FakeWakelockService(),
     now: () => tester.binding.clock.now().microsecondsSinceEpoch / 1000,
-    pacing: _Numbered.new,
+    pacing:
+        ({
+          required now,
+          required screenAt,
+          required movesAt,
+          intervals = const [],
+        }) => _Numbered(
+          now: now,
+          screenAt: screenAt,
+          movesAt: movesAt,
+          intervals: intervals,
+          onPicture: onPicture,
+        ),
     trial: trial,
     letters: SkinId.fallback.skin.typography.nameSmall,
     effects: effects,

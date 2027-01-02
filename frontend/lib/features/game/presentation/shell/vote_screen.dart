@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../design_system/copy/copy.dart';
 import '../../../../design_system/feel/haptics.dart';
 import '../../../../design_system/feel/phase_change.dart';
+import '../../../../design_system/feel/small_fade.dart';
 import '../../../../design_system/layout/space.dart';
 import '../../../../design_system/night/night_pick.dart';
 import '../../../../design_system/skin/skin.dart';
@@ -335,12 +336,14 @@ class _VoteViewState extends State<VoteView> {
                       duration: Motion.within(context, Motion.settle),
                       curve: Motion.curve,
                       builder: (context, shown, child) =>
-                          Opacity(opacity: shown, child: child),
-                      child: TagsToGo(
-                        me: me,
-                        plan: tags,
-                        width: SquareFoot.widthOf(context),
-                        inPlace: true,
+                          SmallFade(opacity: shown, child: child),
+                      child: RepaintBoundary(
+                        child: TagsToGo(
+                          me: me,
+                          plan: tags,
+                          width: SquareFoot.widthOf(context),
+                          inPlace: true,
+                        ),
                       ),
                     ),
                   ),

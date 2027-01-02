@@ -471,6 +471,6 @@ class _Row extends RetainedArt {
     if (!away) return row;
     // A sixth of the way from present to the skin's switched-off (its token
     // more): the row reads as away, its name still at the reading contrast.
-    return Opacity(opacity: 1 - (1 - context.skin.dimmed) / 6, child: row);
+    return SmallFade(opacity: 1 - (1 - context.skin.dimmed) / 6, child: row);
   }
 }

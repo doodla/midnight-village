@@ -30,15 +30,39 @@ class RevealDim extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => IgnorePointer(
-    child: revealPaint(
-      driver,
-      opacity: () =>
-          driver.at(RevealBeat.dim) * (1 - driver.at(RevealBeat.undim)),
-      child: ColoredBox(
-        color: context.skin.parts.boardShade.withValues(alpha: shade),
+    child: RepaintBoundary(
+      child: CustomPaint(
+        painter: _Dim(driver, context.skin.parts.boardShade),
+        size: Size.infinite,
       ),
     ),
   );
+}
+
+/// One flat colour: its strength is in the colour, so the fade of the whole
+/// board needs no layer.
+class _Dim extends CustomPainter {
+  _Dim(this.driver, this.ink) : super(repaint: driver.clock);
+
+  final EndRevealDriver driver;
+  final Color ink;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final dimmed =
+        driver.at(RevealBeat.dim) * (1 - driver.at(RevealBeat.undim));
+    if (dimmed <= 0) return;
+    canvas.drawRect(
+      Offset.zero & size,
+      Paint()..color = ink.withValues(alpha: RevealDim.shade * dimmed),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_Dim old) => driver != old.driver || ink != old.ink;
+
+  @override
+  bool hitTest(Offset position) => false;
 }
 
 /// How far a dead card is up: 0 in its slot, 1 big in the middle.

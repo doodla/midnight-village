@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
+import '../../../../design_system/feel/small_fade.dart';
 import '../../../../design_system/layout/space.dart';
 import '../../../../design_system/night/night_pick.dart';
 import '../../../../design_system/primitives/name_tag.dart';
@@ -472,7 +473,9 @@ class _FadingTag extends StatelessWidget {
     curve: Motion.curve,
     builder: (context, share, child) => share == 0
         ? const SizedBox.shrink()
-        : Opacity(opacity: share, child: child),
-    child: ExcludeSemantics(excluding: !shown, child: child),
+        : SmallFade(opacity: share, child: child),
+    child: RepaintBoundary(
+      child: ExcludeSemantics(excluding: !shown, child: child),
+    ),
   );
 }
