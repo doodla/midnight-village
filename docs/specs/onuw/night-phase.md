@@ -61,9 +61,7 @@ With no state change, their order does not matter.
 - **Minion** sees all Werewolves (Werewolves don't see Minion)
 - **Masons** see each other
 
-If the Doppelganger copied a Wave 2 role, she participates in the relevant call:
-- Doppelganger-as-Werewolf wakes with Werewolves, is visible to other Werewolves
-- Doppelganger-as-Mason wakes with Masons, is visible to the other Mason
+A Doppelganger who copied a Werewolf or a Mason wakes with them, and they see her (Wave 1, above).
 
 ### Wave 3 — State-Changing Actions (Strict Sequential Order)
 
@@ -79,16 +77,6 @@ Each role acts on the **current state** after all preceding roles in this wave h
 2. **Robber** swaps on the post-Seer state (Seer didn't change anything, so same state)
 3. **Troublemaker** swaps on the post-Robber state (sees the result of Robber's swap)
 4. **Drunk** swaps on the post-Troublemaker state (sees the result of all prior swaps)
-
-**Doppelganger and Wave 3 roles:** Per official rules, when the Doppelganger copies a Wave 3 role (Seer, Robber, Troublemaker, Drunk), she performs that action
-**immediately during Wave 1** (the Doppelganger phase), before any other role wakes.
-The real role holder then acts normally in Wave 3.
-This means:
-
-- Doppelganger-as-Seer peeks in Wave 1 (sees original state, before any swaps)
-- Doppelganger-as-Robber swaps in Wave 1 (real Robber in Wave 3 sees post-Doppelganger state)
-- Doppelganger-as-Troublemaker swaps in Wave 1
-- Doppelganger-as-Drunk swaps with center in Wave 1
 
 ### Wave 4 — Final Checks
 

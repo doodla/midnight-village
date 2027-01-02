@@ -83,19 +83,20 @@ def _ends(token: str) -> float:
     except ValueError, TypeError, KeyError, IndexError, RecursionError, OverflowError:
         return 0.0
     ours = os.environ.get("VERCEL_PROJECT_ID")
-    if not ours:
-        _say_none_is_kept()
-    if not ours or project != ours:
+    if not ours or not project:
+        _say_nothing_to_compare()
+    elif project != ours:
         return 0.0
     return ends if math.isfinite(ends) else 0.0
 
 
 @functools.cache
-def _say_none_is_kept() -> None:
-    """Once per process."""
+def _say_nothing_to_compare() -> None:
+    """Once per process. The token is kept all the same: a timer set from an open socket
+    has no other, and a table must not wait for good."""
     logger.error(
-        "VERCEL_PROJECT_ID is not set, so no token is kept: a timer set from an open "
-        "socket may not be sent."
+        "VERCEL_PROJECT_ID or the token's project is missing, so nobody can tell "
+        "whether a token is ours."
     )
 
 
