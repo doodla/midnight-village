@@ -130,6 +130,7 @@ class ClockBanner extends RetainedArt {
   @override
   bool sameDrawing(ClockBanner previous) =>
       previous.title == title &&
+      previous.over == over &&
       previous.countdown == countdown &&
       previous.titleHeard == titleHeard &&
       previous.semanticLabel == semanticLabel;

@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:midnight_village/design_system/primitives/clock_banner.dart';
 import 'package:midnight_village/design_system/primitives/face_down_card.dart';
 import 'package:midnight_village/design_system/primitives/retained_art.dart';
 
@@ -72,6 +73,25 @@ void main() {
       expect(find.text('Ana rtl'), findsNothing);
     },
   );
+
+  testWidgets('the clock line draws a small line that comes or goes alone', (
+    tester,
+  ) async {
+    Future<void> show(String? over) async {
+      await pumpSkinned(
+        tester,
+        ClockBanner(title: 'Take a card?', over: over, countdown: null),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    await show(null);
+    expect(find.text('You were the Robber'), findsNothing);
+    await show('You were the Robber');
+    expect(find.text('You were the Robber'), findsOneWidget);
+    await show(null);
+    expect(find.text('You were the Robber'), findsNothing);
+  });
 
   testWidgets('retained night card uses the latest tap, then disables it', (
     tester,
