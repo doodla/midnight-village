@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
@@ -55,6 +56,9 @@ class EndNight extends ChangeNotifier {
   bool get goesOn => on && _step! < story!.steps.length;
 
   int? _step;
+
+  /// Since the last step was gone on to.
+  Stopwatch? _lastCame;
 
   /// Told as the night falls (true) and as it lifts, at its end or stepped
   /// back from; never inside a build (new results close it there).
@@ -146,8 +150,16 @@ class EndNight extends ChangeNotifier {
       clock.value = 1;
       return;
     }
-    if (_step! >= story!.steps.length) return close();
+    if (_step! >= story!.steps.length) {
+      // The second of two quick presses on "Go on" was not meant to leave.
+      final came = _lastCame;
+      if (came != null && came.elapsed < Motion.footWakes) return;
+      return close();
+    }
     _step = _step! + 1;
+    if (!goesOn) {
+      _lastCame = GestureBinding.instance.samplingClock.stopwatch()..start();
+    }
     _said = null;
     _play();
     notifyListeners();

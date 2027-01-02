@@ -17,6 +17,7 @@ import 'package:midnight_village/features/game/domain/end_story.dart';
 import 'package:midnight_village/features/game/domain/night_timeline.dart';
 import 'package:midnight_village/features/game/presentation/end/end_board_view.dart';
 import 'package:midnight_village/features/game/presentation/end/end_night.dart';
+import 'package:midnight_village/features/game/presentation/end/end_own_line.dart';
 
 import '../../../../test_screens/end_board_pages.dart' show endTen;
 import '../../../helpers/end_board_pump.dart';
@@ -653,6 +654,54 @@ void main() {
       expect(night.on, isFalse);
     }
     semantics.dispose();
+  });
+
+  for (final reduceMotion in const [false, true]) {
+    testWidgets('a second quick press on the last "Go on" stays on the last '
+        'step, reduce motion $reduceMotion', (tester) async {
+      final night = await _open(
+        tester,
+        recordedResults('results'),
+        reduceMotion: reduceMotion,
+      );
+      final last = night.story!.steps.length;
+      await _tapScrap(tester, EndCopy.whatHappened);
+      await _done(tester);
+      for (final apart in const [50, 100, 300]) {
+        while (night.step != last - 1) {
+          night.step! < last ? night.next() : night.back();
+        }
+        await _done(tester);
+        final at = tester.getCenter(find.text(StoryCopy.goOn));
+        await pressAtLikeAFinger(tester, at);
+        expect(night.step, last);
+        await tester.pump(Duration(milliseconds: apart));
+        await pressAtLikeAFinger(tester, at);
+        expect(night.step, last, reason: '$apart ms apart');
+        await _done(tester);
+      }
+      await _tapBoard(tester);
+      expect(night.on, isFalse, reason: 'a later press leads back');
+    });
+  }
+
+  testWidgets('the player\'s own swaps in the foot, hidden at night, take no '
+      'touch from the page', (tester) async {
+    final night = await _open(
+      tester,
+      recordedResults('results_five'),
+      reduceMotion: true,
+    );
+    final line = tester.getRect(find.byType(EndOwnLine));
+    await _tapScrap(tester, EndCopy.whatHappened);
+    for (final (i, at) in [
+      line.centerLeft + const Offset(4, 0),
+      line.center,
+      line.centerRight - const Offset(4, 0),
+    ].indexed) {
+      await pressAtLikeAFinger(tester, at);
+      expect(night.step, i + 1, reason: 'at $at of $line');
+    }
   });
 
   testWidgets('the moon rises between the sky plate and the roofs', (
