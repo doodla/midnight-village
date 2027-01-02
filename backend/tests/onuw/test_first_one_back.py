@@ -569,6 +569,57 @@ class TestWhatStays:
             assert t.row("ben").current_role == "Villager"
         assert t.stage() == STAGES["night"][1]
 
+    @pytest.mark.parametrize("back_at", ["never", "in time", "too late"])
+    @pytest.mark.parametrize("alone", [True, False])
+    def test_a_card_tapped_before_a_drop_is_played_once(
+        self, table: Any, alone: bool, back_at: str
+    ) -> None:
+        """Whoever else is here, and whatever the phone sends again on coming back."""
+        t = table("night")
+        t.open(*PEOPLE)
+        seen = t.me("ben")
+        tap = {
+            "action_type": "pick",
+            "picks": [{"player_id": t.people["cleo"].id}],
+            "chosen": seen["action_prompt"]["chosen"],
+            "stage": seen["stage"],
+            "asked": 1000,
+        }
+
+        def sends(action: str) -> int:
+            body = {**tap, "action_type": action}
+            return t.post("ben", t.url("night-action"), body).status_code
+
+        def swaps() -> list[str]:
+            log = t.refresh().night_actions_log
+            return [e["action_type"] for e in log if e["role_acting_as"] == "Robber"]
+
+        assert sends("pick") == 200
+        for name in PEOPLE if alone else ("ben",):
+            t.drop(name)
+        if back_at == "in time":
+            t.passes(STEP)
+            t.open("ben")
+            assert sends("pick") == 200
+            t.drop("ben")
+        if alone:
+            t.passes(60)
+            t.open("ana", "dov")
+        part(t, "night", "ana", "dov")
+        assert t.stage() == STAGES["night"][0], "ben still has time"
+        assert swaps() == []
+        t.passes(GRACE + STEP)
+
+        assert t.stage() == STAGES["night"][1]
+        assert swaps() == ["swap_with_player"]
+        if back_at == "too late":
+            t.open("ben")
+            assert sends("pick") == 409
+            assert sends("choose") == 409
+        assert swaps() == ["swap_with_player"]
+        assert t.row("ben").current_role == "Villager"
+        assert t.row("cleo").current_role == "Robber"
+
     @pytest.mark.parametrize("how", HOW)
     @pytest.mark.parametrize("stage", WAITS)
     def test_a_return_beside_someone_who_is_here_gives_nothing(
