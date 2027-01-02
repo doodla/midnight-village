@@ -2,6 +2,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
+import 'package:flutter/scheduler.dart';
 
 import 'deckle.dart';
 import 'paper_surface.dart';
@@ -14,11 +15,12 @@ import 'paper_surface.dart';
 ///
 /// The drawing holds the same calls in the same place. Skwasm can reuse
 /// its pixels too ([PaperSurface]). A box holds at most one drawing per
-/// decoration it paints, for as long as it is on screen with it. A piece on
-/// its way (its rect is not the one it was last painted at: a scroll) is
-/// drawn straight and keeps nothing until it holds still; a press's
-/// in-between paper is a plain [ShapeDecoration] ([ShapeDecoration.lerp]),
-/// never kept.
+/// decoration it paints, for as long as it is on screen with it. A piece that
+/// was still and takes another size is kept again at once. A piece on its way
+/// (its rect is another in picture after picture: a scroll, a growing card) is
+/// drawn straight and keeps nothing; the first picture that comes once it
+/// holds still keeps it again, and none is asked for. A press's in-between
+/// paper is a plain [ShapeDecoration] ([ShapeDecoration.lerp]), never kept.
 class TornPaper extends ShapeDecoration {
   /// It takes no image: one may arrive after the first painting, and a kept
   /// drawing would never show it.
@@ -62,6 +64,7 @@ class TornPaper extends ShapeDecoration {
       return _TornPaperPainter(
         super.createBoxPainter(onChanged ?? () {}),
         edge: shape as DeckleBorder,
+        onChanged: onChanged,
       );
     }
     if (copies.any(
@@ -70,7 +73,10 @@ class TornPaper extends ShapeDecoration {
           s.spreadRadius != 0 ||
           s.blurStyle != BlurStyle.normal,
     )) {
-      return _TornPaperPainter(super.createBoxPainter(onChanged ?? () {}));
+      return _TornPaperPainter(
+        super.createBoxPainter(onChanged ?? () {}),
+        onChanged: onChanged,
+      );
     }
     final face = ShapeDecoration(
       color: color,
@@ -81,12 +87,38 @@ class TornPaper extends ShapeDecoration {
       face.createBoxPainter(onChanged ?? () {}),
       edge: shape as DeckleBorder,
       shadows: [for (final s in copies) (s.offset, s.toPaint())],
+      onChanged: onChanged,
     );
   }
 }
 
 class _TornPaperPainter extends BoxPainter {
-  _TornPaperPainter(this._paper, {this.edge, this.shadows = const []});
+  _TornPaperPainter(
+    this._paper, {
+    this.edge,
+    this.shadows = const [],
+    VoidCallback? onChanged,
+  }) : super(onChanged);
+
+  /// The pieces whose rect changed in the last picture. Only painting a piece
+  /// again tells whether it has stopped, and nothing else need do that, so the
+  /// next picture, whatever it is for, paints them all: one callback, which
+  /// asks for no picture itself.
+  static final _changed = <_TornPaperPainter>{};
+
+  void _paintInNextPicture() {
+    if (onChanged == null) return;
+    if (_changed.isEmpty) {
+      SchedulerBinding.instance.scheduleFrameCallback((_) {
+        final pieces = _changed.toList();
+        _changed.clear();
+        for (final piece in pieces) {
+          piece.onChanged!();
+        }
+      }, scheduleNewFrame: false);
+    }
+    _changed.add(this);
+  }
 
   final BoxPainter _paper;
   final DeckleBorder? edge;
@@ -94,6 +126,7 @@ class _TornPaperPainter extends BoxPainter {
 
   /// Where it was last painted, and its drawing there if one was kept.
   Rect? _at;
+  var _moved = false;
   ui.Picture? _picture;
   PaperSurface? _surface;
   double? _ratio;
@@ -105,12 +138,16 @@ class _TornPaperPainter extends BoxPainter {
       return;
     }
     final rect = offset & configuration.size!;
-    final moved = _at != null && _at != rect;
+    final (was, wasMoved) = (_at, _moved);
     _at = rect;
-    if (moved) {
+    _moved = was != null && was != rect;
+    if (_moved) {
       _letGo();
-      _draw(canvas, offset, configuration);
-      return;
+      _paintInNextPicture();
+      if (wasMoved || was!.size == rect.size) {
+        _draw(canvas, offset, configuration);
+        return;
+      }
     }
     final picture = _picture ??= _record(offset, configuration);
     final ratio = configuration.devicePixelRatio;
@@ -170,6 +207,7 @@ class _TornPaperPainter extends BoxPainter {
 
   @override
   void dispose() {
+    _changed.remove(this);
     _letGo();
     _paper.dispose();
     super.dispose();

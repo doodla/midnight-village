@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:midnight_village/design_system/feel/press_paint.dart';
 import 'package:midnight_village/design_system/primitives/paper_surface.dart';
 import 'package:midnight_village/design_system/primitives/torn_paper.dart';
 
@@ -133,7 +134,8 @@ class _Counting implements Canvas {
     final by = RenderObject.debugActivePaint;
     if (shapes.isEmpty || by != _by) {
       shapes.add(Shapes(_named(by), by is RenderBox ? by.size : Size.zero));
-      if (by is RenderDecoratedBox && by.decoration is TornPaper) {
+      if (by is RenderDecoratedBox && by.decoration is TornPaper ||
+          by is RenderPressDecoration && !by.drawsPressed) {
         shapes.last.refused = false;
       }
     }
@@ -162,6 +164,10 @@ class _Counting implements Canvas {
     'Semantics', 'KeyedSubtree', 'ConstrainedBox', 'Container', 'Transform',
     'RepaintBoundary', 'AnimatedBuilder', 'IgnorePointer', 'Expanded',
     'Flexible', 'ExcludeSemantics', 'Listener', 'ListenableBuilder',
+    '_PressBox', 'PressDecoration', 'AnimatedContainer', 'TiltedPaper',
+    'FadeTransition', 'AnimatedOpacity', 'Opacity', 'PressSink', 'Pressable',
+    'GestureDetector', 'RawGestureDetector', 'MotionTransform', 'MouseRegion',
+    'PaperPiece', 'PaperMarkCorner', 'ButtonMark', 'PressLayer', 'ButtonLabel',
   };
 
   @override
