@@ -9,8 +9,8 @@ The repair runs in two places, so it never depends on a phone reading:
 
 - ``GET /me/`` and its twin on a socket that opens (``me.read``);
 - the game socket's heartbeat (``GameConsumer._beat_work``), every
-  ``heartbeat_seconds`` while anyone sits at the table and the game is not at its
-  results. Each beat only the game's oldest fresh socket runs it (asked in the
+  ``heartbeat_seconds`` while anyone sits at the table (at the results it only
+  sends what was left unsent). Each beat only the game's oldest fresh socket runs it (asked in the
   beat's own statement, ``beat.refresh``), so it runs about once per game per
   beat, whichever process holds the sockets, with nothing new stored.
 
@@ -56,7 +56,7 @@ def lazy_repair(
         all_player_roles = reread
     try:
         # Re-create a timer this process lost (cheap when all are registered),
-        # then re-publish this game's timers whose firing was lost.
+        # then send this game's timers that were never sent or whose firing was lost.
         ensure_timers(game, all_player_roles)
         timers.sweep(timer_prefixes(game))
     except Exception:
@@ -65,12 +65,14 @@ def lazy_repair(
 
 
 def repair_on_beat(game_id: Any) -> None:
-    """The beat's repair of ``game_id`` (its oldest fresh socket's beat), while
-    the game is being played. Never raises. The database connection is left to
+    """The beat's repair of ``game_id`` (its oldest fresh socket's beat). Never raises. The database connection is left to
     the caller (``GameConsumer._beat_work`` closes it)."""
     try:
         game = Game.objects.select_related("lobby").filter(id=game_id).first()
-        if game is None or game.phase == Phase.RESULTS:
+        if game is None:
+            return
+        if game.phase == Phase.RESULTS:  # no stage to repair; the host may be gone
+            timers.sweep(timer_prefixes(game))
             return
         lazy_repair(game, list(game.player_roles.select_related("user").all()))
     except Exception:

@@ -106,6 +106,11 @@ harness endpoints answer 403.
   heartbeats (`backend/apps/core/presence.py`), and the lazy repair (`backend/apps/onuw/repair.py`, on `GET /me/`
   and the socket's heartbeat) re-publishes what was lost. Under `memory` exactly one process is
   assumed.
+* A queue message is signed with the host's short-lived token, which comes with each request and
+  each socket's handshake and is gone once a socket is accepted. `backend/apps/core/queue_send.py`
+  keeps the newest for the process. With none that is good, the process runs the timer itself and
+  the row stays unsent, for the next beat in the game, at its end board or in the lobby, or
+  `GET /me/`, on any server to send.
 * Socket sends go before the answer: an instance may be frozen once it has answered. A commit's
   messages go out as one batch (`backend/apps/core/channel_layer.py`).
 * The timer sweep `/api/onuw/internal/sweep-timers/` is a backstop only: no `crons` entry is in
