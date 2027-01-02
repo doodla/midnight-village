@@ -34,9 +34,9 @@ class PaperSurface {
   @visibleForTesting
   static int limit = limitFor(deviceMemoryGb());
 
-  /// 32 MiB: on a phone of 411 x 914 at 2.625 three players keep at most 30
-  /// and ten 26; at 3 a few papers of nightfall find no room. 12 MiB on a phone
-  /// with less than 4 GB of memory, or one that does not say.
+  /// 32 MiB holds every paper of a game at 411 x 915 and 2.625, which needs 31
+  /// at most, but not at 430 x 932 and 3: that needs 43, at nightfall. 12 MiB on
+  /// a phone with less than 4 GB of memory, or one that does not say.
   @visibleForTesting
   static int limitFor(double? memoryGb) =>
       (memoryGb != null && memoryGb >= 4 ? 8 : 3) * 1024 * 1024;
