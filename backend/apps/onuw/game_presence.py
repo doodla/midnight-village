@@ -443,13 +443,13 @@ def leave_the_game(game: Game, pr: PlayerRole) -> None:
 
 def back_in_the_game(game: Game, pr: PlayerRole) -> list[timers.Plan]:
     """One who left the table sits there again: waited for from now on, as one whose
-    phone was gone and dropped again just now. Returns the timer of that wait, where a
+    phone was gone and dropped again just now, and here by its reads until its socket
+    opens, as after the deal. Returns the timer of that wait, where a
     stage can wait for them: theirs alone, as the leave cancelled the one before. Caller
     holds the locks."""
     now = timezone.now()
-    pr.disconnected_at = now
     pr.asked = {k: v for k, v in pr.asked.items() if k != LEFT_THE_TABLE}
-    pr.save(update_fields=["disconnected_at", "asked"])
+    pr.save(update_fields=readiness.away_from(pr, now))
     grace = readiness._grace_seconds(game)
     timed = game.phase in readiness.GRACE_PHASES and grace > 0
     if game.phase == Phase.DISCUSSION:

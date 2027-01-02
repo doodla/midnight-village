@@ -146,6 +146,12 @@ def note_life(game: Game, pr: PlayerRole) -> list[str]:
     away_at = now + timedelta(seconds=presence.stale_seconds()) + beat
     if _only_read(pr) and away_at - pr.disconnected_at < beat:
         return []
+    return away_from(pr, away_at)
+
+
+def away_from(pr: PlayerRole, away_at: datetime) -> list[str]:
+    """Set on ``pr``, whose phone has no socket yet, that it is away from ``away_at`` on
+    if it reads no more; the fields to save."""
     pr.disconnected_at = away_at
     pr.asked = {**pr.asked, ONLY_READ: away_at.isoformat()}
     return ["disconnected_at", "asked"]
@@ -412,7 +418,7 @@ def nobody_here(game: Game, prs: list[PlayerRole] | None = None) -> bool:
     be one that had done its part, and the others are seconds from coming back."""
     if prs is None:
         prs = _player_roles(game)
-    people = [pr for pr in prs if not is_practice(pr.user)]
+    people = [pr for pr in prs if not (is_practice(pr.user) or pr.has_left)]
     return bool(people) and _all_away(game, people)
 
 
@@ -501,7 +507,11 @@ def _schedule_grace_timers_after_commit(game: Game) -> None:
 def _nobody_else_here(game: Game, user_id: int, prs: list[PlayerRole]) -> bool:
     """Whether every other person's phone is away, one that left a moment ago too: a
     table lays its phones down one after another."""
-    others = [pr for pr in prs if pr.user_id != user_id and not is_practice(pr.user)]
+    others = [
+        pr
+        for pr in prs
+        if pr.user_id != user_id and not (is_practice(pr.user) or pr.has_left)
+    ]
     return bool(others) and _all_away(game, others)
 
 

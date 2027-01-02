@@ -162,7 +162,7 @@ class PlayerRole(models.Model):
         help_text="How many of the player's night results they have acknowledged",
     )
     # Beside the lanes, what else is kept of this player's phone and seat:
-    # LEFT_THE_TABLE here, GONE_TOLD, ONLY_READ and LEFT in readiness, KNOCKED in knock.
+    # LEFT_THE_TABLE here, GONE_TOLD, ONLY_READ, LEFT, HELD and TIMES in readiness, KNOCKED in knock.
     # django-types has no db_default on JSONField; Django has.
     asked: models.JSONField[dict[str, Any]] = models.JSONField(  # ty: ignore[no-matching-overload, invalid-assignment]
         default=dict,

@@ -18,6 +18,7 @@ from apps.onuw import game_presence, readiness
 from apps.onuw.models import SocketPresence
 from tests.onuw.test_a_stage_without_a_clock import BEAT, STEP, Slow, reach
 from tests.onuw.test_first_one_back import Kept, back, part, table  # noqa: F401
+from tests.onuw.test_leave_a_game import comes_back, leaves
 from tests.onuw.test_never_opened import GRACE, PEOPLE, STAGES
 
 pytestmark = pytest.mark.integration
@@ -345,3 +346,24 @@ def test_a_table_everybody_left_for_good_plans_nothing_again(
     t.passes(900)
 
     assert (planned.all, t.fired) == ([], [])
+
+
+@pytest.mark.parametrize("stage", ["talk", "vote"])
+def test_one_who_left_and_is_back_is_here_by_reading_alone(
+    table: Any,  # noqa: F811
+    stage: str,
+) -> None:
+    """Their phone cannot open a socket: it counted as here before, and does again."""
+    t = table(stage)
+    t.open(*PEOPLE[:-1])
+    t.me("dov")
+    reach(t, stage)
+    leaves(t, "dov")
+    comes_back(t, "dov")
+    part(t, stage, *PEOPLE[:-1])
+
+    t.passes(60, reads="dov")
+
+    assert t.stage() == STAGES[stage][0]
+    t.passes(GRACE + 2 * BEAT + 30)  # and silent, they are waited for no longer
+    assert t.stage() != STAGES[stage][0]
