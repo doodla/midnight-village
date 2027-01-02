@@ -27,7 +27,7 @@ SWEPT_PHONES = 3
 # One part of a test cut into files because it is long (its cases are in `X_run.dart`).
 PART = re.compile(r"_\d+of\d+_test\.dart$")
 # The one listing of lib/ that every rule over the app's code reads (`scans`).
-SCAN_IMPORT = re.compile(r"""^import\s+'(?:[^']*/)?lib_scan\.dart'""", re.M)
+SCAN_IMPORT = re.compile(r"""^import\s+['"](?:[^'"]*/)?lib_scan\.dart['"]""", re.M)
 # How many names a line of `left_out` holds.
 SHOWN_LEFT = 6
 # The harness's own tests and runner: a change to them is proved by running them.

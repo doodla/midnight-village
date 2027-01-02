@@ -18,7 +18,7 @@ is kept while nothing it can see changes (tool/piece_kept.py). For a helper
 job that returns at once: `just heavy --ask` answers in pieces.
 
 - A test of one side that reads a file of the other by its path runs when that file
-  changed (tool/app_tests.py).
+  changed (tool/app_tests.py), and every test that reads all of lib/ when it changed.
 - Backend: `just check`, then every backend test in parallel (a few minutes;
   choosing among them does not pay, see `plan`); the migration tests when a
   migration changed; the viewers' privacy games (`just test-privacy-wide`, which a plain
@@ -196,7 +196,7 @@ def plan(changed: list[str], screens: bool = True) -> list[tuple[str, str, list[
         steps.append(("format", "frontend", ["just", "flutter-format-check"]))
     tests = app_tests.choose(ROOT, changed).tests
     if frontend or samples or tests:
-        # the rules over all of lib/ take a minute: after what is nearest
+        # the rules over all of lib/ are a step of their own: a minute, whatever changed
         rules = [t for t in app_tests.scans(ROOT, changed) if t not in tests]
         for what, files in (
             ("frontend test files nearest the change", tests),
