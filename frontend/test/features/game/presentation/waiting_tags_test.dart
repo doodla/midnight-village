@@ -15,6 +15,7 @@ import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/design_system/primitives/sealed_note.dart';
 import 'package:midnight_village/design_system/primitives/square_foot.dart';
 import 'package:midnight_village/design_system/primitives/vote_slip.dart';
+import 'package:midnight_village/design_system/skin/dress.dart';
 import 'package:midnight_village/design_system/skin/skin_id.dart';
 import 'package:midnight_village/design_system/primitives/paper_piece.dart';
 import 'package:midnight_village/design_system/primitives/text_backing.dart';
@@ -582,14 +583,54 @@ void main() {
     },
   );
 
+  // Nothing on a tag or a row moves as its player's phone falls silent: your
+  // own, one with no sigil this app knows, and the red row your vote is on.
+  testWidgets('the phone lies in the hourglass\'s room on every tag and row', (
+    tester,
+  ) async {
+    _phone(tester, _small);
+    Future<(Size, Offset)> at(
+      Widget Function(TagState) part,
+      TagState s,
+    ) async {
+      await pumpSkinned(
+        tester,
+        DressScope(
+          dress: Dress.paper,
+          child: Center(child: part(s)),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.byType(PhoneMark),
+        s == TagState.gone ? findsOneWidget : findsNothing,
+      );
+      return (
+        tester.getSize(find.byType(PaperPiece).first),
+        tester.getTopLeft(find.text('Esme')),
+      );
+    }
+
+    for (final part in <Widget Function(TagState)>[
+      (s) => NameTag(name: 'Esme', token: null, size: 18, state: s),
+      (s) => NameTag(name: 'Esme', token: null, size: 18, state: s, you: true),
+      (s) => SizedBox(
+        width: 300,
+        child: VoteSlip(token: null, name: 'Esme', state: s, sealed: true),
+      ),
+    ]) {
+      expect(await at(part, TagState.gone), await at(part, TagState.pending));
+    }
+  });
+
   // The server says whose phone is away, whatever their phone did before: one that never
-  // opened the game was never still to go here, and reads "Away" all the same.
+  // opened the game was never still to go here, and has the phone all the same.
   for (final (screen, sample) in [
     ('08', 'me_talk_ready'),
     ('09', 'me_voting_locked'),
   ]) {
-    testWidgets('$screen: a player whose phone never opened the game reads '
-        '"Away" from the first frame, and is waited for if they come', (
+    testWidgets('$screen: a player whose phone never opened the game has '
+        'the phone sign from the first frame, and is waited for if they come', (
       tester,
     ) async {
       _phone(tester, _small);

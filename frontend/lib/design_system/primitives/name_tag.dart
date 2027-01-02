@@ -78,7 +78,7 @@ class NameTag extends RetainedArt {
   static const _gap = 0.55;
   static const _sigil = 1.5;
   static const _sign = 1.35;
-  static const _phone = 1.45;
+  static const _phone = 1.4;
   static const _clear = 0.35;
   static const _end = 0.35;
   static const _tall = 2.05;

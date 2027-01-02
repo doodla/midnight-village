@@ -111,7 +111,7 @@ class VoteSlip extends StatefulWidget {
       math.max(_signLeast, size.token.size * _signShare);
 
   /// The phone's height, as a share of the hourglass's.
-  static const _phoneShare = 1.25;
+  static const _phoneShare = 1.1;
 
   /// The room kept at a row's end for the hourglass or the phone, with the gap
   /// before it.
