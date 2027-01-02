@@ -57,6 +57,14 @@ class NightSeat {
 sealed class NightPick {
   const NightPick();
 
+  /// A pick as [toJson] sends it and the player's own `/me/` gives it back.
+  factory NightPick.fromJson(Map<String, dynamic> json) => switch (json) {
+    {'player_id': final int id} => PlayerPick(id),
+    {'center_index': final int index} => CenterPick(index),
+    {'self': true} => const SelfPick(),
+    _ => throw FormatException('Not a pick', json),
+  };
+
   /// The pick as `POST .../action/ {"action_type": "choose", "picks": [...]}`
   /// sends it.
   Map<String, Object> toJson();
