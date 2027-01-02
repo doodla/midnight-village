@@ -136,7 +136,7 @@ abstract final class Motion {
 
   /// How far under its place a sheet that comes up starts, as a share of its
   /// own height.
-  static const under = Offset(0, 0.2);
+  static const under = Offset(0, 1);
 
   /// A larger arrival on the end board: the night's story opening, and the
   /// reveal's banner coming down.

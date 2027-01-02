@@ -216,7 +216,8 @@ class _SettingsLayerState extends ConsumerState<SettingsLayer>
     final foot = safe + SquareFoot.edge;
     final side = math.max(0, screen.width - ScreenFrame.maxWidth) / 2;
     final button = (screen.width - FootRow.widthOf(context)) / 2;
-    final sheetFoot = foot + ButtonSize.large.primaryHeight + Space.mdPlus;
+    final beam = foot + ButtonSize.large.primaryHeight;
+    final sheetFoot = beam + _overBeam;
     final sheetTop =
         math.max(_headsEnd, MediaQuery.viewPaddingOf(context).top) + Space.sm;
     final cogInSight = _open || !_faces.any;
@@ -248,20 +249,18 @@ class _SettingsLayerState extends ConsumerState<SettingsLayer>
                         top: _headsEnd > 0 && !_covered
                             ? _headsEnd
                             : -BoardDim.under,
-                        bottom: foot + ButtonSize.large.primaryHeight,
+                        bottom: beam,
                         left: 0,
                         right: 0,
                         child: IgnorePointer(
-                          child: FadeTransition(
-                            opacity: _rise,
-                            child: const BoardDim(),
-                          ),
+                          child: RepaintBoundary(child: BoardDim(ink: _rise)),
                         ),
                       ),
                       Positioned(
-                        bottom: sheetFoot,
-                        left: side + Space.lg,
-                        right: side + Space.lg,
+                        top: 0,
+                        bottom: beam,
+                        left: side,
+                        right: side,
                         child: _rising(
                           SettingsSheet(
                             rows: settingRows(
@@ -332,19 +331,38 @@ class _SettingsLayerState extends ConsumerState<SettingsLayer>
     );
   }
 
-  /// The sheet comes up from the board's lower beam, and a touch on its bare
-  /// paper is not one beside it.
-  Widget _rising(Widget sheet) => FadeTransition(
-    opacity: _rise,
-    child: SlideTransition(
-      position: _rise
-          .drive(CurveTween(curve: Motion.curve))
-          .drive(Tween(begin: Motion.under, end: Offset.zero)),
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        excludeFromSemantics: true,
-        onTap: () {},
-        child: sheet,
+  /// From the board's lower beam to the sheet.
+  static const _overBeam = Space.mdPlus;
+
+  /// The sheet comes up whole from behind the board's lower beam, and a touch
+  /// on its bare paper is not one beside it. It is cut at the beam and moved,
+  /// never faded: a fade would take a phone a surface of the sheet's size on
+  /// every frame.
+  Widget _rising(Widget sheet) => RepaintBoundary(
+    child: ClipRect(
+      child: Align(
+        alignment: Alignment.bottomCenter,
+        child: SlideTransition(
+          position: _rise
+              .drive(CurveTween(curve: Motion.curve))
+              .drive(Tween(begin: Motion.under, end: Offset.zero)),
+          child: RepaintBoundary(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(
+                Space.lg,
+                0,
+                Space.lg,
+                _overBeam,
+              ),
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                excludeFromSemantics: true,
+                onTap: () {},
+                child: sheet,
+              ),
+            ),
+          ),
+        ),
       ),
     ),
   );
@@ -353,30 +371,45 @@ class _SettingsLayerState extends ConsumerState<SettingsLayer>
 /// The screen's board under the sheet, dimmed by the kit's scrim: in full from
 /// [under] below the title and the clock, which stay as they are, with an edge
 /// just soft enough that no line is cut across the picture; softer above the
-/// foot. On a screen with no title all of it is dimmed.
+/// foot. On a screen with no title all of it is dimmed. It comes and goes by
+/// its own colour, [ink] of it, with no layer of opacity.
 class BoardDim extends StatelessWidget {
-  const BoardDim({super.key});
+  const BoardDim({super.key, required this.ink});
+
+  final Animation<double> ink;
 
   /// From nothing to all of it, under the title.
   static const under = Space.sm;
 
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, box) {
-      final scrim = context.skin.scrim;
-      final none = scrim.withValues(alpha: 0);
-      double share(double edge) =>
-          math.min(0.5, edge / math.max(1, box.maxHeight));
-      return DecoratedBox(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [none, scrim, scrim, none],
-            stops: [0, share(under), 1 - share(Space.xxl), 1],
-          ),
-        ),
-      );
-    },
-  );
+  Widget build(BuildContext context) =>
+      CustomPaint(painter: _DimPaint(context.skin.scrim, ink));
+}
+
+class _DimPaint extends CustomPainter {
+  _DimPaint(this.scrim, this.ink) : super(repaint: ink);
+
+  final Color scrim;
+  final Animation<double> ink;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final dark = scrim.withValues(alpha: scrim.a * ink.value);
+    final none = scrim.withValues(alpha: 0);
+    double share(double edge) => math.min(0.5, edge / math.max(1, size.height));
+    final box = Offset.zero & size;
+    canvas.drawRect(
+      box,
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [none, dark, dark, none],
+          stops: [0, share(BoardDim.under), 1 - share(Space.xxl), 1],
+        ).createShader(box),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_DimPaint old) => old.scrim != scrim || old.ink != ink;
 }

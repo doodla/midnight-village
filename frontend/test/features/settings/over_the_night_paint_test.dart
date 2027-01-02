@@ -1,3 +1,4 @@
+import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/skin/skin_id.dart';
@@ -71,5 +72,43 @@ void main() {
     await pressLikeAFinger(tester, find.byType(SettingsOpener));
     await tester.pumpAndSettle();
     expect(paints, 0);
+  });
+
+  testWidgets('the dimming and the sheet come and go with no layer of '
+      'opacity', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: skinTheme(SkinId.fallback.skin),
+        home: const ProviderScope(
+          child: SettingsLayer(atTable: true, child: SizedBox.expand()),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    // At 255 the engine draws straight on, with no surface of its own.
+    Iterable<Layer> faded() =>
+        tester.layers.whereType<OpacityLayer>().where((l) => l.alpha != 255);
+    expect(faded(), isEmpty);
+
+    Future<List<double>> follow() async {
+      final darks = <double>[];
+      for (var i = 0; i < 12; i++) {
+        await tester.pump(const Duration(milliseconds: 20));
+        expect(faded(), isEmpty, reason: 'frame $i');
+        if (find.byType(BoardDim).evaluate().isEmpty) break;
+        darks.add(tester.widget<BoardDim>(find.byType(BoardDim)).ink.value);
+      }
+      return darks;
+    }
+
+    await pressLikeAFinger(tester, find.byType(SettingsOpener));
+    final opening = await follow();
+    expect(opening, [...opening]..sort());
+    expect(opening.toSet().length, greaterThan(5));
+    await tester.pumpAndSettle();
+    await pressLikeAFinger(tester, find.byType(SettingsOpener));
+    final closing = await follow();
+    expect(closing.reversed, [...closing]..sort());
+    expect(closing.toSet().length, greaterThan(5));
   });
 }
