@@ -188,7 +188,10 @@ sealed class DealState {
     if (seats == null && players < minPlayers) return const NeedPlayers();
     // Then the deck: the one other reason the host fixes on this phone.
     final off = lobby.deckOff;
-    if (off != null && off != 0) return DeckDoesNotFit(off);
+    if (off != null && off != 0) {
+      final offer = lobby.cardOffer;
+      return DeckDoesNotFit(off, offer?.seats == null ? offer : null);
+    }
     // A change of this phone's not answered yet: the old verdict is stale,
     // the button waits for the answer.
     if (lobby.settling) return CanDealSoon(seats ?? players);
@@ -230,8 +233,10 @@ final class WaitingFor extends DealState {
 }
 
 /// The deck holds [off] cards over (above 0) or under (below 0) what the
-/// deal needs: the button leads to 03, where the count shows.
+/// deal needs. With an [offer] the button uses it; else it leads to 03, where
+/// the count shows.
 final class DeckDoesNotFit extends DealState {
-  const DeckDoesNotFit(this.off);
+  const DeckDoesNotFit(this.off, [this.offer]);
   final int off;
+  final CardOffer? offer;
 }

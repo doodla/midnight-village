@@ -21,6 +21,14 @@
       "Insomniac": 1,
       "Doppelganger": 1
     },
+    "by_hand": {
+      "Drunk": 1,
+      "Mason": 2,
+      "Minion": 1,
+      "Tanner": 1,
+      "Insomniac": 1,
+      "Doppelganger": 1
+    },
     "voting_seconds": 0,
     "discussion_seconds": 0,
     "night_wave_seconds": 0,
@@ -120,7 +128,8 @@
     "ok": false,
     "need": 11,
     "have": 11,
-    "seats": null
+    "seats": null,
+    "offer": null
   },
   "seats_range": [
     8,
