@@ -17,7 +17,8 @@ No game logic; imports `apps.core.throttles` and `apps.core.wire` only.
   Device classes, renderer, isolation and fallback, tap and frame timings, failures, votes, late replies,
   lost taps, disconnects, error counts, stalls, restarts and `pace` can be measured without storing names,
   roles, targets, raw browser strings or exception text. Reports keep at most 16 samples per timing.
-  Rows are stamped to the hour and pruned after 30 days or beyond the latest 2,000.
+  Rows are stamped to the hour and pruned after 30 days or beyond the latest 2,000, by a timer of their own when nobody plays
+  (`storage.clear_old`).
 - `GET /api/observe/report/?last=N[&commit=<hex>][&renderer=<name>][&groups=N]`
   (`report.build`): the last N summaries (30; 60 at most) merged, for the owner only: 404 unless
   the `X-Field-Report-Key` header is the `FIELD_REPORT_KEY` setting (unset, closed to all).
