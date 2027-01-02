@@ -349,12 +349,21 @@ class _JoinViewState extends State<JoinView> {
                       // A refusal stays where the eye is: between the name and
                       // the code.
                       if (banner != null)
-                        Notice(
-                          message: banner,
-                          action: widget.onBannerAction == null
-                              ? null
-                              : widget.bannerAction,
-                          onAction: widget.onBannerAction,
+                        Padding(
+                          // Seated elsewhere it is the page's last line, and
+                          // the settings' cog stands at its left.
+                          padding: EdgeInsets.only(
+                            left: widget.seated
+                                ? FootRow.words - Space.gutter
+                                : 0,
+                          ),
+                          child: Notice(
+                            message: banner,
+                            action: widget.onBannerAction == null
+                                ? null
+                                : widget.bannerAction,
+                            onAction: widget.onBannerAction,
+                          ),
                         ),
                       if (link != null) ...[
                         // Seated elsewhere: only the notice, and no gap under

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
+import 'package:midnight_village/design_system/layout/space.dart';
 import 'package:midnight_village/features/settings/presentation/settings_opener.dart';
 
 import '../../../../test_screens/table_fixtures.dart';
@@ -15,9 +16,9 @@ import '../../../helpers/table_setup.dart';
 const _phone = Size(360, 640);
 const _keyboard = 336.0;
 
-void _phoneOf(WidgetTester tester, {double text = 1}) {
+void _phoneOf(WidgetTester tester, {double text = 1, Size size = _phone}) {
   tester.view.devicePixelRatio = 1;
-  tester.view.physicalSize = _phone;
+  tester.view.physicalSize = size;
   tester.platformDispatcher.textScaleFactorTestValue = text;
   addTearDown(tester.view.reset);
   addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
@@ -90,6 +91,24 @@ void main() {
         expect(words.substring(last.offset).trim(), contains(' '));
       }
     });
+  }
+
+  for (final phone in const [Size(320, 568), Size(360, 560), _phone]) {
+    for (final text in [1.0, 2.0]) {
+      testWidgets('seated at another table, the notice stands clear of the '
+          'cog however far the page is scrolled (${phone.width} x '
+          '${phone.height}, text x$text)', (tester) async {
+        _phoneOf(tester, text: text, size: phone);
+        await pumpJoinLinkElsewhere(tester);
+        expect(tester.takeException(), isNull);
+        final cog = tester.getRect(find.byType(SettingsOpener));
+        final words = _of(tester, BannerCopy.alreadyInLobby);
+        expect(words.left, greaterThanOrEqualTo(cog.right));
+        final go = _of(tester, BannerCopy.goThere);
+        expect(go.left, greaterThan(words.right));
+        expect(go.right, lessThanOrEqualTo(phone.width - Space.gutter));
+      });
+    }
   }
 
   for (final text in [1.0, 1.6]) {
