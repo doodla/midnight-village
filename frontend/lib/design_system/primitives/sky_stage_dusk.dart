@@ -173,9 +173,17 @@ class _DuskTint extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final (deep, home) = turn.value;
-    if (deep <= 0) return;
     final parts = scene.parts;
     final at = scene.canvasAt(home);
+    // Under the roofs' foot, which the village uncovers as it goes.
+    final foot = at.bottom - _underRoofs;
+    if (foot < size.height) {
+      canvas.drawRect(
+        Rect.fromLTRB(0, foot, size.width, size.height),
+        Paint()..color = scene.ground,
+      );
+    }
+    if (deep <= 0) return;
     final k = at.width / scene.dawn.canvas.width;
     final band = scene._band;
     final double bottom;
@@ -208,14 +216,6 @@ class _DuskTint extends CustomPainter {
           stops: parts.duskStops,
         ).createShader(rect),
     );
-    // Under the roofs' foot, which the village uncovers as it goes.
-    final foot = at.bottom - _underRoofs;
-    if (foot < size.height) {
-      canvas.drawRect(
-        Rect.fromLTRB(0, foot, size.width, size.height),
-        Paint()..color = scene.ground,
-      );
-    }
   }
 
   static const _underRoofs = 2.0;

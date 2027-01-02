@@ -83,7 +83,7 @@ enum MoonHome {
 /// rest again a little further, where the vote's board stands over it. At
 /// the dusk the scene is the end board's own, drawn big (the sky's picture,
 /// the far hills, the birds, the roofs): the sun sets behind it as the sky
-/// reddens under the skin's dusk and the birds come; then all of it goes, as
+/// reddens under the skin's dusk and the birds come, and all of it goes, as
 /// one, to where the end board draws it in its band ([band]); the band
 /// takes over there, drawn the same, and the gallows fade in on its skyline.
 ///
@@ -193,8 +193,8 @@ class SkyStage extends StatelessWidget {
   /// At the afternoon the sun steps from its rest a little way along a low
   /// arc to [sunOn], the same height, where the vote's board stands over it
   /// on every phone. At the dusk it sets from there behind the roofs, a whole
-  /// disc under the [roofLine] at its end, so its glow is gone with it, and
-  /// turns as it rose.
+  /// disc under the [roofLine] at its end, so its glow is gone with it before
+  /// the roofs' foot rises past it ([Motion.duskHome]), and turns as it rose.
   static const sunOn = Offset(285, sunRest);
   static const _sunSteps = [Offset(195, sunRest), Offset(240, 335), sunOn];
   static const _sunSets = [
