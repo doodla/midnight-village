@@ -526,8 +526,10 @@ def _wait_again_for_those_behind(
 
 
 def is_held(pr: PlayerRole) -> bool:
+    """This drop's grace period ran out with nobody there, and may still start again."""
     return (
         pr.disconnected_at is not None
+        and _times_again(pr) < MOST_TIMES
         and pr.asked.get(HELD) == pr.disconnected_at.isoformat()
     )
 

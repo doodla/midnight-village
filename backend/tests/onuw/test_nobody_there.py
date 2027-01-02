@@ -270,3 +270,53 @@ class TestWhoeverIsBackFirstAndHowever:
             silent(t, name, 0)
         t.passes(GRACE + BEAT + STEP)
         assert t.stage() == STAGES[stage][1]
+
+
+@pytest.mark.parametrize("stage", COUNTED)
+class TestOneLongGoneIsNotWaitedForAtTheNextTap:
+    """The time they are given again runs from when somebody is there, not from when
+    somebody next does their part."""
+
+    def test_when_the_others_were_silent_for_a_moment(
+        self,
+        table: Any,  # noqa: F811
+        stage: str,
+    ) -> None:
+        t = table(stage)
+        t.open(*PEOPLE)
+        reach(t, stage)
+        t.drop("dov")
+        for name in PEOPLE[:-1]:
+            silent(t, name, 32)
+        t.passes(GRACE)
+        for name in PEOPLE[:-1]:
+            silent(t, name, 0)
+        t.passes(GRACE + BEAT + STEP)
+        assert t.gone() == [t.dov]
+        t.fired.clear()
+        t.passes(60)
+        assert t.fired == [], "no timer is planned for him again"
+
+        part(t, stage, *PEOPLE[:-1])
+
+        assert t.stage() == STAGES[stage][1]
+
+    def test_when_the_first_one_back_had_no_socket_before(
+        self,
+        table: Any,  # noqa: F811
+        stage: str,
+    ) -> None:
+        t = table(stage)
+        t.open(*PEOPLE[1:])
+        t.me("ana")
+        reach(t, stage)
+        t.passes(35)
+        for name in PEOPLE[1:]:
+            t.drop(name)
+        t.passes(GRACE + STEP)
+        t.open("ana")
+        t.passes(GRACE + BEAT + STEP)
+
+        part(t, stage, "ana")
+
+        assert t.stage() == STAGES[stage][1]

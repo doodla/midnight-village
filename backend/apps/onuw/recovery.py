@@ -228,7 +228,11 @@ def _drops_to_time(game: Game, prs: list[PlayerRole]) -> list[PlayerRole]:
     ]
     if not dropped or readiness._grace_seconds(game) <= 0:
         return []
-    due = [pr for pr in dropped if not readiness.drop_is_told(pr)]
+    # One held is due at once: now that somebody reads or beats, its time starts again,
+    # not when the next tap asks whether the stage can end.
+    due = [
+        pr for pr in dropped if not readiness.drop_is_told(pr) or readiness.is_held(pr)
+    ]
     if len(due) < len(dropped):
         for pr in prs:
             # The attribute presence.annotate sets on a row.
