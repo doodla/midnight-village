@@ -16,6 +16,7 @@ import '../../../../design_system/skin/skin.dart';
 import '../end/end_board_art.dart';
 import '../end/end_board_view.dart' show EndSky;
 import 'card_frame.dart';
+import 'table_changes.dart';
 
 // The frames a game screen has while its `/me/` is not here (issue 10): each
 // is the screen's own frame (ground, header, headline), so what arrives
@@ -191,9 +192,11 @@ class EndWaiting extends StatelessWidget {
               child: Waiting(
                 failing: failing,
                 centred: true,
-                after: ChangeScope.maybeOf(context)?.change == null
-                    ? Motion.signAfter
-                    : Motion.voteEnds,
+                after:
+                    ChangeScope.maybeOf(context)?.change?.name ==
+                        TableChanges.voteEnds.name
+                    ? Motion.voteEnds
+                    : Motion.signAfter,
               ),
             ),
           ],
