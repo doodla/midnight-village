@@ -56,6 +56,9 @@ class SpeedResult {
   /// from the phone's runs.
   static const tooClose = 10, momentTooClose = 15;
 
+  /// Changes when results before and after it are not comparable.
+  static const version = 4;
+
   final List<SpeedRound> rounds;
 
   /// Why the rest of the game was not played to its end, or null: the rounds
@@ -160,7 +163,7 @@ class SpeedResult {
     final agent = '${phone['agent'] ?? ''}';
     final worst = this.worst;
     return {
-      'v': 4,
+      'v': version,
       'commit': BuildId.mine,
       for (final name in const [
         'renderer',
