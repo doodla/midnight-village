@@ -173,8 +173,12 @@ ERROR_WHAT = frozenset(
     }
 )
 METHODS = frozenset({"GET", "POST", "PUT", "PATCH", "DELETE"})
-# What the server counts of itself (``counts.add``): a game's lazy repair failed.
-SERVER_COUNTS = frozenset({"repair_failed"})
+# What the server counts of itself (``counts.add``): a game's lazy repair failed, a
+# request was answered 500, a timer's message or a socket died of an
+# error of ours.
+SERVER_COUNTS = frozenset(
+    {"repair_failed", "request_failed", "socket_failed", "timer_failed"}
+)
 HIDDEN = "·"
 
 _TAP = re.compile(
@@ -228,14 +232,14 @@ def _request(method: str | None, path: str | None) -> bool:
 
 
 def tap_kind(label: str) -> bool:
-    m = _TAP.match(label)
+    m = _TAP.fullmatch(label)
     if not m or m["screen"] not in SCREENS or m["control"] not in CONTROLS:
         return False
     return m["method"] is None or _request(m["method"], m["path"])
 
 
 def screen_change(label: str) -> bool:
-    m = _CHANGE.match(label)
+    m = _CHANGE.fullmatch(label)
     if not m or m["from"] not in SCREENS or m["to"] not in SCREENS:
         return False
     cause = m["cause"]
@@ -263,5 +267,5 @@ def error(label: str) -> bool:
 
 
 def request(label: str) -> bool:
-    m = _REQUEST.match(label)
+    m = _REQUEST.fullmatch(label)
     return bool(m) and _request(m["method"], m["path"])

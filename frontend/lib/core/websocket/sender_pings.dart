@@ -1,10 +1,11 @@
 import 'dart:async';
 import 'dart:convert';
 
-/// One ballot timer. Silence prompts a quiet check. When a vote needed HTTP,
-/// peer activity alone can no longer restart that timer.
-final class VotePings {
-  VotePings(this._send, this._drop);
+/// One timer for the sending path. In the ballot silence prompts a quiet
+/// check ([watch]). In every stage a tap without an answer prompts one
+/// ([missing]), and peer activity alone can no longer restart that timer.
+final class SenderPings {
+  SenderPings(this._send, this._drop);
 
   static const _reply = Duration(milliseconds: 900);
   static const _quiet = Duration(milliseconds: 500);
@@ -13,8 +14,8 @@ final class VotePings {
   final void Function() _drop;
 
   Timer? _timer;
-  int? _probe; // null while idle, 0 for quiet, otherwise the vote's id
-  int? _latest; // newest socket vote that actually needed an HTTP copy
+  int? _probe; // null while idle, 0 for quiet, otherwise the tap's id
+  int? _latest; // newest socket tap that had no answer in time
   int _outstanding = 0;
 
   void watch(Duration due) {
@@ -28,8 +29,8 @@ final class VotePings {
     }
   }
 
-  /// Never extend an unanswered check. If it predates this vote, a reply
-  /// to it will prompt one fresh check for the latest vote.
+  /// Never extend an unanswered check. If it predates this tap, a reply
+  /// to it will prompt one fresh check for the latest tap.
   void missing(int id) {
     if (id <= (_latest ?? 0)) return;
     _latest = id;
@@ -55,6 +56,15 @@ final class VotePings {
     if (latest == null || id <= 0) return false;
     if (id != _probe && id != latest && !(pending && id > latest)) return false;
     _confirmed(id);
+    return true;
+  }
+
+  /// [id] was answered on another road: what is out for it, or for an older
+  /// tap, is waited for no longer. True if a check ended.
+  bool settled(int id) {
+    final latest = _latest;
+    if (latest == null || latest > id) return false;
+    stop();
     return true;
   }
 
