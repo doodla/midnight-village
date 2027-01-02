@@ -233,7 +233,9 @@ class _BackHandlerState extends State<BackHandler> {
 }
 
 /// A screen on its way out ([muted]): no [BackHandler] under it answers
-/// Back (the screen arriving does). `SceneSwitcher` sets it on what leaves.
+/// Back (the screen arriving does). `SceneSwitcher` sets it on what leaves,
+/// and this phone's settings on every screen while they are open over it, so
+/// a screen that arrives under them never takes the Back that closes them.
 class BackMute extends InheritedWidget {
   const BackMute({super.key, required this.muted, required super.child});
 

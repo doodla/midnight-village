@@ -13,6 +13,8 @@ import '../../../../design_system/layout/space.dart';
 import '../../../../design_system/faces/held_face.dart';
 import '../../../../design_system/faces/reading_time.dart';
 import '../../../../design_system/primitives/face_down_card.dart';
+import '../../../../design_system/primitives/face_up.dart';
+import '../../../../design_system/primitives/foot_row.dart';
 import '../../../../design_system/primitives/paper_flip.dart';
 import '../../../../design_system/primitives/primary_button.dart';
 import '../../../../design_system/primitives/primary_button_words.dart';
@@ -101,8 +103,15 @@ class _YourCardScreenState extends ConsumerState<YourCardScreen>
   Timer? _covers;
 
   /// It has just covered itself: a touch now was meant for it, not for the
-  /// button that came back under it ([lateTouch]).
+  /// button that came back under it nor the settings' cog beside that, which
+  /// stays away as for a face that is up ([lateTouch]).
   var _justCovered = false;
+  FacesUpNow? _faces;
+
+  void _late(bool late) {
+    _faces?.tell(this, up: late);
+    setState(() => _justCovered = late);
+  }
 
   final _tags = TagPlanner();
 
@@ -176,12 +185,10 @@ class _YourCardScreenState extends ConsumerState<YourCardScreen>
       me.report.card.readingTime(MediaQuery.textScalerOf(context)),
       () {
         if (!mounted) return;
-        setState(() {
-          _open = false;
-          _justCovered = true;
-        });
+        _open = false;
+        _late(true);
         _covers = Timer(lateTouch, () {
-          if (mounted) setState(() => _justCovered = false);
+          if (mounted) _late(false);
         });
       },
     );
@@ -194,7 +201,14 @@ class _YourCardScreenState extends ConsumerState<YourCardScreen>
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _faces = FacesUp.of(context);
+  }
+
+  @override
   void dispose() {
+    _faces?.tell(this, up: false);
     _covers?.cancel();
     _replay.dispose();
     super.dispose();
@@ -214,7 +228,7 @@ class _YourCardScreenState extends ConsumerState<YourCardScreen>
 
   Widget _screen(BuildContext context) {
     final me = widget.game.settledMe;
-    return CardFrame(
+    final frame = CardFrame(
       title: _title(me),
       countdown: stageCountdown(
         _notifier,
@@ -230,23 +244,33 @@ class _YourCardScreenState extends ConsumerState<YourCardScreen>
         room.maxHeight,
         _reach(context, me, room),
       ),
-      actionsToEdge: WaitingTags.shows(me),
-      // A tap opened it: the next one, here too, puts it down.
-      actions: [
-        GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          excludeFromSemantics: true,
-          onTap: _open ? () => _tapped(me) : null,
-          child: _foot(context, me),
-        ),
-      ],
+      actionGap: _actionGap,
+      actions: [_whileUp(context, _button(me))],
+      underActions: WaitingTags.shows(me)
+          ? _whileUp(
+              context,
+              WaitingTags(
+                me,
+                planner: _tags,
+                most: _tagsMost(context, me),
+                under: CardFrame.underFoot(context),
+              ),
+            )
+          : null,
+    );
+    // A tap opened the card: the next one puts it down, wherever it lands.
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      excludeFromSemantics: true,
+      onTap: _open ? () => _tapped(me) : null,
+      child: frame,
     );
   }
 
   /// The button and the tags, out of sight and out of a finger's reach while
   /// the card is held. A screen reader keeps them and can press them: its card
   /// stays up until it is put down, and in a browser nothing says it moved on.
-  Widget _foot(BuildContext context, GameMe me) => _OutOfReach(
+  Widget _whileUp(BuildContext context, Widget child) => _OutOfReach(
     when: _held || _justCovered,
     child: AnimatedOpacity(
       opacity: _held ? 0 : 1,
@@ -255,26 +279,19 @@ class _YourCardScreenState extends ConsumerState<YourCardScreen>
         _held ? PaperFlip.turn : PaperFlip.turnBack,
       ),
       alwaysIncludeSemantics: true,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: _actionGap,
-        children: [
-          _button(me),
-          if (WaitingTags.shows(me))
-            WaitingTags(
-              me,
-              planner: _tags,
-              most: _tagsMost(context, me),
-              under: CardFrame.underFoot(context),
-            ),
-        ],
-      ),
+      child: child,
     ),
   );
 
   /// The button sinks into this air and stays there: more of it than its own
   /// edge and the rough of two papers, so it never touches a name.
   static const _actionGap = Space.md;
+
+  /// The room across for the tags: the phone's column, right of the cog.
+  static double _tagsWidth(BuildContext context) =>
+      math.min(MediaQuery.sizeOf(context).width, ScreenFrame.maxWidth) -
+      FootRow.words -
+      FootRow.edge;
 
   /// As [PrimaryButton] makes itself: its two lines and the paper round them.
   static double _buttonHeight(BuildContext context) {
@@ -313,7 +330,7 @@ class _YourCardScreenState extends ConsumerState<YourCardScreen>
       context,
       me,
       _tags,
-      room.maxWidth,
+      _tagsWidth(context),
       most: _tagsMost(context, me),
       under: CardFrame.underFoot(context),
     );

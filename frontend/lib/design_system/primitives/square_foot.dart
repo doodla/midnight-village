@@ -4,21 +4,19 @@ import 'package:flutter/widgets.dart';
 
 import '../feel/phase_change.dart';
 import '../layout/space.dart';
-import '../skin/skin.dart';
 import 'board_pieces.dart';
+import 'foot_row.dart';
 import 'screen_frame.dart';
 
 /// The foot of a day board (08's square, 09's vote): the cobbles under the
-/// board ([BoardFoot]) and on them the screen's one action, [action], no wider
-/// than the skin's `squareButtonWidest` and centred under the board on any
-/// width of phone; over it a failed send's quiet line ([notice], a `Notice`)
-/// and what the screen lays over its button ([over], the whole width between
-/// the gutters), so the button is in one place in every state. What stands
-/// beside the button ([beside]) is a finger wide, in the middle of the room
-/// between it and the page's right edge: a miss on one is not a tap on the
-/// other ([_apart]). It keeps clear
-/// of the system bar itself. Plain, it is the same column with no cobbles under
-/// it.
+/// board ([BoardFoot]) and on them the screen's one action, [action], as wide
+/// as every screen's big button ([FootRow]) and centred under the board; over
+/// it a failed send's quiet line ([notice], a `Notice`) and what the screen lays
+/// over its button ([over], the whole width between the gutters), so the button
+/// is in one place in every state. What stands beside the button ([beside]) is a
+/// finger wide, in the corner across from the settings' cog: a miss on one is
+/// not a tap on the other ([_apart]). It keeps clear of the system bar itself.
+/// Plain, it is the same column with no cobbles under it.
 class SquareFoot extends StatelessWidget {
   const SquareFoot({
     super.key,
@@ -43,7 +41,9 @@ class SquareFoot extends StatelessWidget {
   /// Over the cobbles' first row and under the button.
   static const edge = Space.xl;
 
-  /// The least between the button and [beside], and [beside] and the edge.
+  /// The least between the button and [beside], and from [beside] to the page's
+  /// edge, which the horn's mouth nears as it is raised; a page too narrow for
+  /// both gives way at the edge.
   static const _apart = Space.md;
 
   /// Between the rows on the cobbles.
@@ -82,35 +82,28 @@ class SquareFoot extends StatelessWidget {
   );
 
   Widget _row(BuildContext context) {
-    final page = widthOf(context) + 2 * Space.gutter;
-    final beside = this.beside;
-    final gutter = beside == null ? Space.gutter : Sizes.finger + 2 * _apart;
-    final width = math.min(
-      context.skin.parts.squareButtonWidest,
-      page - 2 * gutter,
-    );
+    final width = FootRow.widthOf(context);
     final button = Center(
       child: ChangePart(
         name: ScreenPart.foot,
-        child: SizedBox(width: width, child: action),
+        child: SizedBox(
+          width: width,
+          child: UntilFootTaken(child: action),
+        ),
       ),
     );
+    final beside = this.beside;
     if (beside == null) return button;
+    final room = (widthOf(context) + 2 * Space.gutter - width) / 2;
     return Stack(
       children: [
         button,
         Positioned(
           top: 0,
           bottom: 0,
-          right: 0,
-          width: (page - width) / 2,
-          child: Center(
-            child: SizedBox(
-              width: Sizes.finger,
-              height: double.infinity,
-              child: beside,
-            ),
-          ),
+          right: math.min(_apart, room - Sizes.finger - _apart),
+          width: Sizes.finger,
+          child: UntilFootTaken(child: beside),
         ),
       ],
     );

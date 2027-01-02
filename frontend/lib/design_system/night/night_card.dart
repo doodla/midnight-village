@@ -11,6 +11,7 @@ import '../faces/held_face.dart';
 import '../faces/reading_time.dart';
 import '../feel/phase_change.dart';
 import '../layout/space.dart';
+import '../primitives/face_up.dart';
 import '../primitives/sealed_note.dart';
 import '../primitives/until_touched.dart';
 import '../skin/dress.dart';
@@ -21,8 +22,8 @@ import 'night_card_opens.dart';
 import 'night_frame.dart';
 
 /// What a phone's own night action told it, still to be read as the talk
-/// begins: the [face], [place] on the screen where the night board had it
-/// open (null: it was still to come), and since when ([opened]).
+/// begins: the [face], [place] where the night board had it open (null: it was
+/// still to come), and since when ([opened]).
 @immutable
 class NightCard {
   const NightCard({
@@ -39,8 +40,8 @@ class NightCard {
   final Rect? place;
   final DateTime? opened;
 
-  /// News nobody pressed anything for (the Insomniac's look): whoever it is
-  /// for may not be looking, so it lies there until the first touch anywhere.
+  /// News nobody pressed anything for (the Insomniac's look): it lies there
+  /// until the first touch anywhere.
   final bool waits;
 
   /// The finger that was on the own card as the talk came
@@ -65,9 +66,9 @@ class NightCard {
 /// A finger resting on it keeps it, and so does a screen reader. A tap that
 /// comes down before the talk has stood for [firstMoment] was meant for the
 /// screen before and does not put it away, unless the player had opened the
-/// card ([NightCard.own]). Everything beside it takes its own
-/// touches all the while: nothing waits for it. While it goes ([goesIn]) the
-/// place it lay on takes the touch still meant for it: nothing under it opens.
+/// card ([NightCard.own]). Everything beside it takes its own touches all the
+/// while. While it goes ([goesIn]) the place it lay on takes the touch still
+/// meant for it.
 ///
 /// [onIn] closes the flap after the card slides in. Reduced motion and
 /// opening the report skip the slide. Covering or leaving the screen or
@@ -143,6 +144,7 @@ class _NightCardOverState extends State<NightCardOver>
   /// Where it lay as it began to go.
   Rect? _lay;
   Animation<double>? _change;
+  FacesUpNow? _ups;
 
   /// The talk stands: the change to it has ended.
   var _stands = false;
@@ -218,6 +220,8 @@ class _NightCardOverState extends State<NightCardOver>
       ModalRoute.of(context)?.isCurrent == false;
 
   void _follows() {
+    // One still to come lies clear of the foot, and the cog there answers.
+    if (_card!.place != null) _ups = FacesUp.of(context)?..tell(this, up: true);
     if (_stands) return;
     final scope = ChangeScope.maybeOf(context);
     _change?.removeStatusListener(_changed);
@@ -266,17 +270,13 @@ class _NightCardOverState extends State<NightCardOver>
       return;
     }
     _lay = rectOf(_face);
-    if (MediaQuery.disableAnimationsOf(context)) {
-      setState(() {});
-      _gone(guards: true);
-    } else {
-      setState(() {});
-      unawaited(_in.forward().then((_) => _gone()));
-    }
+    setState(() {});
+    MediaQuery.disableAnimationsOf(context)
+        ? _gone(guards: true)
+        : unawaited(_in.forward().then((_) => _gone()));
   }
 
-  /// Gone, in this frame or the next when the tree is being built. [guards]:
-  /// its place takes touches a moment longer.
+  /// Gone, in this frame or the next. [guards]: its place takes touches longer.
   void _gone({bool guards = false}) {
     if (_done) return;
     _done = true;
@@ -290,6 +290,7 @@ class _NightCardOverState extends State<NightCardOver>
     void close() {
       if (!mounted) return;
       guards ? _went = Timer(NightCardOver.goesIn, hide) : hide();
+      _ups?.tell(this, up: false);
       widget.onIn();
     }
 
@@ -309,6 +310,7 @@ class _NightCardOverState extends State<NightCardOver>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _ups?.tell(this, up: false);
     _toCome?.cancel();
     _own?.finger?.removeListener(_letGo);
     _change?.removeStatusListener(_changed);
@@ -319,8 +321,7 @@ class _NightCardOverState extends State<NightCardOver>
     super.dispose();
   }
 
-  /// The night's finger lifted: a hold covers there and then, as on the board;
-  /// a tap is read ([NightFinger.putAway]).
+  /// The night's finger lifted: a hold covers at once, a tap is read.
   void _letGo() {
     if (!_held || _own!.finger!.value != null) return;
     _held = false;

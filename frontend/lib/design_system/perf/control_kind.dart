@@ -1,6 +1,7 @@
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
+import '../copy/copy.dart';
 import '../feel/sounds.dart';
 import '../primitives/chips.dart';
 import '../primitives/deck_pile.dart';
@@ -12,8 +13,8 @@ import '../primitives/player_row.dart';
 import '../primitives/primary_button.dart';
 import '../primitives/role_card.dart';
 import '../primitives/secondary_button.dart';
+import '../primitives/setting_row.dart';
 import '../primitives/sound_board.dart';
-import '../primitives/sound_switch.dart';
 import '../primitives/text_action.dart';
 import '../primitives/value_stepper.dart';
 import '../primitives/vote_slip.dart';
@@ -26,7 +27,8 @@ String? _kind(Widget widget) => switch (widget) {
   TextAction() => 'text_action',
   IconAction() => 'icon_action',
   PaperScrap() => 'scrap',
-  SoundSwitch() => 'sound',
+  // The one row with a kind of its own: the app's word, never a name.
+  SettingRow(:final label) when label == SpokenCopy.sound => 'sound',
   SoundHorn() => 'horn',
   PresetChip() => 'preset',
   PlayerRow() => 'player_row',

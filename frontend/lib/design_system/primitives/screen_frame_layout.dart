@@ -265,6 +265,40 @@ class _RenderSlotThenRest extends RenderBox
       defaultHitTestChildren(result, position: position);
 }
 
+/// The foot: the actions in their row, and what stands over and under it.
+extension _Foot on ScreenFrame {
+  bool get _hasFoot => actions.isNotEmpty || overFoot != null;
+
+  Widget get _actions {
+    final over = overFoot;
+    if (over != null && actions.isEmpty) return UntilFootTaken(child: over);
+    final row = FootRow(
+      aside: aside,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: actionGap,
+        children: actions,
+      ),
+    );
+    final under = underActions;
+    // A column even round the row alone: what comes over it or goes leaves
+    // the button as it is, with what it is in the middle of.
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: actionGap,
+      children: [
+        if (over != null) UntilFootTaken(child: over),
+        row,
+        if (under != null)
+          Padding(
+            padding: const EdgeInsets.only(left: FootRow.words - FootRow.edge),
+            child: UntilFootTaken(child: under),
+          ),
+      ],
+    );
+  }
+}
+
 /// [TopArtLayout.fill]'s picture, placed by the page alone: the whole scene
 /// at [width] (never cropped), its foot [TopArtLayout.artFoot] above [foot],
 /// the body's foot on the page without the keyboard; never lower than its

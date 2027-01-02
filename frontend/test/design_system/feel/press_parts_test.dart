@@ -9,7 +9,6 @@ import 'package:midnight_village/design_system/primitives/paper_scrap.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/design_system/primitives/secondary_button.dart';
 import 'package:midnight_village/design_system/primitives/sound_board.dart';
-import 'package:midnight_village/design_system/primitives/sound_switch.dart';
 import 'package:midnight_village/design_system/primitives/text_action.dart';
 
 import 'press_parts_harness.dart';
@@ -67,12 +66,6 @@ final _parts = [
         height: 54,
         child: SoundHorn(open: false, onTap: tap),
       ),
-      paper: paper,
-    ),
-    PressPart(
-      'sound switch',
-      root: SoundSwitch,
-      (tap) => SoundSwitch(on: true, onTap: tap),
       paper: paper,
     ),
     PressPart(

@@ -14,6 +14,7 @@ import '../skin/skin.dart';
 import '../skin/system_bars.dart';
 import 'art_picture.dart';
 import 'cut_title.dart';
+import 'foot_row.dart';
 import 'hanging_lantern.dart';
 import 'layered_art.dart';
 import 'mood.dart';
@@ -56,6 +57,9 @@ class ScreenFrame extends StatelessWidget {
     required this.ground,
     required this.body,
     this.actions = const [],
+    this.aside,
+    this.overFoot,
+    this.underActions,
     this.topArt,
     this.topScene,
     this.topSceneFrom,
@@ -99,9 +103,18 @@ class ScreenFrame extends StatelessWidget {
   final GroundKind ground;
   final Widget body;
 
-  /// Stacked at the bottom, full width, primary action first (or the
-  /// progress line under it, as the mocks have).
+  /// Stacked at the bottom, as wide as every screen's big button ([FootRow]),
+  /// primary action first (or the progress line under it).
   final List<Widget> actions;
+
+  /// In the corner at the right of the last of the [actions] ("Leave").
+  final Widget? aside;
+
+  /// Over the [actions], or alone in their place, as wide as the phone's column.
+  final Widget? overFoot;
+
+  /// Under the [actions], right of the settings' cog (04's names).
+  final Widget? underActions;
 
   /// A picture across the top, under the status bar, fading into the ground.
   final ArtImage? topArt;
@@ -110,8 +123,7 @@ class ScreenFrame extends StatelessWidget {
   /// was cut from; a scene that brings the screen in moves its layers.
   final LayeredSceneId? topScene;
 
-  /// With [topScene] as a strip: the canvas row it starts at
-  /// ([LayeredArt.from]).
+  /// With [topScene] as a strip: the row it starts at ([LayeredArt.from]).
   final double? topSceneFrom;
 
   /// A picture taller than its layout by this much (the body does not move):
@@ -188,32 +200,27 @@ class ScreenFrame extends StatelessWidget {
   final MoodLight moodLight;
 
   /// The body runs edge to edge under the [topSlot] and down to the screen's
-  /// foot (08's square: the board, and the cobbles under its button): no
-  /// gutters, no gap under the band, no margin at the foot. Such a body keeps
-  /// clear of the navigation bar itself.
+  /// foot (08's square): no gutters, no gap under the band, no margin at the
+  /// foot. Such a body keeps clear of the navigation bar itself.
   final bool bleed;
 
-  /// With [TopArtLayout.fill]: the [actions] are not pinned but follow the
-  /// body inside the scroll, at the foot of the page when it all fits and
-  /// below the body, reached by scrolling, when it does not (01's numbers and
-  /// "Get the app": quiet lines that must never take the room a button
-  /// needs on a short phone or above the keyboard).
+  /// With [TopArtLayout.fill]: the [actions] follow the body in the scroll, at
+  /// the foot of the page when it all fits (01's quiet lines, which never take
+  /// the room a button needs).
   final bool actionsFollow;
 
-  /// The air the last of the [actions] brings under its own words (a line
-  /// with a 48 px reach): with [actionsFollow] it counts as part of the
-  /// margin at the foot, so the reach costs the page no height and the
-  /// picture stands where it did.
+  /// The air the foot's last line brings under its own words (a line with a
+  /// 48 px reach): with [actionsFollow] it is part of the margin at the foot,
+  /// so the reach costs the page no height.
   final double footAir;
 
-  /// With [actionsFollow]: the keyboard comes up over the [actions], which
-  /// are reached by scrolling, and moves the body only when it reaches it.
+  /// With [actionsFollow]: the keyboard comes up over the [actions].
   final bool actionsUnderKeyboard;
 
-  /// The air the pinned [actions] bring under them, down to the screen's edge:
-  /// a list among them is touched that far. Null: the frame's.
+  /// The air [underActions] brings under it, down to the screen's edge: a list
+  /// there is touched that far. Null: the frame's.
   final double? actionsAir;
-  double get _underActions => tightMargins ? Space.sm : Space.screenBottom;
+  double get _footMargin => tightMargins ? Space.sm : Space.screenBottom;
 
   /// Between the foot of a body that [fitsHeight] and the [actions].
   static const overActions = Space.md + Space.xs;
@@ -272,13 +279,13 @@ class ScreenFrame extends StatelessWidget {
     // the body's end stays above it: the screen runs under the bars.
     final bottom = bleed || tightMargins
         ? 0.0
-        : actions.isEmpty
+        : !_hasFoot
         ? Space.screenBottom + MediaQuery.paddingOf(context).bottom
         : Space.md;
     final Widget top;
     Widget? standing;
     if (art != null && topArtLayout == TopArtLayout.fill) {
-      final follow = actionsFollow && actions.isNotEmpty;
+      final follow = actionsFollow && _hasFoot;
       final foot = follow
           ? Space.screenBottom - footAir + MediaQuery.paddingOf(context).bottom
           : bottom;
@@ -330,9 +337,9 @@ class ScreenFrame extends StatelessWidget {
                     if (follow)
                       Padding(
                         padding: const EdgeInsets.fromLTRB(
-                          Space.gutter,
+                          FootRow.edge,
                           overActions,
-                          Space.gutter,
+                          FootRow.edge,
                           0,
                         ),
                         child: _actions,
@@ -453,12 +460,6 @@ class ScreenFrame extends StatelessWidget {
     );
   }
 
-  Widget get _actions => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    spacing: actionGap,
-    children: actions,
-  );
-
   /// The [slot], and under it [rest] given what is left under the slot but
   /// at least [minBodyHeight]: where that is more, the two scroll together.
   Widget _slotThenLeast(
@@ -523,17 +524,16 @@ class ScreenFrame extends StatelessWidget {
                 child: LanternEdge(child: main),
               ),
       ),
-      if (actions.isNotEmpty &&
-          !(actionsFollow && topArtLayout == TopArtLayout.fill))
+      if (_hasFoot && !(actionsFollow && topArtLayout == TopArtLayout.fill))
         SafeArea(
           top: false,
           bottom: actionsAir == null,
           child: Padding(
             padding: EdgeInsets.fromLTRB(
-              Space.gutter,
+              FootRow.edge,
               Space.xs,
-              Space.gutter,
-              actionsAir != null ? 0 : _underActions,
+              FootRow.edge,
+              actionsAir != null ? 0 : _footMargin,
             ),
             child: ChangePart(
               name: ScreenPart.foot,

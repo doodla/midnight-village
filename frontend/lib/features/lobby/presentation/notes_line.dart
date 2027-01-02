@@ -44,8 +44,9 @@ class NotesLine extends StatelessWidget {
             widthFactor: 1,
             heightFactor: 1,
             child: Padding(
-              // Larger text runs over lines: it keeps its air too.
-              padding: const EdgeInsets.symmetric(vertical: Space.md),
+              // Larger text runs over lines: it keeps its air too. On a
+              // narrow phone two small lines are no taller than the reach.
+              padding: const EdgeInsets.symmetric(vertical: Space.smPlus),
               child: FadeTransition(
                 opacity: press.drive(Tween(begin: 1, end: context.skin.dimmed)),
                 child: FitWords(
@@ -55,6 +56,7 @@ class NotesLine extends StatelessWidget {
                   maxLines: MediaQuery.textScalerOf(context).scale(1) > 1
                       ? 2
                       : 1,
+                  noWidow: true,
                   // The serif of every quiet action on paper: it can be tapped.
                   style: context.skin.typography.name.copyWith(
                     color: context.ground.text,

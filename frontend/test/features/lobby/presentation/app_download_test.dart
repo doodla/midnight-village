@@ -6,6 +6,7 @@ import 'package:midnight_village/core/host/app_download.dart';
 import 'package:midnight_village/core/router/routes.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
+import 'package:midnight_village/design_system/primitives/skin_field.dart';
 import 'package:midnight_village/design_system/primitives/text_action.dart';
 import 'package:midnight_village/design_system/primitives/viewfinder.dart';
 import 'package:midnight_village/design_system/skin/skin.dart';
@@ -87,22 +88,10 @@ void main() {
           greaterThan(tester.getTopRight(line).dx),
         );
 
-        // The words end on the column's edge, as the Start button does.
+        // The words end on the column's edge, as the name field does.
         expect(
           tester.getTopRight(_link).dx,
-          closeTo(
-            tester
-                .getTopRight(
-                  find
-                      .ancestor(
-                        of: find.text(JoinCopy.startTable),
-                        matching: find.byType(PrimaryButton),
-                      )
-                      .first,
-                )
-                .dx,
-            0.5,
-          ),
+          closeTo(tester.getTopRight(find.byType(SkinField)).dx, 0.5),
         );
 
         await pressLikeAFinger(tester, _link);

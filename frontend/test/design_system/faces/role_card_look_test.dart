@@ -348,8 +348,6 @@ void main() {
       final places = <Rect>{};
       // The team's chip alone is set out as it is drawn: once a team.
       final chips = <Object>[];
-      var buttonSet = false;
-      const sleepers = ['me_choose_prompt_villager'];
       final teams = {for (final role in RoleId.values) RoleText.of(role).tag};
       for (final sample in const [
         'me_choose_prompt_villager',
@@ -364,26 +362,12 @@ void main() {
         await shell.settle(tester);
         for (final at in const [0.2, 0.5, 0.9]) {
           final (measured, face) = await _held(tester, _you, at);
-          // A sleeper's button says "Nothing to do" from their first look on:
-          // set out then, beside the card, and never again.
-          final words = _wordsOf(measured);
-          final button = words.where((one) => one == NightCopy.nothingToDo);
-          final looks = at == 0.2 && sleepers.contains(sample);
           expect(
-            button,
-            looks && !buttonSet ? isNotEmpty : isEmpty,
-            reason: '$sample at $at',
-          );
-          buttonSet = buttonSet || looks;
-          final ofCard = [
-            ...words.where((one) => one != NightCopy.nothingToDo),
-          ];
-          expect(
-            ofCard,
+            _wordsOf(measured),
             anyOf(isEmpty, [isIn(teams)]),
             reason: '$sample at $at',
           );
-          chips.addAll(ofCard);
+          chips.addAll(_wordsOf(measured));
           places.add(face);
         }
         await shell.close(tester);

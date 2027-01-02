@@ -83,7 +83,9 @@ void main() {
     });
 
     testWidgets('ready: "Start the game", amber and live, with Leave a quiet '
-        'word under it (not floating in the body)', (tester) async {
+        'word at its right, on its line (not floating in the body)', (
+      tester,
+    ) async {
       final setup = await TableSetup.pump(
         tester,
         lobby: v2Lobby('detail_seats_8_full'),
@@ -95,9 +97,8 @@ void main() {
       final leave = tester.getRect(
         find.widgetWithText(TextAction, CommonCopy.leave),
       );
-      // At the main button's side, on its line.
       expect(leave.center.dy, closeTo(deal.center.dy, 4));
-      expect(leave.right, lessThanOrEqualTo(deal.left));
+      expect(leave.left, greaterThanOrEqualTo(deal.right + Space.md));
       expect(
         find.widgetWithText(SecondaryButton, CommonCopy.leave),
         findsNothing,

@@ -21,8 +21,9 @@ class CardFrame extends StatelessWidget {
     required this.countdown,
     required this.board,
     this.boardAt = Alignment.center,
+    this.actionGap = Space.mdPlus,
     this.actions = const [],
-    this.actionsToEdge = false,
+    this.underActions,
   });
 
   /// `ScreenFrame.dress`; null: as the screen above it.
@@ -40,10 +41,13 @@ class CardFrame extends StatelessWidget {
 
   /// Where in that room the [board] is.
   final Alignment boardAt;
+
+  /// `ScreenFrame.actionGap`.
+  final double actionGap;
   final List<Widget> actions;
 
-  /// The [actions] bring [underFoot] themselves.
-  final bool actionsToEdge;
+  /// `ScreenFrame.underActions`: it brings [underFoot] itself.
+  final Widget? underActions;
 
   // The game's column is wider than it is tall, even after limiting
   // its width. Give the card the spare margins without moving it into
@@ -94,7 +98,9 @@ class CardFrame extends StatelessWidget {
         child: ChangePart(name: ScreenPart.board, child: board(context, room)),
       ),
     ),
+    actionGap: actionGap,
     actions: actions,
-    actionsAir: actionsToEdge ? underFoot(context) : null,
+    underActions: underActions,
+    actionsAir: underActions == null ? null : underFoot(context),
   );
 }

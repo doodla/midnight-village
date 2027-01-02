@@ -15,10 +15,12 @@ import '../layout/space.dart';
 import '../skin/ground_scope.dart';
 import '../skin/dress.dart';
 import '../skin/skin.dart';
+import 'face_up.dart';
 import 'finger_hold.dart';
 import 'hold_press.dart';
 import 'paper_flip.dart';
 import 'paper_light.dart';
+import 'screen_head.dart';
 
 /// How the face came to be shown.
 enum _Shown { held, activated, opened }
@@ -180,6 +182,13 @@ class _HoldToRevealState extends State<HoldToReveal>
   bool get _spoken =>
       _shown == _Shown.activated || widget.asked && _shown == _Shown.opened;
 
+  FacesUpNow? _faces;
+
+  void _tell(bool up) {
+    _faces?.tell(this, up: up);
+    widget.onRevealChanged?.call(up);
+  }
+
   @override
   void didUpdateWidget(HoldToReveal old) {
     super.didUpdateWidget(old);
@@ -204,7 +213,7 @@ class _HoldToRevealState extends State<HoldToReveal>
       _showings = 0;
     });
     if (!widget.inPlace && !widget.away) _portal.show();
-    if (!wasVisible) widget.onRevealChanged?.call(true);
+    if (!wasVisible) _tell(true);
   }
 
   @override
@@ -216,6 +225,7 @@ class _HoldToRevealState extends State<HoldToReveal>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _faces = FacesUp.of(context);
     // Another route over this one (a dialog, a sheet), or its screen going.
     if (_covered && _visible) _hideQuietly();
   }
@@ -223,6 +233,7 @@ class _HoldToRevealState extends State<HoldToReveal>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _faces?.tell(this, up: false);
     _stay();
     _slide.dispose();
     super.dispose();
@@ -252,7 +263,7 @@ class _HoldToRevealState extends State<HoldToReveal>
     // needs no overlay layer.
     if (!widget.inPlace && !widget.away) _portal.show();
     // One opened by a tap may be on its way out as the hold takes it.
-    if (!wasVisible || widget.open) widget.onRevealChanged?.call(true);
+    if (!wasVisible || widget.open) _tell(true);
   }
 
   void _hide() {
@@ -260,7 +271,7 @@ class _HoldToRevealState extends State<HoldToReveal>
     _stay();
     setState(() => _shown = null);
     _closePortal();
-    widget.onRevealChanged?.call(false);
+    _tell(false);
   }
 
   /// Hides while this widget is being rebuilt, without calling setState.
@@ -270,6 +281,7 @@ class _HoldToRevealState extends State<HoldToReveal>
     final changed = widget.onRevealChanged;
     scheduleMicrotask(() {
       _closePortal();
+      _faces?.tell(this, up: false);
       changed?.call(false);
     });
   }
@@ -534,65 +546,30 @@ class _HoldToRevealState extends State<HoldToReveal>
     ),
   );
 
-  /// The face, in the overlay, above the touch point, or below it, clear of the
-  /// thumb, with more room there. Placed at layout, always whole on screen.
+  /// The face, in the overlay, placed at layout ([FacePlace]).
   Widget _face(BuildContext context, OverlayChildLayoutInfo info) {
-    if (!_visible || widget.face == null) return const SizedBox.shrink();
-    final screen = info.overlaySize;
-    final padding = MediaQuery.paddingOf(context);
-    final width = HeldFace.widthFor(screen.width);
-    final touch = MatrixUtils.transformPoint(
-      info.childPaintTransform,
-      Offset(
-        _anchor.dx * info.childSize.width,
-        _anchor.dy * info.childSize.height,
-      ),
+    final face = widget.face;
+    if (!_visible || face == null) return const SizedBox.shrink();
+    final place = FacePlace.of(
+      context,
+      info,
+      face,
+      anchor: _anchor,
+      clearOf: widget.clearOf,
+      held: _shown == _Shown.held,
     );
-    final top = math.max(
-      padding.top + HeldFace.topRoom(context, widget.face!),
-      footOf(widget.clearOf, context),
-    );
-    final bottom = screen.height - padding.bottom - Space.sm;
-    final aboveEnds = math.min(touch.dy - HoldToReveal.gap, bottom);
-    final belowStarts = math.max(touch.dy + HoldToReveal.thumb, top);
-    // A role's card over the night board: one height, in the middle. No finger
-    // is on one that opened by itself: short of room it reaches over the card.
-    final board = widget.clearOf == null
-        ? null
-        : HeldFace.footOver(context, widget.face!, top: top, bottom: bottom);
-    final reaches =
-        board ??
-        (widget.clearOf == null || _shown == _Shown.held
-            ? aboveEnds
-            : math.min(
-                MatrixUtils.transformPoint(
-                  info.childPaintTransform,
-                  Offset(0, info.childSize.height - Space.xs),
-                ).dy,
-                math.max(aboveEnds, top + width * HeldFace.openShape),
-              ));
-    final roomAbove = reaches - top;
-    final roomBelow = bottom - belowStarts;
-    final above = board != null || roomAbove >= roomBelow;
-    final middle = widget.clearOf == null ? touch.dx : screen.width / 2;
-    final double x = (middle - width / 2).clamp(
-      Space.gutter,
-      math.max(Space.gutter, screen.width - Space.gutter - width),
-    );
-    final face = ConstrainedBox(
-      constraints: BoxConstraints(
-        maxHeight: math.max(0, above ? roomAbove : roomBelow),
-      ),
-      // Only the anchor needs to follow the board on every clock tick.
-      child: RepaintBoundary(child: _drawn(key: widget.faceKey)),
-    );
-    final foot = above ? screen.height - reaches : null;
     final lies = Positioned(
-      left: x,
-      width: width,
-      top: above ? null : belowStarts,
-      bottom: foot,
-      child: face,
+      left: place.left,
+      width: place.width,
+      top: place.top,
+      bottom: place.foot,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: place.room),
+        // Only the anchor needs to follow the board on every clock tick.
+        child: OverHeads(
+          child: RepaintBoundary(child: _drawn(key: widget.faceKey)),
+        ),
+      ),
     );
     return Stack(children: [lies]);
   }

@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/primitives/until_touched.dart';
 
+import 'in_front.dart';
 import '../screen_cases/reach_not_yet.dart';
 import 'settled_parts.dart';
 
@@ -77,7 +78,7 @@ class Reach {
 List<Reach> reaches(WidgetTester tester) {
   final takers = [
     for (final e in tapTakers(tester))
-      if (ModalRoute.of(e)?.isCurrent ?? true) e,
+      if (inFront(e)) e,
   ];
   final spoken = _spoken({for (final e in takers) e: _drawn(e)});
   final away = [

@@ -1,10 +1,15 @@
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:midnight_village/design_system/copy/copy.dart';
+import 'package:midnight_village/design_system/feel/sounds.dart';
 import 'package:midnight_village/design_system/models/role.dart';
 import 'package:midnight_village/design_system/skin/ground.dart';
 import 'package:midnight_village/design_system/skin/werewolf_portrait.dart';
+import 'package:midnight_village/features/settings/presentation/settings_opener.dart';
 
 import '../test/helpers/component_sheet.dart';
+import '../test/helpers/finger.dart';
+import '../test/helpers/outcome_samples.dart';
 import '../test/helpers/screen_sweep.dart';
 import '../test/helpers/sheet/became_samples.dart';
 import '../test/helpers/sheet/story_samples.dart';
@@ -33,6 +38,7 @@ part 'catalogue/pages_06.dart';
 part 'catalogue/pages_08.dart';
 part 'catalogue/pages_09.dart';
 part 'catalogue/pages_12.dart';
+part 'catalogue/pages_settings.dart';
 
 /// One screen, or one state of a screen, in the gallery.
 class ScreenEntry {
@@ -45,6 +51,7 @@ class ScreenEntry {
     this.frames,
     this.sweep = const SweepPlan(),
     this.textScale = 1,
+    this.leavesAtTouch = false,
   }) : notBuilt = null,
        registeredAt = _registeredAt();
 
@@ -57,6 +64,7 @@ class ScreenEntry {
       frames = null,
       sweep = const SweepPlan(),
       textScale = 1,
+      leavesAtTouch = false,
       registeredAt = const [];
 
   /// File name stem of the PNG, e.g. `02-table`; states add a suffix.
@@ -95,6 +103,11 @@ class ScreenEntry {
   /// is drawn, not swept again.
   final double textScale;
 
+  /// This phone's settings are open over the screen, closed by the first touch
+  /// beside their sheet (`test/features/settings/settings_layer_test.dart`):
+  /// the own card's touch rule (`touchedEntries`) does not run on it.
+  final bool leavesAtTouch;
+
   /// The `path:line` of each file frame of the call that made this entry, the
   /// callers outward: where the state is registered. The catalogue's own assembly
   /// and the test that reads it are among them, shared by every state.
@@ -130,6 +143,7 @@ final screenCatalogue = <ScreenEntry>[
   ..._pages08,
   ..._pages09,
   ..._pages12,
+  ..._pagesSettings,
   ...endBoardEntries,
   ...endRevealEntries,
   ...endNightEntries,
@@ -174,11 +188,17 @@ const _done =
 /// lock): `SweepPlan.noMainAction`, the sweep's one opt-out; drawn at the
 /// phone's text size [scale].
 class _NoMain {
-  const _NoMain(this.why, this.build, {this.scale = 1});
+  const _NoMain(
+    this.why,
+    this.build, {
+    this.scale = 1,
+    this.leavesAtTouch = false,
+  });
 
   final String why;
   final _Pump build;
   final double scale;
+  final bool leavesAtTouch;
 }
 
 /// The state [build] draws, at the phone's text size [scale]: a page of its
@@ -206,14 +226,16 @@ List<ScreenEntry> _rebuilt(
         build: build,
         playerScreen: true,
       ),
-      _NoMain(:final why, :final build, :final scale) => ScreenEntry(
-        '$id$suffix',
-        mock: mock,
-        build: build,
-        playerScreen: true,
-        sweep: SweepPlan.noMainAction(why),
-        textScale: scale,
-      ),
+      _NoMain(:final why, :final build, :final scale, :final leavesAtTouch) =>
+        ScreenEntry(
+          '$id$suffix',
+          mock: mock,
+          build: build,
+          playerScreen: true,
+          sweep: SweepPlan.noMainAction(why),
+          textScale: scale,
+          leavesAtTouch: leavesAtTouch,
+        ),
       _AtText(:final scale, :final build) => ScreenEntry(
         '$id$suffix',
         mock: mock,
