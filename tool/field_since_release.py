@@ -3,12 +3,13 @@
 Reads the report's groups (`by`: a build on one kind of phone) and sets the newest build
 beside the one released before it, on the same kind of phone. A hint, never an alarm:
 
-* "look at": something is clearly slower. With ENOUGH_SENT summaries on both sides a tap
+* "look at": something is clearly slower, or failed clearly more. With ENOUGH_SENT summaries on both sides a tap
   or request is named when its median and its slowest tenth are both twice as slow, over
   ENOUGH_TIMED times. The report does not say which phone a time came from, so a few bad
   phones or a slow evening can do it too: the test holds that under 1 in 20 releases that
   changed nothing; with phones more unlike each other than it assumes, about 1 in 10.
-  Long frames have no such guard: one phone alone can fill them, and the line says so.
+  Long frames and failures have no such guard: one phone, or one evening, alone can
+  fill them, and the line says so.
 * "nothing stands out": of what it says was compared, and at least one tap or request was.
 * "too few to tell".
 
@@ -33,7 +34,7 @@ ENOUGH_FRAMES = 1000
 SLOWER = 2.0
 AT_LEAST_MS = 100
 LONG_SHARE = 0.005  # of the frames: half of one in a hundred more over 100 ms
-FROZE_TENTHS = 4  # of ten phones: four more that froze for a second
+MORE_TENTHS = 4  # of ten summaries: four more that froze for a second, or had a failure
 
 
 def released(repo: Path = HERE) -> list[str]:
@@ -72,6 +73,12 @@ def _timed(was: dict[str, Any], now: dict[str, Any]) -> list[tuple[str, Any, Any
     ]
 
 
+def _many_more(a: int, of_a: int, b: int, of_b: int) -> bool:
+    """MORE_TENTHS more of the newest build's summaries than of the build's before it."""
+    enough = min(of_a, of_b) >= ENOUGH_SENT
+    return enough and (b * of_a - a * of_b) * 10 >= MORE_TENTHS * of_a * of_b
+
+
 def compare(was: dict[str, Any], now: dict[str, Any]) -> tuple[str, list[str]]:
     """(what could be compared, "" when no tap or request could; what got worse)."""
     timed = screens = thin = 0
@@ -103,15 +110,23 @@ def compare(was: dict[str, Any], now: dict[str, Any]) -> tuple[str, list[str]]:
                 f"{s['screen']}: frames over 100 ms {a:.1%}, now {b:.1%} "
                 "(one phone alone can do this)"
             )
+    a, b = (g.get("failed", {}).get("summaries_with_any", 0) for g in (was, now))
+    if _many_more(a, was["summaries"], b, now["summaries"]):
+        said = (
+            f"a request failed: in {a} of {was['summaries']} summaries, "
+            f"now in {b} of {now['summaries']} (one evening's bad wifi can do this)"
+        )
+        # a build from before the app counted them sends none, as one without any does
+        worse.append(
+            said if a else f"{said} (unless the build before did not count them)"
+        )
     a, b = was.get("stalls") or {}, now.get("stalls") or {}
     of_a, of_b = a.get("measured", 0), b.get("measured", 0)
-    if min(of_a, of_b) >= ENOUGH_SENT:
-        more = b["with_any"] * of_a - a["with_any"] * of_b
-        if more * 10 >= FROZE_TENTHS * of_a * of_b:
-            worse.append(
-                f"froze for a second or more: {a['with_any']} of {of_a}, "
-                f"now {b['with_any']} of {of_b}"
-            )
+    if _many_more(a.get("with_any", 0), of_a, b.get("with_any", 0), of_b):
+        worse.append(
+            f"froze for a second or more: {a['with_any']} of {of_a}, "
+            f"now {b['with_any']} of {of_b}"
+        )
     said = f"{timed} taps and requests, {screens} screens; {thin} had too few"
     return said if timed else "", worse
 

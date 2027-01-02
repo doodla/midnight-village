@@ -3,7 +3,6 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
-import '../../../../design_system/faces/held_face.dart';
 import '../../../../design_system/layout/space.dart';
 import '../../../../design_system/night/night_pick.dart';
 import '../../../../design_system/primitives/name_tag.dart';
@@ -204,11 +203,20 @@ class BoardTags extends StatelessWidget {
 
 /// 04: under the count, a small tag for each player still to look, yours too
 /// ([TagsToGo]). The room is the whole table's from the first frame, so the
-/// card above never changes size.
+/// card above never changes size. Where that is more than [most] they show as
+/// many whole rows as fit, one at least, and scroll: the card keeps its room.
 class WaitingTags extends StatelessWidget {
-  const WaitingTags(this.me, {super.key, required this.planner});
+  const WaitingTags(
+    this.me, {
+    super.key,
+    required this.planner,
+    required this.most,
+  });
 
   final GameMe me;
+
+  /// The tallest they may be.
+  final double most;
 
   /// The screen's, which asks it for [heightOf] too.
   final TagPlanner planner;
@@ -234,34 +242,27 @@ class WaitingTags extends StatelessWidget {
     room: MediaQuery.sizeOf(context).height * _share,
   );
 
-  // A short, wide browser window may have less height than even the
-  // revealed card needs. Keep one whole line under Ready in that case.
-  // The card's reach and the tags must agree, including after a resize.
-  static double _height(BuildContext context, TagPlan plan) {
-    final size = MediaQuery.sizeOf(context);
-    if (size.width > size.height &&
-        plan.rows.length > 1 &&
-        size.height < HeldFace.readable(context)) {
-      return plan.step;
-    }
-    return plan.height;
-  }
+  static double _height(TagPlan plan, double most) => plan.height <= most
+      ? plan.height
+      : math.max(1, most ~/ plan.step) * plan.step;
 
-  /// The height they take in [width], whoever is done.
+  /// The height they take in [width], whoever is done: the card's reach goes
+  /// by it too.
   static double heightOf(
     BuildContext context,
     GameMe me,
     TagPlanner planner,
     double width,
-  ) => _height(context, planOf(context, me.seats, planner, width));
+    double most,
+  ) => _height(planOf(context, me.seats, planner, width), most);
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, box) {
       final plan = planOf(context, me.seats, planner, box.maxWidth);
       final tags = TagsToGo(me: me, plan: plan, width: box.maxWidth);
-      final height = _height(context, plan);
-      if (height == plan.height) return tags;
+      final height = _height(plan, most);
+      if (height >= plan.height) return tags;
 
       // Only the names scroll. Count nonempty rows as TagsToGo does so
       // the last waiter comes into view even from the end of a long list.

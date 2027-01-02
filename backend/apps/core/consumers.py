@@ -18,7 +18,7 @@ from channels.generic.websocket import (
     AsyncJsonWebsocketConsumer,
 )
 
-from . import frames
+from . import failures, frames
 from .channel_layer import hurry
 from .middleware import query_values
 from .serializers import without_usernames
@@ -51,6 +51,8 @@ class TolerantJsonWebsocketConsumer(AsyncJsonWebsocketConsumer):
     ``tidy_steps`` run, once: Channels calls ``disconnect`` only for a phone that
     leaves, so ``__call__``, which every ending passes, sees to the others. After a
     cancelled one (a server stopping) a silent Redis is waited for briefly (``hurry``).
+    One that ends by an error of ours is told to ``failures``; a phone that left as we
+    wrote to it is none.
     """
 
     _tidying: asyncio.Future[None] | None = None
@@ -65,19 +67,29 @@ class TolerantJsonWebsocketConsumer(AsyncJsonWebsocketConsumer):
         return []
 
     async def __call__(self, scope, receive, send):
+        phone_gone = False
+
         async def to_phone(message):
             # A group event can win dispatch just after the peer closed, before
             # websocket.disconnect. Daphne raises Disconnected, ASGI 2.4 uses
             # OSError. Only translate failures of the actual transport send.
+            nonlocal phone_gone
             try:
                 await send(message)
             except (Disconnected, OSError) as error:
                 raise StopConsumer from error
+            except Exception:
+                phone_gone = True
+                raise
 
         try:
             return await super().__call__(scope, receive, to_phone)
         except asyncio.CancelledError:
             hurry()
+            raise
+        except Exception as error:
+            if not phone_gone:
+                failures.tell_beside("socket_failed", error)
             raise
         finally:
             await self._tidied()

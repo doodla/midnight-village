@@ -54,7 +54,12 @@ class _HttpMark implements HttpMark {
         DioExceptionType.sendTimeout ||
         DioExceptionType.receiveTimeout => null,
         _ =>
-          answer?.statusCode ?? failure?.response?.statusCode ?? _record.status,
+          answer?.statusCode ??
+              failure?.response?.statusCode ??
+              // a 401 with no answer after it: the sign-in could not be renewed
+              (failure != null && _record.status == 401
+                  ? null
+                  : _record.status),
       };
 
   void _done(Response<Object?>? answer, DioException? failure) {

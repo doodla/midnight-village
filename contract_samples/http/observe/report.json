@@ -670,5 +670,33 @@
     }
   ],
   "filter": {},
-  "server": {}
+  "server": {
+    "last_day": {},
+    "last_30_days": {}
+  },
+  "would_have_rung": {
+    "since": "2027-01-03T00:00:00Z",
+    "summaries_at_game_end": 0,
+    "days_played": 0,
+    "at": {
+      "2": {
+        "days": 0,
+        "server": 0,
+        "requests": 0,
+        "lost_taps": 0
+      },
+      "3": {
+        "days": 0,
+        "server": 0,
+        "requests": 0,
+        "lost_taps": 0
+      },
+      "5": {
+        "days": 0,
+        "server": 0,
+        "requests": 0,
+        "lost_taps": 0
+      }
+    }
+  }
 }

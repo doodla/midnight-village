@@ -11,7 +11,7 @@ from django.core.exceptions import ValidationError
 
 from channels.db import database_sync_to_async
 
-from apps.core import timers
+from apps.core import failures, timers
 from apps.core.channel_layer import BatchingRedisChannelLayer
 from apps.core.consumers import TidyStep, TolerantJsonWebsocketConsumer
 from apps.core.middleware import handshake_worker, query_values, socket_pool
@@ -150,10 +150,13 @@ class GameConsumer(TolerantJsonWebsocketConsumer):
     async def _join(self):
         try:
             await _presence_job(self.game_id, self._count_presence)
-        except Exception:
+        except Exception as error:
             logger.exception("Game socket registration failed for %s", self.game_id)
+            if self._tidying is not None:
+                return  # the phone has left: nothing to close, no failed socket
             # Daphne rejects 1011 from apps. Use a private close code for registration failure.
-            await self.close(code=4011)
+            await self.close(code=4011)  # raises if the phone has just gone
+            failures.tell_beside("socket_failed", error)
 
     def tidy_steps(self) -> list[TidyStep]:
         steps: list[TidyStep] = []

@@ -217,12 +217,14 @@ socket alone, and is a message it knows already.
 | Socket | `at` | Sent when | Message |
 |---|---|---|---|
 | game | `<phase>.<window>`, in the beat's words (`night.2`, `discussion.0`) | the table is at a later stage than that (`protocol.is_later`: section 4's order) | `me`, the body of `GET /me/` now; at the results then `game_results`, as the table heard it |
-| game | `none`: no game loaded | always | the same |
+| game | `none`: no game loaded, or at its results without them | always | the same |
 | lobby | `waiting`: for the deal | a game of the table is running and this player is in it | `game_started` |
 
-**At the end** `game_results` follows that `me`, before the first beat: `data.results` is the body of `GET .../results/`
-now, for whoever that endpoint would answer (`results.refusal`). `results.0` brings neither: a phone that has its `me`
-of the results but not the results says `none` or an earlier stage (today's app says `results.0`, and reads them).
+**At the end** `game_results` follows that `me` and comes before the first beat: `data.results` is the body of
+`GET .../results/` now, from the same read as the `me`, for whoever that endpoint would answer (one test,
+`results.refusal`). `results.0` brings neither: a phone that has its `me` of the results but not yet the results
+says `none` to be sent them (an older app says `results.0`, and reads them). They can come twice, from `at` and as the
+game ends: the second changes nothing. Results that cannot be built are left out, and the phone reads them (`test_game_socket_at_results.py`).
 
 What comes for `at` can come twice, from the event too: the same results or `game_id` again change nothing. This
 `game_started` comes at any stage of that game, so it is not the start of the night. With no `at`, an unknown one or
@@ -246,8 +248,8 @@ player of this game, `4011` not registered (dial again). Both: `4010` taken off 
 ### Private game commands
 
 With `actions=1` and a valid access token, a game socket may offer
-`{"type":"actions","version":1}` after its first beat. Use that connection for the first
-attempt of each command below. Lobby, host, sign-in and recovery reads use HTTP.
+`{"type":"actions","version":1}` after its first beat. Send each command below on it
+once (three offers at most). Lobby, host, sign-in and recovery reads use HTTP.
 
 Send one JSON text frame ≤16 KiB. Its only fields are `type` (`action`), `id` (integer
 1…2^53 − 1), `kind` (path suffix below) and `body` (the POST body).
@@ -266,22 +268,22 @@ covers duplicates, including lost replies. Refusals and stale clocks follow HTTP
 
 Resend the same body over HTTP immediately on disconnect, failed send, expired token
 or server failure. Without an offer use HTTP directly. For silence wait 250 ms (vote
-lock), 450 ms (pick) or 2 s (other). Either vote reply can win. Only the latest request
+lock), 450 ms (pick) or 2 s (other). Either reply can win. Only the latest request
 can retry or update the displayed vote. Locks send their target immediately, superseding
-pending picks and locks. Reconnect once immediately, then back off. Reconcile with the server
-and wait for a fresh offer before sending socket commands.
+pending picks and locks. Reconnect once immediately, then back off. Reconcile with the server.
+A fresh offer gets each unanswered command at once, unchanged.
 
 While voting in foreground on an offered socket, ping after 500 ms of silence. Replace
 after another 900 ms of silence. `{"type":"ping"}` gets one ordered private
 `{"type":"pong"}` without changing presence or game state.
 
-When HTTP starts for an unanswered vote, check the sender. Ping with a 900 ms deadline
-even during incoming updates. Keep an active probe’s deadline. If that probe predates
-a newer unanswered vote, check that vote when the earlier probe answers. Account for
-older pings first. A lost pong can cause a reconnect. A private reply for the checked
-vote or a known newer command also proves the sender works, even after HTTP wins.
-Do not apply a late result twice.
-Leaving voting or hiding cancels the check. Heartbeat and disconnect grace stay unchanged.
+Check the sender once per command, as its HTTP copy starts, in any stage. Ping
+with a 900 ms deadline even during incoming updates. Keep an active probe’s deadline. If it
+predates a newer unanswered command, check that when it answers. Account for older pings
+first. A private reply for the checked or a known newer command proves the sender works.
+An HTTP answer ends the check, except a vote’s. Do not apply a late result twice.
+Leaving voting or hiding cancels the check; on return, check again.
+Heartbeat and disconnect grace stay unchanged.
 
 ## 9. Sending a request twice
 
