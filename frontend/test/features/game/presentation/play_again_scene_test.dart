@@ -338,8 +338,10 @@ void main() {
     await s.settle(tester);
     s.answerMe(resultsMeFor(results, viewer: 'Ben', host: 'Ana'));
     s.resume();
-    for (var i = 0; i < 36; i++) {
-      await tester.pump(_ms * 100);
+    // Into the reveal, which starts once the vote's end is over.
+    final inReveal = Motion.voteEnds + _ms * 1600;
+    for (var t = Duration.zero; t < inReveal; t += _ms * 50) {
+      await tester.pump(_ms * 50);
     }
     _answerAgain(s, (all) => all);
     _tableWaits(s, host: false);
