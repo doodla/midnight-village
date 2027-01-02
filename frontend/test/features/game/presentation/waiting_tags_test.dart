@@ -573,14 +573,14 @@ void main() {
     },
   );
 
-  // The server says who left, whatever their phone did before: one that never
-  // opened the game was never still to go here, and reads "Left" all the same.
+  // The server says whose phone is away, whatever their phone did before: one that never
+  // opened the game was never still to go here, and reads "Away" all the same.
   for (final (screen, sample) in [
     ('08', 'me_talk_ready'),
     ('09', 'me_voting_locked'),
   ]) {
     testWidgets('$screen: a player whose phone never opened the game reads '
-        '"Left" from the first frame, and is waited for if they come', (
+        '"Away" from the first frame, and is waited for if they come', (
       tester,
     ) async {
       _phone(tester, _small);

@@ -355,7 +355,7 @@ The faces: `frontend/lib/design_system/faces/face_content.dart`.
   Tapping another name previews the change locally. Pressing `VoteCopy.changeTo` sends it immediately.
   A late answer to the earlier vote cannot replace the new choice.
   One seal, ever: a lost vote's lifts off and its name stays lifted. Only a lost pick is `BannerCopy.notSent`.
-- Who is still to vote is rule 8's. A player who left stays tappable. At rest the
+- Who is still to vote is rule 8's. A player whose phone is away stays tappable. At rest the
   plaque says the count, or `VoteCopy.voted` where there is none.
 - Pass: "Tap a name, then Vote for it."
 
