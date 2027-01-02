@@ -273,15 +273,14 @@ mixin _LiveGameSending on _$LiveGameNotifier {
     _next(item.lane);
   }
 
-  /// The answer to a tapped card. Nothing is said for one refused: `/me/`
-  /// is read, and the board shows what the server holds. The next tap is sent
-  /// as ever: refused or not, the server may still hold an older one.
+  /// The answer to a tapped card. Nothing is said or read for one refused:
+  /// Choose stands as it did. The next tap is sent as ever: refused or not,
+  /// the server may still hold an older one.
   void _pickAnswered(OutboxItem item, StageReply reply) {
     final taken = reply.answer == ChooseAnswer.taken;
     _setOutbox(
       _game.outbox.withCurrent(taken ? _confirming(item) : _notStored(item)),
     );
-    if (!taken) unawaited(refresh());
     _next(item.lane);
   }
 

@@ -168,8 +168,8 @@ class NightBoard extends ConsumerStatefulWidget {
   final int extraSeconds;
 
   /// Hears the picks each time a tap changes them, whole or not. What the
-  /// server has of them comes back as [ChoosePrompt.picks]: those lie on the
-  /// board until the first tap here, and again once no tap is on its way.
+  /// server has of them comes back as [ChoosePrompt.picks]: until the first
+  /// tap here (a page opened again) those lie on the board.
   final void Function(String stage, List<NightPick> picks)? onPick;
 
   /// The server has [ChoosePrompt.picks] as they stand.
@@ -357,7 +357,7 @@ class _NightBoardState extends ConsumerState<NightBoard>
         _opened = _heard = true;
         widget.link?.finger.told();
         _awaiting = false;
-      } else if (_counts && (!_picked || widget.held && !_awaiting)) {
+      } else if (!_picked && _counts) {
         _picks = _given;
       }
     }

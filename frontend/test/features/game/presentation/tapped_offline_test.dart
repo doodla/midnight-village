@@ -87,25 +87,6 @@ void main() {
     });
   }
 
-  testWidgets('the server refuses the card: its tick goes', (tester) async {
-    final (s, _) = await _cut(tester);
-    await _tap(tester, 'Ana');
-    await _seconds(tester, 3);
-    expect(_ticked(tester), ['Ana']);
-    s.answerMe(recordedMe('me_choose_prompt_robber'));
-    s.http.answer(
-      'POST',
-      picksPath(s),
-      {'code': 'wrong_stage', 'detail': 'Too late.'},
-      status: 409,
-      offContract: true,
-    );
-    _back(s);
-    await _seconds(tester, 5);
-    expect(_ticked(tester), isEmpty);
-    await s.close(tester);
-  });
-
   testWidgets('the night ended meanwhile: the talk is there, and the card is '
       'sent no more', (tester) async {
     final (s, me) = await _cut(tester);
