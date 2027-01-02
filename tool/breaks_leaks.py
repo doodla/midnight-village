@@ -347,8 +347,8 @@ LEAKS: tuple[Break, ...] = (
         edits=(
             Edit(
                 "backend/apps/onuw/routing.py",
-                "User.objects.get(id=user_id, is_active=True, onuw_roles__game_id=game_id)",
-                "User.objects.get(id=user_id, is_active=True)",
+                "User.objects.filter(onuw_roles__game_id=game_id)",
+                "User.objects.filter(id=user_id)",
                 within="GameAuth.lookup",
             ),
             Edit(

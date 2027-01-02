@@ -22,10 +22,11 @@ from .serializers import player_identity
 
 def refusal(user: Any, game: Game, player_roles: list[PlayerRole]) -> str | None:
     """Why ``user`` may not read the results of ``game``, or None when they may: a
-    player of this game, their account not switched off, the game truly over.
+    player of this game who did not leave the table during it, their account not
+    switched off, the game truly over.
     ``player_roles``: as for ``results_body``, read with or after ``game``."""
     mine = next((pr for pr in player_roles if pr.user_id == user.id), None)
-    if mine is None or not mine.user.is_active:
+    if mine is None or mine.has_left or not mine.user.is_active:
         return "You are not a player in this game."
     if game.phase != Phase.RESULTS:
         return "Game results are not available yet."
