@@ -15,7 +15,7 @@ import json
 import logging
 import threading
 from collections.abc import Callable, Generator
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from datetime import timedelta
 from typing import Any
 from unittest.mock import patch
@@ -30,7 +30,7 @@ from channels.layers import get_channel_layer
 from channels.testing import WebsocketCommunicator
 from rest_framework.test import APIClient
 
-from apps.core import host, presence
+from apps.core import host, lobbies, presence
 from apps.core.consumers import LobbyConsumer
 from apps.core.models import Lobby, LobbyMember, LobbySocket, ScheduledTimer, User
 from apps.onuw.models import Game, PlayerRole, SocketPresence
@@ -268,7 +268,8 @@ class TestTheirOwnSeatAgain:
         assert user_id not in seated(table)
 
     def test_at_a_full_table_too(self) -> None:
-        table = Friends(seats=len(NAMES))
+        table = Friends()
+        Lobby.objects.filter(code=table.code).update(max_players=len(NAMES))
         gone(table, NEXT)
         assert tap(table, table.arrives("Fin"), JOIN, WORD) == FULL
 
@@ -276,6 +277,15 @@ class TestTheirOwnSeatAgain:
 
         assert table.ids[newcomer] in seated(table)
         assert len(seated(table)) == len(NAMES)
+
+    def test_the_tables_number_stays(self) -> None:
+        table = Friends(seats=len(NAMES))
+        gone(table, NEXT)
+
+        comes_back(table)
+
+        assert len(seated(table)) == len(NAMES)
+        assert table.lobby().settings["seats"] == len(NAMES)
 
     def test_before_a_practice_player_makes_room(self) -> None:
         table = Friends(seats=len(NAMES) + 1)
@@ -500,6 +510,20 @@ class TestTheHostRole:
         newcomer = comes_back(table)
 
         assert self.roles(table) == (table.ids[OWNER], table.ids[newcomer])
+
+    @pytest.mark.parametrize("passed", [False, True])
+    def test_the_new_phone_shows_as_here_until_the_grace_period_is_over(
+        self, passed: bool
+    ) -> None:
+        """The seat keeps its old place in the order; the friend sat down now."""
+        table = Friends()
+        gone(table, NEXT)
+
+        newcomer = comes_back(table)
+
+        with ten_minutes_later() if passed else nullcontext():
+            shown = lobbies.connected_members(table.lobby())
+        assert (table.ids[newcomer] in shown) is not passed
 
     @pytest.mark.uses_timers
     @pytest.mark.parametrize("seat", [OWNER, NEXT])
@@ -988,7 +1012,9 @@ def race(first: Work, second: Work) -> list[Any]:
 class TestAtTheSameMoment:
     @pytest.mark.parametrize("full", [False, True])
     def test_two_newcomers_of_one_name(self, full: bool) -> None:
-        table = Friends(seats=len(NAMES)) if full else Friends()
+        table = Friends(seats=len(NAMES))
+        if full:
+            Lobby.objects.filter(code=table.code).update(max_players=len(NAMES))
         gone(table, NEXT)
         before = in_order(table)
         one, two = table.arrives(NAME), table.arrives(NAME)
@@ -1004,6 +1030,7 @@ class TestAtTheSameMoment:
         assert [who for _sign, who in now[len(NAMES) :]] == (
             [] if full else [table.ids[two]]
         )
+        assert table.lobby().settings["seats"] == len(now)
 
     @pytest.mark.parametrize("deal_first", [True, False])
     def test_as_the_deal(self, deal_first: bool) -> None:

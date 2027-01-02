@@ -1213,15 +1213,6 @@ def _plain_choose_table(run: Recording) -> None:
         about="/me/ in the look stage: night, window 0, the look deadline.",
     )
     t.record(
-        "game/ready_look_false_refused",
-        "POST",
-        "Ana",
-        GAME_READY,
-        {"ready": False},
-        status=400,
-        about="Looking at your card cannot be undone.",
-    )
-    t.record(
         "game/ready_bad_body",
         "POST",
         "Ana",
@@ -1254,6 +1245,16 @@ def _plain_choose_table(run: Recording) -> None:
         status=200,
         about="/me/ in the look stage after tapping ready.",
     )
+    t.record(
+        "game/ready_look_off",
+        "POST",
+        "Ana",
+        GAME_READY,
+        {"ready": False},
+        status=200,
+        about="At the look a player may take their ready back.",
+    )
+    t.call("POST", "Ana", GAME_READY, {"ready": True})
     t.record(
         "game/pack_look_robber",
         "GET",
@@ -2419,7 +2420,8 @@ def _seats_table(run: Recording) -> None:
     """A table set for eight before anyone joins (`seats`): the host alone builds
     a custom deck card by card for eight, people arrive one by one (`deal.need`
     never moves), only seven come, the host lowers the number (the custom deck no
-    longer fits; one tap back to the automatic deck), deals; a ninth is refused."""
+    longer fits; one tap back to the automatic deck), an eighth comes after all and the
+    number follows, deals."""
     t = run.table()
     names = ["Tia", "Ugo", "Vic", "Wes", "Xan", "Yan", "Zoe", "Abe"]
     _sign_in(t, names)
@@ -2513,17 +2515,16 @@ def _seats_table(run: Recording) -> None:
         about="One tap back to the automatic deck (the chip the table had): it "
         "fits seven, `deal.ok`.",
     )
+    t.clock.advance(60)
     t.record(
-        "lobby/join_full_seats",
+        "lobby/join_past_seats",
         "POST",
         "Abe",
         JOIN,
-        status=400,
-        about="Joining a table with every seat it is set for taken.",
+        status=200,
+        about="Joining a table with every seat it is set for taken: the friend sits "
+        "down and the number rises to eight, the automatic deck with it.",
     )
-    t.call("PATCH", "Tia", LOBBY, {"settings": {"seats": 8}})
-    t.clock.advance(60)
-    t.call("POST", "Abe", JOIN)
     _record_seats(
         t,
         "detail_seats_8_full",

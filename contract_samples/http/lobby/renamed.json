@@ -40,7 +40,7 @@
       },
       "token": "spindle",
       "joined_at": "2024-03-08T00:02:18Z",
-      "connected": false
+      "connected": true
     }
   ],
   "created_at": "2024-03-08T00:00:18Z",

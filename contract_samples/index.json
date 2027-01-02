@@ -1322,12 +1322,12 @@
       "description": "A player has looked at their card."
     },
     {
-      "name": "http/game/ready_look_false_refused",
+      "name": "http/game/ready_look_off",
       "kind": "http",
       "method": "POST",
       "path": "/onuw/games/{game_id}/ready/",
-      "status": 400,
-      "description": "Looking at your card cannot be undone."
+      "status": 200,
+      "description": "At the look a player may take their ready back."
     },
     {
       "name": "http/game/ready_stale",
@@ -2058,20 +2058,20 @@
       "description": "Joining a table with every seat taken."
     },
     {
-      "name": "http/lobby/join_full_seats",
-      "kind": "http",
-      "method": "POST",
-      "path": "/lobbies/{code}/join/",
-      "status": 400,
-      "description": "Joining a table with every seat it is set for taken."
-    },
-    {
       "name": "http/lobby/join_not_found",
       "kind": "http",
       "method": "POST",
       "path": "/lobbies/{code}/join/",
       "status": 404,
       "description": "Joining a table code that does not exist."
+    },
+    {
+      "name": "http/lobby/join_past_seats",
+      "kind": "http",
+      "method": "POST",
+      "path": "/lobbies/{code}/join/",
+      "status": 200,
+      "description": "Joining a table with every seat it is set for taken: the friend sits down and the number rises to eight, the automatic deck with it."
     },
     {
       "name": "http/lobby/join_takes_practice_seat",

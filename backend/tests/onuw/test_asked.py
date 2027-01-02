@@ -336,6 +336,31 @@ class TestReady:
             },
         }
 
+    def test_a_late_ready_does_not_undo_a_take_back_in_the_look(
+        self, make_table
+    ) -> None:
+        night = make_table(card_look_seconds=30)
+        night.begin()
+        for name in ("wolf", "seer", "robber", "hunter"):
+            ready(night, name, True, 10)
+        first = ready(night, "villager", False, 2000)
+        again = ready(night, "villager", False, 2000)
+
+        late = ready(night, "villager", True, 1000)
+
+        assert first.status_code == status.HTTP_200_OK
+        assert first.content == again.content
+        assert late.data == stale(2000)
+        assert night.refresh().current_wave == 0
+
+    def test_a_late_take_back_does_not_undo_a_newer_look(self, make_table) -> None:
+        night = make_table(card_look_seconds=30)
+        night.begin()
+        ready(night, "seer", True, 2000)
+
+        assert ready(night, "seer", False, 1000).data == stale(2000)
+        assert row(night, "seer").phase_ready is True
+
     def test_a_new_stage_starts_afresh(self, make_table) -> None:
         """The look's ready is not compared with the talk's: a phone whose clock
         went back between them is not refused."""

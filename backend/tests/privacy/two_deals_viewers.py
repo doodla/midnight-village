@@ -252,8 +252,9 @@ class ViewerTable(Table):
     def refusals(self, *, night: bool) -> list[tuple[str, dict[str, Any]]]:
         """What the viewer may send that a game refuses: ``REFUSED``, and what the
         game's own rules refuse: a vote for itself or for nobody at the table, its lock
-        once locked, ready false at the look, a choose naming nobody; at ``night`` the
-        ``MALFORMED_PICKS``, and else its last choose once more after it was taken."""
+        once locked, a choose naming nobody; at ``night`` the ``MALFORMED_PICKS``, and
+        else its last choose once more after it was taken. Ready false goes along: the
+        look and the talk take it back, the other stages refuse it."""
         names = list(self.players)
         own = self.pid(self.viewer)
         to = self.pid(names[(names.index(self.viewer) + 1) % len(names)])

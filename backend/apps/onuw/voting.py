@@ -282,14 +282,6 @@ def _advance_if_counted_ready(game: Game, progress: dict[str, Any] | None) -> bo
     return True
 
 
-READY_ONE_WAY = "Looking at your card cannot be undone."
-
-
-READY_ERROR_CODES = {
-    READY_ONE_WAY: "bad_request",
-}
-
-
 def set_ready(
     game: Game,
     user_id: int,
@@ -299,24 +291,23 @@ def set_ready(
     told: dict[str, Any] | None = None,
     *,
     asks: bool = False,
-) -> list[str]:
-    """Mark the caller ready at the stage that asks for it. Returns the list of
-    errors (empty = success); ``READY_ERROR_CODES`` maps them to codes. The count
-    it sends goes in ``told["progress"]`` too (when ``told`` is given), for the
+) -> None:
+    """Mark the caller ready, or not any more, at the stage that asks for it. The
+    count it sends goes in ``told["progress"]`` too (when ``told`` is given), for the
     answer: the tapper's phone needs no read.
 
-    Two stages ask: the look at the card (night, window 0: ``True`` only, looking is
-    one way) and the talk (``True`` or ``False``). When every player not gone past
-    the grace period is ready, the look opens the night and the talk ends with the
-    function the host's button uses. One transaction, Game lock then PlayerRole
-    lock, the stage re-checked, so a tap racing the host, the backstop or the
-    talk's deadline moves on once. Every tap recounts ``needed`` and sends the
-    count. The request names its ``stage`` (compared under the lock: a tap for a
-    stage that is over raises ``WrongStageError``). ``asked`` (the phone's tap
-    time, ``apps.core.asked``) is checked last, under the same locks: a tap made
-    before the newest one judged in this stage raises ``StaleRequestError``.
+    Two stages ask: the look at the card (night, window 0) and the talk. When every
+    player not gone past the grace period is ready, the look opens the night and the
+    talk ends with the function the host's button uses. One transaction, Game lock
+    then PlayerRole lock, the stage re-checked, so a tap racing the host, the
+    backstop, the talk's deadline or a taken-back Ready moves on once or not at all.
+    Every tap recounts ``needed`` and sends the count. The request names its
+    ``stage`` (compared under the lock: a tap for a stage that is over raises
+    ``WrongStageError``). ``asked`` (the phone's tap time, ``apps.core.asked``) is
+    checked last, under the same locks: a tap made before the newest one judged in
+    this stage raises ``StaleRequestError``.
     ``asks``: the phone will ask "Who's with you?" in the night; kept with a look at
-    the card (``night_asks``), nothing in the talk.
+    the card (``night_asks``), nothing in the talk; a taken-back Ready leaves it.
     """
     with transaction.atomic():
         game = Game.objects.select_for_update().get(id=game.id)
@@ -329,8 +320,6 @@ def set_ready(
         # The caller is known to play in this game (the view checked), so the row
         # exists; it is locked after the Game row as everywhere.
         pr = PlayerRole.objects.select_for_update().get(game=game, user_id=user_id)
-        if looking and not ready:
-            return [READY_ONE_WAY]
         newest = ask.newer(pr.asked, "ready", stage, asked)
         if newest is not None:
             raise ask.StaleRequestError(newest)
@@ -353,7 +342,6 @@ def set_ready(
                 [(f"game_{game.id}", {"type": "progress", **progress})]
             )
         _advance_if_counted_ready(game, progress)
-    return []
 
 
 def reveal_votes(game: Game, prs: list[PlayerRole] | None = None) -> None:

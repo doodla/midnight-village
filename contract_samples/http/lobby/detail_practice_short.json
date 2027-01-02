@@ -53,11 +53,11 @@
       },
       "token": "key",
       "joined_at": "2024-03-07T22:37:18Z",
-      "connected": false
+      "connected": true
     }
   ],
   "created_at": "2024-03-07T22:36:18Z",
-  "rev": 6,
+  "rev": 5,
   "deck_preview": {
     "Werewolf": 2,
     "Seer": 1,

@@ -298,19 +298,19 @@
       "own_views": 0
     },
     "POST /lobbies/ [none] closes": {
-      "queries": 15,
+      "queries": 19,
       "lock_span": 13,
       "sends": 0,
       "redis_trips": 0,
-      "publishes": 0,
+      "publishes": 1,
       "own_views": 0
     },
     "POST /lobbies/{code}/join/ [waiting]": {
-      "queries": 19,
+      "queries": 23,
       "lock_span": 17,
       "sends": 2,
       "redis_trips": 4,
-      "publishes": 0,
+      "publishes": 1,
       "own_views": 0
     },
     "POST /lobbies/{code}/leave/ [vote]": {

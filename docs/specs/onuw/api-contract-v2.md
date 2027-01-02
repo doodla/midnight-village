@@ -46,16 +46,21 @@ commit.
   server) is shown and leaves the newest as it is. The number belongs to one table (`code` with `created_at`).
 - **What the table shows everyone.** The deck it would deal (`deck_cards`) is face up for every viewer: which roles
   are in the game is public. `deal.ok` is exactly whether the deal would be accepted now, so the phone holds no
-  deck-size rule. `players[].connected` stays true through `disconnect_grace_seconds`.
+  deck-size rule. `players[].connected` is true from the join and stays true through
+  `disconnect_grace_seconds`; then false for a phone that opened no line.
 - **One table at a time.** A member of another waiting table gets `409 already_at_table` with its code; anyone may
   leave a waiting table, so this never traps.
+- **The table's number** (`settings.seats`; null or absent: open) is a target. A person who joins
+  past it takes a practice player's seat; with none there, they sit down and `seats` becomes the number here. The
+  answer and `lobby_update` carry it, with `deal.seats`, `seats_range` and the automatic deck for one more;
+  hand-chosen cards stay; `deal` counts the missing. `400 lobby_full`: `max_players` are seated, or a
+  practice player would pass the number. Nobody's leaving lowers it. The host sets it, never below the people here.
 - **A browser that keeps nothing** (a new guest after every reload) says `"keeps_nothing": true` as it makes or joins a
   table. At a waiting table a guest who joins so gets the earliest guest's seat that said it too, of the same name (case and
   spaces aside), whose phone is gone (line closed, or silent or never opened for 40 s): same place, token and host role,
-  "Play again" mark cleared, no free seat needed. Else it is an ordinary join, and so are the answer and what the table
+  "Play again" mark cleared, no free seat needed, the number unmoved. Else it is an ordinary join, and so are the answer and what the table
   hears (`host_changed` too if that seat was the host's, `player_left` on an open
-  end board). The old account counts as one that left: its lines here (lobby, newest game)
-  close
+  end board). The old account counts as one that left: its lines here (lobby, newest game) close
   with **4004**. A phone that never said the word keeps its seat however long it sleeps.
 - **Renaming yourself.** `POST /lobbies/<code>/rename/`, `{"display_name"}`, by a new guest's rules, answers the lobby
   body; the table and the caller's other waiting tables hear `lobby_update`. The same name again is a `200` at any
@@ -111,8 +116,8 @@ nothing. The socket's `me` is the same body (one builder, `own_view.me_body`); t
 
 ## 5. The night
 
-**The look stage.** With `card_look_seconds > 0` the deal opens no window; looking is one way (`ready: false` is
-`400`). The night opens when everyone not gone past grace has looked, at the deadline, or on the host's advance.
+**The look stage.** With `card_look_seconds > 0` the deal opens no window; a Ready can be taken back
+(`ready: false`, as in the talk). The night opens when everyone not gone past grace is ready, at the deadline, or on the host's advance.
 
 **Windows.** Window 1 is the Doppelganger's (only when she is in the deck); window 2 everyone else's. A window opens
 with ONE group event, the same for every phone, with each person's own view just before it. `valid_targets` is the

@@ -112,6 +112,14 @@ def check_params(scope: str, scope_id: Any, user_id: int) -> dict[str, Any]:
     return {"scope": scope, "scope_id": str(scope_id), "user_id": user_id}
 
 
+def check_plan(scope: str, scope_id: Any, user_id: int, seconds: float) -> timers.Plan:
+    """The presence check that looks in ``seconds``, whatever was planned before."""
+    params = check_params(scope, scope_id, user_id)
+    return timers.Plan(
+        check_key(scope, scope_id, user_id), seconds, "presence_check", params
+    )
+
+
 def locked(rows: Any) -> list[Any]:
     """One user's socket rows, locked lowest id first, each with its ``age`` in seconds
     (database clock). Who takes more than one takes them in this order: two that took
