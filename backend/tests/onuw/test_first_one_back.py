@@ -189,6 +189,8 @@ class TestATapBeforeTheSocketOfOneAwayForAMoment:
             assert t.post("ana", t.url("ready"), sent).status_code == 200
         t.passes(2 * STEP)
         assert t.clock >= GRACE
+        t.open("ana")  # she has to be there too: it goes on once her friends had time
+        t.passes(GRACE + STEP)
         assert t.stage() == STAGES["talk"][1]
 
     def test_the_night_waits_as_well(self, table: Any) -> None:
@@ -437,13 +439,12 @@ class TestTheOneBackLeavesAgain:
         t.passes(STEP)
         t.drop("ana")
         t.passes(GRACE)
-        if stage == "night":  # nobody is there to be told: it waits, as it always has
-            assert t.stage() == STAGES[stage][0]
-            t.passes(100)
-            assert t.stage() == STAGES[stage][0]
-            t.open("ana")
-            assert t.stage() == STAGES[stage][0], "every phone was gone again"
-            t.passes(GRACE + STEP)
+        assert t.stage() == STAGES[stage][0], "ended with nobody there"
+        t.passes(100)
+        assert t.stage() == STAGES[stage][0], "ended with nobody there"
+        t.open("ana")
+        assert t.stage() == STAGES[stage][0], "every phone was gone again"
+        t.passes(GRACE + STEP)
         assert t.stage() == STAGES[stage][1]
 
     @pytest.mark.parametrize("reads", [(), ("dov",)])

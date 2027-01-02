@@ -62,6 +62,7 @@ ME = "/onuw/games/{game_id}/me/"
 LEAVE = "/lobbies/{code}/leave/"
 TAKE_OFF = "/lobbies/{code}/take-off/"
 MY_TABLE = "/me/table/"
+USE_OFFER = "/lobbies/{code}/use-offer/"
 ACTION = "/onuw/games/{game_id}/action/"
 READY = "/onuw/games/{game_id}/ready/"
 ASKS = "/onuw/games/{game_id}/asks/"
@@ -374,6 +375,9 @@ def play(run: Recording, players: int) -> list[Cost]:
             t.connect_lobby(name)
         t.call("GET", names[-1], LOBBY)
         t.call("GET", names[-1], MY_TABLE)
+        too_few = {"deck": "custom", "roles": {"Werewolf": 2, "Villager": 1}}
+        table = t.call("PATCH", names[0], LOBBY, {"settings": too_few})
+        t.call("POST", names[0], USE_OFFER, {"offer": table["deal"]["offer"]})
         deck = {"deck": "custom", "roles": _deck(players), "discussion_seconds": 240}
         t.call("PATCH", names[0], LOBBY, {"settings": deck})
         t.call("GET", names[-1], LOBBY)

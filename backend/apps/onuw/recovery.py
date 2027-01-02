@@ -201,9 +201,9 @@ def _stage_can_end(game: Game, prs: list[PlayerRole]) -> bool:
     if game.phase == Phase.VOTING:
         return readiness._votes_ready(game, prs)
     if in_look_stage(game):
-        return voting._counted_ready(readiness.look_progress(game, prs))
+        return voting._counted_ready(game, readiness.look_progress(game, prs), prs)
     if game.phase == Phase.DISCUSSION:
-        return voting._counted_ready(readiness.talk_progress(game, prs))
+        return voting._counted_ready(game, readiness.talk_progress(game, prs), prs)
     return (
         night_window.closes_when_done(game, game.current_wave)
         and night_asks.early_close_delay(game, prs) == 0
@@ -228,11 +228,20 @@ def _drops_to_time(game: Game, prs: list[PlayerRole]) -> list[PlayerRole]:
     ]
     if not dropped or readiness._grace_seconds(game) <= 0:
         return []
-    due = [pr for pr in dropped if not readiness.drop_is_told(pr)]
+    # One held is due as soon as somebody is there (not a read beside a dead socket): its
+    # time starts again then, not when the next tap asks whether the stage can end.
+    somebody = len(dropped) < len(prs)
+    due = [
+        pr
+        for pr in dropped
+        if not readiness.drop_is_told(pr) or (somebody and readiness.is_held(pr))
+    ]
     if len(due) < len(dropped):
         for pr in prs:
             # The attribute presence.annotate sets on a row.
             pr.is_connected = pr.disconnected_at is None  # ty: ignore[missing-attribute]
+            # Somebody reads or beats: the timer this plans asks again, under the lock.
+            pr.is_silent = False  # ty: ignore[missing-attribute]
         if _stage_can_end(game, prs):
             due = dropped
     return presence.annotate(due, game.id) if due else []

@@ -15,47 +15,24 @@ class ClockZero extends StatefulWidget {
   State<ClockZero> createState() => _ClockZeroState();
 }
 
-class _ClockZeroState extends State<ClockZero> {
+class _ClockZeroState extends State<ClockZero> with _ClockReader<ClockZero> {
   final _fewest = _Fewest();
-  Timer? _next;
 
   @override
-  void initState() {
-    super.initState();
-    widget.countdown?.moved?.addListener(_readAgain);
-  }
+  Countdown? countdownOf(ClockZero widget) => widget.countdown;
 
   @override
-  void didUpdateWidget(ClockZero old) {
-    super.didUpdateWidget(old);
-    if (old.countdown?.moved != widget.countdown?.moved) {
-      old.countdown?.moved?.removeListener(_readAgain);
-      widget.countdown?.moved?.addListener(_readAgain);
-    }
-  }
-
-  @override
-  void dispose() {
-    widget.countdown?.moved?.removeListener(_readAgain);
-    _next?.cancel();
-    super.dispose();
-  }
-
-  void _readAgain() {
-    if (_read()) setState(() {});
+  bool _look() {
+    final atZero = _read();
+    if (atZero) setState(() {});
+    return atZero;
   }
 
   /// Whether the clock reads 0; until it does, it is read again when the
   /// number drops.
   bool _read() {
     final reading = _fewest.read(widget.countdown);
-    _next?.cancel();
-    if (reading?.next case final next?) {
-      _next = Timer(
-        Duration(microseconds: math.max(1, next.inMicroseconds)),
-        _readAgain,
-      );
-    }
+    _arm(reading?.next);
     return reading?.seconds == 0;
   }
 

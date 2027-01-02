@@ -39,25 +39,35 @@ its line out.
   with it for themselves: `just tap-hold` (a hold on the board is a part there too) and `frontend/tool/board_moment.py`.
 - One board for the evening: `BoardHost`, in `HomeGate` around its change of screens. It owns the ground, the hour and every picture. How a
   screen is laid on it:
-  1. The screen is one `BoardStage(hour:, pictures:, onStill:, child:)`. It builds no `BoardGround` and reads no picture itself.
-  2. `hour` is the hour it wants; null keeps the one there is. While two stages change over, the arriving one decides.
+  1. The screen is one `BoardStage(game:, hour:, pictures:, onStill:, child:)`. It builds no `BoardGround` and reads no picture itself.
+  2. `hour` is the hour it wants; null keeps the one there is, but for another `game`, which begins at dusk on the same board
+     (`board_evening_test.dart`). While two stages change over, the arriving one decides. With no stage on it the board
+     takes in the next dusk.
   3. `pictures` are the ones it needs beside `BoardPictures.stock`; they are read now and kept as long as a stage names them. No bundle: a
      stage builds its own list (`BoardPictures.back`, `art.token(...)`).
-  4. `BoardHost.of(context)` has them: ask for each where it is drawn (`board[art]`, a paper as `PieceImage.of(board, art, shape: ...)`). Null
-     is not here yet: draw the place without it, and it appears there. One slow or lost picture never holds the others back. `up` says the
-     board is there; the `child` is unseen till then. A movement begins once `board.has(all)` and they have been on the page
-     (`frameShown`), or after `HealTiming.firstRetry` without the slow ones.
-  5. `child` fills the screen and has no ground of its own. Its places come from `BoardPlaces` or its own on the same `BoardShape`.
+  4. A part asks for its own picture where it draws it (`BoardPiece(art, shape:)` for a paper, `BoardPicture(art)` for any other), and is
+     alone built again when it comes. Until then a paper is plain and any other place empty: nothing slow, lost or hanging holds the rest
+     back (`board_hangs_test.dart`). A movement begins after `onReady` and `frameShown`, or after `HealTiming.firstRetry`.
+     A part's widgets are kept until what it shows changes (`Kept`; `bold_rebuilds_test.dart` counts).
+  5. `child` fills the screen and has no ground of its own. Its places come from `BoardPlaces`, which every part shares.
   6. A foot of papers is `BoardWithFoot` inside `child`: it tells the layer how high the foot reaches. The ground never moves for it.
   7. The lamp is part of the hour's light (`BoardHour.pictures`), whatever the line does. A lost line shows one thing: the paper "Try again"
      left of it, `LampWords` in `child`, which says a wait or a loss aloud too. Give it what hangs there (`taken`): it covers no card and
-     no name. Never a second lantern. The lamp's place, its ring and the paper's room are in `BoardShape`.
+     no name. Never a second lantern. The lamp's place is in `BoardBands`. Its words are written
+     as the names are (`TryAgain`), and its finger's place is larger than its paper.
   8. `onStill` comes when the light has changed and nothing moves: a movement of the stage's own begins then.
   9. In `TableShell` its stage is `onBoard`, so the change to it is `TableChanges.ontoBoard`.
   10. A test puts a `BoardHost` over it, as `bold_harness.dart` does.
 - A lost picture is asked for again until it comes (`PictureReader`, by `AskedAgain`'s own waits);
-  a lost paper is plain meanwhile. The board comes up without it, and an hour waits for its own pictures.
-- A sign is as wide as its name is written, never more than the board planned (`NameFit.widest`): `board_places_test.dart` lays real names.
+  a paper that is not here is plain. The board comes up without what is lost or hangs, and an hour waits for its own pictures.
+- The ground is one painting in bands (`BoardBands`): a short phone gives up cobbles first, then roof; only the cloth between the title and its foot gives way under a notch.
+- `BoardPlaces` takes the place for "You" that leaves the largest cards. All three center cards are seen whole on every phone
+  (`board_places_test.dart`); "Center" stays away where it has no room.
+- A sign is as wide as its name is written (`NameFit.widest`). One name over 12 letters with a space puts each such name on two lines. The
+  longest word sets the size. The viewer's own is blue (`BoardPaper`).
+- The open card leaves the center cards and "You" free at every size; on 320x568 and 360x640 it covers part of the first two rows' names.
+  For large text its portrait gives up height before its words do.
+- What stands still is not painted again (`board_paints_test.dart` counts): what fades, moves or lies in a `LayoutBuilder` has its own layer.
 - The app loads its papers and draws none: `frontend/tool/board_papers.py` cuts them.
 - No picture may go up to the graphics side inside a movement: `frontend/tool/board_moment.py --check` counts them, by hand, not on GitHub.
   What a movement will need is taken in while the board stands still (`TakenIn`), without a word or a role said.
@@ -116,7 +126,7 @@ its line out.
   screen's own moon (`MoonHome`); the wait's village moon follows it there, under its clouds (`SceneLead`).
 - At both, and as play again brings all home (`SkyTurn.evening`), the friends' houses stand on the hill behind the roofs
   (`VillageScope`), one window each, turning in seat order (`windowsDark`, `windowsLight`, `windowsHome`): an ember for a
-  dropped phone (at play again lit), dark for one who left. Never by role or act.
+  phone that is away. Never by role or act.
   On 04's wait, which brings its own village, they go out as it rises (`housesGo`).
 - The vote opening is the same stage by day (`SkyTurn.afternoon`): the sun steps a short way on (`sunSteps`), never sets.
 - The vote ending is the dusk (`SkyTurn.dusk`): the sun sets behind the roofs, the sky reddens, the birds come, and

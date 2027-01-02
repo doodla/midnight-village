@@ -19,4 +19,5 @@ keys: `speed-trial` in the tab, until the result is copied or the tab closed, an
   Remake it when `frontend/test/features/speed/` says a body no longer has the server's shape.
 - `just speed-lab` (`lab.sh`, `lab.py`) runs it here and prints the JSON. There is no
   graphics chip here: it shows that the run works, not how fast a phone is. `--ratio 0.5`
-  draws fewer pixels, for a run to set beside another.
+  draws fewer pixels, for a run to set beside another; `--screen 320x568` is the smallest
+  phone.

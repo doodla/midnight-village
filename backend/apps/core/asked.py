@@ -16,7 +16,7 @@ thing (a lane), kept as an entry ``[scope, asked]``:
 ``PlayerRole.asked["gone"]`` is no lane of taps: the drop the table was told of
 (``apps/onuw/readiness.GONE_TOLD``); nor is ``["read"]``: the stamp of a phone heard
 without a socket (``ONLY_READ`` there), ``["left"]``: when a phone waited for again
-had left (``LEFT``), ``["asks"]``: the phone's word on "Who's with you?"
+had left (``LEFT``), ``["times"]`` and ``["held"]`` (``TIMES``, ``HELD``), ``["asks"]``: the phone's word on "Who's with you?"
 (``apps/onuw/night_asks``), and ``["knocked"]``: when that phone was last knocked on
 (``apps/onuw/knock.KNOCKED``). Nor is
 ``Lobby.asked["keeps_nothing"]``: the seats whose browser keeps nothing

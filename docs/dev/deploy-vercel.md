@@ -143,20 +143,18 @@ Four kinds of request are limited, all open to anyone without signing in: making
 (`sign_up`, 60 a minute), the players-online number (`online_stats`, 600 a minute), the
 phones' speed summaries (`field_summary`, 600 an hour) and the owner's report of them
 (`field_report`, 60 an hour, on its own allowance: "Seeing the live app" below).
-Nothing a table does in a game is limited. They stop one runaway script filling the database with guests; friends
-at a table share one address, so the allowance is several tables all retrying at once
-(`backend/tests/core/test_request_limits.py`). The count is per address, the one Vercel writes itself
-(`x-vercel-forwarded-for`, an IPv6 caller by /64 network); anything but one valid address shares one allowance. It
-lives in each instance's own memory, so the real ceiling is the allowance times the number of instances.
+Nothing a table does in a game is limited. They stop one runaway script filling the database with guests, and allow
+several tables behind one address all retrying at once (`backend/tests/core/test_request_limits.py`). The count is per
+address, the one Vercel writes itself (`x-vercel-forwarded-for`, IPv6 by /64; anything invalid shares one allowance),
+in each instance's own memory, so the real ceiling is the allowance times the number of instances.
 
 ## The app (web and Android)
 
 * **Web**: root `frontend`, build `bash tool/vercel_build.sh` (fetches the pinned Flutter,
   builds with `ENV=prod` and `API_ORIGIN`, writes `/commit.txt`), output `frontend/build/web`.
-  The build is `flutter build web --wasm --release --no-web-resources-cdn`: Flutter's loader picks WebAssembly where
-  the browser runs it (Chrome and Edge, cross-origin isolated by `frontend/vercel.json`) and JavaScript elsewhere. A
-  WebAssembly build that fails to start opens the JavaScript one at once, until the next deploy
-  (`frontend/web/flutter_bootstrap.js`); a start that hangs without failing is not caught. A failed
+  The build is `flutter build web --wasm --release --no-web-resources-cdn`: the browser runs WebAssembly where
+  it can (Chrome and Edge, cross-origin isolated by `frontend/vercel.json`), else JavaScript, also when WebAssembly fails
+  to start (`frontend/web/flutter_bootstrap.js`). A failed
   build fails the deploy. Known risk: flutter/flutter#190039, fixed in Flutter 3.50.
   `just web-smoke` runs the Vercel build and opens it in Chromium, those phones too; the check
   after each merge (below) reads the live page's `_flutter.buildConfig` and fetches every file

@@ -30,7 +30,7 @@ imports only the ones before it (`backend/tests/onuw/test_module_directions.py`)
 | `results.py` | the results of a finished game, and who may read them (`refusal`): one answer for the endpoint and for a socket that opens behind the end |
 | `own_view.py`, `groups.py` | each player's own view as a stage opens; the socket group names (the table's, a player's own) |
 | `choose_night.py`, `settled.py` | the night's requests (a tapped card, a choice, the prompt, the look at who is with you); early results |
-| `night_asks.py` | who with a team has still to look who is with them: the word every phone sends, and when window 2 waits for it |
+| `night_asks.py` | who with a team has still to look who is with them, and when window 2 waits for it |
 | `night_picks.py` | cards tapped and not confirmed: how picks are read and kept, and counted at the close |
 | `views.py` | HTTP: dealing a game, a player's own page (`GET /me/`), the timer sweep |
 | `socket_actions.py` | Game command allowlist, POST dispatch and private replies |
@@ -42,6 +42,7 @@ imports only the ones before it (`backend/tests/onuw/test_module_directions.py`)
 
 The engine (`engine/`) is pure Python with no Django; `backend/apps/onuw/engine/choose.py` reads a `choose`,
 `backend/apps/onuw/engine/timeline.py` builds the end board's night, `backend/apps/onuw/engine/decks.py` the automatic decks,
+`backend/apps/onuw/engine/offer.py` the cards offered (`deal.offer`),
 `backend/apps/onuw/engine/validation.py` is the one rule table for every length and seat count.
 
 ## Rules that bite here
@@ -54,52 +55,41 @@ The engine (`engine/`) is pure Python with no Django; `backend/apps/onuw/engine/
   never rescheduled), so its length says nothing about her. Window 2 closes when every present
   phone with a choice has chosen and nobody with a team has still to look who is with them (`night_asks.asking`, only to
   the shown deadline), never sooner than `night_min_window_seconds`, never later than `night_extra_seconds` after that
-  deadline. Every other stage ends when everyone present is done, or at its deadline. The real end is
-  `basics.stage_ends_at`, and only that (a lost timer, once mended, gives phones 15 s to return).
-- **Whether a clock ends a stage at all is asked in one place**, `basics.clock_ends_stages` (the table's switch
-  `host_moves_on`); lengths are read as played (`validation.as_played`). Never test the setting anywhere else.
+  deadline. Every other stage ends when everyone present is done, or at its deadline. The real end is `basics.stage_ends_at`, and only that.
+- **Whether a clock ends a stage at all is asked in one place**, `basics.clock_ends_stages` (`host_moves_on`);
+  lengths are read as played (`validation.as_played`). Never test the setting anywhere else.
 - **"Gone" starts at the last sign of a phone, and the first one is the deal**, which stamps every person as away
   (`readiness.deal_stamp`); opening the game's socket clears it. Who never opens it is gone
-  `disconnect_grace_seconds` after the deal, or `ONUW_PRESENCE_STALE_SECONDS` later if a line of theirs was fresh then.
-  A phone with no socket yet that reads `GET /me/`, taps
-  Ready or votes is here for now (`readiness.note_life`). A night choice is no such sign, as only some cards have one and
-  the table is told who is gone; nor, in window 1, a read while that stamp runs, as only the Doppelganger's phone reads
-  after its choice. A tool whose players open no socket sets the grace period to 0. One who leaves
-  the table is gone at once (`PlayerRole.at_the_table`).
+  `disconnect_grace_seconds` after the deal (`ONUW_PRESENCE_STALE_SECONDS` later if a line was fresh then).
+  A phone with no socket yet that reads `GET /me/`, taps Ready or votes is here for now (`readiness.note_life`, which
+  says why a night choice, or a read in window 1, is no such sign). A tool whose players open no socket sets the grace
+  period to 0. One who leaves the table is gone at once (`PlayerRole.at_the_table`).
 - **A tapped card counts at the close, and nobody can tell before it.** `night_picks.count_at_close` is the
   one reader of a stored pick, and writes every row whoever tapped. A pick sets no `has_acted`, sends
-  nothing, logs nothing and is no sign of life. One stored for an earlier `chosen` is never read: a build
-  without picks takes a choose and leaves the pick in the row.
-- **A look at who is with you is the same work for every card**: every phone's word is stored and answered alike, and a
-  request that settles nothing never sets the window's timer again (a sleeper could tell that from a slow choice).
+  nothing, logs nothing and is no sign of life. One stored for an earlier `chosen` is never read.
+- **A look at who is with you is the same work for every card**, and a request that settles nothing never sets the
+  window's timer again (a sleeper could tell that from a slow choice).
 - **Nothing per player goes on the game's group.** A window opens with one group event; each
   player's own view goes on their own group only (`own_view.py`, `groups.py`). A vote pick sends
   no event (from a player who was gone, the count: they are back); a lock sends the count and who is
   still pending (`progress`), never whom anyone chose.
 - **Every caller does the same work.** A refusal never depends on the role, and
   `choose_night.submit_choose` runs the same steps for every role (the Doppelganger's look
-  resolving in her request is the one difference: an accepted tell, contract section 10). The
-  live `Server-Timing` header carries no counts and a rounded total
-  (`SERVER_TIMING_DETAIL` off in `backend/config/settings/base.py`) for this reason.
+  resolving in her request is the one difference: an accepted tell, contract section 10). 
 - **Randomness is seeded from the game seed** (the server's Drunk swap; by seat, so a replay with
   other accounts draws the same: the Doppelganger look and practice players' picks) and logged.
 - **Timer job names never change** (`night_window`, `card_look`, `discussion_deadline`,
   `voting_deadline`, core's `grace_expired`, `presence_check`, `host_handover`): a job queued by
   the previous build runs here. A new job is scheduled only when its setting is on (the `card_look`
   timer only when `card_look_seconds > 0`), so an old instance never gets one it cannot run.
-- **A stage every phone had left waits for those behind**, whoever owes what: at night a wait given only when needed
-  would tell a card (`readiness.first_one_back`; contract, section 5, "The first phone back").
-- **A finished grace period is dealt with once.** After its timer has fired and the count was
-  sent, `PlayerRole.asked["gone"]` holds that drop's `disconnected_at`, and `ensure_timers` plans
-  no timer for it again; a firing that was lost, failed or could not send leaves no such note and
-  is planned at the next read or beat. A stage that should have ended is still closed
-  (`recovery._drops_to_time`).
+- **A stage every phone had left waits for those behind** (`readiness.nobody_here`), whoever owes what: at night a
+  wait given only when needed would tell a card (contract, section 5, "The first phone back").
+- **A finished grace period is dealt with once** (`readiness.GONE_TOLD`): no timer is planned for that drop again,
+  unless the firing was lost or failed, or the stage should have ended (`recovery._drops_to_time`).
 - **Practice players** are played through the functions a phone's request calls
   (`practice.py`), never make anyone wait, and nothing they pick is sent to anyone.
-- **Leaks**: `backend/tests/privacy/test_two_deals.py` and `test_two_deals_viewers.py` play two
-  games that differ only in what a seat must not know and compare every byte that seat is told
-  (`seen_by(seat)` in `two_deals_viewers.py`); `backend/tests/onuw/test_payloads_no_leak.py`
-  sweeps five seats' payloads for foreign role names; `test_module_directions.py` holds the
+- **Leaks**: the two-deals tests (`backend/tests/README.md`);
+  `backend/tests/onuw/test_payloads_no_leak.py` sweeps five seats' payloads for foreign role names; `test_module_directions.py` holds the
   layer order above.
 
 ## Debug affordances (DEBUG only)

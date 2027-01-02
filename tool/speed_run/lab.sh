@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
-# `just speed-lab [--renderer wasm|js] [--ratio 0.5] [--pictures <folder>]`: the speed run
-# (/speed) in this machine's Chrome, and the JSON it copies. Builds the release app as the live build does
-# (frontend/tool/vercel_build.sh; kept in frontend/build/speed_lab/ while what it is built
-# from is unchanged), but with a server address that leads nowhere; packs and serves it as
-# the live host answers (tool/phone_frames/pack.cjs, app_server.py). Exit 0 printed, 3 the
-# run stopped or asked another address for something, 2 not run.
+# `just speed-lab [--renderer wasm|js] [--ratio 0.5] [--screen 320x568] [--pictures <folder>]`:
+# the speed run (/speed) in this machine's Chrome, and the JSON it copies. Builds the
+# release app as the live build does (frontend/tool/vercel_build.sh; kept in
+# frontend/build/speed_lab/ while what it is built from is unchanged), but with a server
+# address that leads nowhere; packs and serves it as the live host answers
+# (tool/phone_frames/pack.cjs, app_server.py). Exit 0 printed, 3 the run stopped or asked
+# another address for something, 2 not run.
 set -euo pipefail
 root=$(cd "$(dirname "$0")/../.." && pwd)
 front="$root/frontend"

@@ -55,12 +55,13 @@ def _evaluate_presence(
     """
     if prs is None:
         prs = readiness._player_roles(game)
+    prs = readiness.settle(game, prs)
     count = None
     if game.phase == Phase.NIGHT and game.current_wave in NIGHT_WINDOWS:
         night_flow._advance_if_ready(game, prs)
     elif in_look_stage(game) or game.phase == Phase.DISCUSSION:
         progress = readiness.stage_progress(game, prs)
-        if not voting._advance_if_counted_ready(game, progress):
+        if not voting._advance_if_counted_ready(game, progress, prs):
             count = progress
     elif game.phase == Phase.VOTING:
         if readiness._votes_ready(game, prs):
@@ -85,21 +86,22 @@ def _asked_with(entry: dict[str, str]) -> CombinedExpression:
     )
 
 
-def _note_drop_told(pr: PlayerRole) -> None:
-    """Remember that this drop's grace period is dealt with, so ``ensure_timers``
-    does not plan its timer again. One statement on one row, no Game lock: it adds
+def _note_drop(pr: PlayerRole, mark: str) -> None:
+    """Remember of this drop that its grace period is dealt with (``GONE_TOLD``), so
+    ``ensure_timers`` does not plan its timer again, or ran out with nobody there
+    (``HELD``). One statement on one row, no Game lock: it adds
     its key and leaves the phone's taps in ``asked``, and writes nothing when the
     player came back meanwhile."""
     if pr.disconnected_at is None:
         return
     PlayerRole.objects.filter(pk=pr.pk, disconnected_at=pr.disconnected_at).update(
-        asked=_asked_with(readiness.drop_mark(pr.disconnected_at))
+        asked=_asked_with({mark: pr.disconnected_at.isoformat()})
     )
 
 
 def _note_drops_told(drops: list[PlayerRole]) -> None:
     for pr in drops:
-        _note_drop_told(pr)
+        _note_drop(pr, readiness.GONE_TOLD)
 
 
 def _grace_expired(game_id: Any, user_id: int) -> None:
@@ -138,10 +140,16 @@ def _grace_expired(game_id: Any, user_id: int) -> None:
                     {"game_id": str(game_id), "user_id": user_id},
                 )
                 return
+            prs = readiness._player_roles(game)
+            if readiness.nobody_here(game, prs):
+                for drop in drops:
+                    if not readiness._never_opened(game, drop):
+                        _note_drop(drop, readiness.HELD)
             untold = [pr for pr in drops if not readiness.drop_is_told(pr)]
             _evaluate_presence(
                 game,
                 announce=bool(untold),
+                prs=prs,
                 then=lambda: _note_drops_told(untold),
             )
     except Exception:
@@ -193,7 +201,7 @@ def register_connection(
             return False
         if pr.has_left:
             raise NoSeatError
-        was_connected = presence.sweep(
+        newest = presence.sweep(
             SocketPresence.objects.filter(game=game, user_id=user_id)
         )
         # A reconnect should not hold the vote's game lock through a
@@ -215,7 +223,9 @@ def register_connection(
         basics._after_commit(
             lambda: presence.ensure_check_timer("game", game_id, user_id)
         )
-        if was_connected:
+        if newest is not None:
+            if newest > presence.silent_seconds():  # back before it was missed
+                _go_on_with(game, user_id, was_gone=False, was_away=True)
             return False
 
         was_gone = readiness.grace_is_over(game, pr.disconnected_at)
@@ -239,20 +249,25 @@ def register_connection(
                 )
             ]
         )
-        if game.phase in (Phase.NIGHT, Phase.VOTING) or (
-            game.phase == Phase.DISCUSSION and was_away
-        ):
-            try:
-                with transaction.atomic():  # a savepoint: never costs the connect
-                    if game.phase == Phase.DISCUSSION and was_gone:
-                        _back_at_the_talk(game, user_id)
-                    else:
-                        _back_at_a_stage(
-                            game, user_id, was_gone=was_gone, was_away=was_away
-                        )
-            except Exception:
-                logger.exception("Presence check failed for game %s", game_id)
+        _go_on_with(game, user_id, was_gone=was_gone, was_away=was_away)
         return True
+
+
+def _go_on_with(game: Game, user_id: int, *, was_gone: bool, was_away: bool) -> None:
+    """What the open stage makes of a phone whose socket just opened. Caller holds the
+    Game lock. A failure never costs the connect."""
+    if game.phase not in readiness.GRACE_PHASES or (
+        game.phase == Phase.DISCUSSION and not was_away
+    ):
+        return
+    try:
+        with transaction.atomic():  # a savepoint
+            if game.phase == Phase.DISCUSSION and was_gone:
+                _back_at_the_talk(game, user_id)
+            else:
+                _back_at_a_stage(game, user_id, was_gone=was_gone, was_away=was_away)
+    except Exception:
+        logger.exception("Presence check failed for game %s", game.id)
 
 
 def _back_at_a_stage(
@@ -296,7 +311,8 @@ def _count_for_one_back(
     the talk: it waits for those who are not ready, and a vote that opens for them all."""
     count = readiness.talk_progress(game, prs)
     if (
-        voting._counted_ready(count) or readiness._nobody_else_here(game, user_id, prs)
+        voting._counted_ready(game, count, prs)
+        or readiness._nobody_else_here(game, user_id, prs)
     ) and readiness._wait_again_for_those_behind(game):
         prs = readiness._player_roles(game)
         count = readiness.talk_progress(game, prs)
@@ -352,7 +368,7 @@ def _back_by_reading(
         locked = Game.objects.select_for_update().filter(id=game.id).first()
         if locked is None:
             return None
-        prs = list(locked.player_roles.select_related("user"))
+        prs = list(presence.with_silent(locked.player_roles.select_related("user")))
         for row in prs:
             # Under the Game lock a row with a stamp has no socket.
             row.is_connected = row.disconnected_at is None

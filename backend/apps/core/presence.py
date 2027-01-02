@@ -132,13 +132,13 @@ def locked(rows: Any) -> list[Any]:
     return taken
 
 
-def sweep(rows: Any) -> bool:
-    """Delete the user's dead sockets; returns whether a live one is left."""
+def sweep(rows: Any) -> float | None:
+    """Delete the user's dead sockets; returns the age of the newest live one left."""
     taken = locked(rows)
     dead = [row.pk for row in taken if row.age > stale_seconds()]
     if dead:
         rows.filter(pk__in=dead).delete()
-    return len(dead) < len(taken)
+    return min((row.age for row in taken if row.pk not in dead), default=None)
 
 
 def take_out(rows: Any, channel_name: str | None) -> tuple[bool, float | None]:

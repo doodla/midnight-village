@@ -5,6 +5,7 @@ import 'package:flutter/scheduler.dart';
 
 import '../../core/perf/perf.dart';
 import '../copy/copy.dart';
+import '../feel/leaving.dart';
 import '../layout/space.dart';
 import 'hanging_lantern.dart';
 import 'paper_scrap.dart';
@@ -12,8 +13,8 @@ import 'screen_lantern.dart';
 
 /// The one body every waiting screen has. Opening the app, joining, entering
 /// a game, the stage's data not here yet: one paper lantern let down on its
-/// cord, lit and swinging gently, after [Motion.signAfter] (an answer that
-/// comes sooner shows nothing at all, so nothing flashes). Its cord runs up
+/// cord, lit and swinging gently, after [after] (an answer that comes sooner
+/// shows nothing at all, so nothing flashes). Its cord runs up
 /// from where it is laid to the edge above it (a band's foot, the title,
 /// else the top of the screen: `LanternEdge`).
 ///
@@ -66,6 +67,11 @@ class _WaitingState extends State<Waiting> with LostRegistration {
   Timer? _sign;
   var _signed = false;
 
+  /// This screen is folding away: what it waited for is here, and no lantern
+  /// is let down any more.
+  var _leaving = false;
+  var _due = false;
+
   @override
   bool get ownsLantern => true;
 
@@ -73,8 +79,19 @@ class _WaitingState extends State<Waiting> with LostRegistration {
   void initState() {
     super.initState();
     Perf.recorder.waitingShown();
-    _sign = Timer(widget.after, () => setState(() => _signed = true));
+    _sign = Timer(widget.after, () {
+      _due = true;
+      if (!_leaving) setState(() => _signed = true);
+    });
     ScreenLantern.lost.addListener(_lostChanged);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _leaving = LeavingScope.of(context);
+    // The change was taken back: it waits on.
+    if (_due && !_leaving) _signed = true;
   }
 
   void _lostChanged() => SchedulerBinding.instance

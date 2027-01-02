@@ -56,6 +56,9 @@ LOBBY_CODES = (
     "Q6TB4R",
     # The same for the table a guest leaves in a game (leave_scenarios, last).
     "R3VC7W",
+    # The run.table() slot (never a lobby's code) of the table that is offered cards
+    # (offer_scenarios, last), which the generator gives this one or an earlier one.
+    "Q5TC7E",
 )
 # Stand-ins for the game ids, in the order the games are dealt.
 GAME_IDS = (

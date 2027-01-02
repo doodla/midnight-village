@@ -15,16 +15,17 @@ durable timers: the parts any game uses. What each request and event carries:
 | `rename.py` | a player's own new name at a waiting table |
 | `leaving.py` | a member goes: their own Leave or the host's take-off, one shared body |
 | `coming_back.py` | the way back into a running game they left |
+| `use_offer.py` | the host's tap on the game's offer (`GameHooks.apply_offer`) |
 | `host.py` | host handover and the owner leaving |
 | `again.py` | the end board's "Play again" marks and leaves, told on the finished game's socket (`GameHooks.end_board`) |
-| `consumers.py`, `middleware.py` | the lobby's socket (a phone that says it still waits, `at=waiting`, is told of a running game as it opens), and what the game's socket shares with it (`TolerantJsonWebsocketConsumer`); who a socket is, and what its address says |
+| `consumers.py`, `middleware.py` | the lobby's socket, and what the game's socket shares with it (`TolerantJsonWebsocketConsumer`); who a socket is, and what its address says |
 | `presence.py`, `online.py` | socket rows with heartbeats (a frame to the phone every 5 s, database work every 15 s); the players-at-tables count |
 | `timers.py`, `queue_worker.py` | durable timers (`ScheduledTimer`) and the Vercel Queues subscriber |
-| `effects.py`, `channel_layer.py` | every message to a table, sent after the commit, one batch per call: one that cannot be sent is logged and the tap still answers as done; a quiet connection stays open; a silent Redis is waited for 4 s at most, then 1 s for the next 10 s (`Patience`), 8 s in all from one request, 2 s from a cancelled connection (`hurry`) |
+| `effects.py`, `channel_layer.py` | every message to a table, sent after the commit, one batch per call; one that cannot be sent is logged, the tap still counts; waits for a silent Redis: `Patience`, `hurry` |
 | `loop_calls.py` | the only `async_to_sync` our code uses: it never waits for an event loop that has ended |
 | `practice.py`, `tokens.py`, `seed.py` | practice seats; the ten seat tokens; a seeded table (DEBUG) |
 | `auth.py`, `throttles.py`, `asked.py`, `after_game.py` | renewing a sign-in; request limits; a late tap never overwriting a newer one, nor acting on a later game |
-| `parsers.py`, `converters.py`, `frames.py`, `server_timing.py`, `server_now.py`, `health.py` | bodies and table codes that cannot crash the server; no writes from a socket frame; the timing header; the header with the server's time (`Server-Now`); the deep health check (a failed database adds one word: `slow`, `slow_query`, `refused` or `error`) |
+| `parsers.py`, `converters.py`, `frames.py`, `server_timing.py`, `server_now.py`, `health.py` | bodies and table codes that cannot crash the server; no writes from a socket frame; the timing header; the header with the server's time (`Server-Now`); the deep health check |
 | `too_late.py` | a request every phone has given up on makes no second guest or table (contract, section 9) |
 
 ## Rules that bite here
@@ -33,15 +34,12 @@ durable timers: the parts any game uses. What each request and event carries:
 - **Lock order**: Game, PlayerRole, Lobby, LobbyMember; a join and a rename take the User row (`no_key`) before
   Lobby. Host code takes Lobby then LobbyMember, never a Game or PlayerRole lock while holding
   them, and runs after the game's presence transaction commits. A Leave during a game, and the way back, lock the
-  game first (`seats_in_play.py`). Only a table that
-  closes locks its games after the Lobby, and a take-off deletes the friend's game socket rows
+  game first (`seats_in_play.py`). Only a table that closes locks its games after the Lobby, and a take-off deletes the friend's game socket rows
   under it: the games are all over.
 - **Who shows as here at a table** (`lobbies.connected_members`) is the picture only: a friend who has just sat down
-  shows as here before their line opens (`lobbies.line_awaited`). The host's role and a take-over ask for a line.
-- **Several socket rows of one user are locked by id first** (`presence.locked`),
-  then changed: two that took them in opposite orders would each wait for the other.
-- **How long an absent host keeps the role** is the table's length as its game plays it
-  (`host.handover_seconds`, `GameHooks.handover_seconds`).
+  shows as here before their line opens; the host's role and a take-over ask for a line.
+- **Several socket rows of one user are locked by id first** (`presence.locked`).
+- **How long an absent host keeps the role**: `GameHooks.handover_seconds`.
 - **Every host-only check calls `Lobby.is_host(user_id)`** (the effective host: `acting_host`,
   else the owner `host`, who never changes).
 - **Telling is the bump**: a lobby body told to anyone because of a change is built by
@@ -64,8 +62,8 @@ durable timers: the parts any game uses. What each request and event carries:
   so a renewal whose answer was lost works when sent again; an account that is gone is 401
   everywhere, the refresh included (`backend/tests/core/test_auth.py`).
 - **Practice players** are accounts whose username starts with `practice-` (no phone can sign in
-  as one). They never host or hold a table open alone, and a person has practice players at one
-  table at a time (`practice.clear_elsewhere`), so accounts never pile up with no sweep.
+  as one). They never host or hold a table open alone, and a person has them at one
+  table at a time (`practice.clear_elsewhere`).
   `settings.practice` is written only by `POST .../practice/`.
 - The players-online number counts sockets, so it is "players at tables", not people on the
   home screen.

@@ -164,14 +164,24 @@ class _JoinCard extends StatelessWidget {
 /// The game as set up, the same for everyone at the table: the chip (an
 /// automatic deck) and the talk's length, then every role in the deck face
 /// up with its count, in [deckOrder] (a tap or a hold reads it, 03b). The
-/// host's opens 03 ("Edit") unless the deck is wrong, when the main button
-/// is the way in.
+/// host's opens 03 ("Edit") unless the deck is wrong and nothing is offered,
+/// when the main button is the way in. The cards the server offers stand
+/// lifted out of the host's deck; a tap on one is the button's. [still]: no
+/// tap here does anything.
 class _SetupPanel extends StatelessWidget {
-  const _SetupPanel({required this.lobby, required this.host, this.onEdit});
+  const _SetupPanel({
+    required this.lobby,
+    required this.host,
+    required this.still,
+    this.onEdit,
+    this.onUseOffer,
+  });
 
   final LobbyState lobby;
   final bool host;
+  final ValueGetter<bool> still;
   final VoidCallback? onEdit;
+  final ValueChanged<CardOffer>? onUseOffer;
 
   @override
   Widget build(BuildContext context) {
@@ -180,15 +190,23 @@ class _SetupPanel extends StatelessWidget {
     final chip = lobby.table.autoDeck ? lobby.table.deckChip : null;
     final talk = lobby.secondsOf(Length.talk);
     final cards = lobby.tableCards;
-    // One way in: while the button says what to fix, the button is it.
-    final edit = host && DealState.of(lobby) is! DeckDoesNotFit ? onEdit : null;
-    void read(RoleId role) =>
+    final deal = DealState.of(lobby);
+    final offer = host && deal is DeckDoesNotFit ? deal.offer : null;
+    // One way in: while the button opens the cards, the button is it.
+    final edit = host && (deal is! DeckDoesNotFit || offer != null)
+        ? onEdit
+        : null;
+    void read(RoleId role) {
+      if (!still()) {
         unawaited(showRoleSheet(context, role, deck: cards));
+      }
+    }
+
     // The panel's own room above and below the first line is the line's: the
     // sound switch's reach lies in it, so it makes the panel no taller.
     const reach = EdgeInsets.symmetric(vertical: Space.smPlus);
     return OutlinePanel(
-      onTap: edit,
+      onTap: edit == null ? null : () => still() ? null : edit(),
       semanticLabel: edit == null ? null : TableCopy.editDeck,
       padding: const EdgeInsets.symmetric(horizontal: Space.md),
       child: Column(
@@ -263,7 +281,12 @@ class _SetupPanel extends StatelessWidget {
           if (cards.isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(bottom: Space.smPlus),
-              child: _DeckStrip(cards: cards, onRead: read),
+              child: _DeckStrip(
+                cards: cards,
+                offer: offer,
+                onRead: read,
+                onUseOffer: () => onUseOffer?.call(offer!),
+              ),
             ),
         ],
       ),
@@ -274,22 +297,60 @@ class _SetupPanel extends StatelessWidget {
 /// The deck's cards face up as thumbnails, in balanced lines: one line
 /// while the cards fit it at [Sizes.thumbLeast] of their size (they shrink to
 /// share it), else as few lines as fit, the cards shared evenly, so no card
-/// sits alone on a line of its own.
+/// sits alone on a line of its own. The [offer]'s cards stand beside their
+/// own kind, lifted ([_OfferedCard]); first, on more lines than one.
 class _DeckStrip extends StatelessWidget {
-  const _DeckStrip({required this.cards, required this.onRead});
+  const _DeckStrip({
+    required this.cards,
+    required this.onRead,
+    required this.onUseOffer,
+    this.offer,
+  });
 
   final Map<RoleId, int> cards;
+  final CardOffer? offer;
   final ValueChanged<RoleId> onRead;
+  final VoidCallback onUseOffer;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, room) {
       const gap = Space.sm;
       final least = RoleCardSize.thumbSmall.thumbnail!.width * Sizes.thumbLeast;
-      final entries = cards.entries.toList();
-      final fit = math.max(1, ((room.maxWidth + gap) / (least + gap)).floor());
+      final offer = this.offer;
+      final out = offer?.out ?? const <RoleId, int>{};
+      final add = offer?.add ?? const <RoleId, int>{};
+      final entries = [
+        for (final role in deckOrder) ...[
+          if ((cards[role] ?? 0) - (out[role] ?? 0) case final n when n > 0)
+            (role: role, count: n, sign: null),
+          // Each a card of its own: one minus on a card marked "2" read as
+          // one going, or as none left.
+          for (var n = 0; n < (out[role] ?? 0); n++)
+            (role: role, count: 1, sign: Icons.remove),
+          for (var n = 0; n < (add[role] ?? 0); n++)
+            (role: role, count: 1, sign: Icons.add),
+        ],
+      ];
+      final lifted = entries.where((e) => e.sign != null).length;
+      final width = room.maxWidth - lifted * (_OfferedCard.width - least);
+      final fit = math.max(1, ((width + gap) / (least + gap)).floor());
       final lines = (entries.length / fit).ceil();
       final perLine = (entries.length / lines).ceil();
+      // On more lines than one the lifted ones come first, then what stays of
+      // their kinds: a short phone's foot may cover the last line.
+      final touched = {...out.keys, ...add.keys};
+      final shown = lines == 1
+          ? entries
+          : [
+              ...entries.where((e) => e.sign != null),
+              ...entries.where(
+                (e) => e.sign == null && touched.contains(e.role),
+              ),
+              ...entries.where(
+                (e) => e.sign == null && !touched.contains(e.role),
+              ),
+            ];
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: gap,
@@ -298,30 +359,87 @@ class _DeckStrip extends StatelessWidget {
             Row(
               spacing: gap,
               children: [
-                for (final (k, MapEntry(key: role, value: count))
-                    in entries
+                for (final (k, (:role, :count, :sign))
+                    in shown
                         .sublist(i, math.min(i + perLine, entries.length))
                         .indexed)
-                  Flexible(
-                    // Dressed up the cards are a fan (paint only: the tap
-                    // targets are the row's cells).
-                    child: Fanned(
-                      gap: gap,
-                      index: k,
-                      count: math.min(perLine, entries.length - i),
-                      child: RoleCard(
-                        role: role,
-                        size: RoleCardSize.thumbSmall,
-                        count: count,
-                        onTap: () => onRead(role),
-                        onLongPress: () => onRead(role),
+                  if (sign != null)
+                    _OfferedCard(
+                      role: role,
+                      sign: sign,
+                      label: offer!.words,
+                      onTap: onUseOffer,
+                      onRead: () => onRead(role),
+                    )
+                  else
+                    Flexible(
+                      // Dressed up the cards are a fan (paint only: the tap
+                      // targets are the row's cells).
+                      child: Fanned(
+                        gap: gap,
+                        index: k,
+                        count: math.min(perLine, entries.length - i),
+                        child: RoleCard(
+                          role: role,
+                          size: RoleCardSize.thumbSmall,
+                          count: count,
+                          onTap: () => onRead(role),
+                          onLongPress: () => onRead(role),
+                        ),
                       ),
                     ),
-                  ),
               ],
             ),
         ],
       );
     },
+  );
+}
+
+/// A card the server offers to take out or put in: bigger than the deck's,
+/// turned as if just picked up, its minus or plus on its corner. A tap is the
+/// main button's; a hold reads it, as every card.
+class _OfferedCard extends StatelessWidget {
+  const _OfferedCard({
+    required this.role,
+    required this.sign,
+    required this.label,
+    required this.onTap,
+    required this.onRead,
+  });
+
+  final RoleId role;
+  final IconData sign;
+  final String label;
+  final VoidCallback onTap;
+  final VoidCallback onRead;
+
+  /// Wide enough for a finger; the row is no taller than it must be.
+  static const width = Sizes.touch;
+  static const _turn = -0.1;
+
+  @override
+  Widget build(BuildContext context) => Stack(
+    clipBehavior: Clip.none,
+    children: [
+      Transform.rotate(
+        angle: _turn,
+        child: SizedBox(
+          width: width,
+          child: RoleCard(
+            role: role,
+            size: RoleCardSize.mini,
+            tapLabel: label,
+            onTap: onTap,
+            onLongPress: onRead,
+          ),
+        ),
+      ),
+      Positioned(
+        left: -Space.xs,
+        top: -Space.xs,
+        child: IgnorePointer(child: SignDisc(sign)),
+      ),
+    ],
   );
 }

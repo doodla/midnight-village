@@ -19,16 +19,13 @@ pass only). What each suite plays is in its module's docstring.
   seats a table straight into a game; `make_night` drives one through the real services. A test
   builds a `Game` by hand only where the builder cannot fit (one user at two tables, many games
   on one lobby, a game with no seats).
-- **Order and time**: pytest-randomly shuffles the tests; every run ends with the line
-  `shuffled: replay with --randomly-seed=N` (`says_failures.py`, since `-q` hides
-  pytest-randomly's own), and a failure that depends on the order replays with it
-  (`-p no:randomly` turns the shuffle off).
+- **Order and time**: pytest-randomly shuffles the tests; every run ends with the
+  `--randomly-seed=N` that replays its order (`-p no:randomly` turns the shuffle off).
   `random` is reseeded from that seed before every test, and a deal started with no seed draws
   from it (`backend/tests/seeded_deals.py`). pytest-timeout stops a test that hangs and prints
-  every thread's stack (`timeout` in `pyproject.toml`). A query cut off by it keeps running
-  on the database until it ends; a run's own database is dropped by the next run.
-  A forked process gets a fresh asgiref executor (`backend/tests/forks.py`); no test leaves a
-  connection open on its thread (`backend/tests/shared_thread.py`).
+  every thread's stack (`timeout` in `pyproject.toml`).
+  No test leaves a connection open on its thread
+  (`backend/tests/shared_thread.py`).
 
 ## Side effects after commit, and timers
 
@@ -42,8 +39,7 @@ calls them inside pytest's transaction uses `django_capture_on_commit_callbacks(
 - Real rows and threads need `@pytest.mark.uses_timers`; for the queue backend,
   `timers.set_queue_sender(fake)` and `queue_worker.handle_message(payload)`.
 - A test with real threads waits on the thread itself (`backend/tests/timer_threads.py`:
-  `settle(key)`, `join(thread)`), never a sleep and never the job's side effect (the job runs
-  inside the transaction that claims the row).
+  `settle(key)`, `join(thread)`), never a sleep and never the job's side effect.
 - A timer the test must cancel or replace first is scheduled far off (an hour).
 - `backend/tests/onuw/test_lock_order.py` has every `select_for_update` hold a row and fails
   on two transactions that lock in opposite order (its limits: `lock_order.py`).
@@ -58,13 +54,10 @@ calls them inside pytest's transaction uses `django_capture_on_commit_callbacks(
 - `backend/tests/perf/test_header_hides_play.py`: the live `Server-Timing` header does not vary
   with what the caller cannot see, nor does `Server-Now` with how long the work took.
 - `backend/tests/privacy/test_two_deals.py` (a guard): two seeded games differing only in what the viewer (seat 1) must
-  not know tell it the same bytes; its cases are main's, kept as they were. `test_two_deals_viewers.py` beside it (a
-  guard) adds the host and seat 1, each holding every role, a seat past them at ten seats, and every place each may not
-  know (`cases.py`, made from the role registry); every route and socket frame reaches a viewer or is listed with its
-  reason, and each refusal is asked at every stage; in some games the last with a choice leaves, which ends
-  the night. What a seat may rightly learn: `plan.py`. A no-leak test asks
-  `seen_by(seat)` (`two_deals_viewers.py`) for both games' every byte, never a word scan. The leaks they must catch are
-  recorded breaks (`tool/breaks_leaks.py`, `just prove-guards`).
+  not know tell it the same bytes. `test_two_deals_viewers.py` (a guard) adds the host, a seat past them at ten seats,
+  every role and every place each may not know (`cases.py`); every route and socket frame reaches a viewer or is listed
+  with its reason. What a seat may rightly learn: `plan.py`. A no-leak test asks `seen_by(seat)` for both games' every
+  byte, never a word scan. The leaks they must catch: `tool/breaks_leaks.py`, `just prove-guards`.
 - `backend/tests/privacy/test_main_privacy_tests_run.py` (a guard): every privacy test main ran
   (`main_privacy_tests.txt`, node ids) is still collected and not skipped. A wider test replaces
   one only with proof that it catches what the old one caught (issue #317), and takes its line off.

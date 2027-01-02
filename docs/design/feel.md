@@ -13,7 +13,7 @@ costing usability; with vibration. What moves and how is the code (`Motion`, `Pr
    its words already say what is missing.
 2. **Motion never blocks and never waits.** The arriving screen takes every touch from its first frame, where things
    rest: a touch finishes the motion and is that control's press. Only its foot lets go a press meant for the last
-   screen's (`FootGuard`). Every stage length is the table's setting.
+   screen's, and taps that run on there (`FootGuard`). Every stage length is the table's setting.
 3. **Reduce motion gets the same information, instantly.** Slides, lifts, scales, wipes, staggers, flips and
    breathing become a cut to the end state. A colour or outline change still shows.
 4. **Night is silent and still.** From the deal to the last night window: no vibration, no sound that only some
@@ -65,7 +65,7 @@ Each moment lives in the code and its tests; these are the rulings a picture doe
 - **Vote (09):** a pick lifts its row. The seal starts landing at the tap.
   The whole row turns red as soon as the server confirms the vote.
   When others vote, the count changes and the hourglass leaves their row.
-- **Waiting:** nothing shows for the first `signAfter`, so nothing flashes; it delays the sign, never the loading.
+- **Waiting:** nothing shows for the first `signAfter` (after the last vote: for `Motion.voteEnds`), so nothing flashes; it delays the sign, never the loading.
   A failure is calm: no shake, no red, no vibration.
 - **A disabled tap** presses and returns as any does; its words say what is missing.
 - **Tap targets** are 48 px wherever 320 wide holds it, else 44 and named in the pass (22 November 2026).

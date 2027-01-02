@@ -78,7 +78,8 @@
     "ok": false,
     "need": 9,
     "have": 9,
-    "seats": 6
+    "seats": 6,
+    "offer": null
   },
   "seats_range": [
     4,
