@@ -17,7 +17,7 @@ import pytest
 from apps.onuw import game_presence, readiness
 from apps.onuw.models import SocketPresence
 from tests.onuw.test_a_stage_without_a_clock import BEAT, STEP, Slow, reach
-from tests.onuw.test_first_one_back import back, part, table  # noqa: F401
+from tests.onuw.test_first_one_back import Kept, back, part, table  # noqa: F401
 from tests.onuw.test_never_opened import GRACE, PEOPLE, STAGES
 
 pytestmark = pytest.mark.integration
@@ -320,3 +320,28 @@ class TestOneLongGoneIsNotWaitedForAtTheNextTap:
         part(t, stage, "ana")
 
         assert t.stage() == STAGES[stage][1]
+
+
+@pytest.mark.parametrize("visits", [0, 1, 5])
+@pytest.mark.parametrize("stage", [*COUNTED, "night"])
+def test_a_table_everybody_left_for_good_plans_nothing_again(
+    table: Any,  # noqa: F811
+    stage: str,
+    visits: int,
+) -> None:
+    """Without a clock, so that the database can rest."""
+    t = laid_down(table, stage)
+    t.scheduled = planned = Kept()
+    for _ in range(visits):
+        t.passes(GRACE + STEP)
+        t.open("ana")
+        t.passes(STEP)
+        t.drop("ana")
+    t.passes(3 * GRACE)
+    assert t.armed == {}
+    planned.all.clear()
+    t.fired.clear()
+
+    t.passes(900)
+
+    assert (planned.all, t.fired) == ([], [])
