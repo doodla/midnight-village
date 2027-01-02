@@ -1,5 +1,5 @@
 // A press on its way to the last screen's button presses nothing that came in
-// its place (`FootGuard.lastFoot`): on Ready as the night began it
+// its place (`FootGuard.lastButton`): on Ready as the night began it
 // ticked the centre card that lay there.
 
 import 'package:flutter/rendering.dart';
