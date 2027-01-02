@@ -117,10 +117,8 @@ class DeathRibbon extends StatelessWidget {
     final height = DeathMark.ribbonHeight(width);
     final paper = context.dress.isPaper;
     final lean = PaperLight.of(context);
-    Widget copy(Color color) => ColorFiltered(
-      colorFilter: ColorFilter.mode(color, BlendMode.srcATop),
-      child: ArtPicture(picture),
-    );
+    // Its shape in one colour, in the picture's own paint: no layer.
+    Widget copy(Color color) => ArtPicture(picture, tint: color);
     return ExcludeSemantics(
       child: IgnorePointer(
         child: Transform.rotate(
@@ -138,7 +136,9 @@ class DeathRibbon extends StatelessWidget {
                       lean * DeathMark.ribbonShadow,
                       DeathMark.ribbonShadow,
                     ),
-                    child: copy(context.ground.shadow),
+                    child: copy(
+                      Color.alphaBlend(context.ground.shadow, skin.paper.text),
+                    ),
                   ),
                   Transform.scale(
                     scale: DeathMark.ribbonBacking,
