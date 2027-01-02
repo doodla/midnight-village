@@ -209,8 +209,12 @@ Map<String, Object?>? fieldSummary(
     if (r.errors.byScreen.isNotEmpty)
       'errors': {
         for (final MapEntry(key: screen, value: kinds)
-            in r.errors.byScreen.entries)
-          screen: {...kinds},
+            in _most<Map<String, int>>(
+              r.errors.byScreen,
+              entries,
+              (kinds) => kinds.values.fold(0, (sum, n) => sum + n),
+            ))
+          screen: Map.fromEntries(_most<int>(kinds, entries, (n) => n)),
       },
     if (lost.lost.isNotEmpty || lost.landed.isNotEmpty)
       'lost_taps': {
@@ -227,6 +231,16 @@ Map<String, Object?>? fieldSummary(
     },
   };
 }
+
+/// The [entries] of [all] that [count] the most, the most first.
+Iterable<MapEntry<String, T>> _most<T>(
+  Map<String, T> all,
+  int entries,
+  int Function(T) count,
+) =>
+    (all.entries.toList()
+          ..sort((a, b) => count(b.value).compareTo(count(a.value))))
+        .take(entries);
 
 Map<String, Object?> _pace(FieldPacing pacing, int entries) {
   Map<String, Object?> part(Map<String, PaceStats> all, Set<String> votes) {

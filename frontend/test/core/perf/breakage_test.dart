@@ -1,14 +1,17 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:midnight_village/core/api/api_exception.dart';
 import 'package:midnight_village/core/perf/breakage.dart';
 import 'package:midnight_village/core/perf/field_beacon.dart';
 import 'package:midnight_village/core/perf/field_recorder.dart';
 import 'package:midnight_village/core/perf/field_summary.dart';
 import 'package:midnight_village/core/perf/perf.dart';
+import 'package:midnight_village/features/game/domain/screen_table.dart';
 
 // The app breaks: counted by screen, where and what, from closed lists, and
 // sent by itself. Never the error's words.
@@ -24,20 +27,27 @@ void main() {
   });
   tearDown(() => Perf.recorder = const PerfOff());
 
-  /// Runs [app] heard, and puts Flutter's own handler back.
-  Future<void> heard(Future<void> Function() app) async {
+  /// Runs [app] heard, and puts Flutter's own handler back. Answers with what
+  /// was handed on, past the app: to the browser, on the web.
+  Future<List<Object>> heard(Future<void> Function() app) async {
     final before = FlutterError.onError;
     FlutterError.onError = (_) {};
+    final handedOn = <Object>[];
     try {
-      hearBreakage(app);
+      runZonedGuarded(
+        () => hearBreakage(app),
+        (error, _) => handedOn.add(error),
+      );
       await Future<void>.delayed(Duration.zero);
     } finally {
       FlutterError.onError = before;
     }
+    return handedOn;
   }
 
-  test('what nobody caught is counted, now and later', () async {
-    await heard(() async {
+  test('what nobody caught is counted, now and later, and handed on once as '
+      'with no one listening', () async {
+    final handedOn = await heard(() async {
       unawaited(
         Future<void>.error(DioException(requestOptions: RequestOptions())),
       );
@@ -47,6 +57,10 @@ void main() {
     expect(recorder.errors.byScreen, {
       'opening': {'async request': 1, 'async state': 1, 'async format': 1},
     });
+    expect(
+      handedOn,
+      unorderedEquals([isA<DioException>(), isStateError, isFormatException]),
+    );
   });
 
   test('an error\'s kind goes by its class', () {
@@ -68,6 +82,16 @@ void main() {
     expect(kind(() => const <int>[].add(1)), BrokeWhat.unsupported);
     expect(kind(() => throw FlutterError(_secret)), BrokeWhat.flutter);
     expect(kind(() => throw ArgumentError(_secret)), BrokeWhat.other);
+  });
+
+  test('a failed request counts as one, as the services throw it too', () {
+    for (final error in [
+      DioException(requestOptions: RequestOptions()),
+      NetworkException.unanswered,
+      const ServerException(500),
+    ]) {
+      expect(whatOf(error), BrokeWhat.request, reason: '$error');
+    }
   });
 
   test('Flutter\'s own errors say where: every library it names', () async {
@@ -122,6 +146,32 @@ void main() {
     expect(sent.single, isNot(contains('Werewolf')));
     expect(recorder.errors.byScreen, isEmpty);
     expect(fieldSummary(recorder, commit: 'faf62a1', end: 'hidden'), isNull);
+  });
+
+  test('very many kinds of error still make a summary: the commonest', () {
+    final screens = [for (final screen in AppScreen.values) screen.name];
+    for (final (i, screen) in screens.indexed) {
+      recorder.screen(screen);
+      for (final where in BrokeWhere.values) {
+        for (final what in BrokeWhat.values) {
+          recorder.broke(where, what);
+        }
+      }
+      for (var n = 0; n < i; n++) {
+        recorder.broke(BrokeWhere.widgets, BrokeWhat.type);
+      }
+    }
+    final sent = fieldSummaryJson(recorder, commit: 'faf62a1', end: 'hidden');
+
+    expect(sent, isNotNull);
+    final errors = (jsonDecode(sent!) as Map)['errors'] as Map;
+    expect(errors.keys.first, screens.last);
+    expect(
+      (errors[screens.last] as Map).entries.first,
+      isA<MapEntry<dynamic, dynamic>>()
+          .having((e) => e.key, 'kind', 'widgets type')
+          .having((e) => e.value, 'times', screens.length),
+    );
   });
 
   test('a summary the phone could not send keeps its errors for the next', () {

@@ -3,11 +3,12 @@ import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 
-import '../logging/app_logger.dart';
+import '../api/api_exception.dart';
 import 'perf.dart';
 
 /// Runs the app so that whatever breaks in it is counted ([Perf.recorder]),
-/// and goes on to the console as before.
+/// and goes on as if nobody had listened: on the web, to the page's own
+/// uncaught errors, which the checks in a browser watch.
 ///
 /// Flutter's own errors (a build, a layout, a tap's handler) come to
 /// [FlutterError.onError]; all others come to the zone. Not to
@@ -24,7 +25,7 @@ void hearBreakage(Future<void> Function() app) => runZonedGuarded(
   },
   (error, stack) {
     Perf.recorder.broke(BrokeWhere.async, whatOf(error));
-    logger.e('Nothing caught this', error: error, stackTrace: stack);
+    Zone.current.handleUncaughtError(error, stack);
   },
 );
 
@@ -57,14 +58,15 @@ BrokeWhere whereOf(FlutterErrorDetails details) {
 }
 
 /// Which kind of error it is, by class: a release build has no class names.
-/// `request` is a failed request nobody waited for.
+/// `request` is a failed request nobody waited for, as the services throw it
+/// ([ApiException]) or as it came.
 BrokeWhat whatOf(Object error) => switch (error) {
   TypeError() || NoSuchMethodError() => BrokeWhat.type,
   RangeError() => BrokeWhat.range,
   StateError() => BrokeWhat.state,
   FormatException() => BrokeWhat.format,
   UnsupportedError() => BrokeWhat.unsupported,
-  DioException() => BrokeWhat.request,
+  DioException() || ApiException() => BrokeWhat.request,
   FlutterError() => BrokeWhat.flutter,
   _ => BrokeWhat.other,
 };

@@ -51,7 +51,7 @@ Future<void> _start() async {
   );
   registerFontLicences();
   mindRefusedStorage();
-  drawBrokenParts(_startOver);
+  drawBrokenParts(startOver);
   // The field recorder: quiet on the live app (a summary per game to the
   // server); off in a local run and the tests.
   startPerfField();
@@ -93,9 +93,15 @@ Future<void> _start() async {
 }
 
 /// The app from its beginning, at the player's seat (`/me/table/`): the page
-/// again on the web, elsewhere everything it held let go of.
-void _startOver() => kIsWeb
-    ? unawaited(reloadPage())
+/// again on the web, elsewhere everything it held let go of. So too in a
+/// browser that keeps nothing ([storageRefused]): the page again would lose
+/// the sign-in, and the seat with it.
+@visibleForTesting
+void startOver({
+  bool onWeb = kIsWeb,
+  Future<void> Function() reload = reloadPage,
+}) => onWeb && !storageRefused
+    ? unawaited(reload())
     : runApp(ProviderScope(key: UniqueKey(), child: const App()));
 
 /// The bundled fonts and their OFL licence texts (assets/fonts/).
