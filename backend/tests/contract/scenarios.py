@@ -701,6 +701,15 @@ def classic_table(run: Recording) -> None:
         "player_left",
         about="Someone left the table while the last game's end board is up.",
     )
+    t.call("PATCH", "Ana", LOBBY, {"settings": {"discussion_seconds": 240}})
+    t.record_event(
+        "lobby/lobby_update_after_game",
+        "Ben",
+        "lobby",
+        "lobby_update",
+        about="The host changes a setting between games: `settings.dealt` is the "
+        "last game's cards.",
+    )
     t.record(
         "game/results_left",
         "GET",

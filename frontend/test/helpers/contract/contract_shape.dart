@@ -107,6 +107,7 @@ class ContractShape {
   static const _dictionaries = [
     'settings.roles',
     'settings.by_hand',
+    'settings.dealt',
     'deck_preview',
     'deck_cards',
     'offer.out',
