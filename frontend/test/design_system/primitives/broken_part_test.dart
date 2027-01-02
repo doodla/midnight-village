@@ -125,6 +125,82 @@ void main() {
     );
   });
 
+  testWidgets('a broken ornament no finger reaches leaves the sign to what '
+      'broke beside it', (tester) async {
+    await offered(
+      tester,
+      const ScreenFrame(
+        ground: GroundKind.night,
+        dress: Dress.paper,
+        body: SizedBox(
+          height: 300,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              IgnorePointer(child: _Breaks()),
+              _Breaks(),
+            ],
+          ),
+        ),
+      ),
+      times: 2,
+    );
+  });
+
+  testWidgets('a broken ornament alone is left out', (tester) async {
+    await pump(
+      tester,
+      const Stack(
+        fit: StackFit.expand,
+        children: [
+          Text('Ana'),
+          IgnorePointer(child: _Breaks()),
+        ],
+      ),
+    );
+    expect(find.text('Ana'), findsOneWidget);
+    expect(find.text(BannerCopy.tryAgain), findsNothing);
+  });
+
+  testWidgets('the next broken row has the sign when the first is well again', (
+    tester,
+  ) async {
+    final well = ValueNotifier(false);
+    addTearDown(well.dispose);
+    await pump(
+      tester,
+      ScreenFrame(
+        ground: GroundKind.night,
+        dress: Dress.paper,
+        body: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ValueListenableBuilder(
+              valueListenable: well,
+              builder: (_, isWell, _) =>
+                  isWell ? const Text('Ana') : const _Breaks(),
+            ),
+            const _Breaks(),
+          ],
+        ),
+      ),
+      times: 2,
+    );
+    expect(find.text(BannerCopy.tryAgain), findsOneWidget);
+
+    well.value = true;
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(find.text('Ana'), findsOneWidget);
+    final sign = find.text(BannerCopy.tryAgain);
+    expect(sign, findsOneWidget);
+    await pressLikeAFinger(tester, sign);
+    await tester.pump(const Duration(seconds: 1));
+    expect(startedOver, 1);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('a body laid out anew that breaks again still offers it', (
     tester,
   ) async {

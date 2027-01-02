@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
+import '../../core/router/back_policy.dart';
 import '../copy/copy.dart';
 import '../feel/phase_change.dart';
 import '../skin/dress.dart';
@@ -33,31 +34,58 @@ class _BrokenPartState extends State<BrokenPart> {
   static const _screen = 0.6;
   static const _wide = 0.4;
 
-  /// The part that has the sign, by the [ChangePart] it stands in.
-  static final _signs = Expando<_BrokenPartState>();
-  Element? _place;
+  /// The broken parts that would have the sign, by the [ChangePart] they stand
+  /// in: the first has it.
+  static final _waiting = Expando<List<_BrokenPartState>>();
+  List<_BrokenPartState>? _here;
 
-  /// Whether no other part of the same [ChangePart] has the sign.
+  /// Whether this part has the sign: not one that no finger reaches (an
+  /// ornament over the screen), nor one after another in the same [ChangePart].
   bool _takesSign() {
+    if (_here case final here?) return here.first == this;
     Element? place;
+    var reached = true;
     context.visitAncestorElements((element) {
-      if (element.widget is ChangePart) place = element;
-      return place == null;
+      switch (element.widget) {
+        case IgnorePointer(ignoring: true):
+          reached = false;
+        case ChangePart():
+          place = element;
+        case BackMute(): // the whole screen: it is ignored only as it changes
+          break;
+        default:
+          return true;
+      }
+      return false;
     });
+    if (!reached) return false;
     if (place case final at?) {
-      if ((_signs[at] ?? this) != this) return false;
-      _signs[at] = this;
-      _place = at;
+      final here = _here = (_waiting[at] ??= [])..add(this);
+      return here.first == this;
     }
     return true;
   }
 
   @override
   void deactivate() {
-    if (_place case final at?) _signs[at] = null;
-    _place = null;
+    if (_here case final here?) {
+      final had = here.first == this;
+      here.remove(this);
+      if (had && here.isNotEmpty) {
+        // The next one has it from the next frame.
+        final next = here.first;
+        WidgetsBinding.instance
+          ..addPostFrameCallback((_) {
+            if (next.mounted) next._again();
+          })
+          ..ensureVisualUpdate();
+      }
+    }
+    _here = null;
     super.deactivate();
   }
+
+  void _again() => setState(() {});
 
   @override
   Widget build(BuildContext context) {
