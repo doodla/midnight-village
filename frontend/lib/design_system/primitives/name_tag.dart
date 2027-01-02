@@ -13,6 +13,7 @@ import '../skin/skin.dart';
 import 'art_picture.dart';
 import 'paper_mark.dart';
 import 'paper_piece.dart';
+import 'phone_mark.dart';
 import 'you_seal.dart';
 import 'you_tag.dart';
 import 'retained_art.dart';
@@ -28,15 +29,18 @@ enum TagState {
   /// Done: pressed flat and dimmed.
   done,
 
-  /// Left the table while it waited: torn and dark, "Left" on it.
+  /// Their phone has been silent too long to wait for (locked, or off): dark
+  /// and flat, a phone face down on it ([PhoneMark]), so it reads as neither
+  /// ready nor still to go. They may sit at the table, so they keep their
+  /// sigil and nothing says they left.
   gone,
 }
 
 /// A player's name on a tag of paper, set down square: their sigil and their
 /// whole name, in every [state] ([TagState]). It is as wide as the name needs
 /// and as wide in every state ([widthOf]), so nothing round it moves when it
-/// turns; the hourglass lies on the paper's end, in room of its own, and never
-/// covers a letter. Your own ([you]) says "You" where another's sigil is, and
+/// turns; the hourglass, or the phone, lies on the paper's end, in room of its
+/// own, and never covers a letter. Your own ([you]) says "You" where another's sigil is, and
 /// is no wider for it: the table's tags lie the same whichever seat is yours.
 ///
 /// Everything on it is in proportion to [size], the height its name's letters
@@ -68,11 +72,13 @@ class NameTag extends RetainedArt {
 
   /// The parts, each a share of [size]: before the first thing on the tag;
   /// between two things on it; the sigil; the hourglass, how clear of the
-  /// last letter it stays and the paper past it; the tag's height.
+  /// last letter it stays and the paper past it; the tag's height. The
+  /// phone is as tall as [_phone] and lies in the hourglass's room.
   static const _start = 0.5;
   static const _gap = 0.55;
   static const _sigil = 1.5;
   static const _sign = 1.35;
+  static const _phone = 1.4;
   static const _clear = 0.35;
   static const _end = 0.35;
   static const _tall = 2.05;
@@ -82,7 +88,7 @@ class NameTag extends RetainedArt {
   /// [_gap], so it stays off the name.
   static const _plate = Offset(0.44, 0.48);
 
-  /// "You" and "Left" beside the name, a share of [size], never under the
+  /// "You" beside the name, a share of [size], never under the
   /// label floor: the name is the loudest thing on the tag.
   static const _wordShare = 0.75;
 
@@ -96,8 +102,8 @@ class NameTag extends RetainedArt {
   static double _wordSize(double size) =>
       math.max(ReadingFloor.caption, size * _wordShare);
 
-  /// The styles its words are measured in ([widthOf]): the name, and "Left"
-  /// and "You".
+  /// The styles its words are measured in ([widthOf]): the name, and
+  /// "You".
   static List<TextStyle> stylesOf(Skin skin) {
     final type = skin.typography;
     return [type.name, type.tag];
@@ -107,16 +113,12 @@ class NameTag extends RetainedArt {
   static double widthOf(Skin skin, String name, {required double size}) {
     final type = skin.typography;
     final words = _across(name, _at(type.name, size));
-    final waiting =
+    final across =
         size * (_start + _gap) +
         _headOf(skin, size) +
         words +
         size * (_clear + _sign + _end);
-    final left =
-        size * (_start + _gap + _start) +
-        words +
-        _across(CommonCopy.left, _at(type.tag, _wordSize(size)));
-    return math.max(waiting, left).ceilToDouble() + 1;
+    return across.ceilToDouble() + 1;
   }
 
   /// The room before the name, a sigil's or "You"'s: the same on every tag.
@@ -140,7 +142,7 @@ class NameTag extends RetainedArt {
     final said = [
       if (you) NightCopy.you,
       if (state == TagState.pending) SpokenCopy.stillToGo,
-      if (state == TagState.gone) CommonCopy.left,
+      if (state == TagState.gone) SpokenCopy.away,
     ];
     return said.isEmpty ? null : said.join(', ');
   }
@@ -168,18 +170,14 @@ class NameTag extends RetainedArt {
       width: widthOf(skin, name, size: size),
       height: heightOf(size),
       child: Padding(
-        padding: EdgeInsets.only(
-          left: size * _start,
-          right: size * (gone ? _start : _end),
-        ),
+        padding: EdgeInsets.only(left: size * _start, right: size * _end),
         child: Row(
           children: [
-            if (!gone)
-              SizedBox(
-                width: _headOf(skin, size),
-                child: you ? _youOf(skin, ink) : _sigilOf(context, ink),
-              ),
-            if (!gone) SizedBox(width: size * _gap),
+            SizedBox(
+              width: _headOf(skin, size),
+              child: you ? _youOf(skin, ink) : _sigilOf(context, ink),
+            ),
+            SizedBox(width: size * _gap),
             Text(
               name,
               maxLines: 1,
@@ -200,14 +198,13 @@ class NameTag extends RetainedArt {
         child: !paper
             ? content
             : PaperPiece(
-                // Torn off in one frame: bone never fades through grey.
+                // Dark in one frame: bone never fades through grey.
                 key: ValueKey(gone),
                 part: PaperPart.scrap,
                 id: name,
                 level: true,
-                torn: gone,
                 fill: switch (state) {
-                  TagState.gone => skin.parts.gonePaper,
+                  TagState.gone => skin.parts.awayPaper,
                   TagState.done => skin.parts.donePaper,
                   TagState.plain || TagState.pending => null,
                 },
@@ -220,18 +217,20 @@ class NameTag extends RetainedArt {
     );
   }
 
-  /// The tag's end: the hourglass, fading as its player finishes, or "Left".
+  /// The tag's end: the hourglass, fading as its player finishes, or the
+  /// phone face down.
   Widget _endOf(Skin skin, Color ink, Duration duration) => Align(
     alignment: Alignment.centerRight,
     child: state == TagState.gone
-        ? Text(
-            CommonCopy.left,
-            maxLines: 1,
-            softWrap: false,
-            style: _at(
-              skin.typography.tag,
-              _wordSize(size),
-            ).copyWith(color: ink),
+        ? SizedBox(
+            width: size * _sign,
+            child: Center(
+              child: PhoneMark(
+                height: size * _phone,
+                ink: ink,
+                paper: skin.parts.awayPaper,
+              ),
+            ),
           )
         : AnimatedOpacity(
             opacity: state == TagState.pending ? 1 : 0,

@@ -54,6 +54,8 @@ NAMES = ("Ana", "Ben", "Cleo", "Dev", "Esme", "Fin", "Gus", "Hana", "Ida", "Jon"
 SIZES = (3, 6, 10)
 # What the kinds of request of the hand with a player gone end with (``Cost.label``).
 ONE_GONE = " (one gone)"
+# Kept before the recorder puts its own in its place: how the live server sends.
+_real_arm = timers._arm
 
 LOBBY = "/lobbies/{code}/"
 ME = "/onuw/games/{game_id}/me/"
@@ -266,7 +268,7 @@ def metered(run: Recording) -> Generator[MeteredTable]:
     try:
         with (
             override_settings(ONUW_TIMER_BACKEND=timers.BACKEND_QUEUE),
-            patch.object(timers, "_arm", side_effect=timers.send_message),
+            patch.object(timers, "_arm", _real_arm),
         ):
             yield table
     finally:

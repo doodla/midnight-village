@@ -29,6 +29,11 @@ abstract final class SpokenCopy {
   /// hourglass, said.
   static const stillToGo = Words._('Still to go');
 
+  /// After the name of a player whose phone is silent (08, 09): the phone face
+  /// down, said. Most often it is locked with its player still there, so it
+  /// never says they left: that is the end board's ([EndCopy.leftTag]).
+  static const away = Words._('Away');
+
   /// The hourglass in the button's place on 06, while the Doppelganger looks.
   static const wait = Words._('Wait');
 

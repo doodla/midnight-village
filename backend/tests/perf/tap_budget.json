@@ -594,7 +594,7 @@
       "own_views": 0
     },
     "socket beats (game) [results]": {
-      "queries": 2,
+      "queries": 4,
       "lock_span": 0,
       "sends": 0,
       "redis_trips": 0,
@@ -602,7 +602,7 @@
       "own_views": 0
     },
     "socket beats (game) [results] (Doppelganger hand)": {
-      "queries": 2,
+      "queries": 4,
       "lock_span": 0,
       "sends": 0,
       "redis_trips": 0,

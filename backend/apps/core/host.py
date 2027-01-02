@@ -84,6 +84,11 @@ def timer_key(lobby: Lobby | int) -> str:
     return f"lobby:{lobby_id}:host"
 
 
+def timer_prefixes(lobby_id: int) -> tuple[str, ...]:
+    """Key prefixes of every timer of a lobby (for a scoped sweep)."""
+    return (f"lobby:{lobby_id}:", f"presence:lobby:{lobby_id}:")
+
+
 # ── Who is connected, and since when ────────────────────────────────────────
 
 
@@ -427,23 +432,6 @@ def unregister_lobby_connection(
         )
         _lobby_went_offline(lobby, member, user_id)
         return True
-
-
-def refresh_lobby_connection(code: str, user_id: int, channel_name: str) -> bool:
-    """Heartbeat of a lobby socket (see game_presence.refresh_connection)."""
-    try:
-        lobby_id = Lobby.objects.filter(code=code).values_list("pk", flat=True).first()
-        if lobby_id is None:
-            return False
-        updated = LobbySocket.objects.filter(channel_name=channel_name).update(
-            last_seen=Now()
-        )
-        if not updated:
-            return register_lobby_connection(code, user_id, channel_name)
-        presence.ensure_check_timer("lobby", lobby_id, user_id)
-        return False
-    finally:
-        timers.release_connections()
 
 
 def check_lobby_presence(lobby_id: Any, user_id: int) -> bool:

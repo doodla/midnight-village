@@ -109,8 +109,8 @@ class _VoteScreenState extends ConsumerState<VoteScreen> with SentTap, LaneTap {
 /// on its sigil (owner, 22 November 2026: "red row and seal") and the plaque
 /// rests as a check and how many have voted (the count is under the plaque's
 /// words in every other state). A player still to vote has the hourglass at
-/// their row's end, one who left "Left", one who has voted nothing: never whom
-/// anyone chose. This phone's own player has no row: the plaque asks them. The
+/// their row's end, one whose phone is silent a phone face down, one who has
+/// voted nothing: never whom anyone chose. This phone's own player has no row: the plaque asks them. The
 /// rows never change places, so where they do not all fit, the last player
 /// waited for may be out of view: once this phone has voted, the tags of those
 /// still to vote are over the plaque ([TagsToGo]) from when they fit on two

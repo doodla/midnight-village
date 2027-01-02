@@ -168,7 +168,7 @@ class TagPlanner {
 
 /// 08: every player's name on the board, each in one place all through the talk
 /// ([TagPlan]): bright with the hourglass while still to go, pressed flat and
-/// dim once ready, torn and dark with "Left" for one who left ([NameTag]).
+/// dim once ready, dark with a phone face down for one whose phone is silent ([NameTag]).
 /// Plain when the server did not say who is ready.
 class BoardTags extends StatelessWidget {
   const BoardTags({super.key, required this.me, required this.plan});

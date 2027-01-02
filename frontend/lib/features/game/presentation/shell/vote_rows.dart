@@ -56,8 +56,8 @@ class VoteRows extends StatefulWidget {
   /// The practice players among [seats], tagged "Practice".
   final Set<int> practice;
 
-  /// Where each of [seats] is in the vote, by id: the hourglass or "Left" at
-  /// the row's end. A row is laid out the same in every state.
+  /// Where each of [seats] is in the vote, by id: the hourglass or the phone
+  /// face down at the row's end. A row is laid out the same in every state.
   final Map<int, TagState> states;
 
   /// The row lifted as picked.
@@ -111,7 +111,7 @@ class VoteRows extends StatefulWidget {
         Space.sm -
         size.token.size -
         size.gap -
-        VoteSlip.signRoomOf(context, size, practice: practice) -
+        VoteSlip.signRoomOf(size, practice: practice) -
         size.endPadding;
     final forName = nameRoom();
     final forPractice = nameRoom(practice: true);

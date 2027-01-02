@@ -4,7 +4,7 @@ part of 'sky_stage.dart';
 /// nightfall, the dawn and the evening: one house a friend, in seat order. At
 /// the nightfall their windows go dark one after another; at the dawn and in
 /// the evening they light again. A friend whose phone has dropped has an
-/// ember, one who left a dark window: what the table's own lists say, the
+/// ember, one not there a dark window: what the table's own lists say, the
 /// same on every phone.
 ///
 /// Three layers: the houses, dark, and in front of their windows the hill
