@@ -3,12 +3,15 @@ all that the diary writes is said there, and nothing is said that it does not wr
 
 from __future__ import annotations
 
+import inspect
 import re
 from pathlib import Path
 
 import pytest
 
-from apps.observe import diary, vocabulary
+from apps.observe import diary, storage, summary, vocabulary
+
+from . import summaries
 
 pytestmark = pytest.mark.unit
 
@@ -22,8 +25,30 @@ SET, PARTS = (
 HOST, AGAIN = "Who hosted,", "and who wanted another game."
 AWAY, LONG = "Whose phone was away.", "Who took long."
 LETTER = "You are a letter, not a name."
-# Written beside the diary, by the phones' own speed reports (``apps.observe.summary``).
-SPEED = "How fast the app was. What kind of phone."
+# Kept beside the diary: the phones' own reports (``apps.observe.summary``).
+FAST, BROKE = "How fast the app was.", "Where it broke."
+LOST, PHONE = "What got lost on the way.", "Kind of phone and browser."
+# Where the slip tells each part of a report. A new part fails here until it does.
+REPORTED = {
+    "v": FAST,
+    "commit": FAST,
+    "cause_within_ms": FAST,
+    "end": FAST,
+    "taps": FAST,
+    "frames": FAST,
+    "pace": FAST,
+    "screens": FAST,
+    "requests": FAST,
+    "cold": FAST,
+    "stalls": FAST,
+    "vote_transport": FAST,
+    "errors": BROKE,
+    "restart": BROKE,
+    "failed": LOST,
+    "lost_taps": LOST,
+    "socket": LOST,
+    "env": PHONE,
+}
 # Where the slip tells each thing the diary can write: an event of ``_says``, or a word
 # of the table's line. A new one fails here until the slip tells it too.
 TOLD = {
@@ -75,7 +100,7 @@ def test_the_slip_tells_all_that_the_diary_writes_and_nothing_else():
     kept = _slip()["kept"]
     assert {said for said in TOLD.values() if said not in kept} == set()
     unwritten = kept
-    for said in (*TOLD.values(), "New letters every evening.", SPEED):
+    for said in (*TOLD.values(), "New letters every evening.", *REPORTED.values()):
         unwritten = unwritten.replace(said, "")
     assert unwritten.strip() == "", "the slip says what the diary does not write"
 
@@ -87,5 +112,14 @@ def test_the_days_it_names_are_the_days_it_is_kept():
     assert f"Deleted after {days} days" in slip["why"]
 
 
-def test_the_slip_tells_what_the_speed_reports_write():
-    assert SPEED in _slip()["kept"]
+def test_the_slip_tells_all_that_a_phones_report_keeps():
+    cleaned = summary.clean(summaries.summary())
+    assert cleaned is not None
+    kept, _ = cleaned
+    sometimes = re.findall(r'summary\["(\w+)"\] = ', inspect.getsource(summary.clean))
+    assert kept.keys() | set(sometimes) == REPORTED.keys()
+    assert {said for said in REPORTED.values() if said not in _slip()["kept"]} == set()
+
+
+def test_a_phones_report_is_kept_as_long_as_the_diary():
+    assert storage.KEEP_DAYS == diary.KEEP_SECONDS // (24 * 3600)
