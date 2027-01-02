@@ -37,6 +37,14 @@ def _counted() -> dict[str, int]:
     return counts.totals()["last_30_days"]
 
 
+def _counts_end() -> None:
+    """Wait for the counts under way: an answer waits only ``PATIENCE`` for its own."""
+    for thread in threading.enumerate():
+        if thread.name == "count-a-failure":
+            thread.join(30)
+            assert not thread.is_alive(), "a count never ended"
+
+
 def _ask(error: Exception, path: str = ONLINE) -> int:
     """The status a player gets when a view raises ``error``."""
     with patch("apps.core.views_home.OnlineStatsView.get", side_effect=error):
@@ -122,12 +130,10 @@ def test_as_the_live_server_runs_one_row_and_no_connection_left_open() -> None:
         patch.object(counts, "add", watched),
     ):
         assert asyncio.run(ask()) == 500
+        _counts_end()
     assert _counted() == {"request_failed": 1}
     (used,) = seen
     assert used is not connections["default"], "another thread's"
-    for thread in threading.enumerate():
-        if thread.name == "count-a-failure":
-            thread.join(5)
     assert used.connection is None, "left open"
 
 
@@ -148,10 +154,9 @@ def test_a_count_that_hangs_holds_no_answer_and_piles_up_no_threads() -> None:
             assert len(started) == counts.AT_ONCE
     finally:
         let_go.set()
-    for thread in threading.enumerate():
-        if thread.name == "count-a-failure":
-            thread.join(5)
+    _counts_end()
     assert _ask(RuntimeError()) == 500
+    _counts_end()
     assert _counted() == {"request_failed": 1}, "once they end it counts again"
 
 
@@ -162,6 +167,7 @@ def test_a_thread_that_cannot_start_loses_one_count_not_all_that_follow() -> Non
         for _ in range(counts.AT_ONCE + 1):
             assert _ask(ValueError()) == 500
     assert _ask(ValueError()) == 500
+    _counts_end()
     assert _counted() == {"request_failed": 1}
 
 

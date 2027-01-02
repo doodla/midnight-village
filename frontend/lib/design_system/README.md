@@ -41,7 +41,8 @@ its line out.
   screen is laid on it:
   1. The screen is one `BoardStage(game:, hour:, pictures:, onStill:, child:)`. It builds no `BoardGround` and reads no picture itself.
   2. `hour` is the hour it wants; null keeps the one there is, but for another `game`, which begins at dusk on the same board
-     (`board_evening_test.dart`). While two stages change over, the arriving one decides.
+     (`board_evening_test.dart`). While two stages change over, the arriving one decides. With no stage on it the board
+     takes in the next dusk.
   3. `pictures` are the ones it needs beside `BoardPictures.stock`; they are read now and kept as long as a stage names them. No bundle: a
      stage builds its own list (`BoardPictures.back`, `art.token(...)`).
   4. A part asks for its own picture where it draws it (`BoardPiece(art, shape:)` for a paper, `BoardPicture(art)` for any other), and is

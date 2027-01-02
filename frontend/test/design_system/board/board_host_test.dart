@@ -199,7 +199,11 @@ void main() {
     expect(tester.state(_ground), same(state));
     await evening.rest(tester);
     expect(evening.told.last, 'second night');
-    expect(evening.asked.paths, hasLength(read));
+    // The morning made room for the next game's dusk while no stage was there.
+    expect(
+      [for (final path in evening.asked.paths.skip(read)) path.split('/').last],
+      ['day_360x640.webp', 'roofs_day_360x640.webp', 'lamp_day.webp'],
+    );
   });
 }
 
