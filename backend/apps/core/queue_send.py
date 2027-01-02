@@ -29,7 +29,7 @@ HEADER = b"x-vercel-oidc-token"
 # One that ends sooner than this may run out on its way.
 SPARE_SECONDS = 5.0
 KEPT_AT_MOST = 8
-WELL_FORMED = re.compile(r"[A-Za-z0-9_=.-]+")
+WELL_FORMED = re.compile(r"[A-Za-z0-9_=.-]{1,8192}")
 
 _lock = threading.Lock()
 _kept: dict[str, float] = {}  # token: when it ends (unix time); the last to come, last

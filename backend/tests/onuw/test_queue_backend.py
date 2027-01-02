@@ -685,14 +685,10 @@ def _row(
 
 
 class TestLostPublications:
-    def test_a_row_that_was_never_published_is_not_scheduled_after_a_few_seconds(
-        self, queue
-    ):
-        _row(published=False, scheduled_ago=60, due_in=30)
-        assert not timers.is_scheduled("other:1")
-
-    def test_a_row_being_published_right_now_still_counts(self, queue):
-        _row(published=False, scheduled_ago=1, due_in=30)
+    @pytest.mark.parametrize("ago", [1, 60])
+    def test_a_row_not_published_yet_is_never_made_anew(self, queue, ago):
+        """That would move its time: the sweep sends it as it is."""
+        _row(published=False, scheduled_ago=ago, due_in=30)
         assert timers.is_scheduled("other:1")
 
     def test_the_sweep_republishes_an_unpublished_row_with_the_same_token(self, queue):

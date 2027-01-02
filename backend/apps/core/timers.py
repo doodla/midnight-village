@@ -65,8 +65,8 @@ from . import queue_send
 
 logger = logging.getLogger(__name__)
 
-# In-process threads, of the memory backend and of timers the queue did not take (key -> Timer; the Timer's args hold
-# (key, token)). Guarded by _lock.
+# In-process threads: the memory backend's, and timers the queue did not take (key ->
+# Timer; the Timer's args hold (key, token)). Guarded by _lock.
 _registry: dict[str, threading.Timer] = {}
 _lock = threading.Lock()
 
@@ -421,30 +421,21 @@ def is_scheduled(key: str) -> bool:
 
     The row must exist. With the memory backend it must also be armed in THIS
     process (a row left by a dead process is not armed: start-up recovery, the
-    sweep or the lazy repair re-arms it). With the queue backend the row must
-    have been published, be kept by this process (``_arm``) or be younger than
-    ``PUBLISH_GRACE_SECONDS`` (its send may be in flight), and not be more than
-    ``OVERDUE_AFTER_SECONDS`` past due.
+    sweep or the lazy repair re-arms it). With the queue backend it must not be
+    more than ``OVERDUE_AFTER_SECONDS`` past due. One not sent yet counts: made anew
+    it would lose its time, and the ``sweep`` of the same beat or read sends it.
     """
     from apps.core.models import ScheduledTimer
 
     row = (
         ScheduledTimer.objects.filter(key=key)
-        .annotate(
-            since_scheduled=Now() - F("scheduled_at"), overdue=Now() - F("due_at")
-        )
-        .values("token", "published_at", "since_scheduled", "overdue")
+        .annotate(overdue=Now() - F("due_at"))
+        .values("token", "overdue")
         .first()
     )
     if row is None:
         return False
     if backend() == BACKEND_QUEUE:
-        if (
-            row["published_at"] is None
-            and _seconds(row["since_scheduled"]) > PUBLISH_GRACE_SECONDS
-            and _live_token(key) != row["token"]
-        ):
-            return False
         return _seconds(row["overdue"]) < OVERDUE_AFTER_SECONDS
     return _live_token(key) == row["token"]
 
