@@ -208,7 +208,7 @@ Android browser only. It is not a required check; a failed build leaves the prev
 "Deployed Check" (`.github/workflows/deployed-check.yml`, `tool/deployed_check.py`; its
 docstring lists the steps) moves the live branches. **Once ten changes went in since the last try, it also
 tries the live game** (`tool/live_due.py`; nobody plays yet, so not after every release): it waits for both
-builds to serve the merged commit, then plays a real Start, Join, deal and restart against the live addresses with no
+builds to serve the merged commit, then plays a real Start, Join, deal and restart, and one clock set over a game's socket, against the live addresses with no
 account, and every guest leaves at the end. Not due, its job "Live game works after the merge" shows as
 skipped and the run says "NOT DUE": nothing reads that as passed. After a failure every release is tried until one
 passes. To look at it now: "Run workflow" on `main` (its pass is not counted, its failure is). **After every release** `tool/live_builds.py` reads on GitHub

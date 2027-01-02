@@ -9,6 +9,7 @@ import json
 import multiprocessing
 from pathlib import Path
 
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.test import override_settings
 
@@ -76,6 +77,8 @@ class TheSocketLeg(ChannelsLiveServerTestCase):
 
         heard = [line for line in said if "heard" in line]
         assert len(heard) == 4, said  # two listeners: the deal, then the restart
+        rang = [line for line in said if "set over the game's socket rang" in line]
+        assert len(rang) == 1, said
         assert Lobby.objects.count() == 0
         names = sorted(get_user_model().objects.values_list("display_name", flat=True))
         assert names == sorted(deployed_sockets.GUEST_NAMES)
@@ -128,4 +131,17 @@ class TheSocketLeg(ChannelsLiveServerTestCase):
             deployed_sockets.Listener.hear = original
 
         # the abandoned game ended by its own short timers, and the guests left
+        assert Lobby.objects.count() == 0
+
+    def test_a_lost_clock_is_called_lost_before_a_beat_mends_it(self):
+        assert deployed_sockets.UNMENDED < settings.ONUW_PRESENCE_HEARTBEAT_SECONDS
+
+    def test_a_clock_set_over_the_games_socket_that_does_not_ring_fails(self):
+        original = deployed_sockets.UNMENDED
+        deployed_sockets.UNMENDED = 4.0  # gives up before its time
+        try:
+            with pytest.raises(deployed_check.Failed, match="did not ring"):
+                deployed_check.deal_is_heard(self.live_server_url, say=lambda _: None)
+        finally:
+            deployed_sockets.UNMENDED = original
         assert Lobby.objects.count() == 0

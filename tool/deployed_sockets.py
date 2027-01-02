@@ -9,7 +9,12 @@ Three throwaway guests sit at one table; two listen on the lobby's socket; the
 host deals: both must hear `game_started` within HEAR seconds. The game is
 then played through its stages as fast as the requests go (every length short,
 the host moving each stage on), the host plays again, and both must hear the
-table reopen (`lobby_update`, status `waiting`). Then all leave, and the last
+table reopen (`lobby_update`, status `waiting`).
+
+In that game one clock is set the way players set theirs: the last "Ready" at the
+look goes over an open GAME socket, which opens the night, and that socket must hear
+window 2 when the clock of window 1 runs out. Nothing is read meanwhile, as a read
+would mend a clock that was lost. Then all leave, and the last
 one out deletes the table and its game. On a failure the lengths are short so
 the game ends by its own timers, and leaving is tried until the server lets go.
 
@@ -27,15 +32,19 @@ import time
 import urllib.parse
 
 HEAR = 5.0  # seconds a listener may take to hear an event sent because of another's request
+# Seconds after a game socket opened in which nothing mends a lost clock: its first
+# beat, at 15 s (ONUW_PRESENCE_HEARTBEAT_SECONDS), sends one again that is overdue.
+UNMENDED = 14.0
 PLAYED = 150.0  # seconds a game of these lengths may take to reach its results
 GUEST_NAMES = ("Deploy check A", "Deploy check B", "Deploy check C")
-# Six cards for three players; nobody has to act at night for the game to go on.
-DECK = {"Werewolf": 2, "Villager": 3, "Seer": 1}
+# Six cards for three players; nobody has to act at night for the game to go on. With
+# the Doppelganger among them the night has a window 1, whose length is fixed.
+DECK = {"Werewolf": 2, "Villager": 2, "Seer": 1, "Doppelganger": 1}
 # The shortest the LIVE rules take (a night window is never under 5 s there; a
 # local server with relaxed rules would take less and prove nothing about live):
 # a game this check abandons ends by itself.
 LENGTHS = {
-    "card_look_seconds": 5,
+    "card_look_seconds": 30,  # the readies end it, the last over the game's socket
     "night_wave_seconds": 5,
     "night_min_window_seconds": 5,
     "night_doppelganger_window_seconds": 5,
@@ -104,7 +113,13 @@ class Listener:
     def _send(self, opcode: int, payload: bytes = b"") -> None:
         mask = os.urandom(4)
         masked = bytes(b ^ mask[i % 4] for i, b in enumerate(payload))
-        self._sock.sendall(bytes([0x80 | opcode, 0x80 | len(payload)]) + mask + masked)
+        size = len(payload)
+        long = size > 125
+        length = struct.pack(">BH", 0x80 | 126, size) if long else bytes([0x80 | size])
+        self._sock.sendall(bytes([0x80 | opcode]) + length + mask + masked)
+
+    def say(self, frame: dict) -> None:
+        self._send(0x1, json.dumps(frame).encode())
 
     def next_event(self, within: float) -> dict | None:
         """The next JSON event, or None when none came `within` seconds."""
@@ -164,6 +179,50 @@ def socket_url(api: str, path: str, token: str) -> str:
     scheme = "wss" if api.startswith("https") else "ws"
     return (
         f"{scheme}://{api.split('://', 1)[1]}{path}?token={urllib.parse.quote(token)}"
+    )
+
+
+def clock_over_the_socket(
+    call, api: str, origin: str | None, game: str, tokens: list[str], say=print
+) -> None:
+    """The look ends by a "Ready" sent over the last player's game socket, and the clock
+    which that sets, of night window 1, rings by itself."""
+    me = call("read the game", "GET", f"/api/onuw/games/{game}/me/", (200,), tokens[0])
+    ready = {"stage": me[1].get("stage"), "ready": True}
+    for token in tokens[:-1]:
+        path = f"/api/onuw/games/{game}/ready/"
+        call("ready", "POST", path, (200,), token, ready)
+    line = Listener(
+        socket_url(api, f"/ws/game/{game}/", tokens[-1]) + "&actions=1",
+        origin or api,
+    )
+    opened = time.monotonic()
+    try:
+        what = "the game's socket offers no taps (is ONUW_SOCKET_ACTIONS off?)"
+        line.hear(lambda e: e.get("type") == "actions", HEAR)
+        body = {**ready, "asked": int(time.time() * 1000)}
+        what = "a Ready over the game's socket was not answered"
+        sent = time.monotonic()
+        line.say({"type": "action", "id": 1, "kind": "ready", "body": body})
+        reply, _ = line.hear(lambda e: e.get("type") == "action_reply", HEAR)
+        if reply.get("status") != 200:
+            raise SocketFailed(f"it answered {reply.get('status')}")
+        what = "the clock that a tap over the game's socket set did not ring"
+        window = LENGTHS["night_doppelganger_window_seconds"]
+        line.hear(
+            lambda e: e.get("type") == "night_window" and e.get("window") == 2,
+            opened + UNMENDED - time.monotonic(),
+        )
+        waited = time.monotonic() - sent
+        if waited < window - 1:
+            raise SocketFailed(f"window 2 came after {waited:.2f} s, not its clock")
+    except SocketFailed as e:
+        raise SocketFailed(f"{what}: {e}") from None
+    finally:
+        line.close()
+    say(
+        f"  a clock of {window} s set over the game's socket rang {waited:.2f} s after the tap"
+        f" ({waited - window:.2f} s late)"
     )
 
 
@@ -311,6 +370,7 @@ def deal_is_heard(
             call(
                 "read the game", "GET", f"/api/onuw/games/{game}/me/", (200,), tokens[1]
             )
+        clock_over_the_socket(call, api, origin, game, tokens, say)
         play_to_results(call, game, tokens)
         sent = time.monotonic()
         call("play again", "POST", f"/api/lobbies/{code}/play-again/", (200,), host, {})
