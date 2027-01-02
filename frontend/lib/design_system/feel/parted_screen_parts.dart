@@ -21,7 +21,7 @@ class PartPair {
       }
       return MatrixUtils.transformRect(
         marks.single.getTransformTo(screen),
-        Offset.zero & marks.single.size,
+        marks.single.place,
       );
     }
     return null;

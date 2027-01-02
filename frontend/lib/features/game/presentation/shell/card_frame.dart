@@ -95,6 +95,6 @@ class CardFrame extends StatelessWidget {
       ),
     ),
     actions: actions,
-    actionsToEdge: actionsToEdge,
+    actionsAir: actionsToEdge ? underFoot(context) : null,
   );
 }
