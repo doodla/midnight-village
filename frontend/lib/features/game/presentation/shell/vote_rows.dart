@@ -111,7 +111,7 @@ class VoteRows extends StatefulWidget {
         Space.sm -
         size.token.size -
         size.gap -
-        VoteSlip.signRoomOf(context, size, practice: practice) -
+        VoteSlip.signRoomOf(size, practice: practice) -
         size.endPadding;
     final forName = nameRoom();
     final forPractice = nameRoom(practice: true);

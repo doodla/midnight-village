@@ -18,12 +18,6 @@ abstract final class CommonCopy {
   /// Night and dawn share the title (05, 06).
   static const nightTitle = Words._('The village sleeps');
 
-  /// Beside the name of a player whose phone the table no longer waits for
-  /// (08's tag, 09's row). It is most often locked with its player still there,
-  /// so it never says they left: that is the end board's ([EndCopy.leftTag]),
-  /// for one who did.
-  static const away = Words._('Away');
-
   /// A clock under a minute (05, 06, 08, 09, the deck's lengths): a bare
   /// "14" was not read as seconds (cold read on the real screens). From a
   /// minute it is "4:12", which reads as a clock.

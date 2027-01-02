@@ -5,9 +5,11 @@ import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/faces/held_face.dart';
 import 'package:midnight_village/design_system/feel/phase_change.dart';
 import 'package:midnight_village/design_system/layout/space.dart';
+import 'package:midnight_village/design_system/primitives/art_picture.dart';
 import 'package:midnight_village/design_system/primitives/deck_pile.dart';
 import 'package:midnight_village/design_system/primitives/face_down_card.dart';
 import 'package:midnight_village/design_system/primitives/name_tag.dart';
+import 'package:midnight_village/design_system/primitives/phone_mark.dart';
 import 'package:midnight_village/design_system/primitives/paper_mark.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/design_system/primitives/sealed_note.dart';
@@ -244,7 +246,14 @@ void main() {
     expect(states[sheet.esme.name], TagState.gone);
     expect(states[sheet.dev.name], TagState.pending);
     expect(states[sheet.ben.name], TagState.done);
-    expect(find.text(CommonCopy.away), findsOneWidget);
+    final away = find.byWidgetPredicate(
+      (w) => w is NameTag && w.state == TagState.gone,
+    );
+    Finder on(Type part) =>
+        find.descendant(of: away, matching: find.byType(part));
+    expect(on(PhoneMark), findsOneWidget);
+    expect(on(ArtPicture), findsOneWidget, reason: 'they keep their sigil');
+    expect(find.text('Away'), findsNothing);
   });
 
   testWidgets('04 at five: a tag with the hourglass for each player still to '
@@ -542,7 +551,7 @@ void main() {
   });
 
   testWidgets(
-    '09: a player whose phone is away reads "Away" at their row\'s end, no '
+    '09: a player whose phone is silent has a phone at their row\'s end, no '
     'hourglass; with only yours to give there is none',
     (tester) async {
       _phone(tester, _small);
@@ -553,7 +562,7 @@ void main() {
       expect(left.name, sheet.tenNames[7].$1);
       final row = find.byWidget(left);
       expect(
-        find.descendant(of: row, matching: find.text(CommonCopy.away)),
+        find.descendant(of: row, matching: find.byType(PhoneMark)),
         findsOneWidget,
       );
       expect(
@@ -632,11 +641,11 @@ void main() {
       final without = await states(left: true);
       expect(without['Esme'], TagState.gone);
       expect(without['Dev'], TagState.pending);
-      expect(find.text(CommonCopy.away), findsOneWidget);
+      expect(find.byType(PhoneMark), findsOneWidget);
       final back = await states(left: false);
       expect(back['Esme'], TagState.pending);
       await tester.pumpAndSettle();
-      expect(find.text(CommonCopy.away), findsNothing);
+      expect(find.byType(PhoneMark), findsNothing);
     });
   }
 
@@ -655,7 +664,7 @@ void main() {
           'Ben': '',
           'Cleo': '',
           'Dev': SpokenCopy.stillToGo,
-          'Esme': CommonCopy.away,
+          'Esme': SpokenCopy.away,
         },
       );
       await tester.pumpWidget(const SizedBox());
@@ -666,7 +675,7 @@ void main() {
       };
       expect(slips['Ben'], '');
       expect(slips['Dev'], SpokenCopy.stillToGo);
-      expect(slips['Esme'], CommonCopy.away);
+      expect(slips['Esme'], SpokenCopy.away);
       handle.dispose();
     },
   );

@@ -638,7 +638,6 @@ final screens = <String, Screen>{
         headline(TalkCopy.headline),
         text(TalkCopy.myNight),
         text(TalkCopy.deckCount),
-        text(CommonCopy.away),
         text(CommonCopy.progress),
         button(TalkCopy.readyToVote),
       ],
@@ -687,7 +686,6 @@ final screens = <String, Screen>{
         headline(VoteCopy.headline),
         button(VoteCopy.voteFor),
         text(VoteCopy.progress),
-        text(CommonCopy.away),
         text(VoteCopy.noOne),
       ],
       // Practice players among the rows, each tagged.
@@ -1010,6 +1008,7 @@ final spoken = [
   EndCopy.middle,
   // A player the table still waits on (04, 08, 09).
   SpokenCopy.stillToGo,
+  SpokenCopy.away,
   // 09's given row, and its button's name when it is no one.
   SpokenCopy.yourVote,
   // A lost Ready, vote or Choose (04, 06, 08, 09): what "Try again" tries.

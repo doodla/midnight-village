@@ -329,6 +329,13 @@ const inventory = <PartEntry>[
         'the one sign for still to go: a drop of navy wax with an hourglass cut from bone paper on it (filled, with a shadow; no ring), on a tag\'s or a plaque\'s corner or at the end of a vote\'s slip',
   ),
   PartEntry(
+    'PhoneMark',
+    'primitives/phone_mark.dart',
+    plain: 'the same as in paper',
+    paper:
+        'a small phone face down with one lens, in the ink of the tag or slip it lies on: a friend whose phone is silent',
+  ),
+  PartEntry(
     'PaperSeal',
     'primitives/paper_seal.dart',
     plain: 'a scalloped bone seal with a red impression',
