@@ -81,8 +81,7 @@ CLOCK_SKEW_SECONDS = 2.0
 # (lost, or its job kept failing) no longer counts as scheduled, so the lazy
 # repair (recovery.ensure_timers) can re-create the timer.
 OVERDUE_AFTER_SECONDS = 120.0
-# A row that has not been published for this long is not "scheduled" (an
-# instance died between the row and the send): sweep / the lazy repair publish it.
+# A row not published this long after it was written was never sent: the sweep sends it.
 PUBLISH_GRACE_SECONDS = 5.0
 # The sweep re-publishes a published row once it is this far past due...
 SWEEP_OVERDUE_SECONDS = 5.0
@@ -258,12 +257,14 @@ def schedule(
     params: dict[str, Any] | None = None,
     *,
     unless_sooner: bool = False,
+    token: str = "",
 ) -> None:
     """Schedule (or replace) the timer under ``key``.
 
     Upserts the row with a fresh token (any earlier thread / message for the key is
     now stale), then arms the backend. Callers run this after their commit. With
-    ``unless_sooner`` a timer is only ever brought forward, by a second or more.
+    ``unless_sooner`` a timer is only ever brought forward, by a second or more. With the
+    row's present ``token`` its earlier message still counts, if this one is lost.
     """
     from apps.core.models import ScheduledTimer
 
@@ -271,7 +272,7 @@ def schedule(
     if job not in JOBS:
         raise ValueError(f"Unknown timer job: {job!r}")
     delay = max(0.0, float(delay_seconds))
-    token = uuid.uuid4().hex
+    token = token or uuid.uuid4().hex
     values = {
         "token": token,
         "job": job,
@@ -286,6 +287,28 @@ def schedule(
         return
     if _arm(key, token, delay):
         _mark_published(key, token)
+
+
+def schedule_next(key: str, delay_seconds: float, job: str) -> None:
+    """For a job that sets itself again, hours or more ahead: inside its own firing. A
+    message that cannot be sent raises, which undoes the firing, so the queue delivers
+    that one again; sent after the commit, nothing would be left to try again."""
+    from apps.core.models import ScheduledTimer
+
+    token = uuid.uuid4().hex
+    values = {
+        "token": token,
+        "job": job,
+        "params": {},
+        "due_at": Now() + timedelta(seconds=delay_seconds),
+        "scheduled_at": Now(),
+        "published_at": Now(),
+    }
+    ScheduledTimer.objects.update_or_create(key=key, defaults=values)
+    if backend() == BACKEND_QUEUE:
+        send_message(key, token, delay_seconds)
+    else:
+        _arm_thread(key, token, delay_seconds)
 
 
 def _write_unless_sooner(key: str, values: dict[str, Any]) -> str:
@@ -423,7 +446,7 @@ def is_scheduled(key: str) -> bool:
     process (a row left by a dead process is not armed: start-up recovery, the
     sweep or the lazy repair re-arms it). With the queue backend it must not be
     more than ``OVERDUE_AFTER_SECONDS`` past due. One not sent yet counts: made anew
-    it would lose its time, and the ``sweep`` of the same beat or read sends it.
+    it would lose its time, and a ``sweep`` sends it, a beat later at most.
     """
     from apps.core.models import ScheduledTimer
 

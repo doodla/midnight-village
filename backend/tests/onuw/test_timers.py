@@ -323,7 +323,7 @@ class TestQueueBackend:
             def __init__(self, token=None):
                 pass
 
-            async def send(self, topic, payload, delay=0):
+            async def send(self, topic, payload, delay=0, retention=None):
                 sent.append((topic, payload, delay))
 
         monkeypatch.setattr(vercel.queue, "QueueClient", Client)

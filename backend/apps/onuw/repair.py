@@ -10,9 +10,9 @@ The repair runs in two places, so it never depends on a phone reading:
 - ``GET /me/`` and its twin on a socket that opens (``me.read``);
 - the game socket's heartbeat (``GameConsumer._beat_work``), every
   ``heartbeat_seconds`` while anyone sits at the table (at the results it only
-  sends what was left unsent). Each beat only the game's oldest fresh socket runs it (asked in the
-  beat's own statement, ``beat.refresh``), so it runs about once per game per
-  beat, whichever process holds the sockets, with nothing new stored.
+  sends what was left unsent). Each beat only the game's oldest fresh socket runs
+  it (asked in the beat's own statement, ``beat.refresh``), so it runs about once
+  per game per beat, whichever process holds the sockets, with nothing new stored.
 
 A repair that fails is counted where the owner looks (``repair_failed`` in the
 observe report, no ids) and logged: at ERROR the first time for a game, then at
