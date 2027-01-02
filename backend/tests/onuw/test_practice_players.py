@@ -398,12 +398,26 @@ class TestSeatingPracticePlayers:
         names = [p["user"]["display_name"] for p in reply.data["players"]]
         assert names == ["Ana", NAMES[0], "Cleo"]
 
-    def test_a_table_full_of_people_still_refuses_a_join(self, table):
+    def test_the_number_rises_only_when_no_practice_player_can_give_up_a_seat(
+        self, table
+    ):
+        t = table(["Ana", "Ben"], seats=3)
+        t.practice(count=1)
+        url = reverse("core:lobby-join", kwargs={"code": t.code})
+        numbers = []
+        for name in ("Cleo", "Dev"):
+            t.people[name] = _person(name)
+            reply = t.post(name, url, {})
+            numbers.append((reply.data["deal"]["seats"], t.practice_ids()))
+        assert numbers == [(3, []), (4, [])]
+        assert reply.data["practice"] == {"most": 0}
+
+    def test_practice_players_never_raise_the_number(self, table):
         t = table(["Ana", "Ben", "Cleo"], seats=3)
-        dev = _person("Dev")
-        t.people["Dev"] = dev
-        reply = t.post("Dev", reverse("core:lobby-join", kwargs={"code": t.code}), {})
-        assert reply.data["code"] == "lobby_full"
+        reply = t.practice(count=1)
+        assert reply.status_code == status.HTTP_400_BAD_REQUEST
+        assert reply.data == {"detail": "Lobby is full.", "code": "lobby_full"}
+        assert t.lobby()["settings"]["seats"] == 3
 
 
 class TestPracticePlayersNeverHost:
