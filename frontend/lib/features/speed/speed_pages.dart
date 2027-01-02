@@ -146,6 +146,7 @@ class _SpeedPageState extends State<SpeedPage> {
     final rounds = result.rounds;
     final scored = !result.reducedMotion;
     return [
+      Text(SpeedCopy.test.fill({'n': SpeedResult.version})),
       if (result.firstFour case final n?)
         Text(SpeedCopy.firstFour.fill({'n': n}), style: title),
       if (result.stopped?.words != SpeedCopy.touched &&

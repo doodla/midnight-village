@@ -56,6 +56,9 @@ class SpeedResult {
   /// from the phone's runs.
   static const tooClose = 10, momentTooClose = 15;
 
+  /// Changes when results before and after it are not comparable.
+  static const version = 4;
+
   final List<SpeedRound> rounds;
 
   /// Why the rest of the game was not played to its end, or null: the rounds
@@ -138,6 +141,9 @@ class SpeedResult {
   ///   where the animations are off or a moment had no pictures. `worst`: null
   ///   where they are off. `stopped`: why the rest was not played to its end;
   ///   `smooth` is null then, and `first_four` stands.
+  /// - Before `"v": 4` the run's own finger let a picture come only every second
+  ///   turn of the screen: the `scroll`, `drag` and `board` of those runs, and
+  ///   so their `smooth`, are not to be set beside later ones.
   /// - `touched`: one for each game of the round, the first four's and then the
   ///   rest's.
   /// - A moment's numbers stand in the order of `columns`. `smooth_own_rate`:
@@ -157,7 +163,7 @@ class SpeedResult {
     final agent = '${phone['agent'] ?? ''}';
     final worst = this.worst;
     return {
-      'v': 3,
+      'v': version,
       'commit': BuildId.mine,
       for (final name in const [
         'renderer',
