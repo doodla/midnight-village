@@ -315,10 +315,12 @@ check-release:
 web-smoke *build:
     ../tool/heavy.py -- bash tool/web_smoke/run.sh {{build}}
 
-# Installs what `web-smoke` needs where it looks first (CI: the "Web page smoke" job)
+# Installs what `web-smoke` needs where it looks first (CI: the "Web page smoke" job). No
+# `--with-deps`: GitHub's machine has Chromium's libraries, and the fonts it added came from a
+# store that once hung for nine minutes. A download that hangs is asked for again.
 web-smoke-setup:
     npm install --no-save --prefix tool/web_smoke playwright@1.63.0 @vercel/routing-utils@6.6.1
-    npx --prefix tool/web_smoke playwright install --with-deps chromium
+    for try in 1 2 3; do timeout 90 npx --prefix tool/web_smoke playwright install --only-shell chromium && exit 0; done; exit 1
 
 # Build for web (production)
 build-web:
