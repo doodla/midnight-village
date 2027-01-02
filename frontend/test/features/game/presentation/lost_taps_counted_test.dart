@@ -212,13 +212,8 @@ void main() {
     expect(recorder.said, isEmpty);
   });
 
-  for (final (name, again) in [
-    (
-      'the same pick tapped again',
-      (LiveGameSetup s) => s.notifier.pickVote(29),
-    ),
-    ('the vote given to it', (LiveGameSetup s) => s.notifier.lockVote(29)),
-  ]) {
+  for (final lock in [false, true]) {
+    final name = lock ? 'the vote given to it' : 'the same pick tapped again';
     test('a lost pick going again, and $name: one vote, so one loss and one '
         'landing', () async {
       final setup = await phone('me_voting_unpicked');
@@ -228,7 +223,14 @@ void main() {
       setup.networkBack();
       await setup.settle();
       expect(setup.game.tapOf(OutboxLane.vote), TapState.sending);
-      expect(await again(setup), const Queued());
+      if (lock) {
+        unawaited(setup.notifier.lockVote(29));
+        await setup.settle();
+        expect(posts.length, 2, reason: 'the lock bypasses the pending pick');
+        posts.lose(1);
+      } else {
+        expect(await setup.notifier.pickVote(29), const Queued());
+      }
       posts.lose();
       setup.http.stopHolding(
         method: 'POST',
@@ -237,7 +239,10 @@ void main() {
       await online(setup);
       expect(setup.game.tapOf(OutboxLane.vote), TapState.lost);
       expect(recorder.said, ['lost vote']);
-      setup.answerPost('/vote/', 'game/vote_locked');
+      setup.answerPost(
+        '/vote/',
+        lock ? 'game/vote_locked' : 'game/vote_repicked',
+      );
       await online(setup);
       expect(recorder.said, ['lost vote', 'landed vote']);
     });

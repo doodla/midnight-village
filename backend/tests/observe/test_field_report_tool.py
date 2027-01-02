@@ -36,18 +36,45 @@ def test_the_recorded_report_prints_every_part() -> None:
 
     printed = field_report.text(report)
 
-    assert printed.startswith("Field report: 1 summaries (1 at a game's end")
+    assert printed.startswith("Field report: 1 summary (1 at a game's end")
     assert "talk tap main_button POST /api/onuw/games/·/ready/ [android chrome] x6" in (
         printed
     )
-    assert "Screens per phone, most long frames first" in printed
+    assert "summaries by device class" in printed
+    assert "Taps start at lift, holds at press" in printed
+    assert "Neither verifies a vote appeared on screen" in printed
+    assert "Screens by device class, most long frames first" in printed
     assert "end [android chrome]: 300, 9, 4, 240 ms" in printed
     assert "table tap other [android chrome] x5 (3 started nothing)" in printed
     assert "No recent cause x2, counted, not timed:" in printed
-    assert "1 database waking, in 1 of 1 summaries" in printed
+    assert "1 database waking, in 1 of 1 summary" in printed
     assert "412 s after the phone's last request" in printed
-    assert "froze for a second or more: 1 phone of 1 measured, worst 1.4 s" in printed
+    assert "froze for a second or more: 1 summary of 1 measured, worst 1.4 s" in printed
     assert "build faf62a1 · canvaskit · android chrome: 1 summary" in printed
+
+
+def test_movement_says_how_smooth_then_the_hitches_and_their_side() -> None:
+    printed = field_report.text(report.build([made_row("aaaaaaa", "skwasm", 1, 0)]))
+
+    talk = (
+        "95.0% smooth (42 missed; 800 pictures / 840 due), 57.1 a second; "
+        "late 20, 5, 1, 180 ms; page 6, drawing 12"
+    )
+    assert f"  talk [android chrome]: {talk}" in printed
+    opens = "80.0% smooth (12 missed; 50 pictures / 60 due), 50.0 a second; late 8"
+    assert f"  change vote_opens [android chrome]: {opens}" in printed
+    assert f"\n    talk: {talk}" in printed, "and under its build"
+    assert "Low smooth with pictures near due means uneven drawing times" in printed
+
+
+def test_a_report_with_no_movement_measured_says_nothing_of_it() -> None:
+    row = made_row("aaaaaaa", "skwasm", 1, 0)
+    del row.body["pace"]
+    from_an_older_server = report.build([row])
+    del from_an_older_server["pace"]
+
+    assert "Movement" not in field_report.text(report.build([row]))
+    assert "Movement" not in field_report.text(from_an_older_server)
 
 
 def test_the_29_nov_report_shows_no_minutes_long_change_and_no_timed_idle_tap() -> None:
@@ -179,7 +206,7 @@ def test_stalls_and_restarts_are_said_in_plain_words_at_the_top_and_per_group() 
 
     top = printed.split("\nTaps,")[0]
     assert (
-        "  froze for a second or more: 2 phones of 3 measured, worst 4.2 s "
+        "  froze for a second or more: 2 summaries of 3 measured, worst 4.2 s "
         "(2 frames, 3 tasks)"
     ) in top
     assert "  came back after the page died: 1" in top
@@ -187,12 +214,12 @@ def test_stalls_and_restarts_are_said_in_plain_words_at_the_top_and_per_group() 
     assert "  came back after the browser dropped the page: 1" in top
     own = printed.split("build 14ac810 · skwasm (own thread)")[1].split("build ")[0]
     assert (
-        "  froze for a second or more: 1 phone of 2 measured, worst 4.2 s "
+        "  froze for a second or more: 1 summary of 2 measured, worst 4.2 s "
         "(1 frame, 3 tasks)"
     ) in own
     assert "  came back after the page died: 1" in own
     other = printed.split("build 8279a87 · canvaskit")[1]
-    assert "froze for a second or more: 1 phone of 1 measured, worst 1.1 s" in other
+    assert "froze for a second or more: 1 summary of 1 measured, worst 1.1 s" in other
     assert "came back" not in other.split("  Taps")[0]
 
 
@@ -206,13 +233,13 @@ def test_a_report_with_no_stalls_measured_says_nothing_of_them() -> None:
     assert "came back" not in printed
 
 
-def test_phones_that_measured_and_never_froze_are_said_to() -> None:
+def test_zero_freezes_in_measured_summaries() -> None:
     row = made_row("14ac810aa", "skwasm", 4, 1)
     row.body["stalls"] = {"tasks": 0, "frames": 0, "worst": 0.0}
 
     printed = field_report.text(report.build([row]))
 
-    assert "froze for a second or more: 0 phones of 1 measured\n" in printed
+    assert "froze for a second or more: 0 summaries of 1 measured\n" in printed
 
 
 def test_a_filtered_report_says_what_it_was_filtered_to() -> None:
@@ -220,6 +247,16 @@ def test_a_filtered_report_says_what_it_was_filtered_to() -> None:
     built["filter"] = {"commit": "14ac", "renderer": "skwasm"}
 
     assert "(only commit 14ac, renderer skwasm)" in field_report.text(built)
+
+
+def test_an_older_server_cannot_silently_ignore_the_summary_end(capsys, monkeypatch):
+    monkeypatch.setenv("FIELD_REPORT_KEY", KEY)
+    monkeypatch.setattr(field_report, "fetch", lambda *_: {"filter": {}})
+
+    assert field_report.main(["--end", "end_board", "--json"]) == 2
+    captured = capsys.readouterr()
+    assert not captured.out
+    assert "did not apply --end" in captured.err
 
 
 @pytest.mark.integration
@@ -236,7 +273,7 @@ def test_it_reads_a_real_server_with_the_owners_key(
 
     monkeypatch.setenv("FIELD_REPORT_KEY", KEY)
     assert field_report.main(["--api", live_server.url, "--last", "5"]) == 0
-    assert "Field report: 1 summaries" in capsys.readouterr().out
+    assert "Field report: 1 summary" in capsys.readouterr().out
     assert field_report.main(["--api", live_server.url, "--json"]) == 0
     assert json.loads(capsys.readouterr().out)["summaries"] == 1
 
@@ -244,6 +281,8 @@ def test_it_reads_a_real_server_with_the_owners_key(
     assert json.loads(capsys.readouterr().out)["by"][0]["renderer"] == "canvaskit"
     assert field_report.main(["--api", live_server.url, "--renderer", "skwasm"]) == 0
     assert "no summaries match (only renderer skwasm)" in capsys.readouterr().out
+    assert field_report.main(["--api", live_server.url, "--end", "hidden"]) == 0
+    assert "no summaries match (only end hidden)" in capsys.readouterr().out
     assert field_report.main(["--api", live_server.url, "--commit", "faf6"]) == 0
     printed = capsys.readouterr().out
     assert "build faf62a1 · canvaskit · android chrome" in printed

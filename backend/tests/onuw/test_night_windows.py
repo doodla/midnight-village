@@ -960,11 +960,11 @@ class TestFixedDoppelgangerWindow:
         assert night.refresh().phase_deadline == deadline
         assert night.game.current_wave == 1
 
-    def test_default_length_is_ten_seconds(self, make_night) -> None:
+    def test_default_length_is_twenty_seconds(self, make_night) -> None:
         night = make_night({"a": "Villager", "b": "Villager", "c": "Villager"})
         night.game.settings = {}
 
-        assert night_window._fixed_window_seconds(night.game, 1) == 10
+        assert night_window._fixed_window_seconds(night.game, 1) == 20
         assert night_window._fixed_window_seconds(night.game, 2) == 0
 
     def test_deadline_announced_at_the_start_is_the_real_close_time(
@@ -1248,7 +1248,7 @@ class TestBadStoredTimerValues:
         )
         night.start()
 
-        assert night.timer_delays(1) == [10]  # default fixed length
+        assert night.timer_delays(1) == [20]  # default fixed length
         night.host_close_window()
         assert night.refresh().current_wave == 2
         assert night.timer_delays(2) == [40]  # default maximum and extra time

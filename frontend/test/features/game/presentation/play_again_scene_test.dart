@@ -360,14 +360,10 @@ void main() {
   testWidgets('the end board\'s sunset goes with its ground', (tester) async {
     final s = await _atEnd(tester);
     double sunset() => tester
-        .widgetList<Opacity>(
-          find.ancestor(
-            of: find.byType(EndDawnSky),
-            matching: find.byType(Opacity),
-          ),
-        )
-        .first
-        .opacity;
+        .element(find.byType(EndDawnSky))
+        .findAncestorWidgetOfExactType<FadeTransition>()!
+        .opacity
+        .value;
     await _hostPlaysAgain(tester, s);
     await tester.pump(Motion.groundFade ~/ 2);
     expect(sunset(), inExclusiveRange(0.05, 0.95));
