@@ -39,7 +39,7 @@ Future<(ShellSetup, Offset)> _picked(
   return (s, tester.getCenter(confirm));
 }
 
-/// The night's clock runs out: pumps to the talk's first frame.
+/// The night's clock runs out: pumps to the talk's first picture.
 Future<void> _nightEnds(WidgetTester tester, ShellSetup s) async {
   s
     ..answerMe(recordedMe('me_discussion_choose_troublemaker'))
@@ -48,6 +48,8 @@ Future<void> _nightEnds(WidgetTester tester, ShellSetup s) async {
     await tester.pump(_ms * 5);
   }
   expect(find.byType(TalkScreen), findsOneWidget);
+  // The first picture that shows any of it.
+  await tester.pump(fingerFrame);
 }
 
 void main() {
