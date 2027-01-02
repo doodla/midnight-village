@@ -583,13 +583,14 @@ void main() {
     },
   );
 
-  // Nothing on a tag or a row moves as its player's phone falls silent: your
+  // Nothing on a tag or a row moves sideways, and none changes its size, as its
+  // player's phone falls silent (one still to go lies raised, as ever): your
   // own, one with no sigil this app knows, and the red row your vote is on.
   testWidgets('the phone lies in the hourglass\'s room on every tag and row', (
     tester,
   ) async {
     _phone(tester, _small);
-    Future<(Size, Offset)> at(
+    Future<(Size, double)> at(
       Widget Function(TagState) part,
       TagState s,
     ) async {
@@ -607,7 +608,7 @@ void main() {
       );
       return (
         tester.getSize(find.byType(PaperPiece).first),
-        tester.getTopLeft(find.text('Esme')),
+        tester.getTopLeft(find.text('Esme')).dx,
       );
     }
 
