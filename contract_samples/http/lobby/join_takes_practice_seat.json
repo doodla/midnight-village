@@ -60,11 +60,11 @@
       },
       "token": "moth",
       "joined_at": "2024-03-07T22:40:58Z",
-      "connected": false
+      "connected": true
     }
   ],
   "created_at": "2024-03-07T22:36:18Z",
-  "rev": 12,
+  "rev": 11,
   "deck_preview": null,
   "deck_cards": {
     "Seer": 1,

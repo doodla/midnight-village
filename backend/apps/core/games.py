@@ -79,9 +79,10 @@ class GameHooks:
 
         Such a table's lobby body has ``lobby_extras`` and per-member
         ``connected``; it hears a ``lobby_update`` when a member joins, leaves,
-        drops (after ``presence_grace_seconds``) or comes back after being shown
-        as gone; and a join of it is refused to someone seated at another waiting
-        table (``already_at_table``). Any other table is answered as before."""
+        drops or never opens the table (after ``presence_grace_seconds``) or comes
+        back after being shown as gone; and a join of it is refused to someone seated
+        at another waiting table (``already_at_table``). Any other table is answered
+        as before."""
         return False
 
     def lobby_extras(self, lobby) -> dict[str, Any]:
@@ -91,12 +92,26 @@ class GameHooks:
 
     def seat_limit(self, lobby) -> int | None:
         """The most members the table takes now, below ``max_players`` (None: no
-        lower limit). A join past it is refused as ``lobby_full``."""
+        lower limit). A practice player past it is refused as ``lobby_full``; for a
+        person who joins it is raised (``one_more_seat``)."""
         return None
 
+    def one_more_seat(self, lobby, present: int) -> None:
+        """Make the table one bigger: a person joins and all ``present`` seats of
+        ``seat_limit`` are taken by people, below ``max_players``. Store a limit of
+        ``present + 1``. The caller holds the Lobby row lock, seats the person and
+        tells the table. A game with no ``seat_limit`` is never asked."""
+
     def presence_grace_seconds(self, lobby) -> int:
-        """How long a member who lost their last socket still shows as connected."""
+        """How long a member who lost their last socket, or has just sat down and
+        opened none yet, still shows as connected."""
         return 0
+
+    def handover_seconds(self, lobby, seconds: int) -> int:
+        """How long the host may be away before the role passes on (0: for good), from
+        the ``seconds`` the table set. A game whose stages wait for the host gives
+        the default for 0."""
+        return seconds
 
     def member_game(self, lobby, user_id: int) -> dict[str, Any] | None:
         """The lobby's newest game as ``{"game_id", "phase"}`` if this user plays in it.
@@ -125,6 +140,12 @@ class GameHooks:
         all a game without this hook does. The caller holds the Lobby row and no game
         of the table is running."""
         return self.played_user_ids(lobby, username_prefix)
+
+    def forget_sockets(self, lobby, user_id: int) -> list[str]:
+        """The user was taken off the table: forget their sockets on its games, quietly,
+        so that those closing next are no drop. Returns the groups of the games they had
+        one on. The caller holds the Lobby row and no game of the table is running."""
+        return []
 
     def in_running_game(self, user_id: int, since: datetime) -> bool:
         """Whether the user was dealt into a game that still runs, at any table active

@@ -3,8 +3,9 @@ The night's loop: when a window opens and when it closes.
 
 ``start_night_phase`` opens the first window, ``_open_window`` arms its timer,
 ``_close_or_defer`` closes it when everyone present has acted (or holds it for its
-minimum length), and ``advance_wave`` resolves it and opens the next, or moves on to
-the discussion. What happens inside one window is ``night_window``.
+minimum length, or for somebody still at "Who's with you?"), and ``advance_wave``
+resolves it and opens the next, or moves on to the discussion. What happens inside one
+window is ``night_window``.
 """
 
 from __future__ import annotations
@@ -14,7 +15,15 @@ import logging
 from django.db import transaction
 from django.utils import timezone
 
-from . import basics, look_stage, night_picks, night_window, readiness, settled
+from . import (
+    basics,
+    look_stage,
+    night_asks,
+    night_picks,
+    night_window,
+    readiness,
+    settled,
+)
 from .models import Game, Phase, PlayerRole
 from .protocol import (
     NIGHT_WINDOWS,
@@ -83,22 +92,25 @@ def _open_window(game: Game, window: int) -> None:
 
     # With nobody to wait for (no actors, or every actor's phone has been gone
     # past the grace period), the window still lasts its minimum length.
-    if readiness._night_ready_to_close(game):
-        _close_or_defer(game)
+    _advance_if_ready(game)
 
 
-def _close_or_defer(game: Game) -> None:
-    """Close the current window now, or at its minimum length if that is later.
+def _close_or_defer(game: Game, prs: list[PlayerRole]) -> None:
+    """Close the current window now, or at its minimum length if that is later, or
+    while a question is open (``night_asks``) at the clock's visible zero, if that ends
+    anything.
 
     Called with the Game row locked once every actor in the window is done.
     Rescheduling replaces the window's maximum timer under the same key; the
-    callback is idempotent per window. A fixed-length window (window 1) never
-    closes because its actors are done: only its own timer closes it.
+    callback is idempotent per window. The Doppelganger's window never closes
+    because its actors are done (``night_window.closes_when_done``).
     """
     window = game.current_wave
-    if night_window._fixed_window_seconds(game, window) > 0:
+    if not night_window.closes_when_done(game, window):
         return
-    delay = night_window._min_close_delay(game)
+    delay = night_asks.early_close_delay(game, prs)
+    if delay is None:
+        return
     if delay > 0:
         basics._schedule_after_commit(
             basics._window_timer_key(game, window),
@@ -113,12 +125,12 @@ def _close_or_defer(game: Game) -> None:
 def _auto_advance_wave(game: Game, wave_number: int, deferred: bool = False) -> None:
     """Auto-advance a wave when its timer expires, marking non-actors as skipped.
 
-    ``deferred`` marks the early close scheduled for a window's minimum length
-    (everyone it waited for was done). Anything may have happened since: a
-    player treated as gone may have reconnected. So it re-checks, under the
-    lock, that the window may still close; if not, the window's normal
-    timer is put back instead. An end that has been reached (``basics.stage_ends_at``)
-    always closes.
+    ``deferred`` marks the early close scheduled for a window's minimum length or
+    for its visible zero (every choice it waited for was made). Anything may have
+    happened since: a player treated as gone may have reconnected, a question may
+    have opened. So it re-checks, under the lock, that the window may still close;
+    if not, the timer it now needs (if any) is put back instead. An end that has been
+    reached (``basics.stage_ends_at``) always closes.
     In the ordinary case (still ready) this closes at exactly the same moment.
     """
     if game.current_wave != wave_number:
@@ -126,9 +138,15 @@ def _auto_advance_wave(game: Game, wave_number: int, deferred: bool = False) -> 
     if deferred:
         ends_at = basics.stage_ends_at(game)
         end_reached = ends_at is not None and timezone.now() >= ends_at
-        if not end_reached and not readiness._night_ready_to_close(game):
-            night_window._restore_deadline_timer(game)
-            return
+        if not end_reached:
+            prs = readiness._player_roles(game)
+            may_close = night_window.closes_when_done(game, wave_number)
+            if not may_close or not readiness._night_ready_to_close(game, prs):
+                night_window._restore_deadline_timer(game)
+                return
+            if night_asks.asking(game, prs):
+                _close_or_defer(game, prs)
+                return
     advance_wave(game)
 
 
@@ -177,9 +195,20 @@ def advance_wave(game: Game) -> None:
         night_window.transition_to_discussion(game)
 
 
-def _advance_if_ready(game: Game) -> None:
+def _advance_if_ready(
+    game: Game, prs: list[PlayerRole] | None = None, *, changed: bool = True
+) -> None:
     """Close the open night window if there is nothing left to wait for (the
     caller holds the Game row lock and has checked the phase is night). A
-    fixed-length window 1 is never closed from here (``_close_or_defer``)."""
-    if readiness._night_ready_to_close(game):
-        _close_or_defer(game)
+    fixed-length window 1 is never closed from here (``_close_or_defer``).
+
+    ``prs``: the game's rows as ``_player_roles`` read them, when the caller has.
+    ``changed`` False: the caller did nothing the night waits for, so the end that is
+    already set for an open question stands. Setting it again would be work that a
+    sleeper's phone could tell from a table where somebody still chooses."""
+    if prs is None:
+        prs = readiness._player_roles(game)
+    if not readiness._night_ready_to_close(game, prs):
+        return
+    if changed or not night_asks.asking(game, prs):
+        _close_or_defer(game, prs)

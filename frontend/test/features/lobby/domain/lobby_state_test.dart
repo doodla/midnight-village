@@ -150,8 +150,12 @@ void main() {
       );
       expect(plain.deal, isNotNull);
       expect(plain.deckPreview, isNull); // a custom deck
-      // Recorded with no lobby socket open: nobody is shown at the table.
-      expect(plain.players.every((p) => !p.connected), isTrue);
+      // Recorded with no lobby socket open: only the friend who has just sat
+      // down is shown at the table.
+      expect(
+        [for (final p in plain.players) p.connected],
+        [false, false, false, false, false, true],
+      );
     });
   });
 
