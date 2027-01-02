@@ -11,6 +11,7 @@ import 'package:midnight_village/features/game/presentation/shell/table_changes.
 import 'package:midnight_village/features/game/presentation/shell/talk_screen.dart';
 import 'package:midnight_village/features/game/presentation/shell/vote_screen.dart';
 import 'package:midnight_village/features/game/presentation/shell/waits.dart';
+import 'package:midnight_village/features/settings/presentation/settings_opener.dart';
 
 import '../../../helpers/frame_pixels.dart';
 import '../../../helpers/outcome_samples.dart';
@@ -454,8 +455,11 @@ void main() {
           // The vote's last paper slip has folded by then.
           if (at >= 440 && foot < size.height - 4) {
             final frame = await FramePixels.of(tester);
+            // The settings' cog stands on the ground: its own square is iron.
+            final cog = tester.getRect(find.byType(SettingsOpener));
             for (var y = foot + 3; y < size.height; y += 8) {
               for (var x = 4.0; x < size.width; x += 8) {
+                if (cog.contains(Offset(x, y))) continue;
                 looked++;
                 final color = Color(frame.at(x, y));
                 expect(
