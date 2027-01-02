@@ -133,8 +133,8 @@ class FootGuard with WidgetsBindingObserver {
   /// of those it let go.
   bool letsGo(Offset at) => asleep || _runsOn(at);
 
-  /// The presses of this change that were let go, the last on each spot: two
-  /// fingers that drum in turn each have their own.
+  /// The presses of this change that were let go, every one: two fingers that
+  /// drum in turn sway, and the one's would take the place of the other's.
   final _before = <_LetGoPress>[];
 
   bool _runsOn(Offset at) {
@@ -285,9 +285,7 @@ class FootGuard with WidgetsBindingObserver {
     _letGo(event);
   }
 
-  void _letGo(PointerDownEvent event) => _before
-    ..removeWhere((press) => press.near(event.position))
-    ..add(_LetGoPress(event));
+  void _letGo(PointerDownEvent event) => _before.add(_LetGoPress(event));
 
   /// Whether a foot let [event]'s press go: whoever hears every touch on the
   /// screen asks this first (the foot hears it before they do).

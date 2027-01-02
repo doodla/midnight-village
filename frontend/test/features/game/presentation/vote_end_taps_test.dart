@@ -134,6 +134,7 @@ void main() {
       await tester.pump(_ms * 24);
       expect(_playedAgain(s), 0, reason: '$at ms');
     }
+    expect(_revealing(tester), isTrue, reason: 'let go, they settle nothing');
     await s.close(tester);
   });
 
