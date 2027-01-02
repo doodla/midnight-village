@@ -1,9 +1,10 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
-import 'package:flutter/foundation.dart' show mapEquals;
+import 'package:flutter/foundation.dart' show mapEquals, setEquals;
 
 import '../../../core/host/host_change.dart';
 import '../../../design_system/models/role.dart' show RoleId, RoleIdX;
 import '../../../design_system/skin/art_set.dart' show TokenId;
+import 'card_offer.dart';
 
 part 'lobby_state.freezed.dart';
 part 'lobby_table.dart';
@@ -99,6 +100,7 @@ class DealReadiness {
     required this.need,
     required this.have,
     this.seats,
+    this.offer,
   });
 
   factory DealReadiness.fromJson(Map<String, dynamic> json) => DealReadiness(
@@ -107,12 +109,16 @@ class DealReadiness {
     have: json['have'] as int,
     // A server from before the number of players sends none: open.
     seats: json['seats'] as int?,
+    offer: CardOffer.fromJson(json['offer']),
   );
 
   final bool ok;
   final int need;
   final int have;
   final int? seats;
+
+  /// The cards to take out or put in so that the deck fits (none: null).
+  final CardOffer? offer;
 
   /// The deck holds the cards the deal needs (the server's two numbers).
   bool get deckFits => have == need;
@@ -123,10 +129,11 @@ class DealReadiness {
       other.ok == ok &&
       other.need == need &&
       other.have == have &&
-      other.seats == seats;
+      other.seats == seats &&
+      other.offer == offer;
 
   @override
-  int get hashCode => Object.hash(ok, need, have, seats);
+  int get hashCode => Object.hash(ok, need, have, seats, offer);
 }
 
 /// The state of a lobby, including players, settings, and status.
@@ -423,6 +430,19 @@ extension TableCards on LobbyState {
   int? get deckOff {
     final need = cardsNeeded;
     return need == null ? null : pickedCards - need;
+  }
+
+  /// The cards the server offers for the table as this phone shows it: none
+  /// while a change of the phone's own stands over the server's lobby, but for
+  /// "Play with 4" on its way: the cards for that number lift with the tap.
+  CardOffer? get cardOffer {
+    final offer = deal?.offer;
+    if (offer == null || ownKeys.isEmpty) return offer;
+    const number = {'seats'};
+    final sent = setEquals(ownKeys, number) && setEquals(pendingKeys, number);
+    return sent && offer.seats != null && offer.seats == table.seats
+        ? CardOffer(out: offer.out, add: offer.add)
+        : null;
   }
 
   /// The cards in the deck as this phone shows it (an automatic deck being

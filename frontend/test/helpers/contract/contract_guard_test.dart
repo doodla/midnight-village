@@ -125,6 +125,21 @@ void main() {
     checkHttpBody('GET', '/lobbies/D3GL6S/', 200, lobby);
   });
 
+  test(
+    'an offer may name any role, in a read and in the answer to a change',
+    () {
+      final lobby = ContractSamples.map('http/lobby/settings_offer');
+      (lobby['deal'] as Map)['offer'] = {
+        'seats': null,
+        'out': {'Tanner': 1},
+        'in': {'Mason': 2},
+      };
+      for (final method in ['GET', 'PATCH']) {
+        checkHttpBody(method, '/lobbies/D3GL6S/', 200, lobby);
+      }
+    },
+  );
+
   group('the check refuses', () {
     Map<String, dynamic> me() =>
         ContractSamples.map('http/game/me_choose_prompt_seer');
