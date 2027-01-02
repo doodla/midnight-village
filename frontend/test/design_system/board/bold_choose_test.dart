@@ -152,6 +152,9 @@ void main() {
         ..today = today;
       await board.first(tester);
       await board.unpack(tester, away: today);
+      // The choice goes first: what it changes must not hide an old face.
+      await board.tell(tester, () => board.choose = ChooseState.sending);
+      await tester.pump(const Duration(seconds: 1));
       await board.tell(tester, () => then(board));
       await tester.pump(const Duration(seconds: 1));
       final finger = await tester.startGesture(
