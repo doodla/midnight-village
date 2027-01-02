@@ -897,6 +897,37 @@ final screens = <String, Screen>{
         ],
     },
   ),
+  'Speed trial': (
+    states: {
+      'start': [
+        headline(SpeedCopy.trialTitle),
+        text(SpeedCopy.trialLede),
+        button(SpeedCopy.start),
+      ],
+      'between games': [headline(SpeedCopy.game)],
+      for (final why in [SpeedCopy.brokenOff, SpeedCopy.noKeeping])
+        'broken off ($why)': [
+          headline(why),
+          text(SpeedCopy.trialLede),
+          button(SpeedCopy.start),
+        ],
+      'result': [
+        headline(SpeedCopy.trialDone),
+        text(SpeedCopy.trialTest),
+        text(SpeedCopy.deal),
+        text(SpeedCopy.card),
+        text(SpeedCopy.dawn),
+        text(SpeedCopy.kindOf),
+        text(SpeedCopy.plain),
+        text(SpeedCopy.changed),
+        text(SpeedCopy.late),
+        text(SpeedCopy.readCells),
+        text(SpeedCopy.pieces),
+        button(SpeedCopy.copyResult),
+        button(SpeedCopy.again),
+      ],
+    },
+  ),
   'Held sideways': (
     states: {
       'over any screen': [headline(CommonCopy.upright)],

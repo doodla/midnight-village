@@ -9,13 +9,16 @@ import '../../core/perf/field_pacing.dart';
 import '../../core/perf/perf_env.dart';
 import '../../core/wakelock/wakelock_service.dart';
 import '../../design_system/copy/copy.dart';
+import '../../design_system/primitives/board_pieces.dart';
 import 'hand.dart';
 import 'page_stub.dart' if (dart.library.js_interop) 'page_web.dart';
 import 'recorded_table.dart';
 import 'recording.dart';
+import 'small_picture.dart';
 import 'speed_result.dart';
 import 'speed_scope.dart';
 import 'speed_script.dart';
+import 'speed_trial.dart';
 
 sealed class SpeedState {
   const SpeedState();
@@ -38,6 +41,10 @@ class SpeedDone extends SpeedState {
   final SpeedResult result;
 }
 
+class SpeedTrialDone extends SpeedState {
+  const SpeedTrialDone();
+}
+
 class SpeedBroken extends SpeedState {
   const SpeedBroken(this.halt);
 
@@ -53,8 +60,15 @@ class SpeedRun extends ValueNotifier<SpeedState> with WidgetsBindingObserver {
     WakelockService? wakelock,
     this.now = perfNow,
     this.pacing = FieldPacing.new,
+    this.trial,
   }) : wakelock = wakelock ?? PluginWakelockService(),
-       super(const SpeedWaiting()) {
+       super(switch (trial) {
+         SpeedTrial(brokenOff: true) => const SpeedBroken(
+           SpeedHalt(SpeedCopy.brokenOff),
+         ),
+         SpeedTrial(over: true) => const SpeedTrialDone(),
+         _ => const SpeedWaiting(),
+       }) {
     _touches.addGlobalRoute(_felt);
   }
 
@@ -80,6 +94,9 @@ class SpeedRun extends ValueNotifier<SpeedState> with WidgetsBindingObserver {
     List<double> intervals,
   })
   pacing;
+
+  /// `/speed?trial=1` in place of the whole run.
+  final SpeedTrial? trial;
 
   static const loadWithin = Duration(seconds: 10);
 
@@ -142,6 +159,7 @@ class SpeedRun extends ValueNotifier<SpeedState> with WidgetsBindingObserver {
   }
 
   void _breakOff(SpeedHalt halt) {
+    trial?.end();
     tellPage(jsonEncode({'stopped': '$halt'}));
     value = SpeedBroken(halt);
   }
@@ -154,9 +172,13 @@ class SpeedRun extends ValueNotifier<SpeedState> with WidgetsBindingObserver {
     final binding = WidgetsBinding.instance..addObserver(this);
     unawaited(wakelock.enable(this));
     try {
-      final result = await _play();
-      tellPage(jsonEncode(result.toJson()));
-      value = SpeedDone(result);
+      if (trial case final trial?) {
+        await _try(trial);
+      } else {
+        final result = await _play();
+        tellPage(jsonEncode(result.toJson()));
+        value = SpeedDone(result);
+      }
     } catch (e) {
       _breakOff(e is SpeedHalt ? e : SpeedHalt(SpeedCopy.stuck, where: '$e'));
     } finally {
@@ -196,6 +218,42 @@ class SpeedRun extends ValueNotifier<SpeedState> with WidgetsBindingObserver {
       reducedMotion: asked.disableAnimations,
       textScale: asked.textScaler.scale(1),
     );
+  }
+
+  /// From Start, loads the page again for the first game; in a page loaded for a
+  /// game, plays it.
+  Future<void> _try(SpeedTrial trial) async {
+    if (!trial.due) return trial.begin();
+    trial.play();
+    final recording = await _recorded();
+    await picturesReady;
+    final period = await _ownPeriod();
+    final visit = visitFacts();
+    steppedBoardShadows = trial.changed;
+    final pieces = trial.changed
+        ? await drawEffects(
+            now: now,
+            held: () => _down.isNotEmpty,
+            halted: () {
+              if (_halt case final halt?) throw halt;
+            },
+          )
+        : const <double>[];
+    final round = await _game(recording, period, rest: false);
+    final asked = MediaQueryData.fromView(
+      WidgetsBinding.instance.platformDispatcher.views.first,
+    );
+    trial.played(
+      round,
+      period: period,
+      pieces: pieces,
+      visit: visit,
+      reducedMotion: asked.disableAnimations,
+      textScale: asked.textScaler.scale(1),
+    );
+    if (!trial.over) return;
+    tellPage(jsonEncode(trial.toJson()));
+    value = const SpeedTrialDone();
   }
 
   /// The recorded game once, from the table on: its first four moments, or the

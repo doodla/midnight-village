@@ -10,3 +10,9 @@ void eachPicture(bool Function(double now) then) {
 Map<String, Object?> visitFacts() => const {};
 
 void tellPage(String json) {}
+
+String? kept(String name, {bool phone = false}) => null;
+
+void keep(String name, String? text, {bool phone = false}) {}
+
+void loadAgain() {}
