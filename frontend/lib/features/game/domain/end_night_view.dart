@@ -253,8 +253,7 @@ bool nightLevel(Map<int, Offset> docked, int players) =>
 /// and seals ([step]) and of every player's name and seal ([names],
 /// [nightKeptOf]); where that leaves no room, over the picture of a step's
 /// player card ([under]), still clear of every name; only where even that
-/// leaves none, clear of the step's own cards alone. A middle card is never
-/// lifted over another ([nightClearAt]).
+/// leaves none, clear of the step's own cards alone.
 Rect nightFarAt(
   EndBoardPlan plan, {
   required Rect actor,
@@ -309,30 +308,6 @@ Rect nightFarAt(
     if (at != null) return at;
   }
   return _slidIn(window, _beside(actor, size, room).first);
-}
-
-/// Where in [window] a middle card lies for its step, beside [actor] and
-/// clear of all of [taken] (every card, seal and the lantern, as they lie),
-/// the line to it crossing nothing; the first of [rooms] (the air between the
-/// two) that finds a place. Null where none does.
-Rect? nightClearAt({
-  required Rect actor,
-  required Size size,
-  required List<Rect> taken,
-  required Rect window,
-  required List<double> rooms,
-}) {
-  for (final room in rooms) {
-    final at = _placeIn(
-      window,
-      actor: actor,
-      size: size,
-      clearOf: taken,
-      room: room,
-    );
-    if (at != null) return at;
-  }
-  return null;
 }
 
 /// Right of [actor], left, below, above, [room] apart.
@@ -404,8 +379,7 @@ Rect? _placeIn(
   var nearest = double.infinity;
   for (var y = window.top; y + h <= window.bottom + 0.5; y += stride) {
     if ((y + h / 2 - actor.center.dy).abs() >= nearest) continue;
-    // A row at a time, past each block in one step: every stride of a phone's
-    // board, for every card of ten players, was a picture missed.
+    // A row at a time, past each block in one step: fast enough for a frame.
     final inRow = [
       for (final b in blocks)
         if (b.top < y + h && y < b.bottom) b,

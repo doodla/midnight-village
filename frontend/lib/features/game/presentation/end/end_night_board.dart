@@ -74,16 +74,24 @@ class NightBoard extends StatelessWidget {
     final docked = laid.docked, lifted = laid.lifted, links = laid.links;
     final level = laid.level;
     Rect at(Rect r, int id) => r.shift(origin + (docked[id] ?? Offset.zero));
+    // In a night whose rows slide, each card is a layer: sliding moves it and
+    // paints none again.
+    final slides = nightGapOf(plan, night.story) > 0;
+    Widget own(Widget card) => slides ? RepaintBoundary(child: card) : card;
     // A card that makes room for the step, or comes back, slides there as the
     // board does; the thread runs from the one who acted, who stays.
-    Widget glide(Object id, Rect rect, Widget child) =>
-        AnimatedPositioned.fromRect(
-          key: ValueKey((id, plan.screen)),
-          rect: rect,
-          duration: Motion.within(context, Motion.settle),
-          curve: Motion.curve,
-          child: child,
-        );
+    // [rect]'s own size, not the moved one's: a rounding apart would lay the
+    // card out again in every picture.
+    Widget glide((int, bool) id, Rect rect, Widget child) => AnimatedPositioned(
+      key: ValueKey((id, plan.screen)),
+      left: at(rect, id.$1).left,
+      top: at(rect, id.$1).top,
+      width: rect.width,
+      height: rect.height,
+      duration: Motion.within(context, Motion.settle),
+      curve: Motion.curve,
+      child: own(child),
+    );
     // The cards lifted to the window's edge for the step lie in front.
     final cards = [
       for (final c in plan.cards)
@@ -133,7 +141,7 @@ class NightBoard extends StatelessWidget {
             for (final c in cards)
               glide(
                 (c.id, false),
-                at(c.rect, c.id),
+                c.rect,
                 KeyedSubtree(
                   key: night.placeKey(PlayerPlace(c.id)),
                   child: _card(
@@ -147,7 +155,7 @@ class NightBoard extends StatelessWidget {
               if (c.sealRect case final seal?)
                 glide(
                   (c.id, true),
-                  at(seal, c.id),
+                  seal,
                   LitAt(
                     rect: seal,
                     child: YouSeal(token: c.token, size: seal.width),
@@ -159,7 +167,7 @@ class NightBoard extends StatelessWidget {
                 rect: r.shift(origin),
                 child: KeyedSubtree(
                   key: night.placeKey(CenterPlace(i)),
-                  child: _middle(night, i, r),
+                  child: own(_middle(night, i, r)),
                 ),
               ),
             Positioned.fill(

@@ -18,6 +18,7 @@ import 'package:midnight_village/features/game/domain/night_timeline.dart';
 import 'package:midnight_village/features/game/presentation/end/end_board_view.dart';
 import 'package:midnight_village/features/game/presentation/end/end_night.dart';
 import 'package:midnight_village/features/game/presentation/end/end_own_line.dart';
+import 'package:midnight_village/features/game/presentation/end/end_reveal.dart';
 
 import '../../../../test_screens/end_board_pages.dart' show endTen;
 import '../../../helpers/end_board_pump.dart';
@@ -702,6 +703,42 @@ void main() {
       await pressAtLikeAFinger(tester, at);
       expect(night.step, i + 1, reason: 'at $at of $line');
     }
+  });
+
+  testWidgets('a card that slides to make room is moved, not painted again', (
+    tester,
+  ) async {
+    final night = await _open(tester, endTen(), screen: const Size(411, 915));
+    await _tapScrap(tester, EndCopy.whatHappened);
+    await _done(tester);
+    // Every card not turning to another face.
+    List<Element> resting() => [
+      for (final e in _nightCards.evaluate())
+        if (e.findAncestorWidgetOfExactType<RevealTurn>() == null) e,
+    ];
+    double top(Element e) =>
+        (e.renderObject! as RenderBox).localToGlobal(Offset.zero).dy -
+        tester.getRect(find.byType(NightBoard)).top;
+    final painted = <RenderObject>{};
+    var slid = 0;
+    while (night.goesOn) {
+      night.next();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 32));
+      final cards = resting();
+      final from = cards.map(top).toList();
+      debugOnProfilePaint = painted.add;
+      await tester.pump(const Duration(milliseconds: 32));
+      debugOnProfilePaint = null;
+      for (final (i, card) in cards.indexed) {
+        if (top(card) == from[i]) continue;
+        slid++;
+        expect(painted, isNot(contains(card.renderObject)));
+      }
+      painted.clear();
+      await _done(tester);
+    }
+    expect(slid, greaterThan(0), reason: 'a night whose rows slide');
   });
 
   testWidgets('the moon rises between the sky plate and the roofs', (
