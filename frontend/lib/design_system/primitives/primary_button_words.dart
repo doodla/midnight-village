@@ -68,7 +68,7 @@ class ButtonWords extends StatelessWidget {
     final small = roomForAgain && !roomForDetail
         ? type.caption.copyWith(height: style.height)
         : type.caption;
-    Widget shownAs(ButtonLabel child) => detail == null
+    Widget shownAs(ButtonLabel child, [TextStyle? close]) => detail == null
         ? child
         : Column(
             mainAxisSize: MainAxisSize.min,
@@ -79,7 +79,7 @@ class ButtonWords extends StatelessWidget {
                 textAlign: TextAlign.center,
                 // A long name that took two lines as the label takes two here.
                 maxLines: roomForAgain ? lines : 1,
-                style: small.copyWith(color: ink),
+                style: (close ?? small).copyWith(color: ink),
               ),
             ],
           );
@@ -116,19 +116,31 @@ class ButtonWords extends StatelessWidget {
               );
           // On 06 words that need two lines are set smaller, as little as fits
           // the button's own height: the cards laid out over it keep their
-          // places as one is picked. Only "Try again" over two lines of names
-          // is taller, and takes that room once it is said.
-          final one = _lineOf(context, style);
+          // places as one is picked. "Try again" over two lines of names is
+          // set close, all three in the button it was.
+          final least = size.primaryHeight - 2 * Space.sm;
           if (roomForAgain &&
               !roomForDetail &&
-              tall(words, style, label) > one * 1.5) {
+              tall(words, style, label) > _lineOf(context, style) * 1.5) {
             for (final step in [type.action, type.tag]) {
               final firm = step.copyWith(height: style.height);
-              final set = tall(words, firm, label);
-              if (set > size.primaryHeight - 2 * Space.sm) continue;
-              return keep(
-                math.max(set, set > under * 1.5 ? 0.0 : one + under),
-                child.text == words ? child.set(firm) : null,
+              if (tall(words, firm, label) > least) continue;
+              final short = tall(words, small, label) < under * 1.5;
+              if (detail == null || short) {
+                return keep(
+                  short ? _lineOf(context, style) + under : least,
+                  child.text == words ? child.set(firm) : null,
+                );
+              }
+              return SizedBox(
+                height: least,
+                child: OverflowBox(
+                  maxHeight: size.primaryHeight,
+                  child: shownAs(
+                    child.set(type.tag.copyWith(height: 1)),
+                    small.copyWith(height: 1),
+                  ),
+                ),
               );
             }
           }
