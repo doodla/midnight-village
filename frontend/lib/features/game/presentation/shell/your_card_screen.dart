@@ -13,6 +13,7 @@ import '../../../../design_system/layout/space.dart';
 import '../../../../design_system/faces/held_face.dart';
 import '../../../../design_system/faces/reading_time.dart';
 import '../../../../design_system/primitives/face_down_card.dart';
+import '../../../../design_system/primitives/face_up.dart';
 import '../../../../design_system/primitives/foot_row.dart';
 import '../../../../design_system/primitives/paper_flip.dart';
 import '../../../../design_system/primitives/primary_button.dart';
@@ -102,8 +103,15 @@ class _YourCardScreenState extends ConsumerState<YourCardScreen>
   Timer? _covers;
 
   /// It has just covered itself: a touch now was meant for it, not for the
-  /// button that came back under it ([lateTouch]).
+  /// button that came back under it nor the settings' cog beside that, which
+  /// stays away as for a face that is up ([lateTouch]).
   var _justCovered = false;
+  FacesUpNow? _faces;
+
+  void _late(bool late) {
+    _faces?.tell(this, up: late);
+    setState(() => _justCovered = late);
+  }
 
   final _tags = TagPlanner();
 
@@ -177,12 +185,10 @@ class _YourCardScreenState extends ConsumerState<YourCardScreen>
       me.report.card.readingTime(MediaQuery.textScalerOf(context)),
       () {
         if (!mounted) return;
-        setState(() {
-          _open = false;
-          _justCovered = true;
-        });
+        _open = false;
+        _late(true);
         _covers = Timer(lateTouch, () {
-          if (mounted) setState(() => _justCovered = false);
+          if (mounted) _late(false);
         });
       },
     );
@@ -195,7 +201,14 @@ class _YourCardScreenState extends ConsumerState<YourCardScreen>
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _faces = FacesUp.of(context);
+  }
+
+  @override
   void dispose() {
+    _faces?.tell(this, up: false);
     _covers?.cancel();
     _replay.dispose();
     super.dispose();

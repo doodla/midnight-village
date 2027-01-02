@@ -6,6 +6,6 @@ nothing is sent. `PhoneSettings` keeps it, `HomeGate` puts `SettingsLayer` round
 - **A new setting is one more row in `settingRows`**, only where it does something.
 - **The sheet is a layer, not a route**: `BackPolicy.place` and `mayReloadNow` do not know of it. While it is open the
   screen's foot is away (`FootTaken`), its Back is muted (`BackMute`) and what lies under it is out of reach.
-- **While a face is up the cog is out of sight and takes no press** (`FacesUp`); the sheet stays under the screen's
-  title and clock (`ScreenHead`).
+- **While a face is up the cog is out of sight and takes no press** (`FacesUp`), on 04 until its button
+  is back in reach too; the sheet stays under the screen's title and clock (`ScreenHead`).
 - **On 08 "Sound" is the horn's** (`Sounds.heard`), never the tune's.

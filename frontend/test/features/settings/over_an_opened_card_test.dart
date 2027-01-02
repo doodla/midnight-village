@@ -162,6 +162,29 @@ void main() {
     });
   }
 
+  for (final late in [0, 100, 250]) {
+    testWidgets('04: $late ms after the card covered itself a tap where the '
+        'cog was opens nothing, as on the button beside it', (tester) async {
+      await _screen(tester, 'me_look_stage');
+      await pressLikeAFinger(tester, find.byType(FaceDownCard));
+      await _pass(tester, 600);
+      expect(_faceUp, isTrue);
+      for (var i = 0; i < 4000 && _faceUp; i++) {
+        await tester.pump(const Duration(milliseconds: 10));
+        expect(_cogThere, isFalse);
+      }
+      expect(_faceUp, isFalse);
+      await tester.pump(Duration(milliseconds: late));
+      expect(_cogThere, isFalse);
+      expect(find.byType(PrimaryButton).hitTestable(), findsNothing);
+      await pressAtLikeAFinger(tester, tester.getCenter(_cog));
+      await _pass(tester, 600);
+      expect(find.byType(SettingsSheet), findsNothing);
+      expect(_cogThere, isTrue);
+      expect(find.byType(PrimaryButton).hitTestable(), findsOneWidget);
+    });
+  }
+
   testWidgets('a card taken off the screen while it is up leaves the cog', (
     tester,
   ) async {
