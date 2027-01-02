@@ -7,8 +7,8 @@ import '../../core/perf/on_glass.dart';
 import '../../design_system/copy/copy.dart';
 import '../../design_system/night/night_board.dart';
 import '../../design_system/primitives/face_down_card.dart';
-import '../../design_system/primitives/panels.dart';
 import '../../design_system/primitives/primary_button.dart';
+import '../../design_system/primitives/scrap_label.dart';
 import '../../design_system/primitives/vote_slip.dart';
 import '../game/presentation/end/end_board_view.dart';
 import '../game/presentation/end/end_night_foot.dart';
@@ -123,7 +123,9 @@ class SpeedScript {
   }
 
   Future<void> theRest() async {
-    await _tap<OutlinePanel>((p) => p.semanticLabel == TableCopy.editDeck);
+    // The word, not its panel: on a small phone the panel's middle is a card,
+    // which opens its own sheet.
+    await _tap<ScrapLabel>((label) => label.text == TableCopy.editDeck);
     await _see<DeckScreen>();
     await _rest();
     final deck = await _see<DeckScreen>();

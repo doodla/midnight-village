@@ -28,7 +28,9 @@ enum TagState {
   /// Done: pressed flat and dimmed.
   done,
 
-  /// Left the table while it waited: torn and dark, "Left" on it.
+  /// Their phone has been silent too long to wait for (locked, or off): dark
+  /// and flat, "Away" on it, so it reads as neither ready nor still to go.
+  /// They may sit at the table, so nothing says they left.
   gone,
 }
 
@@ -82,7 +84,7 @@ class NameTag extends RetainedArt {
   /// [_gap], so it stays off the name.
   static const _plate = Offset(0.44, 0.48);
 
-  /// "You" and "Left" beside the name, a share of [size], never under the
+  /// "You" and "Away" beside the name, a share of [size], never under the
   /// label floor: the name is the loudest thing on the tag.
   static const _wordShare = 0.75;
 
@@ -96,7 +98,7 @@ class NameTag extends RetainedArt {
   static double _wordSize(double size) =>
       math.max(ReadingFloor.caption, size * _wordShare);
 
-  /// The styles its words are measured in ([widthOf]): the name, and "Left"
+  /// The styles its words are measured in ([widthOf]): the name, and "Away"
   /// and "You".
   static List<TextStyle> stylesOf(Skin skin) {
     final type = skin.typography;
@@ -112,11 +114,11 @@ class NameTag extends RetainedArt {
         _headOf(skin, size) +
         words +
         size * (_clear + _sign + _end);
-    final left =
+    final away =
         size * (_start + _gap + _start) +
         words +
-        _across(CommonCopy.left, _at(type.tag, _wordSize(size)));
-    return math.max(waiting, left).ceilToDouble() + 1;
+        _across(CommonCopy.away, _at(type.tag, _wordSize(size)));
+    return math.max(waiting, away).ceilToDouble() + 1;
   }
 
   /// The room before the name, a sigil's or "You"'s: the same on every tag.
@@ -140,7 +142,7 @@ class NameTag extends RetainedArt {
     final said = [
       if (you) NightCopy.you,
       if (state == TagState.pending) SpokenCopy.stillToGo,
-      if (state == TagState.gone) CommonCopy.left,
+      if (state == TagState.gone) CommonCopy.away,
     ];
     return said.isEmpty ? null : said.join(', ');
   }
@@ -200,14 +202,13 @@ class NameTag extends RetainedArt {
         child: !paper
             ? content
             : PaperPiece(
-                // Torn off in one frame: bone never fades through grey.
+                // Dark in one frame: bone never fades through grey.
                 key: ValueKey(gone),
                 part: PaperPart.scrap,
                 id: name,
                 level: true,
-                torn: gone,
                 fill: switch (state) {
-                  TagState.gone => skin.parts.gonePaper,
+                  TagState.gone => skin.parts.awayPaper,
                   TagState.done => skin.parts.donePaper,
                   TagState.plain || TagState.pending => null,
                 },
@@ -220,12 +221,12 @@ class NameTag extends RetainedArt {
     );
   }
 
-  /// The tag's end: the hourglass, fading as its player finishes, or "Left".
+  /// The tag's end: the hourglass, fading as its player finishes, or "Away".
   Widget _endOf(Skin skin, Color ink, Duration duration) => Align(
     alignment: Alignment.centerRight,
     child: state == TagState.gone
         ? Text(
-            CommonCopy.left,
+            CommonCopy.away,
             maxLines: 1,
             softWrap: false,
             style: _at(

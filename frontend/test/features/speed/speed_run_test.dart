@@ -46,6 +46,7 @@ void main() {
   for (final (size, text) in const [
     (Size(411, 914), 1.15),
     (Size(360, 640), 1.3),
+    (Size(320, 568), 1.0),
   ]) {
     testWidgets(
       'both rounds play the whole game at ${size.width} x ${size.height} with '
@@ -78,6 +79,7 @@ void main() {
         if (run.value case SpeedBroken(:final halt)) fail('$halt');
 
         final result = (run.value as SpeedDone).result;
+        expect(result.stopped, isNull);
         expect(result.rounds, hasLength(2));
         for (final (index, round) in result.rounds.indexed) {
           expect(round.missed, isEmpty);

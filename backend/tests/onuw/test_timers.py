@@ -314,19 +314,19 @@ class TestQueueBackend:
     def test_the_vercel_sender_rounds_the_delay_up_so_a_message_is_never_early(
         self, settings, monkeypatch
     ):
-        """The real sender (vercel.queue imported lazily) with a fake package."""
-        import sys
-        import types
+        """The real sender, with the library's client replaced."""
+        import vercel.queue
 
         sent: list[tuple[str, dict[str, Any], int]] = []
 
-        async def send(topic, payload, delay=0):
-            sent.append((topic, payload, delay))
+        class Client:
+            def __init__(self, token=None):
+                pass
 
-        fake = types.ModuleType("vercel.queue")
-        monkeypatch.setattr(fake, "send", send, raising=False)
-        monkeypatch.setitem(sys.modules, "vercel", types.ModuleType("vercel"))
-        monkeypatch.setitem(sys.modules, "vercel.queue", fake)
+            async def send(self, topic, payload, delay=0):
+                sent.append((topic, payload, delay))
+
+        monkeypatch.setattr(vercel.queue, "QueueClient", Client)
         settings.ONUW_TIMER_BACKEND = "vercel_queue"
         previous = timers.set_queue_sender(None)  # the real sender
         try:
@@ -343,7 +343,9 @@ class TestQueueBackend:
 
 @pytest.mark.django_db(transaction=True)
 class TestQueueBackendSafetyNets:
-    def test_a_message_that_could_not_be_sent_leaves_no_row_behind(self, settings, ran):
+    def test_a_message_that_could_not_be_sent_is_kept_and_runs_here(
+        self, settings, ran
+    ):
         settings.ONUW_TIMER_BACKEND = "vercel_queue"
 
         def broken(topic, payload, delay):
@@ -351,13 +353,19 @@ class TestQueueBackendSafetyNets:
 
         previous = timers.set_queue_sender(broken)
         try:
-            with pytest.raises(ConnectionError):
-                timers.schedule("game:1:q", 5, "test_record", {})
+            timers.schedule("game:1:q", 0.3, "test_record", {"n": 1})
         finally:
             timers.set_queue_sender(previous)
 
-        assert not ScheduledTimer.objects.filter(key="game:1:q").exists()
-        assert not timers.is_scheduled("game:1:q")  # so the lazy repair re-creates it
+        row = ScheduledTimer.objects.get(key="game:1:q")
+        assert row.published_at is None  # so any server's sweep sends it too
+        ScheduledTimer.objects.update(
+            scheduled_at=Now() - timedelta(seconds=timers.PUBLISH_GRACE_SECONDS + 1)
+        )
+        assert timers.is_scheduled("game:1:q")  # so nobody here makes another
+        timer_threads.settle("game:1:q")
+        assert ran == [{"n": 1}]
+        assert not ScheduledTimer.objects.exists()
 
     def test_a_message_a_stopping_server_left_unsent_is_published_by_the_sweep(
         self, queue, ran
@@ -434,7 +442,7 @@ class TestSeveralTimersAtOnce:
         assert timers.fire(second["key"], second["token"]).status == "ran"
         assert ran == [{"n": 2}]
 
-    def test_one_that_cannot_be_sent_leaves_no_row_and_the_others_stand(
+    def test_one_that_cannot_be_sent_is_kept_here_and_the_others_stand(
         self, queue, ran
     ):
         def broken_for_a(topic, payload, delay):
@@ -447,9 +455,10 @@ class TestSeveralTimersAtOnce:
         finally:
             timers.set_queue_sender(working)
 
-        (row,) = ScheduledTimer.objects.all()
-        assert row.key == "game:1:b"
-        assert row.published_at is not None
+        published = dict(ScheduledTimer.objects.values_list("key", "published_at"))
+        assert published.pop("game:1:b") is not None
+        assert published == {"game:1:a": None}
+        assert timer_threads.armed("game:1:a")
 
     def test_a_stopping_server_leaves_the_unsent_for_the_sweep(self, queue, ran):
         def stops_at_b(topic, payload, delay):

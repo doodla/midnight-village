@@ -1,6 +1,5 @@
 """A lobby socket's heartbeat (``LobbyConsumer``): the beat frame as the socket
-opens, carrying the table's ``rev``, and one beat's database work in two queries
-(main's took three)."""
+opens, carrying the table's ``rev``, and one beat's database work in three queries."""
 
 from __future__ import annotations
 
@@ -31,7 +30,7 @@ def _seated(n: int) -> tuple[Lobby, list[User]]:
 
 
 @pytest.mark.django_db
-def test_a_lobby_beat_is_two_queries_and_reads_the_tables_rev() -> None:
+def test_a_lobby_beat_is_three_queries_and_reads_the_tables_rev() -> None:
     lobby, users = _seated(3)
     Lobby.objects.filter(pk=lobby.pk).update(rev=7)
     now = timezone.now()
@@ -46,7 +45,7 @@ def test_a_lobby_beat_is_two_queries_and_reads_the_tables_rev() -> None:
     consumer.channel_name = "lobby-1"
     with CaptureQueriesContext(connection) as beat:
         consumer._beat_work()
-    assert len(beat) == 2, [q["sql"] for q in beat.captured_queries]
+    assert len(beat) == 3, [q["sql"] for q in beat.captured_queries]
     assert consumer._rev == 7
 
 

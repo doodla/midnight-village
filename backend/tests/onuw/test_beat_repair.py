@@ -25,6 +25,7 @@ from apps.onuw import beat, voting
 from apps.onuw.consumers import GameConsumer
 from apps.onuw.models import Game, Phase, PlayerRole, SocketPresence
 from apps.onuw.protocol import stage_token
+from apps.onuw.recovery import timer_prefixes
 from tests.onuw.stages import staged
 from tests.onuw.test_night_windows import Night
 from tests.onuw.test_practice_players import _deck, table  # noqa: F401 (fixture)
@@ -84,9 +85,8 @@ def test_only_the_games_oldest_fresh_socket_runs_the_repair(make_night) -> None:
     night.start()
     first = _socket(night.game, night.users["seer"], "socket-a")
     second = _socket(night.game, night.users["wolf"], "socket-b")
-    assert beat.refresh(first, elect=True).oldest
-    assert not beat.refresh(second, elect=True).oldest
-    assert not beat.refresh(first, elect=False).oldest, "not asked: not told"
+    assert beat.refresh(first).oldest
+    assert not beat.refresh(second).oldest
 
 
 def test_the_beat_token_is_where_the_table_is_the_same_for_every_socket(
@@ -97,7 +97,7 @@ def test_the_beat_token_is_where_the_table_is_the_same_for_every_socket(
     night = make_night(ROLES, night_wave_seconds=30)
     night.start()
     names = [_socket(night.game, u, f"socket-{n}") for n, u in night.users.items()]
-    tokens = [beat.refresh(name, elect=True).token for name in names]
+    tokens = [beat.refresh(name).token for name in names]
     game = night.refresh()
     expected = {"phase": game.phase, "window": game.current_wave, "moved_on": False}
     assert tokens == [expected] * len(names)
@@ -138,19 +138,21 @@ def test_a_failing_repair_still_refreshes_the_row_and_is_counted(make_night) -> 
     assert counts.totals()["last_30_days"] == {"repair_failed": 1}
 
 
-def test_at_the_results_a_beat_elects_and_repairs_nothing(make_night) -> None:
-    """Once its game is at the results a socket's beat is its row alone: nothing
-    is left to repair, so it stops asking."""
+def test_at_the_results_a_beat_only_sends_what_was_left_unsent(make_night) -> None:
+    """No stage is left to repair, but the host's phone may be gone from the end board."""
     night = make_night(ROLES, night_wave_seconds=30)
     night.start()
     name = _socket(night.game, night.users["seer"], "socket-s")
     consumer = _consumer(night.game, night.users["seer"], name)
     Game.objects.filter(pk=night.game.pk).update(phase=Phase.RESULTS)
-    with patch("apps.onuw.repair.repair_on_beat") as repaired:
-        consumer._beat_work()
+    with (
+        patch("apps.onuw.repair.lazy_repair") as repaired,
+        patch("apps.core.timers.sweep") as swept,
+    ):
         consumer._beat_work()
     repaired.assert_not_called()
-    assert consumer._at_results
+    swept.assert_called_once_with(timer_prefixes(night.game))
+    assert f"lobby:{night.game.lobby_id}:" in timer_prefixes(night.game)
     token = consumer._beat_token
     assert token is not None and token["phase"] == Phase.RESULTS
 
