@@ -36,7 +36,7 @@ from repo_files import checkout_files
 from tests.contract.recorder import Recording, Table, recording
 from tests.lock_order import BACKEND, Circle, circles, recorded
 from tests.onuw.seating import Seated, seat_game
-from tests.perf.tap_costs import ADVANCE, END_TALK, READY, REVEAL, metered, play
+from tests.perf.tap_costs import ADVANCE, END_TALK, ME, READY, REVEAL, metered, play
 from tests.perf.tap_costs import LOBBY as TABLE
 
 pytestmark = [
@@ -111,6 +111,18 @@ def _in_the_lobby(t: Table, names: list[str]) -> None:
             beats._beat_work()
 
 
+def _a_friend_past_the_number(t: Table, names: list[str]) -> None:
+    """Sits down at a table full of people, whose number rises, and leaves again."""
+    practice = "/lobbies/{code}/practice/"
+    t.call("POST", names[0], practice, {"count": 0})
+    t.call("PATCH", names[0], TABLE, {"settings": {"seats": len(names)}})
+    t.guest("Eve")
+    body = t.call("POST", "Eve", "/lobbies/{code}/join/")
+    assert body["settings"]["seats"] == len(names) + 1
+    t.call("POST", "Eve", LEAVE)
+    t.call("POST", names[0], practice, {"count": 1})
+
+
 def _a_hand(t: Table, names: list[str], seed: int) -> None:
     """A game to its end board. Every phone drops at the talk, one of them ready."""
     t.start_random(seed)
@@ -154,6 +166,8 @@ def _on_to_a_new_table(run: Recording, seed: int) -> None:
         old.call("POST", "Dev", "/lobbies/", {"game_type": "onuw", "defaults": "v2"})
         old.call("POST", "Dev", "/lobbies/{code}/practice/", {"count": 3})
         old.start_random(seed)
+        old.clock.advance(100)
+        old.call("GET", "Dev", ME)  # gone since the deal, back without a socket
         old.connect("Dev")
         old.call("POST", "Dev", READY, {"ready": True})
         while Game.objects.get(id=old.game_id).phase == Phase.NIGHT:
@@ -182,6 +196,7 @@ def _a_tables_life(run: Recording, seed: int) -> None:
         _in_the_lobby(t, names)
         _a_hand(t, names, seed)
         t.call("POST", names[0], "/lobbies/{code}/play-again/")
+        _a_friend_past_the_number(t, names)
         _a_hand(t, names, seed + 1)
         _to_the_last_person(t, names)
     _on_to_a_new_table(run, seed)

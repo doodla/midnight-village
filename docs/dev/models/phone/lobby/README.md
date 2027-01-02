@@ -55,7 +55,9 @@ key is dealt as shown.
 
 Bounds: 2 taps in `lobby` (3 in `lobby3`, 1 in `try` and `converge`), 1 second-writer event, 1
 deal tap, 2 faults. Left out: the notifier going away, a deal that reached the server though its
-answer was lost (`TableSendings` sends it again), the host role coming back, the deck rules, how practice asks fold.
+answer was lost (`TableSendings` sends it again), the host role coming back, the deck rules, how practice asks fold,
+and a join that raises `seats` at a table full by its number: the model still calls `seats` a key only the host writes
+(`HostOnly`), so no rule here speaks for that join.
 
 ## Files
 
@@ -75,33 +77,26 @@ answer was lost (`TableSendings` sends it again), the host role coming back, the
 
 ## Rules
 
+`lobby` is one run: 3,743,503 distinct states, 4 min.
+
 | Rule | Says | Run | Result |
 |---|---|---|---|
-| `NeverOlder` | The server never writes a key's older ask over a newer one (lane order; "Try again" never undoes a newer change) | `lobby` | holds (3,743,503 distinct states, 4 min) |
-| `NoFlickerBack`, `HostNeverBack` | (R0) No lobby shown takes a host value back, nothing laid over the lobby is older than it, and no older host comes back | `lobby` | holds (3,743,503 distinct states, 4 min) |
-| `LostFlagged` | (R1) A lost change that "Try again" would still send is said so on the screen | `lobby` | holds (3,743,503 distinct states, 4 min) |
-| `NoHiddenResend` | (R1) "Try again" never sends a lost value after "Not sent." stopped showing for it | `lobby` | holds (3,743,503 distinct states, 4 min) |
-| `RetryCoversAll`, `DealAsShown` | (R2) "Try again" leaves nothing behind; what is dealt is what the screen showed at the tap, but a key another writer changed where the phone could not show it (`Unseen`: see below) | `lobby` | holds (3,743,503 distinct states, 4 min) |
-| `GuestQuiet` | (R4) A phone that knows it is not the host (a 403, or the lobby or `host_changed` shown names another) shows no "Not sent." | `lobby` | holds (3,743,503 distinct states, 4 min) |
+| `NeverOlder` | The server never writes a key's older ask over a newer one (lane order; "Try again" never undoes a newer change) | `lobby` | holds |
+| `NoFlickerBack`, `HostNeverBack` | (R0) No lobby shown takes a host value back, nothing laid over the lobby is older than it, and no older host comes back | `lobby` | holds |
+| `LostFlagged` | (R1) A lost change that "Try again" would still send is said so on the screen | `lobby` | holds |
+| `NoHiddenResend` | (R1) "Try again" never sends a lost value after "Not sent." stopped showing for it | `lobby` | holds |
+| `RetryCoversAll`, `DealAsShown` | (R2) "Try again" leaves nothing behind; what is dealt is what the screen showed at the tap, but a key another writer changed where the phone could not show it (`Unseen`, above) | `lobby` | holds |
+| `GuestQuiet` | (R4) A phone that knows it is not the host (a 403, or the lobby or `host_changed` shown names another) shows no "Not sent." | `lobby` | holds |
 | `TryAgainActs` | (R3) After "Try again" (02's or 03's) a request goes out or "Not sent." goes | `try` | holds (224,760 distinct states, 1 min) |
 | `Converges` | The screen ends where the server is or says "Not sent." | `heal` (1 fault) | holds (2,489,118 distinct states, 6 min) |
 | `NeverOlder` | With `LATE` and `FIX_ASKED`: true by construction (the server drops a change older than the one it stored); the real check comes when the phone sends `asked` (#16 step 2). Not counted as a proof | `late` | holds (3,977,668 distinct states, 6 min) |
 | `NeverOlder` | With `LATE` alone: a lost request may reach the server after a newer one | `known_late` | KNOWN gap (#16) |
 | `Converges` | With 2 faults (a refusal and a failed read; a socket drop, a new table and a failed read): a failed read heals | `converge` (1 tap) | holds (224,760 distinct states, 0 min) |
 
-## What it found
-
-Review of `de8b710`, each seen breaking the model first, then fixed in model and code: a deal
-that never went with nothing said (`DealAsShown`); "Try again" that did nothing (`TryAgainActs`);
-another player's update taken for the host's own, a setting flicking back (`NoFlickerBack`, now
-the `rev` compare); "Not sent." on a guest's phone (`GuestQuiet`); a late `host_changed` putting an
-older host back (`HostNeverBack`); a new table at the same code never shown (`Converges`).
-
 ## How the gaps closed (the first four, `7821a42`)
 
-(a) a read crossing an answer showed the old value: the `rev` compare. (b) a new tap hid "Not
-sent." while the lost change still waited, and (b2) "Try again" then sent a value the host saw
-undone: "Not sent." is derived. (c) a lost deal after a lost change: a deal sends the lost
-changes first. Still open: `known_late`, a request with no answer reaching the server after a
-newer one (#16); `late.cfg` holds the server's half (`FIX_ASKED`), and the real check comes when
-the phone sends `asked`.
+The tests name them (a) R0 `NoFlickerBack`, (b) R1 `LostFlagged`, (b2) R1 `NoHiddenResend`, (c) R2 `DealAsShown`;
+each is kept closed by its rule above. Still open:
+`known_late`, a request with no answer
+reaching the server after a newer one (#16); `late.cfg` holds the server's half (`FIX_ASKED`), and
+the real check comes when the phone sends `asked`.

@@ -43,6 +43,12 @@ abstract final class TableCopy {
   /// vote, for everyone.
   static const practice = Words._('Practice');
 
+  /// The cards of the last game that are not in this one, over the deck on
+  /// every phone: "No Drunk, no Insomniac", "Only 1 Werewolf" (`cardsGone`). Never "went home": it was read as a friend.
+  static const gone = Template('{cards}');
+  static const none = Template('no {card}');
+  static const only = Template('only {n} {card}');
+
   // Guest.
   static const hostDeals = Template('{host} starts');
 }

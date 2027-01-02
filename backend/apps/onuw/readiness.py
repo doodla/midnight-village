@@ -4,8 +4,8 @@ Who is here, who is gone, who is done.
 The reads that decide whether a stage may move on: a player's connection and how
 long it has been down, whether the night's window or the vote still waits for
 anyone, how far a stage has got (``stage_progress``), and when a dropped player's
-grace timer is due. Everything here reads; the one write is scheduling those grace
-timers after commit.
+grace timer is due. Everything here reads, but for scheduling those grace timers after commit
+and giving the grace period again (``_wait_again_for_those_behind``).
 """
 
 from __future__ import annotations
@@ -47,6 +47,15 @@ ONLY_READ = "read"
 # grace period was started again (``wait_again``).
 LEFT = "left"
 
+# ``PlayerRole.asked[TIMES]``: how often it was, for that drop. ``MOST_TIMES`` ends the
+# wait at a table where one phone looks in now and then and nobody else comes back.
+TIMES = "times"
+MOST_TIMES = 3
+
+# ``PlayerRole.asked[HELD]``: the ``disconnected_at`` of a drop whose grace period ran
+# out while nobody was there to go on. It starts again once somebody is (``settle``).
+HELD = "held"
+
 # Who a grace timer is for when it is not one dropped player: the people who have not
 # opened the game and whose phone was away from the table at the deal, or was there:
 # at the table is a socket on the lobby or on any game of it (``with_at_the_table``).
@@ -84,27 +93,36 @@ def heard_lately(pr: PlayerRole, now: datetime) -> bool:
     )
 
 
+def waited_again(pr: PlayerRole) -> bool:
+    """The grace period ``pr`` is in, or has used up, was started again since it left."""
+    again, _ = pr.asked.get(LEFT, (None, None))
+    return pr.disconnected_at is not None and again == pr.disconnected_at.isoformat()
+
+
+def _times_again(pr: PlayerRole) -> int:
+    return int(pr.asked.get(TIMES, 1)) if waited_again(pr) else 0
+
+
 def left_at(pr: PlayerRole) -> datetime | None:
-    """When the player's phone left, however often a talk has waited for it again."""
-    stamp = pr.disconnected_at
-    again, left = pr.asked.get(LEFT, (None, None))
-    if stamp is None or again != stamp.isoformat():
-        return stamp
-    return datetime.fromisoformat(left)
+    """When the player's phone left, however often a stage has waited for it again."""
+    if not waited_again(pr):
+        return pr.disconnected_at
+    return datetime.fromisoformat(pr.asked[LEFT][1])
 
 
 def wait_again(pr: PlayerRole, now: datetime) -> None:
     """Set on ``pr`` that its grace period starts again now. ``asked`` goes on saying
-    what the stamp is: that of a phone that only reads, or of a drop, and since when."""
+    what the stamp is: whether of a phone that only reads, and since when it is away."""
     left = left_at(pr)
     if left is None:
         return
-    mark = (
-        {ONLY_READ: now.isoformat()}
-        if _only_read(pr)
-        else {LEFT: [now.isoformat(), left.isoformat()]}
-    )
-    pr.asked = {**pr.asked, **mark}
+    marks: dict[str, Any] = {
+        LEFT: [now.isoformat(), left.isoformat()],
+        TIMES: _times_again(pr) + 1,
+    }
+    if _only_read(pr):
+        marks[ONLY_READ] = now.isoformat()
+    pr.asked = {**pr.asked, **marks}
     pr.disconnected_at = now
 
 
@@ -117,7 +135,8 @@ def note_life(game: Game, pr: PlayerRole) -> list[str]:
     and its grace period starts. Written at most once a beat, so a beat is added: no
     phone gets less than that after its last read. Not in window 1, where only the
     Doppelganger's phone reads after its choice: a read counts there once the one
-    before has run out, whatever the card."""
+    before has run out, whatever the card. A night choice is no sign of life either: only
+    some cards have one, and the table is told who is gone."""
     if pr.disconnected_at is None or not _no_socket_yet(game, pr):
         return []
     now = timezone.now()
@@ -177,15 +196,17 @@ def look_progress(game: Game, prs: list[PlayerRole] | None = None) -> dict[str, 
     return _progress(game, "look", lambda pr: bool(pr.phase_ready), prs)
 
 
-def stage_progress(game: Game) -> dict[str, Any] | None:
+def stage_progress(
+    game: Game, prs: list[PlayerRole] | None = None
+) -> dict[str, Any] | None:
     """The count for whichever stage the game is in (``/me/`` ``progress``), or
     None outside the stages that have one (look, talk, vote)."""
     if game.phase == Phase.VOTING:
-        return vote_progress(game)
+        return vote_progress(game, prs)
     if game.phase == Phase.DISCUSSION:
-        return talk_progress(game)
+        return talk_progress(game, prs)
     if in_look_stage(game):
-        return look_progress(game)
+        return look_progress(game, prs)
     return None
 
 
@@ -253,6 +274,15 @@ def grace_is_over(game: Game, stamp: datetime | None) -> bool:
         stamp is not None
         and grace > 0
         and seconds_away(game, stamp, timezone.now()) >= grace
+    )
+
+
+def was_away(game: Game, pr: PlayerRole) -> bool:
+    """Whether the player's phone has left the table (as it opens a socket: had left):
+    gone past the grace period, or dropped inside it. One that has opened no socket yet is waited
+    for as if it were here, until its wait is over."""
+    return pr.disconnected_at is not None and (
+        grace_is_over(game, pr.disconnected_at) or not _no_socket_yet(game, pr)
     )
 
 
@@ -364,13 +394,40 @@ def _night_ready_to_close(
         for pr in prs
     ):
         return False  # every phone is away: nobody is there to be told yet
+    if any(_is_gone(game, pr, grace, now) for pr in prs) and nobody_here(game, prs):
+        return False  # as above, the last line not given up yet
     return ready_to_close(game, state, prs, grace, now)
+
+
+def nobody_here(game: Game, prs: list[PlayerRole] | None = None) -> bool:
+    """Whether every person's phone is away, one inside its grace period too, and one
+    whose line is silent but not given up yet: lines that die together are noticed a
+    beat apart. A stage does not go on without a friend then: the last phone to drop may
+    be one that had done its part, and the others are seconds from coming back."""
+    if prs is None:
+        prs = _player_roles(game)
+    people = [pr for pr in prs if not is_practice(pr.user)]
+    return bool(people) and _all_away(game, people)
+
+
+def _all_away(game: Game, people: list[PlayerRole]) -> bool:
+    """The ONE answer to "is any of them here", for holding a stage and for waiting
+    again. Asks the database only about those no stamp says it of."""
+    now = timezone.now()
+    if any(heard_lately(pr, now) for pr in people):
+        return False
+    open_lines = [pr for pr in people if pr.disconnected_at is None]
+    if any(not hasattr(pr, "is_silent") for pr in open_lines):
+        open_lines = presence.with_silent(
+            game.player_roles.filter(pk__in=[pr.pk for pr in open_lines])
+        )
+    return all(pr.is_silent for pr in open_lines)  # ty: ignore[missing-attribute]
 
 
 def _votes_ready(game: Game, prs: list[PlayerRole] | None = None) -> bool:
     """True when the vote can be revealed: everyone has voted, or everyone the
     vote still waits for has (a player gone past the grace period is a non-voter,
-    exactly as at the voting deadline). Needs someone present to be told.
+    exactly as at the voting deadline). Not while ``nobody_here``.
     ``prs``: the game's rows as ``_player_roles`` read them, when the caller has."""
     if prs is None:
         prs = _player_roles(game)
@@ -379,7 +436,11 @@ def _votes_ready(game: Game, prs: list[PlayerRole] | None = None) -> bool:
     grace = _grace_seconds(game)
     now = timezone.now()
     present = [pr for pr in prs if not _is_gone(game, pr, grace, now)]
-    return bool(present) and all(pr.has_acted for pr in present)
+    return (
+        bool(present)
+        and all(pr.has_acted for pr in present)
+        and not nobody_here(game, prs)
+    )
 
 
 def _grace_timer_plan(
@@ -419,7 +480,7 @@ def _schedule_grace_timers_after_commit(game: Game) -> None:
     """Time the grace period of every player who is already disconnected.
 
     Used when voting opens, so the vote times every phone still away, and when a
-    talk waits again for phones that were gone (``game_presence``).
+    stage waits again for phones that were gone (``game_presence``).
     """
     prs = list(game.player_roles.filter(disconnected_at__isnull=False))
     for user_id, delay in _grace_timer_plan(game, prs, include_expired=False):
@@ -429,3 +490,66 @@ def _schedule_grace_timers_after_commit(game: Game) -> None:
             "grace_expired",
             {"game_id": str(game.id), "user_id": user_id},
         )
+
+
+def _nobody_else_here(game: Game, user_id: int, prs: list[PlayerRole]) -> bool:
+    """Whether every other person's phone is away, one that left a moment ago too: a
+    table lays its phones down one after another."""
+    others = [pr for pr in prs if pr.user_id != user_id and not is_practice(pr.user)]
+    return bool(others) and _all_away(game, others)
+
+
+def _wait_again_for_those_behind(
+    game: Game, *, once: bool = False, held: bool = False
+) -> bool:
+    """Start the grace period again for everyone away whose phone had opened the game,
+    one whose period is still running too: ``MOST_TIMES`` since it left, or ``once``.
+    ``held``: only for those who wait for somebody to be there. Returns whether there
+    was anyone."""
+    if _grace_seconds(game) <= 0:
+        return False  # This table lets nobody go: there is no wait to renew.
+    now = timezone.now()
+    behind = [
+        pr
+        for pr in game.player_roles.select_for_update().order_by("pk")
+        if not _never_opened(game, pr)
+        and pr.disconnected_at is not None
+        and not heard_lately(pr, now)
+        and (is_held(pr) or not held)
+        and _times_again(pr) < (1 if once else MOST_TIMES)
+    ]
+    if behind:
+        for pr in behind:
+            wait_again(pr, now)
+        PlayerRole.objects.bulk_update(behind, ["disconnected_at", "asked"])
+        _schedule_grace_timers_after_commit(game)
+    return bool(behind)
+
+
+def is_held(pr: PlayerRole) -> bool:
+    """This drop's grace period ran out with nobody there, and may still start again."""
+    return (
+        pr.disconnected_at is not None
+        and _times_again(pr) < MOST_TIMES
+        and pr.asked.get(HELD) == pr.disconnected_at.isoformat()
+    )
+
+
+def settle(game: Game, prs: list[PlayerRole]) -> list[PlayerRole]:
+    """Before a stage is asked whether it can end: those whose grace period ran out
+    with nobody there are waited for again if somebody is there now, however that one
+    came back (a socket, a read, a beat of a line that had gone silent) and whoever
+    owes what. Returns the game's rows, ``prs`` if nothing changed. Caller holds the
+    Game lock."""
+    if not any(is_held(pr) for pr in prs) or nobody_here(game, prs):
+        return prs
+    return _player_roles(game) if _wait_again_for_those_behind(game, held=True) else prs
+
+
+def first_one_back(game: Game, user_id: int, *, once: bool) -> None:
+    """A tap is the first thing heard from a phone that was away, its socket not open
+    yet: with nobody else here, those gone are waited for again before the tap is
+    counted, as when it reads or opens its socket. ``once`` as there, for one that was
+    away inside its own grace period. Caller holds the Game lock."""
+    if _nobody_else_here(game, user_id, _player_roles(game)):
+        _wait_again_for_those_behind(game, once=once)

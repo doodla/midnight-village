@@ -22,6 +22,7 @@ followed up unless somebody asks for it.
 | A4 | Everyone sees their own card and nobody else's. | test `backend/tests/privacy/`, `test_payloads_no_leak`; script | | not yet |
 | A5 | Each of the 12 roles can do what its card says. | test `test_referee_games`, `test_reference_games_api`; script | | not yet |
 | A6 | A card that is tapped and not confirmed counts when the night ends. | test; script | | not yet |
+| A6b | A choice changed before 0:00 counts, also on a slow line and without extra time. | test `picks_sent_test`; script | | not yet |
 | A7 | What you learned at night is easy to find again. | test `night_result_opens_test`; eye | | not yet |
 | A8 | The talk ends by the clock, or when everyone is ready. | test `test_ready_to_vote`, `test_stage_clock_and_vote_targets`; script | | not yet |
 | A9 | At Ready and at the vote everyone sees who is still awaited. | test `waiting_tags_test`, `vote_last_waited_for_test`; eye at ten | | not yet |

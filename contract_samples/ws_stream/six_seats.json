@@ -26,6 +26,7 @@
           "current_wave": 0,
           "deadline": "2024-03-07T23:30:18Z",
           "night_extra_seconds": 10,
+          "host_moves_on": false,
           "your_role": {
             "original_role": "Seer"
           },
@@ -288,6 +289,7 @@
           "current_wave": 2,
           "deadline": "2024-03-07T23:30:42Z",
           "night_extra_seconds": 10,
+          "host_moves_on": false,
           "your_role": {
             "original_role": "Seer"
           },
@@ -466,6 +468,7 @@
           "current_wave": 0,
           "deadline": "2024-03-07T23:35:22Z",
           "night_extra_seconds": 10,
+          "host_moves_on": false,
           "your_role": {
             "original_role": "Seer"
           },
@@ -745,6 +748,7 @@
           "current_wave": 0,
           "deadline": "2024-03-07T23:33:22Z",
           "night_extra_seconds": 10,
+          "host_moves_on": false,
           "your_role": {
             "original_role": "Seer"
           },
@@ -1035,6 +1039,7 @@
           "current_wave": 0,
           "deadline": null,
           "night_extra_seconds": 10,
+          "host_moves_on": false,
           "your_role": {
             "original_role": "Seer",
             "current_role": "Seer",
@@ -1698,6 +1703,16 @@
           "max_players": 10,
           "settings": {
             "deck": "custom",
+            "dealt": {
+              "Seer": 1,
+              "Drunk": 1,
+              "Minion": 1,
+              "Robber": 1,
+              "Villager": 1,
+              "Werewolf": 2,
+              "Insomniac": 1,
+              "Troublemaker": 1
+            },
             "roles": {
               "Seer": 1,
               "Drunk": 1,
@@ -1875,6 +1890,7 @@
           "current_wave": 0,
           "deadline": "2024-03-07T23:30:18Z",
           "night_extra_seconds": 10,
+          "host_moves_on": false,
           "your_role": {
             "original_role": "Robber"
           },
@@ -2129,6 +2145,7 @@
           "current_wave": 2,
           "deadline": "2024-03-07T23:30:42Z",
           "night_extra_seconds": 10,
+          "host_moves_on": false,
           "your_role": {
             "original_role": "Robber"
           },
@@ -2304,6 +2321,7 @@
           "current_wave": 0,
           "deadline": "2024-03-07T23:35:22Z",
           "night_extra_seconds": 10,
+          "host_moves_on": false,
           "your_role": {
             "original_role": "Robber"
           },
@@ -2582,6 +2600,7 @@
           "current_wave": 0,
           "deadline": "2024-03-07T23:33:22Z",
           "night_extra_seconds": 10,
+          "host_moves_on": false,
           "your_role": {
             "original_role": "Robber"
           },
@@ -2871,6 +2890,7 @@
           "current_wave": 0,
           "deadline": null,
           "night_extra_seconds": 10,
+          "host_moves_on": false,
           "your_role": {
             "original_role": "Robber",
             "current_role": "Troublemaker",
@@ -3537,6 +3557,7 @@
           "current_wave": 0,
           "deadline": "2024-03-07T23:30:18Z",
           "night_extra_seconds": 10,
+          "host_moves_on": false,
           "your_role": {
             "original_role": "Troublemaker"
           },
@@ -3783,6 +3804,7 @@
           "current_wave": 2,
           "deadline": "2024-03-07T23:30:42Z",
           "night_extra_seconds": 10,
+          "host_moves_on": false,
           "your_role": {
             "original_role": "Troublemaker"
           },
@@ -3961,6 +3983,7 @@
           "current_wave": 0,
           "deadline": "2024-03-07T23:35:22Z",
           "night_extra_seconds": 10,
+          "host_moves_on": false,
           "your_role": {
             "original_role": "Troublemaker"
           },
@@ -4238,6 +4261,7 @@
           "current_wave": 0,
           "deadline": "2024-03-07T23:33:22Z",
           "night_extra_seconds": 10,
+          "host_moves_on": false,
           "your_role": {
             "original_role": "Troublemaker"
           },
@@ -4526,6 +4550,7 @@
           "current_wave": 0,
           "deadline": null,
           "night_extra_seconds": 10,
+          "host_moves_on": false,
           "your_role": {
             "original_role": "Troublemaker",
             "current_role": "Robber",
@@ -5192,6 +5217,7 @@
           "current_wave": 0,
           "deadline": "2024-03-07T23:30:18Z",
           "night_extra_seconds": 10,
+          "host_moves_on": false,
           "your_role": {
             "original_role": "Werewolf"
           },
@@ -5430,6 +5456,7 @@
           "current_wave": 2,
           "deadline": "2024-03-07T23:30:42Z",
           "night_extra_seconds": 10,
+          "host_moves_on": false,
           "your_role": {
             "original_role": "Werewolf"
           },
@@ -5579,6 +5606,7 @@
           "current_wave": 0,
           "deadline": "2024-03-07T23:35:22Z",
           "night_extra_seconds": 10,
+          "host_moves_on": false,
           "your_role": {
             "original_role": "Werewolf"
           },
@@ -5857,6 +5885,7 @@
           "current_wave": 0,
           "deadline": "2024-03-07T23:33:22Z",
           "night_extra_seconds": 10,
+          "host_moves_on": false,
           "your_role": {
             "original_role": "Werewolf"
           },
@@ -6146,6 +6175,7 @@
           "current_wave": 0,
           "deadline": null,
           "night_extra_seconds": 10,
+          "host_moves_on": false,
           "your_role": {
             "original_role": "Werewolf",
             "current_role": "Werewolf",
@@ -6809,6 +6839,7 @@
           "current_wave": 0,
           "deadline": "2024-03-07T23:30:18Z",
           "night_extra_seconds": 10,
+          "host_moves_on": false,
           "your_role": {
             "original_role": "Werewolf"
           },
@@ -7039,6 +7070,7 @@
           "current_wave": 2,
           "deadline": "2024-03-07T23:30:42Z",
           "night_extra_seconds": 10,
+          "host_moves_on": false,
           "your_role": {
             "original_role": "Werewolf"
           },
@@ -7188,6 +7220,7 @@
           "current_wave": 0,
           "deadline": "2024-03-07T23:35:22Z",
           "night_extra_seconds": 10,
+          "host_moves_on": false,
           "your_role": {
             "original_role": "Werewolf"
           },
@@ -7465,6 +7498,7 @@
           "current_wave": 0,
           "deadline": "2024-03-07T23:33:22Z",
           "night_extra_seconds": 10,
+          "host_moves_on": false,
           "your_role": {
             "original_role": "Werewolf"
           },
@@ -7753,6 +7787,7 @@
           "current_wave": 0,
           "deadline": null,
           "night_extra_seconds": 10,
+          "host_moves_on": false,
           "your_role": {
             "original_role": "Werewolf",
             "current_role": "Werewolf",
@@ -8416,6 +8451,7 @@
           "current_wave": 0,
           "deadline": "2024-03-07T23:30:18Z",
           "night_extra_seconds": 10,
+          "host_moves_on": false,
           "your_role": {
             "original_role": "Insomniac"
           },
@@ -8619,6 +8655,7 @@
           "current_wave": 2,
           "deadline": "2024-03-07T23:30:42Z",
           "night_extra_seconds": 10,
+          "host_moves_on": false,
           "your_role": {
             "original_role": "Insomniac"
           },
@@ -8775,6 +8812,7 @@
           "current_wave": 0,
           "deadline": "2024-03-07T23:35:22Z",
           "night_extra_seconds": 10,
+          "host_moves_on": false,
           "your_role": {
             "original_role": "Insomniac"
           },
@@ -9029,6 +9067,7 @@
           "current_wave": 0,
           "deadline": "2024-03-07T23:33:22Z",
           "night_extra_seconds": 10,
+          "host_moves_on": false,
           "your_role": {
             "original_role": "Insomniac"
           },
@@ -9311,6 +9350,7 @@
           "current_wave": 0,
           "deadline": null,
           "night_extra_seconds": 10,
+          "host_moves_on": false,
           "your_role": {
             "original_role": "Insomniac",
             "current_role": "Insomniac",
