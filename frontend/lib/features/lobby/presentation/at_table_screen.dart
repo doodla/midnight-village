@@ -1,11 +1,13 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show mapEquals;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/router/back_policy.dart';
 import '../../../core/requests/player_request.dart';
+import '../../../design_system/feel/glide.dart';
 import '../../../design_system/layout/set_words.dart';
 import '../../../design_system/primitives/foot_row.dart';
 import '../../../design_system/primitives/retained_art.dart';
@@ -40,6 +42,7 @@ import '../../auth/presentation/auth_notifier.dart';
 import '../../game/presentation/live_game.dart' show liveGameProvider;
 import '../../game/presentation/table_screen.dart' show localStepsProvider;
 import '../domain/card_offer.dart';
+import '../domain/cards_gone.dart';
 import '../domain/lobby_state.dart';
 import 'deck_screen.dart'
     show deckChipLabel, deckFixWords, lengthText, minSeats, showRoleSheet;

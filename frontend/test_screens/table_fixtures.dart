@@ -637,6 +637,34 @@ Future<void> pumpTableOffered(WidgetTester tester, Map<String, int>? out) {
   return TableSetup.pump(tester, lobby: lobby, viewer: 'Tia');
 }
 
+/// The next game's cards, three kinds of the last one's taken out and one of
+/// two Werewolves with them.
+Future<void> pumpTableGone(WidgetTester tester, {String viewer = 'Ben'}) {
+  final lobby = v2Lobby('use_offer');
+  final cards = lobby['deck_cards'] as Map<String, dynamic>;
+  lobby['settings'] = {
+    ...lobby['settings'] as Map<String, dynamic>,
+    'dealt': {
+      ...cards,
+      'Werewolf': (cards['Werewolf'] as int) + 1,
+      'Drunk': 1,
+      'Hunter': 1,
+      'Tanner': 1,
+    },
+  };
+  return TableSetup.pump(tester, lobby: lobby, viewer: viewer);
+}
+
+/// The same, scrolled to the line: at large text it is below the fold.
+Future<void> pumpTableGoneBelow(WidgetTester tester) async {
+  await pumpTableGone(tester);
+  await tester.ensureVisible(find.byType(RoleCard).last);
+  await tester.pump();
+}
+
+Future<void> pumpTableGoneHost(WidgetTester tester) =>
+    pumpTableGone(tester, viewer: 'Ana');
+
 /// The same blocked table on a guest's phone (set for seven, the host's deck
 /// of eleven one over): the same places and cards, no button to fix it.
 Future<void> pumpTableLoweredGuest(WidgetTester tester) => TableSetup.pump(

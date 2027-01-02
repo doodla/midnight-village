@@ -49,6 +49,7 @@ class AtTableView extends StatelessWidget {
   /// Whether the finger at work is the second half of a double tap that used
   /// the offered cards: it opens nothing in the deck.
   final ValueGetter<bool>? still;
+
   final bool leaving;
   final bool notSent;
 
@@ -188,6 +189,7 @@ class AtTableView extends StatelessWidget {
                   // The game as set up, face up for everyone; the host's opens 03.
                   _SetupPanel(
                     lobby: lobby,
+                    deal: DealState.of(lobby),
                     host: host,
                     still: still ?? () => false,
                     onEdit: onEditDeck,
@@ -300,7 +302,7 @@ class AtTableView extends StatelessWidget {
     NeedPlayers() => TableCopy.needPlayers,
     WaitingFor(:final missing) => TableCopy.needMore.fill({'n': missing}),
     DeckDoesNotFit(:final off, :final offer) =>
-      offer?.words ?? deckFixWords(off),
+      offer?.wordsOver(lobby.tableCards) ?? deckFixWords(off),
   };
 
   /// "Start the game", amber, only when the server says the deal would go.

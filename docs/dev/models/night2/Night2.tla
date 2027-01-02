@@ -149,7 +149,7 @@ PhoneChoose ==
                      /\ Choose(p, "plain", "none") /\ UNCHANGED <<sentF, retried>>
   /\ Keep
 
-\* services.set_ready (look: true only; talk)
+\* services.set_ready (a Ready taken back is left out)
 Ready(p) ==
   /\ phase \in {"look", "talk"} /\ ~ready[p]
   /\ LET rd == [ready EXCEPT ![p] = TRUE] IN

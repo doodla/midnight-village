@@ -14,6 +14,8 @@ import '../../helpers/shell_setup.dart';
 /// in one place, and with it off nothing of the board is there.
 const _screen = 'lib/features/game/presentation/shell/night_screen.dart';
 const _switch = 'lib/core/config/bold_board.dart';
+const _pictures = 'lib/design_system/board/board_pictures.dart';
+final _onlySpeed = everyElement(startsWith('lib/features/speed/'));
 
 /// Where a build is made or named: the workflows, and what lies at the head of
 /// each part of the repository (their folders hold no recipe).
@@ -40,7 +42,9 @@ void main() {
         if (file.text.contains(words)) file.path,
     ];
     expect(having(RegExp(r'\bboldBoard( \|\||;|\))')), [_screen]);
-    expect(having('config/bold_board.dart'), [_screen]);
+    final importing = having('config/bold_board.dart');
+    expect(importing, contains(_screen));
+    expect(importing.where((path) => path != _screen), _onlySpeed);
   });
 
   test('while the app runs only the speed page may turn it on', () {
@@ -50,10 +54,12 @@ void main() {
         if (file.text.contains('boldBoardTried')) file.path,
     };
     expect(told, containsAll([_switch, _screen]));
-    expect(
-      told.difference({_switch, _screen}),
-      everyElement(startsWith('lib/features/speed/')),
-    );
+    expect(told.difference({_switch, _screen}), _onlySpeed);
+    expect([
+      for (final file in libFiles())
+        if (file.path != _pictures && file.text.contains('BoardAhead'))
+          file.path,
+    ], _onlySpeed);
     for (final path in [_switch, _screen]) {
       expect(
         RegExp(

@@ -19,7 +19,8 @@ import pytest
 from rest_framework.test import APIClient
 
 from apps.core.lobbies import add_member
-from apps.core.models import Lobby, LobbyMember, LobbySocket
+from apps.core.models import Lobby, LobbyMember, LobbySocket, User
+from apps.onuw.engine.decks import auto_deck
 from apps.onuw.models import Game, Phase, PlayerRole
 from tests.onuw.test_leave_at_once import (
     AGAIN,
@@ -33,6 +34,7 @@ from tests.onuw.test_leave_at_once import (
     OTHER,
     OWNER,
     PATIENCE,
+    SET,
     START,
     THE_SEAT,
     Answer,
@@ -40,6 +42,7 @@ from tests.onuw.test_leave_at_once import (
     Tap,
     any_number,
     at_once,
+    dealt,
     in_turn,
     seated,
 )
@@ -53,14 +56,20 @@ SHUT: Answer = (400, "lobby_closed")
 FULL: Answer = (400, "lobby_full")
 
 
-def with_a_newcomer() -> Table:
-    """Four at the table, and a fifth person who is at none."""
-    table = any_number()
+def with_a_guest() -> tuple[APIClient, int]:
+    """Somebody who is at no table."""
     client = APIClient()
     made = client.post(reverse("core:guest-create"), {}, format="json").json()
     client.credentials(HTTP_AUTHORIZATION=f"Bearer {made['access']}")
+    return client, made["user"]["id"]
+
+
+def with_a_newcomer() -> Table:
+    """Four at the table, and a fifth person who is at none."""
+    table = any_number()
+    client, user_id = with_a_guest()
     table.clients.append(client)
-    table.ids.append(made["user"]["id"])
+    table.ids.append(user_id)
     return table
 
 
@@ -181,6 +190,114 @@ class TestAJoinSentAgain:
         Lobby.objects.filter(code=table.code).update(max_players=5)
 
         assert send(table, (NEWCOMER, JOIN), (NEWCOMER, JOIN)) == [DONE, ALREADY]
+
+
+def set_for(number: int, *, seated_now: int = 4, at_the_door: int = 1) -> Table:
+    """A table set for ``number`` with ``seated_now`` people, and people at its door:
+    ``NEWCOMER`` is the first of them, the last in ``clients`` the last."""
+    table = with_a_newcomer()
+    for _ in range(at_the_door - 1):
+        another = with_a_guest()
+        table.clients.append(another[0])
+        table.ids.append(another[1])
+    lobby = table.lobby()
+    lobby.settings = {**lobby.settings, "seats": number}
+    lobby.save(update_fields=["settings"])
+    for i in range(seated_now - NEWCOMER):
+        add_member(lobby, User.objects.create_user(username=f"filler{i}").pk)
+    return table
+
+
+class TestATableFullByItsNumber:
+    """The number is a target: who joins past it sits down, and it follows."""
+
+    SECOND = NEWCOMER + 1
+
+    @staticmethod
+    def number_and_people(table: Table) -> tuple[int | None, int]:
+        return table.lobby().settings["seats"], len(seated(table))
+
+    @BOTH_WAYS
+    @pytest.mark.parametrize(
+        ("number", "here", "answers", "after"),
+        [
+            (5, 4, [DONE, DONE], (6, 6)),  # one seat left: it rises once
+            (4, 4, [DONE, DONE], (6, 6)),
+            (9, 9, [DONE, FULL], (10, 10)),
+            (10, 10, [FULL, FULL], (10, 10)),
+        ],
+    )
+    def test_two_friends_at_the_door(
+        self,
+        send: Any,
+        number: int,
+        here: int,
+        answers: list[Answer],
+        after: tuple[int, int],
+    ) -> None:
+        table = set_for(number, seated_now=here, at_the_door=2)
+
+        assert send(table, (NEWCOMER, JOIN), (self.SECOND, JOIN)) == answers
+
+        assert self.number_and_people(table) == after
+
+    @BOTH_WAYS
+    @pytest.mark.parametrize("joins_first", [True, False])
+    def test_the_host_deals(self, send: Any, joins_first: bool) -> None:
+        table = set_for(4)
+        taps: list[Tap] = [(NEWCOMER, JOIN), (OWNER, START)]
+
+        answers = send(table, *(taps if joins_first else reversed(taps)))
+
+        assert answers == ([DONE, DEALT] if joins_first else [DEALT, SHUT])
+        players = 5 if joins_first else 4
+        assert dealt(table) == set(table.ids[:players]) == seated(table)
+        cards = Game.objects.get(lobby__code=table.code).settings["roles"]
+        assert cards == auto_deck(players)
+
+    @BOTH_WAYS
+    def test_the_host_deals_hand_chosen_cards_that_no_longer_do(
+        self, send: Any
+    ) -> None:
+        table = set_for(4)
+        lobby = table.lobby()
+        lobby.settings |= {"deck": "custom", "roles": auto_deck(4)}
+        lobby.save(update_fields=["settings"])
+
+        answers = send(table, (NEWCOMER, JOIN), (OWNER, START))
+
+        assert answers == [DONE, (400, None)]
+        assert self.number_and_people(table) == (5, 5)
+        assert not Game.objects.filter(lobby=lobby).exists()
+
+    @BOTH_WAYS
+    @pytest.mark.parametrize(
+        ("asked", "joins_first", "second", "after"),
+        [
+            (4, True, (400, "bad_request"), (5, 5)),
+            (4, False, DONE, (5, 5)),
+            (6, True, DONE, (6, 5)),
+            (6, False, DONE, (6, 5)),
+            (None, True, DONE, (None, 5)),
+            (None, False, DONE, (None, 5)),
+        ],
+    )
+    def test_the_host_changes_the_number(
+        self,
+        send: Any,
+        asked: int | None,
+        joins_first: bool,
+        second: Answer,
+        after: tuple[int | None, int],
+    ) -> None:
+        table = set_for(4)
+        change: Tap = (OWNER, SET, {"settings": {"seats": asked}})
+        taps: list[Tap] = [(NEWCOMER, JOIN), change]
+
+        answers = send(table, *(taps if joins_first else reversed(taps)))
+
+        assert answers == [DONE, second]
+        assert self.number_and_people(table) == after
 
 
 class TestOnePersonAndTwoTables:
