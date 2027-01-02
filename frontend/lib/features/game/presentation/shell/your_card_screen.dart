@@ -230,6 +230,7 @@ class _YourCardScreenState extends ConsumerState<YourCardScreen>
         room.maxHeight,
         _reach(context, me, room),
       ),
+      actionsToEdge: WaitingTags.shows(me),
       // A tap opened it: the next one, here too, puts it down.
       actions: [
         GestureDetector(

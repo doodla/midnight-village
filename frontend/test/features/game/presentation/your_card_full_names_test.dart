@@ -139,6 +139,16 @@ void main() {
         expect(shares().last, closeTo(0.5, 0.15));
         expect(shares().first, 1);
 
+        final position = tester.state<ScrollableState>(list).position;
+        await tester.dragFrom(
+          Offset(size.width / 2, size.height - 6),
+          const Offset(0, -150),
+        );
+        await shell.settle(tester);
+        expect(position.pixels, greaterThan(50), reason: 'from the edge');
+        position.jumpTo(0);
+        await tester.pump();
+
         for (final by in [-30.0, -75.0, -400.0, 40.0]) {
           await tester.timedDrag(
             list,

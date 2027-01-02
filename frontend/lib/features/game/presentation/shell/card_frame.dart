@@ -22,6 +22,7 @@ class CardFrame extends StatelessWidget {
     required this.board,
     this.boardAt = Alignment.center,
     this.actions = const [],
+    this.actionsToEdge = false,
   });
 
   /// `ScreenFrame.dress`; null: as the screen above it.
@@ -40,6 +41,9 @@ class CardFrame extends StatelessWidget {
   /// Where in that room the [board] is.
   final Alignment boardAt;
   final List<Widget> actions;
+
+  /// The [actions] bring [underFoot] themselves.
+  final bool actionsToEdge;
 
   // The game's column is wider than it is tall, even after limiting
   // its width. Give the card the spare margins without moving it into
@@ -91,5 +95,6 @@ class CardFrame extends StatelessWidget {
       ),
     ),
     actions: actions,
+    actionsToEdge: actionsToEdge,
   );
 }

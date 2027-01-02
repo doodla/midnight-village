@@ -77,6 +77,7 @@ class ScreenFrame extends StatelessWidget {
     this.actionsFollow = false,
     this.footAir = 0,
     this.actionsUnderKeyboard = false,
+    this.actionsToEdge = false,
     this.bodyOver = false,
     this.tightMargins = false,
   }) : assert(
@@ -209,6 +210,10 @@ class ScreenFrame extends StatelessWidget {
   /// With [actionsFollow]: the keyboard comes up over the [actions], which
   /// are reached by scrolling, and moves the body only when it reaches it.
   final bool actionsUnderKeyboard;
+
+  /// The pinned [actions] bring the air under them, the phone's own bar too: a
+  /// list among them is touched down to the screen's edge.
+  final bool actionsToEdge;
 
   /// Between the foot of a body that [fitsHeight] and the [actions].
   static const overActions = Space.md + Space.xs;
@@ -523,20 +528,17 @@ class ScreenFrame extends StatelessWidget {
           !(actionsFollow && topArtLayout == TopArtLayout.fill))
         SafeArea(
           top: false,
+          bottom: !actionsToEdge,
           child: Padding(
-            padding: tightMargins
-                ? const EdgeInsets.fromLTRB(
-                    Space.gutter,
-                    Space.xs,
-                    Space.gutter,
-                    Space.sm,
-                  )
-                : const EdgeInsets.fromLTRB(
-                    Space.gutter,
-                    Space.xs,
-                    Space.gutter,
-                    Space.screenBottom,
-                  ),
+            padding: const EdgeInsets.symmetric(horizontal: Space.gutter)
+                .copyWith(
+                  top: Space.xs,
+                  bottom: actionsToEdge
+                      ? 0
+                      : tightMargins
+                      ? Space.sm
+                      : Space.screenBottom,
+                ),
             child: ChangePart(name: ScreenPart.foot, child: _actions),
           ),
         ),

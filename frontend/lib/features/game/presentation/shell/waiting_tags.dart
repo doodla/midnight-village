@@ -220,7 +220,7 @@ class WaitingTags extends StatelessWidget {
   /// The tallest they may be.
   final double most;
 
-  /// From their foot to the screen's edge.
+  /// The air under them, to the screen's edge: theirs too.
   final double under;
 
   /// The screen's, which asks it for [heightOf] too.
@@ -274,7 +274,12 @@ class WaitingTags extends StatelessWidget {
       final plan = planOf(context, me.seats, planner, box.maxWidth);
       final tags = TagsToGo(me: me, plan: plan, width: box.maxWidth);
       final height = _height(plan, most, under);
-      if (height >= plan.height) return tags;
+      if (height >= plan.height) {
+        return Padding(
+          padding: EdgeInsets.only(bottom: under),
+          child: tags,
+        );
+      }
 
       // Only the names scroll. Count nonempty rows as TagsToGo does so
       // the last waiter comes into view even from the end of a long list.
@@ -286,32 +291,27 @@ class WaitingTags extends StatelessWidget {
           )
           .length;
       return SizedBox(
-        height: height,
-        child: OverflowBox(
-          alignment: Alignment.topCenter,
-          minHeight: height + under,
-          maxHeight: height + under,
-          child: SingleChildScrollView(
-            primary: false,
-            padding: EdgeInsets.only(bottom: under),
-            physics: _RowScrollPhysics(plan.step),
-            // The list closes up as the rows do: at its end, the names still
-            // to go stay where they are as one above them finishes.
-            child: TweenAnimationBuilder<double>(
-              key: ObjectKey(plan),
-              tween: Tween(end: math.max(1, rows) * plan.step),
-              duration: Motion.within(context, Motion.settle),
-              curve: Motion.curve,
-              builder: (context, height, child) =>
-                  SizedBox(height: height, child: child),
-              // A waiting scrap is raised by paint alone. Put its paper
-              // inside its own row, clear of the row above.
-              child: Padding(
-                padding: EdgeInsets.only(
-                  top: context.dress.isPaper ? -PaperPiece.lift.dy : 0,
-                ),
-                child: tags,
+        height: height + under,
+        child: SingleChildScrollView(
+          primary: false,
+          padding: EdgeInsets.only(bottom: under),
+          physics: _RowScrollPhysics(plan.step),
+          // The list closes up as the rows do: at its end, the names still
+          // to go stay where they are as one above them finishes.
+          child: TweenAnimationBuilder<double>(
+            key: ObjectKey(plan),
+            tween: Tween(end: math.max(1, rows) * plan.step),
+            duration: Motion.within(context, Motion.settle),
+            curve: Motion.curve,
+            builder: (context, height, child) =>
+                SizedBox(height: height, child: child),
+            // A waiting scrap is raised by paint alone. Put its paper
+            // inside its own row, clear of the row above.
+            child: Padding(
+              padding: EdgeInsets.only(
+                top: context.dress.isPaper ? -PaperPiece.lift.dy : 0,
               ),
+              child: tags,
             ),
           ),
         ),
