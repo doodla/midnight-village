@@ -73,26 +73,26 @@ void main() {
       for (final state in [ButtonTap.sending, ButtonTap.sendingAgain]) {
         await show(tester, at(state));
         await tester.pump(const Duration(milliseconds: 900));
-        expect(find.text(BannerCopy.confirming), findsNothing);
+        expect(find.text(BannerCopy.sending), findsNothing);
         await show(tester, at(state));
         await tester.pump(const Duration(milliseconds: 100));
-        expect(find.text(BannerCopy.confirming), findsOneWidget);
+        expect(find.text(BannerCopy.sending), findsOneWidget);
         expect(find.text('Vote for Cleo'), findsOneWidget);
         final node = tester.getSemantics(button);
         expect(node.label, 'Vote for Cleo');
-        expect(node.value, BannerCopy.confirming);
+        expect(node.value, BannerCopy.sending);
         expect(node.getSemanticsData().flagsCollection.isLiveRegion, isTrue);
         await pressLikeAFinger(tester, button);
         expect(pressed, 0);
         await show(tester, at(ButtonTap.rest));
-        expect(find.text(BannerCopy.confirming), findsNothing);
+        expect(find.text(BannerCopy.sending), findsNothing);
         expect(find.text('2 of 5 voted'), findsOneWidget);
       }
       await show(tester, at(ButtonTap.sending));
       await tester.pump(const Duration(milliseconds: 250));
       await show(tester, at(ButtonTap.rest));
       await tester.pump(const Duration(seconds: 2));
-      expect(find.text(BannerCopy.confirming), findsNothing);
+      expect(find.text(BannerCopy.sending), findsNothing);
       reader.dispose();
     },
   );
@@ -153,7 +153,7 @@ void main() {
             expect(tester.getSize(button), box.size, reason: '$tap, $why');
             if (tap.held) {
               await tester.pump(const Duration(seconds: 1));
-              expect(find.text(BannerCopy.confirming), findsOneWidget);
+              expect(find.text(BannerCopy.sending), findsOneWidget);
               expect(find.text(words), findsOneWidget);
               expect(
                 tester.getSize(button),
