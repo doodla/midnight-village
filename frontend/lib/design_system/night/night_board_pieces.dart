@@ -21,7 +21,6 @@ mixin _NightBoardPieces on ConsumerState<NightBoard> {
   void _putAway();
   void _tap(NightPick pick);
   Widget _fidget(NightPick pick, Widget card);
-  Widget _ticks(Widget card);
 
   /// The own card's place on the board.
   final _mine = GlobalKey();
@@ -305,20 +304,18 @@ mixin _NightBoardPieces on ConsumerState<NightBoard> {
     final pick = PlayerPick(seat.id);
     return _fidget(
       pick,
-      _ticks(
-        FaceDownCard(
-          size: FaceDownSize.board,
-          cardWidth: layout.cardWidth,
-          nameSize: layout.nameSize,
-          nameHeight: layout.nameHeight,
-          owner: seat.token,
-          ownerName: seat.name,
-          selected: _picks.contains(pick),
-          dimmed: _dims(pick),
-          semanticLabel: seat.name,
-          semanticHint: _hint(pick),
-          onTap: () => _tap(pick),
-        ),
+      FaceDownCard(
+        size: FaceDownSize.board,
+        cardWidth: layout.cardWidth,
+        nameSize: layout.nameSize,
+        nameHeight: layout.nameHeight,
+        owner: seat.token,
+        ownerName: seat.name,
+        selected: _picks.contains(pick),
+        dimmed: _dims(pick),
+        semanticLabel: seat.name,
+        semanticHint: _hint(pick),
+        onTap: () => _tap(pick),
       ),
     );
   }
@@ -327,19 +324,17 @@ mixin _NightBoardPieces on ConsumerState<NightBoard> {
     final pick = CenterPick(index);
     return _fidget(
       pick,
-      _ticks(
-        FaceDownCard(
-          size: FaceDownSize.board,
-          cardWidth: layout.bandCard,
-          caption: centerName(index),
-          tilt: Tilt.scatter(index),
-          selected: _picks.contains(pick),
-          dimmed: _dims(pick),
-          tapExtra: BoardLayout.bandPadding,
-          semanticLabel: centerName(index),
-          semanticHint: _hint(pick),
-          onTap: () => _tap(pick),
-        ),
+      FaceDownCard(
+        size: FaceDownSize.board,
+        cardWidth: layout.bandCard,
+        caption: centerName(index),
+        tilt: Tilt.scatter(index),
+        selected: _picks.contains(pick),
+        dimmed: _dims(pick),
+        tapExtra: BoardLayout.bandPadding,
+        semanticLabel: centerName(index),
+        semanticHint: _hint(pick),
+        onTap: () => _tap(pick),
       ),
     );
   }
@@ -367,40 +362,38 @@ mixin _NightBoardPieces on ConsumerState<NightBoard> {
       faceKey: widget.link?.face,
       onRevealChanged: _shows,
       // The place presses under a finger on it; on the card, the card alone.
-      cover: (teaching) => _ticks(
-        Pressable(
-          outlives: true,
-          builder: (context, press, child) => GestureDetector(
-            onTap: pick,
-            behavior: HitTestBehavior.opaque,
-            excludeFromSemantics: true,
-            child: PaperCard(
-              // Level with the strip's cards, which sit under its label.
-              padding: padding.copyWith(
-                top: padding.top + layout.labelRoom,
-                bottom: 0,
-              ),
-              press: press,
-              child: child!,
+      cover: (teaching) => Pressable(
+        outlives: true,
+        builder: (context, press, child) => GestureDetector(
+          onTap: pick,
+          behavior: HitTestBehavior.opaque,
+          excludeFromSemantics: true,
+          child: PaperCard(
+            // Level with the strip's cards, which sit under its label.
+            padding: padding.copyWith(
+              top: padding.top + layout.labelRoom,
+              bottom: 0,
             ),
+            press: press,
+            child: child!,
           ),
-          child: SizedBox(
-            width: layout.bandCell,
-            child: wave(
-              _fidget(
-                const SelfPick(),
-                OwnNightCard(
-                  cardWidth: layout.bandCard,
-                  nameSize: layout.nameSize,
-                  nameHeight: layout.youNameHeight,
-                  tapExtra: BoardLayout.bandPadding,
-                  owner: seat.token,
-                  selected: _picks.contains(const SelfPick()),
-                  teaching: teaching,
-                  asks: _asksToLook,
-                  lifts: _lifts,
-                  onTap: pick,
-                ),
+        ),
+        child: SizedBox(
+          width: layout.bandCell,
+          child: wave(
+            _fidget(
+              const SelfPick(),
+              OwnNightCard(
+                cardWidth: layout.bandCard,
+                nameSize: layout.nameSize,
+                nameHeight: layout.youNameHeight,
+                tapExtra: BoardLayout.bandPadding,
+                owner: seat.token,
+                selected: _picks.contains(const SelfPick()),
+                teaching: teaching,
+                asks: _asksToLook,
+                lifts: _lifts,
+                onTap: pick,
               ),
             ),
           ),

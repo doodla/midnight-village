@@ -1,10 +1,7 @@
-import 'package:flutter/scheduler.dart';
 import 'package:flutter/semantics.dart';
-import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/faces/held_face.dart';
-import 'package:midnight_village/design_system/feel/foot_guard.dart';
 import 'package:midnight_village/design_system/layout/space.dart';
 import 'package:midnight_village/design_system/night/night_board.dart';
 import 'package:midnight_village/design_system/night/own_night_card.dart';
@@ -21,9 +18,8 @@ import '../../../helpers/finger.dart';
 import '../../../helpers/shell_picks.dart';
 import '../../../helpers/shell_setup.dart';
 
-// A turn opens under a finger that was doing something else: holding the own
-// card on 04, or tapping cards idly as others took their turn. A card it
-// would tick is not ticked, and nothing of it reaches the server.
+// A turn opens under a finger that may be doing something else. One that was
+// down on the last screen ticks nothing; every one that lands after it is heard at once.
 
 const _ms = Duration(milliseconds: 1);
 
@@ -83,62 +79,17 @@ bool get _there => find
     .evaluate()
     .isNotEmpty;
 
-/// The turn opens; returns in the first frame that has shown it. [slow]: how
-/// long the phone draws at each frame until then.
-Future<void> _opens(
-  WidgetTester tester,
-  ShellSetup s, {
-  Duration slow = Duration.zero,
-}) async {
+/// The turn opens; returns in the first frame that has shown it.
+Future<void> _opens(WidgetTester tester, ShellSetup s) async {
   s
     ..answerMe(_turn)
     ..resume();
-  Future<void> frame(Duration time, {bool shows = true}) async {
-    void draws(Duration _) {
-      if (_there && shows) {
-        (tester.binding as AutomatedTestWidgetsFlutterBinding).elapseBlocking(
-          slow,
-        );
-      }
-    }
-
-    final phone = SchedulerBinding.instance;
-    // Before whatever the frame itself asks to hear at its end.
-    _there
-        ? phone.scheduleFrameCallback(draws)
-        : phone.addPostFrameCallback(draws);
-    await tester.pump(time);
-  }
-
   for (var i = 0; i < 400 && !_there; i++) {
-    await frame(_ms * 5);
+    await tester.pump(_ms * 5);
   }
   expect(_there, isTrue);
   // In motion the first frame still shows the last screen alone.
-  await frame(_ms, shows: find.byType(YourCardScreen).evaluate().isNotEmpty);
-}
-
-/// The app runs in a browser, which has told of its pictures before or not.
-void _browser({required bool told}) {
-  FootGuard.drawsBehind = true;
-  FootGuard.tells = told;
-  addTearDown(() => FootGuard.drawsBehind = FootGuard.tells = false);
-}
-
-/// It tells that the newest picture is on the glass now.
-void _tells(WidgetTester tester) {
-  final phone = tester.binding.platformDispatcher;
-  phone.onReportTimings!([
-    FrameTiming(
-      vsyncStart: 0,
-      buildStart: 0,
-      buildFinish: 0,
-      rasterStart: 0,
-      rasterFinish: 0,
-      rasterFinishWallTime: 0,
-      frameNumber: phone.frameData.frameNumber,
-    ),
-  ]);
+  await tester.pump(_ms);
 }
 
 Finder _card(String name) =>
@@ -181,126 +132,45 @@ const _tap = Duration(milliseconds: 80);
 const _long = Duration(milliseconds: 400);
 
 void main() {
-  for (final size in const [Size(360, 640), Size(390, 844), Size(411, 915)]) {
-    for (final time in const [_tap, _long]) {
-      testWidgets('the own card pressed again on 04 as the night opens, '
-          '${time.inMilliseconds} ms, at ${size.width}: no card there is '
-          'ticked', (tester) async {
-        tester.view.physicalSize = size;
-        tester.view.devicePixelRatio = 1;
-        addTearDown(tester.view.reset);
+  for (final rests in const [Duration.zero, _tap, _long]) {
+    testWidgets(
+      'a finger down on "Your card" as the night opens, lifted ${rests.inMilliseconds} '
+      'ms into it, ticks nothing',
+      (tester) async {
         final s = await _on(tester, _From.yourCard);
-        final own = tester.getRect(find.byType(FaceDownCard).first);
+        final at = tester.getCenter(find.byType(FaceDownCard).first);
+        final finger = await tester.startGesture(at);
+        await tester.pump(fingerFrame);
         await _opens(tester, s);
-        await tester.pump(_ms * 50);
-        final under = [
-          for (final name in ['Ana', 'Cleo'])
-            if (own.contains(tester.getCenter(_card(name))))
-              tester.getCenter(_card(name)),
-        ];
-        expect(under, isNotEmpty, reason: 'a seat lies where the card lay');
-        await _press(tester, under.first, time);
+        await _frames(tester, rests);
+        await finger.up();
         await s.settle(tester);
-        _nothing(tester, s, 'pressed at ${under.first}');
+        _nothing(tester, s, 'down before the turn');
         await s.close(tester);
-      });
-    }
+      },
+    );
   }
 
   for (final from in _From.values) {
     group('a turn that opens ${from.words}:', () {
-      for (final rests in const [Duration.zero, _tap, _long]) {
-        testWidgets('a finger down before it, lifted ${rests.inMilliseconds} '
-            'ms into it, ticks nothing', (tester) async {
-          final s = await _on(tester, from);
-          final at = tester.getCenter(find.byType(FaceDownCard).first);
-          final finger = await tester.startGesture(at);
-          await tester.pump(fingerFrame);
-          await _opens(tester, s);
-          await _frames(tester, rests);
-          await finger.up();
-          await s.settle(tester);
-          _nothing(tester, s, 'down before the turn');
-          await s.close(tester);
-        });
-      }
-
       for (final time in const [_tap, _long]) {
-        testWidgets('landing 0.2 s into it ticks nothing, 0.4 s does '
-            '(${time.inMilliseconds} ms down)', (tester) async {
+        testWidgets('a tap that lands 50 ms into it ticks its card and is '
+            'sent (${time.inMilliseconds} ms down)', (tester) async {
           final s = await _on(tester, from);
           await _opens(tester, s);
-          await tester.pump(_ms * 200);
+          await tester.pump(_ms * 50);
           await _press(tester, tester.getCenter(_card('Ana')), time);
           await s.settle(tester);
-          _nothing(tester, s, 'at 0.2 s');
-          await s.close(tester);
-
-          final later = await _on(tester, from);
-          await _opens(tester, later);
-          await tester.pump(_ms * 400);
-          await _press(tester, tester.getCenter(_card('Ana')), time);
-          await later.settle(tester);
           expect(_lifted(tester), ['Ana']);
-          expect(_sent(later), hasLength(1));
-          await later.close(tester);
-        });
-      }
-
-      testWidgets('a slow first frame: the time starts once it is shown', (
-        tester,
-      ) async {
-        final s = await _on(tester, from);
-        await _opens(tester, s, slow: _ms * 500);
-        await tester.pump(_ms * 200);
-        await _press(tester, tester.getCenter(_card('Ana')), _tap);
-        _nothing(tester, s, '0.2 s after it was shown');
-        await tester.pump(_ms * 200);
-        await _press(tester, tester.getCenter(_card('Ana')), _tap);
-        expect(_lifted(tester), ['Ana']);
-        await s.close(tester);
-      });
-
-      for (final (how, told, waits) in const [
-        ('never told of a picture has the 0.3 s only', false, 300),
-        ('told before, then is silent is waited for four seconds', true, 4000),
-      ]) {
-        testWidgets('a browser that $how', (tester) async {
-          final s = await _on(tester, from);
-          _browser(told: told);
-          await _opens(tester, s);
-          await _frames(tester, _ms * (waits - 100));
-          await _press(tester, tester.getCenter(_card('Ana')), _tap);
-          _nothing(tester, s, '0.1 s before the end');
-          await _frames(tester, _ms * 100);
-          await _press(tester, tester.getCenter(_card('Ana')), _tap);
-          expect(_lifted(tester), ['Ana']);
+          expect(_sent(s), hasLength(1));
           await s.close(tester);
         });
       }
 
-      testWidgets('a browser that draws 1.3 s behind: the time starts once '
-          'the turn is there', (tester) async {
-        final s = await _on(tester, from);
-        _browser(told: true);
-        await _opens(tester, s);
-        await _frames(tester, _ms * 1300);
-        _tells(tester);
-        await tester.pump(_ms * 200);
-        await _press(tester, tester.getCenter(_card('Ana')), _tap);
-        _nothing(tester, s, '0.2 s after it was there');
-        await tester.pump(_ms * 350 - _ms * 200 - fingerFrame * 5);
-        await _press(tester, tester.getCenter(_card('Ana')), _tap);
-        expect(_lifted(tester), ['Ana']);
-        await s.close(tester);
-      });
-
-      testWidgets('a hold on the own card shows it at once, a tap on it '
+      testWidgets('a hold on the own card shows it at once and '
           'ticks nothing', (tester) async {
         final s = await _on(tester, from);
         await _opens(tester, s);
-        await _press(tester, tester.getCenter(_own), _tap);
-        _nothing(tester, s, 'a tap on "You"');
         final finger = await holdDown(tester, _own);
         expect(find.byType(HeldFace), findsOneWidget);
         await finger.up();
@@ -329,8 +199,8 @@ void main() {
     });
   }
 
-  testWidgets('a hold on the own card goes on over the opening of a turn, and '
-      'a tap across it ticks nothing', (tester) async {
+  testWidgets('a hold on the own card goes on over the opening of a turn '
+      'and ticks nothing', (tester) async {
     final s = await _on(tester, _From.firstTurn);
     final finger = await holdDown(tester, _own);
     expect(find.byType(HeldFace), findsOneWidget);
@@ -342,15 +212,6 @@ void main() {
     expect(find.byType(HeldFace), findsNothing);
     _nothing(tester, s, 'held');
     await s.close(tester);
-
-    final next = await _on(tester, _From.firstTurn);
-    final tap = await tester.startGesture(tester.getCenter(_own));
-    await _opens(tester, next);
-    await tester.pump(fingerFrame);
-    await tap.up();
-    await next.settle(tester);
-    _nothing(tester, next, 'tapped across it');
-    await next.close(tester);
   });
 
   testWidgets('a hold begun as the turn opens is not cut short by it', (
@@ -364,97 +225,6 @@ void main() {
     await finger.up();
     await s.close(tester);
   });
-
-  testWidgets('each turn asks the browser for its own picture, until it is '
-      'told or four seconds are over', (tester) async {
-    _browser(told: true);
-    final guard = FootGuard();
-    addTearDown(guard.dispose);
-    await tester.pumpWidget(const SizedBox());
-    Future<bool> asks() async {
-      var drew = false;
-      tester.binding.addPostFrameCallback((_) => drew = true);
-      await tester.pump(_ms * 50);
-      return drew;
-    }
-
-    Future<void> opens() async {
-      guard.turn.opens();
-      tester.binding.scheduleFrame();
-      await tester.pump();
-    }
-
-    await opens();
-    expect(await asks(), isTrue);
-    _tells(tester);
-    await asks();
-    expect(await asks(), isFalse, reason: 'told');
-    await opens();
-    expect(await asks(), isTrue, reason: 'the second turn');
-    for (var waited = 0; waited < 4000; waited += 50) {
-      await asks();
-    }
-    expect(await asks(), isFalse, reason: 'four seconds are over');
-    expect(guard.turn.early, isFalse);
-  });
-
-  testWidgets('a sheet that closes over the board opens no turn', (
-    tester,
-  ) async {
-    final guard = FootGuard();
-    addTearDown(guard.dispose);
-    await tester.pumpWidget(const SizedBox());
-    guard.turn.opens();
-    tester.binding.scheduleFrame();
-    await tester.pump();
-    expect(guard.turn.early, isTrue);
-    await tester.pump(_ms * 400);
-    guard.arrive(byHand: true);
-    expect(guard.turn.early, isFalse);
-  });
-
-  for (final (what, moves) in [
-    ("the other's hold", false),
-    ("the other's scroll", true),
-  ]) {
-    testWidgets('two fingers on a card as a turn opens: one lifting ticks '
-        'nothing and leaves $what', (tester) async {
-      final guard = FootGuard();
-      addTearDown(guard.dispose);
-      final heard = <String>[];
-      await tester.pumpWidget(
-        Directionality(
-          textDirection: TextDirection.ltr,
-          child: GestureDetector(
-            onLongPress: moves ? null : () => heard.add('hold'),
-            onVerticalDragStart: moves ? (_) => heard.add('scroll') : null,
-            child: CardMark(
-              guard: guard,
-              takes: true,
-              child: GestureDetector(
-                onTap: () => heard.add('tick'),
-                behavior: HitTestBehavior.opaque,
-              ),
-            ),
-          ),
-        ),
-      );
-      final stays = await tester.startGesture(const Offset(200, 200));
-      final lifts = await tester.startGesture(const Offset(300, 200));
-      guard.turn.opens();
-      tester.binding.scheduleFrame();
-      await tester.pump(fingerFrame);
-      await lifts.up();
-      await tester.pump();
-      expect(heard, isEmpty);
-      if (moves) await stays.moveBy(const Offset(0, 60));
-      await tester.pump(const Duration(seconds: 1));
-      expect(heard, [moves ? 'scroll' : 'hold']);
-      await stays.up();
-      await tester.pump();
-      expect(heard, hasLength(1));
-    });
-  }
 
   testWidgets("the Doppelganger's next turn on the same board takes her tap "
       'at once: it follows from her own Choose', (tester) async {

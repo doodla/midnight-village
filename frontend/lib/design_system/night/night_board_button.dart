@@ -11,28 +11,6 @@ mixin _NightBoardButton
   void _peek();
   Future<void> _send();
 
-  late final _guard = FootGuardScope.of(context);
-
-  @override
-  void initState() {
-    super.initState();
-    _guard?.turn.opens();
-  }
-
-  /// A Doppelganger's next turn of the same stage is none that opens: it
-  /// follows from her own Choose, and no finger waited for it.
-  @override
-  void didUpdateWidget(NightBoard old) {
-    super.didUpdateWidget(old);
-    if (old.prompt.stage != widget.prompt.stage) _guard?.turn.opens();
-  }
-
-  /// A tap ticks [card], but for one that was on its way before the turn
-  /// opened ([TurnGuard]).
-  @override
-  Widget _ticks(Widget card) =>
-      CardMark(guard: _guard, takes: _picking, child: card);
-
   /// The player looked at their card since the night told who is with them
   /// (window 2's opening): it asks no more.
   var _looked = false;

@@ -409,72 +409,74 @@ void main() {
       addTearDown(() => FootGuard.drawsBehind = FootGuard.tells = false);
     });
 
-    for (final still in [false, true]) {
-      final how = still ? ', reduce motion' : '';
-
-      testWidgets('the half second starts at the first picture it did draw, '
-          'the one before left out$how', (tester) async {
-        final table = await _played(tester, still: still);
-        final shows = tester.binding.platformDispatcher.frameData.frameNumber;
-        final button = tester.getCenter(table.button);
-        for (var waited = 0; waited < 1300; waited += 100) {
-          await tester.pump(_ms * 100);
-        }
-        await _finger(tester, button, landed: await _now(tester));
-        expect(table.presses, isEmpty, reason: 'nothing on the glass yet');
-        tells(tester, shows - 2);
-        await _finger(tester, button, landed: await _now(tester));
-        expect(table.presses, isEmpty, reason: 'the last screen only');
-
-        tells(tester, shows + 3, apart: 100);
-        await tester.pump(_ms * 380);
-        await _finger(tester, button, landed: await _now(tester));
-        expect(table.presses, isEmpty);
+    /// The change goes on being drawn for [time].
+    Future<void> draws(WidgetTester tester, int time) async {
+      for (var t = 0; t < time; t += 20) {
+        tester.binding.scheduleFrame();
         await tester.pump(_ms * 20);
-        await _finger(tester, button, landed: await _now(tester));
-        expect(table.presses, ['next']);
-      });
+      }
+      tester.binding.scheduleFrame();
     }
 
-    for (final (how, told, sleeps) in [
-      (
-        'one that never tells of a picture has the half second only',
-        false,
-        500,
-      ),
-      ('one that stops telling is waited for four seconds', true, 4000),
-    ]) {
-      testWidgets(how, (tester) async {
-        final table = await _played(tester);
-        FootGuard.tells = told;
-        final button = tester.getCenter(table.button);
-        for (var waited = 0; waited < sleeps - 100; waited += 100) {
-          await tester.pump(_ms * 100);
-        }
-        await _finger(tester, button, landed: await _now(tester));
-        expect(table.presses, isEmpty);
-        await tester.pump(_ms * 100);
-        await _finger(tester, button, landed: await _now(tester));
-        expect(table.presses, ['next']);
-      });
+    Future<List<String>> pressed(WidgetTester tester, _Table table) async {
+      final landed = SchedulerBinding.instance.currentSystemFrameTimeStamp;
+      final button = tester.getCenter(table.button);
+      await _finger(tester, button, landed: landed);
+      return table.presses;
     }
 
-    testWidgets('a picture that waited for its turn counts from when it is '
-        'there', (tester) async {
+    testWidgets('the half second starts at the first picture it did draw, '
+        'the one before left out', (tester) async {
       final table = await _played(tester);
       final shows = tester.binding.platformDispatcher.frameData.frameNumber;
-      final button = tester.getCenter(table.button);
-      for (var waited = 0; waited < 1300; waited += 100) {
-        await tester.pump(_ms * 100);
-      }
-      tells(tester, shows);
-      await tester.pump(_ms * 480);
-      await _finger(tester, button, landed: await _now(tester));
-      expect(table.presses, isEmpty);
-      await tester.pump(_ms * 20);
-      await _finger(tester, button, landed: await _now(tester));
-      expect(table.presses, ['next']);
+      await draws(tester, 300);
+      tells(tester, shows - 2);
+      expect(await pressed(tester, table), isEmpty, reason: 'the last screen');
+      tells(tester, shows + 3);
+      await draws(tester, 400);
+      expect(await pressed(tester, table), isEmpty);
+      await draws(tester, 100);
+      expect(await pressed(tester, table), ['next']);
     });
+
+    for (final (how, told, sleeps) in [
+      ('never told has the half second only', false, 500),
+      ('stops telling is waited for one second', true, 1000),
+    ]) {
+      testWidgets('one that $how', (tester) async {
+        final table = await _played(tester);
+        FootGuard.tells = told;
+        await draws(tester, sleeps - 100);
+        expect(await pressed(tester, table), isEmpty);
+        await draws(tester, 100);
+        expect(await pressed(tester, table), ['next']);
+      });
+    }
+
+    testWidgets('one that tells late never holds the button past the second', (
+      tester,
+    ) async {
+      final table = await _played(tester);
+      final shows = tester.binding.platformDispatcher.frameData.frameNumber;
+      await draws(tester, 900);
+      tells(tester, shows);
+      expect(await pressed(tester, table), isEmpty, reason: 'just there');
+      await draws(tester, 100);
+      expect(await pressed(tester, table), ['next']);
+    });
+
+    for (final byHand in [false, true]) {
+      testWidgets('no picture is asked of it, and a screen that stands still '
+          'waits for none${byHand ? ', after a tap' : ''}', (tester) async {
+        final table = await _changed(tester, still: true, byHand: byHand);
+        await tester.pump();
+        expect(tester.binding.hasScheduledFrame, isFalse);
+        await tester.pump(Motion.footWakes);
+        expect(tester.binding.hasScheduledFrame, isFalse);
+        await table.press(tester.getCenter(table.button));
+        expect(table.presses, ['next']);
+      });
+    }
 
     testWidgets('a browser that keeps up takes the next press after a tap at '
         'once', (tester) async {
@@ -522,23 +524,13 @@ void main() {
       expect(table.presses, ['next']);
     });
 
-    testWidgets('a tap answered soon but seen late: the half second starts '
-        'at the picture', (tester) async {
+    testWidgets('a tap answered soon but seen late: let go until the second '
+        'is over', (tester) async {
       final table = await _changed(tester, byHand: true);
-      final shows = tester.binding.platformDispatcher.frameData.frameNumber;
-      final button = tester.getCenter(table.button);
-      for (var waited = 0; waited < 1300; waited += 100) {
-        await tester.pump(_ms * 100);
-      }
-      await table.press(button);
-      expect(table.presses, isEmpty, reason: 'nothing on the glass yet');
-      tells(tester, shows);
-      await tester.pump(_ms * 200);
-      await table.press(button);
-      expect(table.presses, isEmpty);
-      await tester.pump(_ms * 300);
-      await table.press(button);
-      expect(table.presses, ['next']);
+      await draws(tester, 800);
+      expect(await pressed(tester, table), isEmpty, reason: 'nothing there');
+      await draws(tester, 200);
+      expect(await pressed(tester, table), ['next']);
     });
 
     testWidgets('a screen reader is not held while it has not told', (

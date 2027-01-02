@@ -1,4 +1,3 @@
-import 'dart:async' show Timer;
 import 'dart:ui'
     show
         FramePhase,
@@ -14,8 +13,6 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
 import '../layout/space.dart';
-
-part 'turn_guard.dart';
 
 /// Keeps a press meant for the last screen's button off the next screen's.
 /// Every screen has its button in the same place, so a finger on its way to
@@ -42,8 +39,6 @@ part 'turn_guard.dart';
 /// Told of a new screen by `SceneSwitcher`, asked by the foot itself where a
 /// finger lands: nothing is rebuilt or drawn for it. A screen reader and the
 /// keyboard aim at a named button, never at a place: they are not held back.
-///
-/// A turn that opens on a board is the [turn]'s to guard.
 class FootGuard with WidgetsBindingObserver {
   /// How soon a change must follow the tap that made it to be its answer.
   /// After a longer wait the player may be pressing again: it starts where the
@@ -53,8 +48,6 @@ class FootGuard with WidgetsBindingObserver {
   /// The feet on the screen now.
   final feet = <RenderBox>{};
 
-  final turn = TurnGuard();
-
   FootGuard() {
     _Fingers.listen();
     SchedulerBinding.instance.addTimingsCallback(_drawn);
@@ -63,8 +56,6 @@ class FootGuard with WidgetsBindingObserver {
 
   void dispose() {
     _arrivals++;
-    _asks?.cancel();
-    turn._dispose();
     SchedulerBinding.instance.removeTimingsCallback(_drawn);
     WidgetsBinding.instance.removeObserver(this);
   }
@@ -99,13 +90,13 @@ class FootGuard with WidgetsBindingObserver {
   Duration? _glass;
 
   /// A browser draws behind the app, seconds behind on a slow phone, and says
-  /// of each picture when it is there: until it does, nobody has seen it.
+  /// of each picture when it is there. Until it does, while more are drawn,
+  /// nobody has seen it. It is never asked: a phone that busy draws no more.
   @visibleForTesting
   static var drawsBehind = kIsWeb;
 
-  /// Longer than this no browser is waited for, though it told of others. (A
-  /// slow one has taken 2.2 s.)
-  static const _noWord = Duration(seconds: 4);
+  /// The foot answers by then, whatever the browser says or does not.
+  static const _most = Duration(seconds: 1);
 
   /// The word of a browser that keeps up is here by then: it tells of its
   /// pictures ten times a second.
@@ -170,7 +161,6 @@ class FootGuard with WidgetsBindingObserver {
     final acted = _acted?.elapsed;
     final lifted = _lifted?.elapsed;
     _acted = null;
-    _asks?.cancel();
     _seen = null;
     _frame = null;
     _glass = null;
@@ -210,23 +200,10 @@ class FootGuard with WidgetsBindingObserver {
   void _shown() {
     _seen = _start();
     _frame = PlatformDispatcher.instance.frameData.frameNumber;
-    if (drawsBehind) _askForWord();
   }
-
-  /// The browser tells of its pictures in batches, and a batch goes out only
-  /// with a later one.
-  Timer? _asks;
-
-  void _askForWord() => _asks = Timer.periodic(
-    const Duration(milliseconds: 50),
-    (asks) => _glass != null || _seen!.elapsed > _noWord
-        ? asks.cancel()
-        : SchedulerBinding.instance.scheduleFrame(),
-  );
 
   void _drawn(List<FrameTiming> frames) {
     tells = true;
-    turn._drawn(frames);
     final began = _beganFrame;
     if (began != null && frames.last.frameNumber >= began) _told = true;
     final wanted = _frame;
@@ -251,21 +228,23 @@ class FootGuard with WidgetsBindingObserver {
     if (seen == null) return true;
     // What counts is when the finger landed on a picture that was there.
     final landed = seen.elapsed - _Fingers.late;
+    if (landed >= _most) return false;
     final glass = _glass;
-    if (_own) {
-      if (_began!.elapsed - _Fingers.late < sleeps) return true;
-      if (glass != null) {
-        // Answered soon and seen late is a long wait to the player too.
-        final again = glass > _answers ? Motion.footWakes : Duration.zero;
-        return landed < glass + again;
-      }
-      // A browser that keeps up is not waited for.
-      final behind =
-          landed >= _soon || !_told && _began!.elapsed - _Fingers.late >= _soon;
-      return drawsBehind && tells && behind && landed < _noWord;
+    final unseen =
+        glass == null &&
+        drawsBehind &&
+        tells &&
+        SchedulerBinding.instance.hasScheduledFrame;
+    if (!_own) {
+      return unseen || landed - (glass ?? Duration.zero) < sleeps;
     }
-    if (glass == null && drawsBehind && tells) return landed < _noWord;
-    return landed - (glass ?? Duration.zero) < sleeps;
+    final sinceChange = _began!.elapsed - _Fingers.late;
+    if (sinceChange < sleeps) return true;
+    // A browser that keeps up is not waited for.
+    if (glass == null) return unseen && !_told && sinceChange >= _soon;
+    // Answered soon and seen late is a long wait to the player too.
+    final again = glass > _answers ? Motion.footWakes : Duration.zero;
+    return landed < glass + again;
   }
 
   void drop(PointerDownEvent event) => _dropped = event.pointer;

@@ -428,7 +428,6 @@ void main() {
         'finger on "You" lands it at once', (tester) async {
       final (_, _, s) = await _open(tester, first);
       await tester.pump(fingerFrame);
-      await tester.pump(Motion.turnWakes);
       expect(_flying, findsOneWidget);
       final seat = find.ancestor(
         of: find.text(sheet.ben.name).last,
