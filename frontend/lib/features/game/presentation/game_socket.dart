@@ -7,8 +7,9 @@ import '../../auth/presentation/auth_notifier.dart';
 
 /// Where this phone is in a game, as its socket's address says it
 /// ([ReconnectingWebSocket.at]): the stage held in the beat's words
-/// (`night.2`), or `none` until a game is loaded. The live game says it; kept
-/// apart from the socket, which the live game itself listens to.
+/// (`night.2`), or `none` until a game is loaded and at the results until
+/// they are held: the server then sends them on the line. The live game says
+/// it; kept apart from the socket, which the live game itself listens to.
 class GamePlace {
   static const none = 'none';
 
