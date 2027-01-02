@@ -5,6 +5,7 @@
   "current_wave": 0,
   "deadline": "2024-03-07T22:53:08Z",
   "night_extra_seconds": 10,
+  "host_moves_on": false,
   "your_role": {
     "original_role": "Insomniac"
   },

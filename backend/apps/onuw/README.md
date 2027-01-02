@@ -28,7 +28,8 @@ imports only the ones before it (`backend/tests/onuw/test_module_directions.py`)
 | `me.py` | one player's own read, every step of `GET /me/` (who may, the repair, the body): for the endpoint, and for a socket that opens behind the table |
 | `results.py` | the results of a finished game, and who may read them (`refusal`): one answer for the endpoint and for a socket that opens behind the end |
 | `own_view.py`, `groups.py` | each player's own view as a stage opens; the socket group names (the table's, a player's own) |
-| `choose_night.py`, `settled.py` | the night's requests (a tapped card, a choice, the prompt); early results |
+| `choose_night.py`, `settled.py` | the night's requests (a tapped card, a choice, the prompt, the look at who is with you); early results |
+| `night_asks.py` | who with a team has still to look who is with them, and when window 2 waits for it |
 | `night_picks.py` | cards tapped and not confirmed: how picks are read and kept, and counted at the close |
 | `views.py` | HTTP: dealing a game, a player's own page (`GET /me/`), the timer sweep |
 | `socket_actions.py` | Game command allowlist, POST dispatch and private replies |
@@ -51,28 +52,23 @@ The engine (`engine/`) is pure Python with no Django; `backend/apps/onuw/engine/
   it; the held card decides who wins.
 - **Window 1 lasts exactly `night_doppelganger_window_seconds`** whatever she does (one timer,
   never rescheduled), so its length says nothing about her. Window 2 closes when every present
-  phone with a choice has chosen, never sooner than `night_min_window_seconds`, never later than
-  `night_extra_seconds` after its shown deadline. Every other stage ends when everyone present
-  is done, or at its deadline. The real end is `basics.stage_ends_at`, and only that (a lost
-  timer, once mended, gives phones 15 s to return).
-- **"Gone" starts at the last sign of a phone, and the first one is the deal.** The deal stamps
-  every person as away (`readiness.deal_stamp`); opening the game's socket clears it. Someone who
-  has not opened the game is gone like a dropped phone: after
-  `disconnect_grace_seconds` if their phone had no fresh socket at the deal, on the lobby or any of its
-  games (one timer for
-  them all, `<game>:grace:deal`), else after `ONUW_PRESENCE_STALE_SECONDS` more
-  (`<game>:grace:deal-here`): a line that went quiet just before the deal is noticed no sooner.
-  Until then nothing treats them differently. A phone with no socket yet that reads `GET /me/`, taps Ready
-  or votes is here for now (`readiness.note_life`): its stamp moves to `ONUW_PRESENCE_STALE_SECONDS` plus one beat
-  ahead (written at most once a beat), and its grace period starts there; `PlayerRole.asked["read"]` holds that
-  stamp, which tells it from a drop. A night choice is no such sign: only some cards have one, and the
-  table is told who is gone. Nor, in window 1, is a read while that stamp still runs: only the Doppelganger's phone
-  reads after its choice. So a tool whose players open no socket sets the grace period to 0. The
-  lobby's socket is asked at the deal only: every phone closes it when the game starts.
+  phone with a choice has chosen and nobody with a team has still to look who is with them (`night_asks.asking`, only to
+  the shown deadline), never sooner than `night_min_window_seconds`, never later than `night_extra_seconds` after that
+  deadline. Every other stage ends when everyone present is done, or at its deadline. The real end is `basics.stage_ends_at`, and only that.
+- **Whether a clock ends a stage at all is asked in one place**, `basics.clock_ends_stages` (`host_moves_on`);
+  lengths are read as played (`validation.as_played`). Never test the setting anywhere else.
+- **"Gone" starts at the last sign of a phone, and the first one is the deal**, which stamps every person as away
+  (`readiness.deal_stamp`); opening the game's socket clears it. Who never opens it is gone
+  `disconnect_grace_seconds` after the deal (`ONUW_PRESENCE_STALE_SECONDS` later if a line was fresh then).
+  A phone with no socket yet that reads `GET /me/`, taps Ready or votes is here for now (`readiness.note_life`, which
+  says why a night choice, or a read in window 1, is no such sign). A tool whose players open no socket sets the grace
+  period to 0.
 - **A tapped card counts at the close, and nobody can tell before it.** `night_picks.count_at_close` is the
   one reader of a stored pick, and writes every row whoever tapped. A pick sets no `has_acted`, sends
   nothing, logs nothing and is no sign of life. One stored for an earlier `chosen` is never read: a build
   without picks takes a choose and leaves the pick in the row.
+- **A look at who is with you is the same work for every card**, and a request that settles nothing never sets the
+  window's timer again (a sleeper could tell that from a slow choice).
 - **Nothing per player goes on the game's group.** A window opens with one group event; each
   player's own view goes on their own group only (`own_view.py`, `groups.py`). A vote pick sends
   no event (from a player who was gone, the count: they are back); a lock sends the count and who is
@@ -82,23 +78,16 @@ The engine (`engine/`) is pure Python with no Django; `backend/apps/onuw/engine/
   resolving in her request is the one difference: an accepted tell, contract section 10). The
   live `Server-Timing` header carries no counts and a rounded total
   (`SERVER_TIMING_DETAIL` off in `backend/config/settings/base.py`) for this reason.
-- **Every stage request names its stage** (`protocol.require_stage`): a late tap or a host
-  request for a stage that is over is 409 `wrong_stage` and stores nothing.
 - **Randomness is seeded from the game seed** (the server's Drunk swap; by seat, so a replay with
   other accounts draws the same: the Doppelganger look and practice players' picks) and logged.
 - **Timer job names never change** (`night_window`, `card_look`, `discussion_deadline`,
   `voting_deadline`, core's `grace_expired`, `presence_check`, `host_handover`): a job queued by
   the previous build runs here. A new job is scheduled only when its setting is on (the `card_look`
   timer only when `card_look_seconds > 0`), so an old instance never gets one it cannot run.
-- **A talk every phone had left waits for those behind.** Coming back asks again whether the stage can
-  end. In the talk, if it can, everyone still gone who had opened the game, by socket or by reading, gets one
-  more grace period first (`game_presence._count_for_one_back`): the first phone back may be ready with friends
-  seconds behind it. The host's handover still counts from when they left (`readiness.left_at`).
-- **A finished grace period is dealt with once.** After its timer has fired and the count was
-  sent, `PlayerRole.asked["gone"]` holds that drop's `disconnected_at`, and `ensure_timers` plans
-  no timer for it again; a firing that was lost, failed or could not send leaves no such note and
-  is planned at the next read or beat. A stage that should have ended is still closed
-  (`recovery._drops_to_time`).
+- **A stage every phone had left waits for those behind** (`readiness.nobody_here`), whoever owes what: at night a
+  wait given only when needed would tell a card (contract, section 5, "The first phone back").
+- **A finished grace period is dealt with once** (`readiness.GONE_TOLD`): no timer is planned for that drop again,
+  unless the firing was lost or failed, or the stage should have ended (`recovery._drops_to_time`).
 - **Practice players** are played through the functions a phone's request calls
   (`practice.py`), never make anyone wait, and nothing they pick is sent to anyone.
 - **Leaks**: `backend/tests/privacy/test_two_deals.py` and `test_two_deals_viewers.py` play two

@@ -120,16 +120,12 @@ void main() {
         'gone': [],
       });
       expect(stage['action_prompt'], isNull);
-      await expectLater(
-        _staged(t, alice, 'ready', {'ready': false}),
-        throwsA(
-          isA<ValidationException>().having(
-            (e) => e.code,
-            'code',
-            'bad_request',
-          ),
-        ),
-      );
+      // Taken back before the night opens: the count falls again.
+      for (final (ready, done) in [(true, 1), (false, 0)]) {
+        final stored = await _staged(t, alice, 'ready', {'ready': ready});
+        expect(stored['ready'], ready);
+        expect((stored['progress'] as Map)['done'], done);
+      }
       final marks = {for (final p in players) p.userId: t.gameWire(p).mark};
       for (final p in [alice, bob, cara, dan]) {
         final body = await _staged(t, p, 'ready', {'ready': true});

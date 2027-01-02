@@ -116,7 +116,12 @@ class Table(PracticeTable):
         PlayerRole.objects.filter(game=self.game).update(
             disconnected_at=F("disconnected_at") - back
         )
-        marks = (readiness.GONE_TOLD, readiness.ONLY_READ, readiness.LEFT)
+        marks = (
+            readiness.GONE_TOLD,
+            readiness.ONLY_READ,
+            readiness.LEFT,
+            readiness.HELD,
+        )
 
         def shifted(then: Any) -> Any:
             if isinstance(then, list):

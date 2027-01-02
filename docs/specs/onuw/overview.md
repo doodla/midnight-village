@@ -22,14 +22,7 @@ The game lasts about 10 minutes.
 3. **Place role tokens.** Place one token for each role in the game face-up in the center. All players can see which roles are potentially in play.
 4. **Players peek.** Each player secretly looks at their own card, memorizes it, then places it face-down in front of them, within reach of other players (this enables night swaps).
 
-### Recommended First-Game Setups
-
-| Players | Roles |
-|---------|-------|
-| 3 | 2 Werewolves, Seer, Robber, Troublemaker, Villager |
-| 4 | Add 1 Villager |
-| 5 | Add 2 Villagers |
-| 5+ | Introduce Drunk, Insomniac, Minion, Tanner, Hunter, Mason, Doppelganger as desired |
+Decks to start with: [recommended-setups.md](recommended-setups.md).
 
 ## Game Flow
 
@@ -47,36 +40,12 @@ Roles not in the game are skipped.
 
 See [night-phase.md](night-phase.md) for the complete night phase specification.
 
-### Phase 2: Discussion
+### Phases 2 to 4: Discussion, Voting, Resolution
 
-All players open their eyes. A timer starts (configurable; typically 5–10 minutes).
+All players open their eyes and talk until the timer ends, then vote at the same moment.
+Dead players flip their cards face-up (optionally, all players reveal).
 
-**Rules during discussion:**
-- Players may say anything — truth or lies
-- Players may **never** show their card to anyone
-- Players may **never** look at any card (their own or others')
-- Players should try to determine what team they are currently on (their role may have changed during the night due to swaps)
-
-**Key insight:** Your role at discussion time is whatever card is currently in front of you, which may differ from the card you originally looked at.
-
-### Phase 3: Voting
-
-When the discussion timer expires, all players vote simultaneously.
-
-**Voting rules:**
-- Votes are simultaneous — no player sees others' votes before committing
-- Everyone votes, for another player or for no one; never for themselves
-
-### Phase 4: Resolution
-
-1. **Count votes.** Tally how many votes each player received.
-2. **Determine deaths.**
-   - The player(s) with the **most votes** die, provided they received **at least 2 votes**.
-   - If **no player** has more than 1 vote, or no one has more votes than any player, **no one dies**.
-   - If there is a **tie** for the most votes (≥ 2), **all tied players die** (a tie with No one adds no death).
-3. **Apply Hunter.** If the Hunter dies, the player the Hunter voted for **also dies** (regardless of vote count).
-4. **Reveal roles.** Dead players flip their cards face-up. (Optionally, all players reveal.)
-5. **Determine winners.** See [voting-and-resolution.md](voting-and-resolution.md) for complete win conditions.
+The rules of the talk and the vote, who dies and who wins: [voting-and-resolution.md](voting-and-resolution.md).
 
 ## Teams
 
@@ -91,22 +60,7 @@ If the Robber steals a Werewolf card, the Robber is now on the Werewolf team.
 
 ## V1 Role Set (12 Roles)
 
-| Role | Team | Night Action | Count |
-|------|------|-------------|-------|
-| Werewolf | Werewolf | See other Werewolves (lone wolf: peek 1 center) | 2 |
-| Minion | Werewolf | See all Werewolves (one-way) | 1 |
-| Villager | Village | None | 3 |
-| Seer | Village | Peek 1 player card OR 2 center cards | 1 |
-| Robber | Village | Swap own card with another player's, view new card | 1 |
-| Troublemaker | Village | Swap two other players' cards (blind) | 1 |
-| Drunk | Village | Swap own card with 1 center card (blind) | 1 |
-| Insomniac | Village | View own card after all swaps | 1 |
-| Mason | Village | See other Masons | 2 |
-| Hunter | Village | None (passive: kills vote target if Hunter dies) | 1 |
-| Tanner | Independent | None (wins if eliminated) | 1 |
-| Doppelganger | Village* | Copy another player's role and act as that role | 1 |
-
-*Doppelganger's team changes to match the copied role's team.
+Each role's team, night action and number of cards: [roles.md](roles.md).
 
 **Total cards available:** 16 (select player_count + 3 for each game)
 

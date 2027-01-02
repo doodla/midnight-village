@@ -122,7 +122,9 @@ async def test_play_again_while_the_socket_opens_never_names_the_finished_game(
     read = LobbyConsumer._read_table
     seen = []
 
-    def then_play_again(consumer: LobbyConsumer) -> tuple[int | None, str | None]:
+    def then_play_again(
+        consumer: LobbyConsumer,
+    ) -> tuple[int | None, str | None, bool]:
         out = read(consumer)
         if not seen:
             seen.append(out[1])
