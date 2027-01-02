@@ -137,12 +137,7 @@ mixin _LiveGameSending on _$LiveGameNotifier {
     var raised = asked != null && asked <= _newestHeld;
     if (raised) asked = _tapTime();
     var unread = true;
-    // The server takes a tapped card over HTTP alone: its socket refuses any
-    // action but a choose, and a refused card would be lost in silence.
-    final socket = _actions.available && lane != OutboxLane.pick
-        ? _actions
-        : null;
-    var first = true;
+    VoteRoute? firstRoute;
     var triedHttp = false;
     void countVote(VoteRoute route) {
       if (tap.request case VoteRequest(:final lock)) {
@@ -150,8 +145,11 @@ mixin _LiveGameSending on _$LiveGameNotifier {
       }
     }
 
-    final sending = TapSending(
-      socket: socket,
+    late final TapSending sending;
+    sending = TapSending(
+      // The server takes a tapped card over HTTP alone: its socket refuses any
+      // action but a choose, and a refused card would be lost in silence.
+      socket: lane == OutboxLane.pick ? null : _actions,
       id: tap.id,
       request: tap.request,
       timing: _timing,
@@ -160,33 +158,25 @@ mixin _LiveGameSending on _$LiveGameNotifier {
           ? const []
           : [...before.unanswered, before.request],
       post: () async {
-        while (true) {
+        for (var viaSocket = sending.viaSocket; ; viaSocket = false) {
           final views = _viewsApplied;
           _readsBefore[lane] = _sentFetches;
           final sentAs = asked;
-          final viaSocket = first && socket != null;
           final reply = await playerRequest((door) {
             if (viaSocket) {
-              countVote(VoteRoute.socket);
-              first = false;
-              return socket.send(door, tap.id, tap.request, sentAs);
+              if (firstRoute == null) countVote(firstRoute = VoteRoute.socket);
+              return _actions.send(door, tap.id, tap.request, sentAs);
             }
-            final firstVoteCopy = !triedHttp && tap.request is VoteRequest;
             if (!triedHttp) {
               triedHttp = true;
-              countVote(socket == null ? VoteRoute.http : VoteRoute.fallback);
+              countVote(
+                firstRoute == null ? VoteRoute.http : VoteRoute.fallback,
+              );
+              firstRoute ??= VoteRoute.http;
             }
-            // The socket may still answer before the HTTP copy. Both
-            // carry the same vote. The first definitive answer ends the tap.
-            if (tap.request is! VoteRequest) socket?.cancel(tap.id);
-            final copy = _service.send(
-              door,
-              gameId,
-              tap.request,
-              asked: sentAs,
-            );
-            if (firstVoteCopy) socket?.probeAfterVote(tap.id);
-            return copy;
+            // The socket may still answer before the HTTP copy. Both carry
+            // the same tap. The first definitive answer ends it.
+            return _service.send(door, gameId, tap.request, asked: sentAs);
           });
           if (tap.request case final VoteRequest vote
               when reply.answer == ChooseAnswer.taken &&
@@ -197,7 +187,9 @@ mixin _LiveGameSending on _$LiveGameNotifier {
               viaSocket ? ChooseAnswer.notSent : ChooseAnswer.stale,
             );
           }
-          if (viaSocket && reply.answer == ChooseAnswer.taken) {
+          if (viaSocket &&
+              firstRoute == VoteRoute.socket &&
+              reply.answer == ChooseAnswer.taken) {
             countVote(VoteRoute.accepted);
           }
           unread = views == _viewsApplied;

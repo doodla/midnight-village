@@ -6,15 +6,20 @@ import '../../../core/requests/player_request.dart';
 import '../../../core/websocket/reconnecting_websocket.dart';
 import '../data/stage_requests.dart';
 
-/// The game socket offers actions on each connection. Only the first send
-/// uses that offer. TapSending owns all timeouts, retries and replacement by
-/// a newer tap. Its id is unique for the lifetime of this game socket.
+/// The game socket offers actions on each connection, and a tap uses each
+/// offer once. TapSending owns all timeouts, retries and replacement by a
+/// newer tap. Its id is unique for the lifetime of this game socket.
 class SocketActions {
   ReconnectingWebSocket? _channel;
   final _pending = <int, Completer<StageReply>>{};
+  final _checked = <int>{};
   bool _playerChanged = false;
+  int _offers = 0;
 
   bool get available => _channel != null && !_channel!.isClosed;
+
+  /// The current connection's offer, numbered; null without one.
+  int? get offer => available ? _offers : null;
 
   /// Never send as the former owner of this socket, even on a late offer.
   void playerChanged() {
@@ -33,24 +38,50 @@ class SocketActions {
   }
 
   void cancel(int id) {
-    _pending.remove(id)?.complete(const StageReply(ChooseAnswer.notSent));
+    _end(id, const StageReply(ChooseAnswer.notSent));
   }
 
-  /// A disconnect, refusal or malformed answer can also start HTTP.
-  /// Only a still outstanding send on this connection needs a probe.
-  void probeAfterVote(int id) {
-    if (_pending.containsKey(id)) _channel?.probeAfterVote(id);
+  void _end(int id, StageReply reply) {
+    _checked.remove(id);
+    _pending.remove(id)?.complete(reply);
   }
 
-  void receive(
+  /// It is known what became of the tap: its line needs no check for it.
+  void settled(int id) {
+    cancel(id);
+    _channel?.endCheck(id);
+  }
+
+  /// The tap has had no answer in time: is its line alive?
+  void check(int id) {
+    if (!_pending.containsKey(id)) return;
+    _checked.add(id);
+    _channel?.checkSender(id);
+  }
+
+  /// The app is back. Hiding it ended the checks, and the line may have died
+  /// since its last frame.
+  void checkAgain() => _checked.toList().forEach(check);
+
+  /// Whether [frame] is a new connection's offer: what has no answer yet can
+  /// go over it.
+  bool receive(
     Map<String, dynamic> frame,
     ReconnectingWebSocket? Function() channel,
   ) {
-    if (!Env.gameSocketActions || _playerChanged) return;
+    if (!Env.gameSocketActions || _playerChanged) return false;
     if (frame['type'] == 'actions') {
+      final before = _channel;
       _channel = frame['version'] == 1 ? channel() : null;
-      return;
+      if (before != null || !available) return false;
+      _offers++;
+      return true;
     }
+    _replied(frame);
+    return false;
+  }
+
+  void _replied(Map<String, dynamic> frame) {
     final id = frame['id'];
     if (id is! int) return;
     final pending = _pending.containsKey(id);
@@ -79,8 +110,7 @@ class SocketActions {
     // Keep the completer reachable until parsing succeeds. A malformed
     // private answer must never claim success or block the outbox.
     try {
-      final reply = StageReply.fromResponse(status, body);
-      _pending.remove(id)!.complete(reply);
+      _end(id, StageReply.fromResponse(status, body));
     } catch (_) {
       cancel(id);
     }
@@ -88,7 +118,8 @@ class SocketActions {
 
   Future<StageReply> send(Door door, int id, StageRequest request, int? asked) {
     door.require(request.socketLabel);
-    final reply = _pending[id] = Completer<StageReply>();
+    final reply = Completer<StageReply>();
+    _pending[id] = reply;
     final message = jsonEncode({
       'type': 'action',
       'id': id,
