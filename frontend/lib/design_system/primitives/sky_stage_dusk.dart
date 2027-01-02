@@ -68,6 +68,7 @@ class _DuskScene {
     required this.stage,
     required this.home,
     required this.parts,
+    required this.ground,
   });
 
   final Animation<double> clock;
@@ -77,6 +78,9 @@ class _DuskScene {
   final Rect stage;
   final SkyHome? home;
   final PaperParts parts;
+
+  /// The end board's own ground, already under the village as it leaves.
+  final Color ground;
 
   // The roofs, hills, sky and birds travel together only during duskHome.
   late final _travel = SkyStage._during(clock, Motion.duskHome);
@@ -146,7 +150,8 @@ class _DuskScene {
 /// brought it: from the top of the screen down to the roofs, and once the
 /// scene goes to the band, to where the band's own dusk ends (the skin's
 /// reach, or the band where it is shorter). From the top, so the stage's
-/// sky above the sky's picture reddens with it and no edge shows.
+/// sky above the sky's picture reddens with it and no edge shows. It lays
+/// the end board's ground under the village too, so no day sky shows there.
 class _DuskTint extends CustomPainter {
   _DuskTint(_DuskScene scene)
     : this._(
@@ -203,12 +208,23 @@ class _DuskTint extends CustomPainter {
           stops: parts.duskStops,
         ).createShader(rect),
     );
+    // Under the roofs' foot, which the village uncovers as it goes.
+    final foot = at.bottom - _underRoofs;
+    if (foot < size.height) {
+      canvas.drawRect(
+        Rect.fromLTRB(0, foot, size.width, size.height),
+        Paint()..color = scene.ground,
+      );
+    }
   }
+
+  static const _underRoofs = 2.0;
 
   @override
   bool shouldRepaint(_DuskTint old) =>
       turn.value != old.turn.value ||
       scene.parts != old.scene.parts ||
+      scene.ground != old.scene.ground ||
       scene.stage != old.scene.stage ||
       scene.dawn != old.scene.dawn ||
       scene._band?.$1 != old.scene._band?.$1;

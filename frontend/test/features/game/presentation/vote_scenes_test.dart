@@ -357,14 +357,15 @@ void main() {
         }
         await tester.pump(const Duration(milliseconds: 10));
       }
+      final home = Motion.duskHome.end * Motion.voteEnds.inMilliseconds;
       expect(
         homeAt,
-        greaterThan(1700),
+        greaterThan(home - 100),
         reason: 'the band took over at $homeAt ms, before home',
       );
       expect(
         homeAt,
-        lessThan(1900),
+        lessThan(home + 100),
         reason: 'the band took over at $homeAt ms, after home',
       );
       expect(
@@ -409,6 +410,32 @@ void main() {
       await _begun(tester, find.byType(EndBoardView));
       expect(find.byType(SkyStage), findsNothing);
       expect(find.byType(VoteScreen), findsNothing);
+      await s.close(tester);
+    });
+
+    testWidgets('the results late: no pale ground shows under the village as '
+        'it goes', (tester) async {
+      final (s, results) = await _atVote(tester);
+      final held = s.http.hold(
+        method: 'GET',
+        path: '/onuw/games/${s.gameId}/results/',
+      );
+      _endVote(s, results);
+      await _begun(tester, find.byType(EndWaiting));
+      for (var at = 0; at < Motion.voteEnds.inMilliseconds; at += 50) {
+        final frame = await FramePixels.of(tester);
+        for (var x = 10.0; x < 390; x += 20) {
+          final color = Color(frame.at(x, 840));
+          expect(
+            color.computeLuminance(),
+            lessThan(0.3),
+            reason: 'at $x after $at ms: $color',
+          );
+        }
+        await tester.pump(_ms * 50);
+      }
+      held.releaseAll();
+      await _lands(tester, find.byType(EndBoardView), find.byType(EndWaiting));
       await s.close(tester);
     });
 

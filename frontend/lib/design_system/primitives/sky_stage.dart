@@ -396,6 +396,7 @@ class SkyStage extends StatelessWidget {
             stage: place(Offset(_roofsLeft, 0) & dawn.canvas * _roofsScale),
             home: band,
             parts: parts,
+            ground: skin.night.ground,
           );
           return Stack(children: [ground, ...scene.back, disc, ...scene.front]);
         }

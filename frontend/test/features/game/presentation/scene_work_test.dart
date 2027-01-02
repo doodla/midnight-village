@@ -1,6 +1,8 @@
+import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/faces/held_face.dart';
+import 'package:midnight_village/design_system/feel/parted_screen.dart';
 import 'package:midnight_village/design_system/layout/space.dart';
 import 'package:midnight_village/design_system/primitives/sky_stage.dart';
 import 'package:midnight_village/design_system/teach/learned_store.dart';
@@ -85,11 +87,18 @@ void main() {
               )
             : null;
         const step = Duration(milliseconds: 16);
-        // A common interval for the three scenes. The last staggered vote
-        // row has folded by the time the dusk's birds start to appear.
-        final fromSky = Motion.voteEnds * Motion.birdsCome.begin;
+        // Once the last staggered row has folded, and before the dawn breaks.
+        const fromSky = Duration(milliseconds: 600);
         final untilSky = Motion.dawn * Motion.dayBreaks.begin;
         expect(untilSky - fromSky, greaterThan(step));
+        // The end board stands while its sky still moves: in the dusk, from
+        // the frame after its first to its header's first.
+        final fromBoard = Motion.endStand + step;
+        final untilBoard = Motion.endHeader;
+        expect(untilBoard - fromBoard, greaterThan(step * 10));
+        // The one frame that takes the set sun off the stage draws it anew.
+        final sunGone = Motion.voteEnds * Motion.sunSets.end;
+        var standing = 0;
         var frames = 0, builds = 0, paints = 0, letterPaints = 0;
         for (var at = step; at < length; at += step) {
           final work = await recordWork(() => tester.pump(step));
@@ -100,7 +109,28 @@ void main() {
           // After the outgoing screen has folded and before the incoming
           // screen rises, the disc moves on its layer. Only the sky's lights
           // (dawn) or tint and birds (dusk) have anything new to paint.
-          if (at >= fromSky && at < untilSky) {
+          if (turn == SkyTurn.dusk && at > fromBoard && at < untilBoard) {
+            standing++;
+            expect(
+              work.rebuilt.where(
+                (e) => e.findAncestorWidgetOfExactType<EndBoardView>() != null,
+              ),
+              isEmpty,
+              reason: 'at $at',
+            );
+            if (at > sunGone && at <= sunGone + step) continue;
+            expect(
+              work.painted.where(
+                (r) =>
+                    !_within(r, sky) &&
+                    r is! RenderPartedScreen &&
+                    r is! RenderRepaintBoundary,
+              ),
+              isEmpty,
+              reason: 'the board is moved, not painted again, at $at',
+            );
+          }
+          if (turn != SkyTurn.dusk && at >= fromSky && at < untilSky) {
             expect(work.rebuilt, isEmpty, reason: 'at $at');
             expect(
               work.painted.where((r) => !_within(r, sky)),
@@ -112,6 +142,7 @@ void main() {
             }
           }
         }
+        if (turn == SkyTurn.dusk) expect(standing, greaterThan(10));
         expect(
           letterPaints,
           lessThanOrEqualTo(1),
