@@ -10,6 +10,17 @@
   "status": "in_game",
   "max_players": 10,
   "settings": {
+    "dealt": {
+      "Seer": 1,
+      "Drunk": 1,
+      "Mason": 2,
+      "Minion": 1,
+      "Tanner": 1,
+      "Villager": 1,
+      "Werewolf": 2,
+      "Insomniac": 1,
+      "Doppelganger": 1
+    },
     "roles": {
       "Seer": 1,
       "Drunk": 1,

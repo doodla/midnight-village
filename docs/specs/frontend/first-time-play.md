@@ -257,14 +257,15 @@ The faces: `frontend/lib/design_system/faces/face_content.dart`.
   server says the deal would go (`deal.ok`). Until then the one main button says what to do and a tap does it:
   players before the deck. The phone holds no deck-size rule.
 - **The deck is always face up** (owner, 21 November 2026: everybody sees which characters
-  are selected), for host and guests; a deck that does not fit is said once, by the main button.
+  are selected); a deck that does not fit is said once, by the main button.
 - When friends go or come, a host's own deck changes only by the host's tap: the server offers the cards (`deal.offer`),
-  they stand lifted, and one tap on them or the button uses them. No offer: the button opens 03.
-- Guest: waiting is said by the shape, not a sentence.
-- A dropped member's token dims, with no words; a host handover changes that phone's layout, with no words.
-- A tap on your own name opens the sheet you change it on (issue #34), until a game starts; nothing on the screen
-  says so, and a screen reader hears `SpokenCopy.changeName` with the name.
-- A practice player's row carries `TableCopy.practice`, is never dimmed (no phone to drop) and counts as seated.
+  they stand lifted, and one tap uses them. No offer: the button opens 03. The app's own set follows by itself.
+- Over the deck: which of the last game's cards (`settings.dealt`) the row lacks (`cardsGone`).
+- Guest: the shape says waiting.
+- A dropped member's token dims, a host handover changes that phone's layout, with no words.
+- A tap on your own name opens the sheet you change it on (issue #34), until a game starts; only a screen reader is
+  told (`SpokenCopy.changeName`).
+- A practice player's row carries `TableCopy.practice`, is never dimmed and counts as seated.
 - Pass: guest "Wait or scan"; host "Show the code, then deal".
 
 **03 Tonight's game** (host; the set-up page, until the deal)
