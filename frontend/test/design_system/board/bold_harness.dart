@@ -207,10 +207,10 @@ class BoldHarness {
   }
 
   /// Lets pictures be read for real: the test clock never waits for a file. It
-  /// goes on until the board is up and nothing is on its way.
-  Future<void> unpack(WidgetTester tester) async {
+  /// goes on until the board is up, or [away], and nothing is on its way.
+  Future<void> unpack(WidgetTester tester, {bool away = false}) async {
     bool reading() => PictureReader.underway.length > asked.waiting;
-    bool up() => find.byType(BoardTitle).evaluate().isNotEmpty;
+    bool up() => away || find.byType(BoardTitle).evaluate().isNotEmpty;
     for (var i = 0; i < 12 || reading() || !up(); i++) {
       if (i == _patience) {
         fail(
