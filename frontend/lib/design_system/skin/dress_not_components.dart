@@ -50,6 +50,8 @@ const notAComponent = <String, String>{
   'primitives/deckled_paper.dart':
       'the paper decoration helper `PaperPiece` uses',
   'primitives/drawn.dart': 'the allow-list of drawings',
+  'primitives/small_picture.dart':
+      'the look\'s effects drawn once off the page, for the trial of `/speed` alone; no player sees it',
   'primitives/fit_line.dart': 'text fitting; draws only words',
   'primitives/finger_hold.dart':
       'a hold timed from the finger; a gesture, draws nothing',

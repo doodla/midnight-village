@@ -23,6 +23,7 @@ import 'speed_result.dart';
 import 'speed_run.dart';
 import 'speed_scope.dart';
 import 'speed_script.dart';
+import 'trial_pages.dart';
 
 /// The page at `/speed`: its two pages, and between them the real app.
 class SpeedApp extends StatelessWidget {
@@ -52,7 +53,10 @@ class SpeedApp extends StatelessWidget {
                 textDirection: TextDirection.ltr,
                 child: GroundScope(
                   ground: GroundKind.night,
-                  child: SpeedPage(state: state, onStart: run.start),
+                  child: switch (run.trial) {
+                    null => SpeedPage(state: state, onStart: run.start),
+                    final trial => TrialPages(trial: trial, run: run),
+                  },
                 ),
               ),
             ),
