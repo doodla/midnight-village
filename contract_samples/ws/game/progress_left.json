@@ -1,0 +1,19 @@
+{
+  "type": "progress",
+  "stage": "talk",
+  "done": 0,
+  "needed": 5,
+  "pending": [
+    143,
+    144,
+    145,
+    146,
+    147
+  ],
+  "gone": [
+    148
+  ],
+  "left": [
+    148
+  ]
+}

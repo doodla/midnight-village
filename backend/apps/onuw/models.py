@@ -99,6 +99,11 @@ class Game(models.Model):
         return f"Game {self.id} ({self.phase})"
 
 
+# ``PlayerRole.asked[LEFT_THE_TABLE]``: set while a player has no seat at the table of
+# the game they are in, so that no count has to ask who sits there.
+LEFT_THE_TABLE = "no_seat"
+
+
 class PlayerRole(models.Model):
     """
     A player's role assignment in a specific game.
@@ -156,8 +161,9 @@ class PlayerRole(models.Model):
         db_default=0,
         help_text="How many of the player's night results they have acknowledged",
     )
-    # Beside the lanes, "gone": the drop whose grace period is over and told
-    # (readiness.GONE_TOLD). django-types has no db_default on JSONField; Django has.
+    # Beside the lanes, what else is kept of this player's phone and seat:
+    # LEFT_THE_TABLE here, GONE_TOLD, ONLY_READ and LEFT in readiness, KNOCKED in knock.
+    # django-types has no db_default on JSONField; Django has.
     asked: models.JSONField[dict[str, Any]] = models.JSONField(  # ty: ignore[no-matching-overload, invalid-assignment]
         default=dict,
         db_default=Value({}, output_field=models.JSONField()),
@@ -183,6 +189,17 @@ class PlayerRole(models.Model):
 
     def __str__(self) -> str:
         return f"{self.user} as {self.original_role} in {self.game_id}"
+
+    @classmethod
+    def at_the_table(cls) -> models.QuerySet[PlayerRole]:
+        """The rows of those who did not leave the table during the game: to everybody
+        else a request about that game answers as to a stranger."""
+        return cls.objects.exclude(asked__has_key=LEFT_THE_TABLE)
+
+    @property
+    def has_left(self) -> bool:
+        """They left the table during this game and are not back (``seats_in_play``)."""
+        return LEFT_THE_TABLE in self.asked
 
     @property
     def votes_for_no_one(self) -> bool:

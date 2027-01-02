@@ -11,7 +11,7 @@ from django.db import transaction
 from django.db.models import F, Q
 from django.utils import timezone
 
-from apps.core import after_game, games, keeps_nothing, presence, tokens
+from apps.core import after_game, games, keeps_nothing, presence, timers, tokens
 from apps.core.effects import schedule_all_after_commit, send_after_commit
 from apps.core.models import Lobby, LobbyMember
 
@@ -162,13 +162,17 @@ def line_awaited(lobby: Lobby, user_id: int) -> None:
     came when the grace period ends, the presence check armed here tells the table
     (``host._announce_if_dropped``). Nothing is stored on the member: for the host's
     role they are neither here nor gone."""
+    # One statement for the row: ``timers.schedule`` reads it first.
+    schedule_all_after_commit(line_checks(lobby, user_id))
+
+
+def line_checks(lobby: Lobby, user_id: int) -> list[timers.Plan]:
+    """``line_awaited``'s timer, for a caller that stores others with it."""
     hooks = games.hooks_for(lobby)
     grace = hooks.presence_grace_seconds(lobby)
-    if grace > 0 and hooks.shows_table_extras(lobby):
-        # One statement for the row: ``timers.schedule`` reads it first.
-        schedule_all_after_commit(
-            [presence.check_plan("lobby", lobby.pk, user_id, grace)]
-        )
+    if grace <= 0 or not hooks.shows_table_extras(lobby):
+        return []
+    return [presence.check_plan("lobby", lobby.pk, user_id, grace)]
 
 
 def bump_rev(lobby: Lobby) -> int:

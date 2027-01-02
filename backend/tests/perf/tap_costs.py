@@ -427,6 +427,8 @@ def play(run: Recording, players: int) -> list[Cost]:
         t.tag = ""
         t.call("POST", names[-1], LEAVE)
         t.call("POST", names[-2], LEAVE, {"after_game": t.game_id})
+        t.call("POST", names[-1], "/lobbies/{code}/join/")
+        t.call("POST", names[-1], LEAVE)
         _one_taken_off(t, names[0], names[-1])
         return t.costs
 

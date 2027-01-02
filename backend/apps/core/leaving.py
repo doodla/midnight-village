@@ -1,16 +1,18 @@
 """A member goes from the table: by their own Leave, or taken off by the host.
 
 ``POST /lobbies/<code>/leave/`` and ``POST /lobbies/<code>/take-off/`` share one body
-(``_goes``), so neither can forget what the other does. A take-off also closes the
-friend's own lines at this table, after everything there is to tell (``_close_lines``),
-and is no ban: the code lets them in again.
+(``_goes``), so neither can forget what the other does. A take-off, and a Leave while a
+game runs, also close that person's own lines at this table, after everything they are to
+hear (``_close_lines``). Neither is a ban: the code lets them in again, and back into the
+game they left while it runs (``apps.core.coming_back``).
 
 Both name one stay by ``joined_at``, as the lobby body gives it: a copy held up on a bad
 line never ends a later stay. A Leave may leave it out.
 
-One decision, under the Lobby lock, from rows read under it. The sockets' rows go while
-it is held, a game's too: no game of the table runs then, so nothing that holds one of
-those rows asks for the Lobby.
+One decision, under the Lobby lock, from rows read under it. A running game is locked
+before the Lobby (``GameHooks.seat_in_play``), as everything that happens in it does; so a
+Leave looks first, and only at a table that plays does it start again with the game. The
+sockets' rows go while both are held: nothing that holds one of those asks for the Lobby.
 """
 
 from __future__ import annotations
@@ -92,18 +94,44 @@ def leave(
     there anew since ``stay``; 409 ``game_dealt`` (``apps.core.after_game``); 409 for
     the owner while a game is on.
     """
-    with transaction.atomic():
-        lobby = _locked(code)
-        if lobby is None:
-            raise LeavingError(404, None, "Lobby not found.")
-        member = _seats(lobby, user_id).get(user_id)
-        if member is None or (stay is not None and not _is_stay(member, stay)):
-            raise LeavingError(400, "not_in_lobby", "You are not in this lobby.")
-        if after is not None and after.dealt_since(lobby, user_id):
-            raise LeavingError(409, after_game.DEALT_CODE, after_game.DEALT_DETAIL)
-        if lobby.host_id == user_id and lobby.status == Lobby.Status.IN_GAME:
-            raise LeavingError(409, None, "Cannot leave while a game is in progress.")
-        return "Lobby deleted." if _goes(lobby, member) is None else "Left lobby."
+    plays_at: Lobby | None = None
+    # A game may be dealt, or end, between two looks: the last one settles for the seat
+    # at the table.
+    for is_last in (False, False, True):
+        with transaction.atomic():
+            seat = None
+            if plays_at is not None:
+                seat = games.hooks_for(plays_at).seat_in_play(plays_at, user_id)
+            lobby = _locked(code)
+            if lobby is None:
+                raise LeavingError(404, None, "Lobby not found.")
+            member = _who_may_leave(lobby, user_id, after, stay)
+            if lobby.status == Lobby.Status.IN_GAME and seat is None and not is_last:
+                plays_at = lobby
+                continue
+            told = _goes(lobby, member)
+            if seat is not None:
+                seat.leave()
+                _close_lines(lobby, user_id, "player.left_table")
+                seat.go_on()
+            break
+    return "Lobby deleted." if told is None else "Left lobby."
+
+
+def _who_may_leave(
+    lobby: Lobby,
+    user_id: int,
+    after: after_game.AfterGame | None,
+    stay: datetime | None,
+) -> LobbyMember:
+    member = _seats(lobby, user_id).get(user_id)
+    if member is None or (stay is not None and not _is_stay(member, stay)):
+        raise LeavingError(400, "not_in_lobby", "You are not in this lobby.")
+    if after is not None and after.dealt_since(lobby, user_id):
+        raise LeavingError(409, after_game.DEALT_CODE, after_game.DEALT_DETAIL)
+    if lobby.host_id == user_id and lobby.status == Lobby.Status.IN_GAME:
+        raise LeavingError(409, None, "Cannot leave while a game is in progress.")
+    return member
 
 
 def take_off(code: str, caller_id: int, user_id: int, stay: datetime) -> dict[str, Any]:
@@ -134,7 +162,7 @@ def take_off(code: str, caller_id: int, user_id: int, stay: datetime) -> dict[st
         body = None
         if member is not None and _is_stay(member, stay):
             body = _goes(lobby, member, heir_id=caller_id)
-            _close_lines(lobby, user_id)
+            _close_lines(lobby, user_id, "player.taken_off")
         return LobbySerializer(lobby).data if body is None else body
 
 
@@ -162,13 +190,14 @@ def _goes(
     return body
 
 
-def _close_lines(lobby: Lobby, user_id: int) -> None:
-    """The last thing told: their own lines close (``consumers.player_taken_off``), on
-    the lobby, its newest game and every older one they still have a line on. Their game
-    sockets' rows go first, so no line that closes reads as a drop."""
+def _close_lines(lobby: Lobby, user_id: int, why: str) -> None:
+    """The last thing they hear: their own lines close, with the code ``why`` stands for
+    (``consumers.player_taken_off``, ``player_left_table``), on the lobby, its newest
+    game and every older one they still have a line on. Their game sockets' rows go
+    first, so no line that closes reads as a drop."""
     hooks = games.hooks_for(lobby)
     older = hooks.forget_sockets(lobby, user_id)
-    off = {"type": "player.taken_off", "player_id": user_id, "lobby_code": lobby.code}
+    off = {"type": why, "player_id": user_id, "lobby_code": lobby.code}
     groups = [f"lobby_{lobby.code}", hooks.newest_game_group(lobby), *older]
     each = dict.fromkeys(group for group in groups if group is not None)
     send_after_commit([(group, dict(off)) for group in each])

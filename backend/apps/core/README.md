@@ -13,7 +13,8 @@ durable timers: the parts any game uses. What each request and event carries:
 | `lobbies.py` | joins (a person past the table's own number raises it, up to `max_players`: `one_more_seat`), play again, where am I (`current_table`), the lobby's number (`told_body`, `bump_rev`) |
 | `keeps_nothing.py`, `take_over.py` | the seats whose browser keeps nothing, noted in `Lobby.asked`; such a friend, back as a new guest of the same name, gets their own seat (their phone gone, the table waiting), and the old account's open lines there close (4004) |
 | `rename.py` | a player's own new name at a waiting table |
-| `leaving.py` | a member goes: their own Leave or the host's take-off, one shared body; a take-off then closes the friend's open sockets on the lobby and all its games (4010) |
+| `leaving.py` | a member goes: their own Leave or the host's take-off, one shared body; a take-off (4010), and a Leave during a game (4012), then closes their open sockets on the lobby and all its games |
+| `coming_back.py` | the way back into a running game they left |
 | `host.py` | host handover and the owner leaving: the table goes to the next in join order, or to the acting host who took the owner off |
 | `again.py` | the end board's "Play again" marks and leaves, told on the finished game's socket (`GameHooks.end_board`) |
 | `consumers.py`, `middleware.py` | the lobby's socket (a phone that says it still waits, `at=waiting`, is told of a running game as it opens), and what the game's socket shares with it (`TolerantJsonWebsocketConsumer`); who a socket is, and what its address says |
@@ -31,7 +32,8 @@ durable timers: the parts any game uses. What each request and event carries:
 - **Core imports no game app** (`backend/tests/core/test_core_stays_game_agnostic.py`).
 - **Lock order**: Game, PlayerRole, Lobby, LobbyMember; a join and a rename take the User row (`no_key`) before
   Lobby. Host code takes Lobby then LobbyMember, never a Game or PlayerRole lock while holding
-  them, and runs after the game's presence transaction commits. Only a table that
+  them, and runs after the game's presence transaction commits. A Leave during a game, and the way back, lock the
+  game first (`seats_in_play.py`). Only a table that
   closes locks its games after the Lobby, and a take-off deletes the friend's game socket rows
   under it: the games are all over.
 - **Who shows as here at a table** (`lobbies.connected_members`) is the picture only: a friend who has just sat down

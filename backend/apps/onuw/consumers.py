@@ -13,10 +13,11 @@ from channels.db import database_sync_to_async
 
 from apps.core import failures, timers
 from apps.core.channel_layer import BatchingRedisChannelLayer
-from apps.core.consumers import TidyStep, TolerantJsonWebsocketConsumer
+from apps.core.consumers import NO_SEAT, TidyStep, TolerantJsonWebsocketConsumer
 from apps.core.middleware import handshake_worker, query_values, socket_pool
 
 from . import groups, presence, socket_actions
+from .game_presence import NoSeatError
 
 if TYPE_CHECKING:
     from .me import MyRead
@@ -89,10 +90,15 @@ class GameConsumer(TolerantJsonWebsocketConsumer):
             await self.close(code=4003)
             return
 
-        # Direct ASGI callers may supply a user without going through GameAuth.
+        # GameAuth proves the seat of whoever has one. Anybody else, and a direct ASGI
+        # caller, is asked about here.
         seat = (self.game_id, user.id)
-        if self.scope.get("verified_seat") != seat and not await self._is_player(*seat):
-            await self.close(code=4003)
+        if self.scope.get("verified_seat") != seat:
+            refused = await self._refusal(*seat)
+        else:
+            refused = None
+        if refused is not None:
+            await self.close(code=refused)
             return
 
         self.user_id = user.id
@@ -127,7 +133,13 @@ class GameConsumer(TolerantJsonWebsocketConsumer):
             )()
         else:
             self._presence_counted = True
-            view, results = await _presence_job(self.game_id, self._register_presence)
+            try:
+                view, results = await _presence_job(
+                    self.game_id, self._register_presence
+                )
+            except NoSeatError:  # they left the table as this line was opening
+                await self._end(NO_SEAT)
+                return
         # Before the first beat: its token would send a phone that is behind to
         # read ``/me/`` over HTTP, which may hang on the line that just died.
         if view is not None:
@@ -150,6 +162,8 @@ class GameConsumer(TolerantJsonWebsocketConsumer):
     async def _join(self):
         try:
             await _presence_job(self.game_id, self._count_presence)
+        except NoSeatError:  # they left the table as this line was opening
+            await self._tell_itself("seat.lost", await self._lobby_code())
         except Exception as error:
             logger.exception("Game socket registration failed for %s", self.game_id)
             if self._tidying is not None:
@@ -224,14 +238,14 @@ class GameConsumer(TolerantJsonWebsocketConsumer):
 
     async def progress(self, event):
         """Broadcast: how many players have locked in / are ready, and who is still
-        pending and who left (absent from an event a previous build sent)."""
+        pending, who is gone and who of them left the table (keys an event may lack)."""
         message = {
             "type": "progress",
             "stage": event["stage"],
             "done": event["done"],
             "needed": event["needed"],
         }
-        for key in ("pending", "gone"):
+        for key in ("pending", "gone", "left"):
             if key in event:
                 message[key] = event[key]
         await self.send_json(message)
@@ -434,9 +448,13 @@ class GameConsumer(TolerantJsonWebsocketConsumer):
         # Not thread-sensitive: a pool thread does the beat and releases its
         # database connection, so nothing stays open between beats and the beats
         # never queue behind (or close the connection of) other consumers' work.
-        came_back = await database_sync_to_async(
-            self._beat_work, thread_sensitive=False
-        )()
+        try:
+            came_back = await database_sync_to_async(
+                self._beat_work, thread_sensitive=False
+            )()
+        except NoSeatError:
+            await self._tell_itself("player.left_table", await self._lobby_code())
+            return
         if came_back:
             await database_sync_to_async(_host_presence)(
                 self.game_id, self.user_id, True
@@ -446,7 +464,8 @@ class GameConsumer(TolerantJsonWebsocketConsumer):
         """The presence first (it drives grace periods and host handover), then
         the repair, which may fail or wait on a lock without touching it; one
         connection, closed at the end whatever happened. True when the row was
-        gone and the socket came back."""
+        gone and the socket came back. Raises NoSeatError for one who left the table
+        during this game."""
         from . import beat, game_presence, repair
         from .models import Phase
 
@@ -471,10 +490,24 @@ class GameConsumer(TolerantJsonWebsocketConsumer):
             timers.release_connections()
 
     @database_sync_to_async
-    def _is_player(self, game_id, user_id):
+    def _lobby_code(self) -> str:
+        from .models import Game
+
+        code: str = Game.objects.values_list("lobby__code", flat=True).get(
+            id=self.game_id
+        )
+        return code
+
+    @database_sync_to_async
+    def _refusal(self, game_id: Any, user_id: int) -> int | None:
+        """The code that closes a line to somebody else's game, or to one this player
+        left the table of; None lets it in."""
         from .models import PlayerRole
 
         try:
-            return PlayerRole.objects.filter(game_id=game_id, user_id=user_id).exists()
+            player = PlayerRole.objects.filter(game_id=game_id, user_id=user_id).first()
         except ValidationError:  # no id a game can have: an unknown game
-            return False
+            player = None
+        if player is None:
+            return 4003
+        return NO_SEAT if player.has_left else None

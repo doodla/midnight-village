@@ -43,7 +43,7 @@ from apps.onuw.consumers import GameConsumer
 from apps.onuw.models import Game, PlayerRole
 from tests.contract.recorder import Recording, Table, recording
 from tests.privacy.plan import Place, Plan, reads
-from tests.privacy.sockets import ViewerSocket, come_back
+from tests.privacy.sockets import ViewerSocket, come_back, open_again
 
 ME = "/onuw/games/{game_id}/me/"
 ACTION = "/onuw/games/{game_id}/action/"
@@ -53,6 +53,7 @@ ASKS = "/onuw/games/{game_id}/asks/"
 VOTE = "/onuw/games/{game_id}/vote/"
 SEEN = "/onuw/games/{game_id}/night-results/seen/"
 RENAME = "/lobbies/{code}/rename/"
+JOIN = "/lobbies/{code}/join/"
 # Server-Timing's only noise: the measured times of the connection and of the whole answer
 TIMING_NOISE = re.compile(r"\b(connect|total);dur=[0-9.]+")
 # Requests a game refuses whoever sends them, at any stage: bodies of the wrong type,
@@ -215,13 +216,17 @@ class ViewerTable(Table):
         self.drain()
 
     def undone(self, method: str, path: str, body: Any) -> None:
-        """The viewer's write, answered, then undone."""
+        """The viewer's write, answered, then undone, and any line it closed opened
+        again. A leave is followed, before it is undone, by the way back in."""
         try:
             with transaction.atomic():
-                self.request(method, self.viewer, path, body)
+                status, _answer = self.request(method, self.viewer, path, body)
+                if path.endswith("/leave/") and status < 300:
+                    self.request("POST", self.viewer, JOIN)
                 raise _UndoError
         except _UndoError:
             pass
+        open_again(self)
 
     def sweep(self, *, every_method: bool = False) -> None:
         """A beat of each of the viewer's sockets, each opened again as after a dead line
