@@ -230,5 +230,31 @@ class APartIsRedWhenAFileDidNotRun(unittest.TestCase):
         self.assertEqual(self.left((1, self.A, True, 1), among=[file]), [file])
 
 
+class TheTimesAreReadFromTheLogs(unittest.TestCase):
+    """GitHub keeps no report, so a part's log says its slow files' seconds."""
+
+    STAMP = "2027-01-02T12:00:00.0000000Z "
+
+    def setUp(self):
+        self.parts = load()
+        self.logs = [
+            f"{self.STAMP}{self.parts.ran_line(part, 2, 9, slow)}\n"
+            for part, slow in ((1, {"test/a_test.dart": 40}), (2, {}))
+        ]
+
+    def test_every_parts_slow_files_are_gathered_longest_first(self):
+        self.logs[1] = self.parts.ran_line(2, 2, 9, {"test/b_test.dart": 99})
+        found = self.parts.slow_files(self.logs)
+        self.assertEqual(
+            list(found.items()), [("test/b_test.dart", 99), ("test/a_test.dart", 40)]
+        )
+
+    def test_a_run_with_a_part_missing_or_red_is_refused(self):
+        self.assertEqual(self.parts.slow_files(self.logs), {"test/a_test.dart": 40})
+        for logs in (self.logs[:1], [self.logs[0], "red\n"], [self.logs[0]] * 2, []):
+            with self.subTest(logs), self.assertRaises(SystemExit):
+                self.parts.slow_files(logs)
+
+
 if __name__ == "__main__":
     unittest.main()

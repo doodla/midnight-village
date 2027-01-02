@@ -5,6 +5,7 @@ fails the ruleset test in test_workflows.py.
 Run with: uv run --no-project python -m unittest discover -s .claude/guardrails/tests
 """
 
+import re
 import shutil
 import subprocess
 import sys
@@ -45,7 +46,18 @@ class ReadFromTheWorkflows(unittest.TestCase):
             for name, args in self.checks["Widget Tests"].recipes
             if name == "test-widgets"
         }
-        self.assertEqual(parts, {(str(part), "5") for part in range(1, 6)})
+        self.assertEqual(parts, {(str(part), "8") for part in range(1, 9)})
+
+    def test_backend_checks_runs_all_that_just_test_runs(self):
+        """GitHub deals the parts of `just test` to two jobs, so each is looked for."""
+        recipe = (ROOT / "justfile").read_text().split("\n_test *args:\n")[1]
+        parts = re.findall(
+            r"(?:\{\{backend_just\}\}|\bjust) ([\w-]+)", recipe.split("\n\n")[0]
+        )
+        self.assertEqual(parts, ["test-backend", "test-guardrails"])
+        ran = self.checks["Backend Checks"].recipes
+        for part in parts:
+            self.assertIn((part, ()), ran, f"no job it needs runs `just {part}`")
 
     def test_setup_and_after_failure_steps_are_not_checks(self):
         everything = {name for c in self.checks.values() for name, _ in c.recipes}

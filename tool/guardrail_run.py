@@ -8,8 +8,8 @@ the hand-over) and the commit gate's guardrail block run this same thing.
 
 The files are what `unittest discover` finds in .claude/guardrails/tests, plus the hook
 tests .claude/hooks/test_*.sh, read from disk: a file deleted is not run, a new one is.
-They run a few at a time, the largest first, without Flutter or Dart on PATH (as GitHub's
-backend job has none), so a test that fails only beside another fails everywhere.
+They run a few at a time, the largest first, without Flutter or Dart on PATH (as their job
+on GitHub has none), so a test that fails only beside another fails everywhere.
 
 Each test file gets a temporary folder and a heavy queue (`HEAVY_DIR`) of its own inside
 the runner's: no test waits in or fills the machine's queue, nor another run's. What a test

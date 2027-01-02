@@ -7,7 +7,8 @@
 
     tool/test_parts.py files <part> <of>              the part's files, longest first
     tool/test_parts.py ran <part> <of> <report.jsonl> fails unless each of them reported
-    tool/test_parts.py times <report.jsonl...>        writes TIMES from every part's green run
+    tool/test_parts.py times <log...>                 writes TIMES from every part's green log
+                                                      (gh api .../actions/jobs/<id>/logs)
 
 `flutter test --total-shards` cuts inside each file, so every part compiled every file, one
 after another, and that was most of its time. Here a file goes whole to one part. The parts
@@ -17,6 +18,7 @@ never a test. A file longer than a part should be is cut into files (`sweep_1of6
 """
 
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -84,6 +86,29 @@ def unreported(files: list[str], report: Path, frontend: Path = FRONTEND) -> lis
     ]
 
 
+def ran_line(part: int, of: int, files: int, slow: dict[str, int]) -> str:
+    """The last line of a green part: its log is all GitHub keeps of the run."""
+    return (
+        f"part {part} of {of}: all {files} of its files ran;"
+        f" seconds of the slow ones: {json.dumps(slow)}"
+    )
+
+
+RAN = re.compile(
+    r"part (\d+) of (\d+): all \d+ of its files ran; seconds of the slow ones: (\{.*\})"
+)
+
+
+def slow_files(logs: list[str]) -> dict[str, int]:
+    """Every part's slow files, the longest first, from one whole green run's logs."""
+    found = [line for log in logs for line in RAN.findall(log)]
+    parts = sorted(int(part) for part, _, _ in found)
+    if not found or any([*range(1, int(of) + 1)] != parts for _, of, _ in found):
+        sys.exit(f"test_parts: not every part's green log, once each: parts {parts}")
+    slow = {f: s for _, _, files in found for f, s in json.loads(files).items()}
+    return dict(sorted(slow.items(), key=lambda item: (-item[1], item[0])))
+
+
 def main(argv: list[str]) -> int:
     match argv:
         case ["files", part, of]:
@@ -98,21 +123,13 @@ def main(argv: list[str]) -> int:
                 )
             if missing:
                 return 1
-            print(f"part {part} of {of}: all {len(files)} of its files ran")
+            times = test_times.times(Path(report))[0]
+            own = {f: times[f"frontend/{f}"] for f in files}
+            slow = {f: round(t["seconds"] - t["load"]) for f, t in own.items()}
+            slow = {f: s for f, s in slow.items() if s >= SLOW}
+            print(ran_line(int(part), int(of), len(files), slow))
         case ["times", _, *_]:
-            reports = [Path(r) for r in argv[1:]]
-            ran = {f: t for r in reports for f, t in test_times.times(r)[0].items()}
-            red = [f for f, t in ran.items() if t["failed"] or not t["loaded"]]
-            missing = on_disk()
-            for r in reports:
-                missing = unreported(missing, r)
-            if red or missing:
-                sys.exit(f"test_parts: not a whole green run: {(red + missing)[:5]}")
-            slow = {
-                f.removeprefix("frontend/"): round(t["seconds"] - t["load"])
-                for f, t in sorted(ran.items())
-                if t["seconds"] - t["load"] >= SLOW
-            }
+            slow = slow_files([Path(log).read_text() for log in argv[1:]])
             TIMES.write_text(json.dumps(slow, indent=2) + "\n")
             print(f"{TIMES}: {len(slow)} files of {SLOW:.0f} s or more")
         case _:

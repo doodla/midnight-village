@@ -221,10 +221,10 @@ jobs:
         run: just android-check
 
   # ─── Widget Tests ──────────────────────────────────────────────────────────
-  # The longest wait of a pull request, so in five parts side by side, each using every
+  # The longest wait of a pull request, so in eight parts side by side, each using every
   # core. "Widget Tests" below is the check the ruleset requires.
   widget-tests-part:
-    name: Widget Tests part ${{ matrix.part }} of 5
+    name: Widget Tests part ${{ matrix.part }} of 8
     needs: [proof]
     if: ${{ !cancelled() && (needs.proof.result != 'success' || needs.proof.outputs.proved != 'true') }}
     runs-on: ubuntu-latest
@@ -232,7 +232,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3, 4, 5]
+        part: [1, 2, 3, 4, 5, 6, 7, 8]
     defaults:
       run:
         working-directory: frontend
@@ -272,8 +272,8 @@ jobs:
         run: flutter pub get
 
       # Excludes golden-tagged tests: the golden job runs them
-      - name: Widget tests, part ${{ matrix.part }} of 5
-        run: just test-widgets ${{ matrix.part }} 5
+      - name: Widget tests, part ${{ matrix.part }} of 8
+        run: just test-widgets ${{ matrix.part }} 8
 
   # The one required check for the widget tests. The parts above are not in
   # the ruleset: this job needs them all and passes only when every part ran and

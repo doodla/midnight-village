@@ -216,10 +216,17 @@ class Gates(unittest.TestCase):
                 r" \|\| needs\.proof\.outputs\.proved != 'true'\) \}\}\s*$",
                 f"{name}: {gate}",
             )
-            # the parts' combined result is read, and only "success" passes:
+            # each part's own result is read, and only "success" passes:
             # "failure", "cancelled" and "skipped" (a part that did not run) do not
-            self.assertIn(f"needs.{part}.result", body, f"{name}: {gate}")
-            self.assertRegex(body, r'\[ "\$\w+" = "success" \]', f"{name}: {gate}")
+            read = re.search(
+                rf"(\w+): \$\{{\{{ needs\.{re.escape(part)}\.result \}}\}}", body
+            )
+            assert read, f"{name}: {gate} does not read {part}'s result"
+            self.assertRegex(
+                body,
+                rf'(?m)^\s+(?:run: )?\[ "\${read[1]}" = "success" \]$',
+                f"{name}: {gate} does not stop on {part}",
+            )
             self.assertNotIn("continue-on-error", body)
             self.assertNotRegex(body, r"\|\|\s*true")
 

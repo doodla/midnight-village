@@ -7,14 +7,15 @@
 # defined once, in the justfiles):
 #   just check   (ruff lint + format check + ty + makemigrations --check, then
 #                 the instruction-link check)
-#   just test    (pytest with the coverage floor of 80%, which includes the contract
+#   just test-backend   (pytest with the coverage floor of 80%, which includes the contract
 #                 samples being up to date, then the migration tests against the
-#                 real migrations, then the .claude/ guardrail, gate-routing and
-#                 workflow tests)
+#                 real migrations)
 #   just previous-build-check   (when a migration is in the change: main's tests on
 #                 the database this change's migrations build)
-# and, as a job of its own beside it (the tiers a plain run leaves out, backend/tests/tiers.py):
-#   just test-privacy-wide   (the viewers' two-deal games)
+# and, in a second job beside it, so that neither is the one everybody waits for:
+#   just test-privacy-wide   (the viewers' two-deal games: the tier a plain run leaves out,
+#                 backend/tests/tiers.py)
+#   just test-guardrails     (the .claude/ guardrail, gate-routing and workflow tests)
 #
 # Required check: "Backend Checks", which passes only when both jobs ran and passed
 # (the Flutter ones are listed in flutter-tests.yml; "PR description", which judges the
@@ -153,7 +154,7 @@ jobs:
         env:
           # the run's own report, for "What failed" below
           PYTEST_ADDOPTS: --junitxml=build/junit.xml
-        run: just test
+        run: just test-backend
 
       # Only does work when the change has a migration: the live server migrates
       # the database while the previous build still serves, so that build's own
@@ -168,9 +169,9 @@ jobs:
         run: |
           tool/failed_tests.py junit backend/build/junit.xml
 
-  # The tiers a plain run leaves out (backend/tests/tiers.py), on a machine of their own so
+  # The tiers a plain run leaves out (backend/tests/tiers.py), on a second machine so
   # the wall is no slower; backend/tests/test_left_out_runs_on_github.py fails if a tier
-  # is run by no job "Backend Checks" needs.
+  # is run by no job "Backend Checks" needs, test_github_checks.py if the guardrail tests are.
   privacy-wide:
     name: Backend privacy cases
     needs: [proof]
@@ -225,6 +226,11 @@ jobs:
           PYTEST_ADDOPTS: --junitxml=build/junit.xml
         run: just test-privacy-wide
 
+      # After the games, not beside them: some of these tests measure time.
+      - name: Guardrail tests
+        if: ${{ !cancelled() }}
+        run: just test-guardrails
+
       - name: What failed
         if: failure()
         run: tool/failed_tests.py junit backend/build/junit.xml
@@ -244,6 +250,6 @@ jobs:
           CHECKS: ${{ needs.backend.result }}
           PRIVACY: ${{ needs.privacy-wide.result }}
         run: |
-          echo "checks and tests: $CHECKS; privacy cases: $PRIVACY"
+          echo "checks and tests: $CHECKS; privacy cases and guardrail tests: $PRIVACY"
           [ "$CHECKS" = "success" ]
           [ "$PRIVACY" = "success" ]
