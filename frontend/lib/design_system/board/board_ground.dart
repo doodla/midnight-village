@@ -33,12 +33,16 @@ class BoardGround extends StatefulWidget {
     super.key,
     required this.places,
     required this.hour,
+    this.next,
     this.onReady,
     this.onStill,
   });
 
   final BoardPlaces places;
   final BoardHour hour;
+
+  /// The hour that is taken in ahead of its time; null: the one after [hour].
+  final BoardHour? next;
 
   /// Told once, when there is a village to be seen: the board painted in an
   /// hour's light is in, or was lost.
@@ -141,8 +145,20 @@ class _BoardGroundState extends State<BoardGround>
     super.didUpdateWidget(old);
     if (old.hour != widget.hour || old.places.shape != widget.places.shape) {
       _follow();
+    } else if (old.next != widget.next && _standsStill) {
+      _turn++;
+      unawaited(_ahead());
     }
   }
+
+  /// Nothing changes or is waited for: only the next hour's pictures may still
+  /// be on their way.
+  bool get _standsStill =>
+      _turn != _beginning &&
+      !_asked &&
+      widget.hour == _shown &&
+      _lit == _shown &&
+      _now?.plate != null;
 
   void _follow() {
     final made = widget.places.shape;
@@ -227,7 +243,10 @@ class _BoardGroundState extends State<BoardGround>
       widget.onStill?.call(_shown);
     }
 
-    final reading = _readFor(_shown.next);
+    final next = widget.next;
+    final reading = _readFor(
+      next == null || next == _shown ? _shown.next : next,
+    );
     final tried = await _tried!;
     if (tried.any((read) => read.later != null)) tell();
     final coming = await reading;
