@@ -200,11 +200,18 @@ class PictureReader {
 abstract final class BoardAhead {
   static final _read = <String, ui.Image>{};
 
+  /// The pictures asked for since the last [letGo], read or still on their way.
+  static final _asked = <String, Future<void>>{};
+
+  @visibleForTesting
+  static int get held => _read.length;
+
   /// Done once every picture of the night on a [screen] of this size is
   /// decoded: dusk's and night's light, the next one's, which
   /// the night reads while it stands, every paper, the [back] of the game's
   /// cards, the friends' [tokens] and the [faces] the own card will show. A
-  /// picture that does not come is an error, not a wait.
+  /// picture that does not come is an error, not a wait, and asking again
+  /// reads only what is still missing.
   static Future<void> night(
     ArtSet art, {
     required Size screen,
@@ -227,15 +234,27 @@ abstract final class BoardAhead {
       for (final token in tokens) art.token(token),
       ...faces,
     })
-      if (!_read.containsKey(picture.path))
-        readPicture(
-          picture,
-          bundle,
-        ).then((image) => _read[picture.path] = image),
+      _asked[picture.path] ??= _ahead(picture, bundle),
   ]);
 
-  /// Lets go of them; a board that has taken one keeps its own.
+  static Future<void> _ahead(ArtImage art, AssetBundle bundle) async {
+    final mine = _letGo;
+    try {
+      final image = await PictureReader._once(art, bundle);
+      mine == _letGo ? _read[art.path] = image : image.dispose();
+    } on Object {
+      if (mine == _letGo) unawaited(_asked.remove(art.path));
+      rethrow;
+    }
+  }
+
+  static var _letGo = 0;
+
+  /// Lets go of them, and of each still on its way as it comes; a board that
+  /// has taken one keeps its own.
   static void letGo() {
+    _letGo++;
+    _asked.clear();
     for (final image in _read.values) {
       image.dispose();
     }
