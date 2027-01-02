@@ -20,7 +20,7 @@ from apps.core import timers
 from apps.core.models import Lobby
 from apps.core.wire import wire_time
 
-from . import basics, night_flow, readiness
+from . import basics, night_asks, night_flow, readiness
 from .engine.voting import apply_hunter, count_votes, determine_elimination
 from .engine.win_conditions import evaluate_winner
 from .models import Game, Phase, PlayerRole
@@ -229,11 +229,14 @@ def submit_vote(
         voter_pr.has_acted = lock
         noted = [] if asked is None else ["asked"]
         was_gone = readiness.grace_is_over(game, voter_pr.disconnected_at)
+        was_away = readiness.was_away(game, voter_pr)
         heard = readiness.note_life(game, voter_pr)
         if same_pick and not heard:
             return []
         noted += heard
         voter_pr.save(update_fields=["vote_target", "vote_no_one", "has_acted", *noted])
+        if (was_gone and heard) or (was_away and not was_gone and lock):
+            readiness.first_one_back(game, voter_id, once=not was_gone)
         if not lock or given:
             # Nobody hears of a pick or a changed vote. That a player who was gone is
             # back, the table is told, as when their phone reads.
@@ -282,15 +285,10 @@ def _counted_ready(progress: dict[str, Any] | None) -> bool:
     return progress["needed"] >= 1 and progress["done"] == progress["needed"]
 
 
-def _advance_stage_if_ready(game: Game) -> bool:
-    """Move past the look stage (open the night) or the talk (open the vote) if
-    ``_stage_is_ready``. The caller holds the Game lock. Returns whether it did."""
-    return _advance_if_counted_ready(game, readiness.stage_progress(game))
-
-
 def _advance_if_counted_ready(game: Game, progress: dict[str, Any] | None) -> bool:
-    """``_advance_stage_if_ready`` from the count the caller made under the same
-    lock, after its own write (so the count is read once per tap)."""
+    """Move past the look stage (open the night) or the talk (open the vote) if the
+    count says ``_stage_is_ready``. The caller holds the Game lock and made the count
+    under it, after its own write. Returns whether it did."""
     if not _counted_ready(progress):
         return False
     if game.phase == Phase.DISCUSSION:
@@ -300,14 +298,6 @@ def _advance_if_counted_ready(game: Game, progress: dict[str, Any] | None) -> bo
     return True
 
 
-READY_ONE_WAY = "Looking at your card cannot be undone."
-
-
-READY_ERROR_CODES = {
-    READY_ONE_WAY: "bad_request",
-}
-
-
 def set_ready(
     game: Game,
     user_id: int,
@@ -315,22 +305,25 @@ def set_ready(
     stage: str | None = None,
     asked: int | None = None,
     told: dict[str, Any] | None = None,
-) -> list[str]:
-    """Mark the caller ready at the stage that asks for it. Returns the list of
-    errors (empty = success); ``READY_ERROR_CODES`` maps them to codes. The count
-    it sends goes in ``told["progress"]`` too (when ``told`` is given), for the
+    *,
+    asks: bool = False,
+) -> None:
+    """Mark the caller ready, or not any more, at the stage that asks for it. The
+    count it sends goes in ``told["progress"]`` too (when ``told`` is given), for the
     answer: the tapper's phone needs no read.
 
-    Two stages ask: the look at the card (night, window 0: ``True`` only, looking is
-    one way) and the talk (``True`` or ``False``). When every player not gone past
-    the grace period is ready, the look opens the night and the talk ends with the
-    function the host's button uses. One transaction, Game lock then PlayerRole
-    lock, the stage re-checked, so a tap racing the host, the backstop or the
-    talk's deadline moves on once. Every tap recounts ``needed`` and sends the
-    count. The request names its ``stage`` (compared under the lock: a tap for a
-    stage that is over raises ``WrongStageError``). ``asked`` (the phone's tap
-    time, ``apps.core.asked``) is checked last, under the same locks: a tap made
-    before the newest one judged in this stage raises ``StaleRequestError``.
+    Two stages ask: the look at the card (night, window 0) and the talk. When every
+    player not gone past the grace period is ready, the look opens the night and the
+    talk ends with the function the host's button uses. One transaction, Game lock
+    then PlayerRole lock, the stage re-checked, so a tap racing the host, the
+    backstop, the talk's deadline or a taken-back Ready moves on once or not at all.
+    Every tap recounts ``needed`` and sends the count. The request names its
+    ``stage`` (compared under the lock: a tap for a stage that is over raises
+    ``WrongStageError``). ``asked`` (the phone's tap time, ``apps.core.asked``) is
+    checked last, under the same locks: a tap made before the newest one judged in
+    this stage raises ``StaleRequestError``.
+    ``asks``: the phone will ask "Who's with you?" in the night; kept with a look at
+    the card (``night_asks``), nothing in the talk; a taken-back Ready leaves it.
     """
     with transaction.atomic():
         game = Game.objects.select_for_update().get(id=game.id)
@@ -343,19 +336,25 @@ def set_ready(
         # The caller is known to play in this game (the view checked), so the row
         # exists; it is locked after the Game row as everywhere.
         pr = PlayerRole.objects.select_for_update().get(game=game, user_id=user_id)
-        if looking and not ready:
-            return [READY_ONE_WAY]
         newest = ask.newer(pr.asked, "ready", stage, asked)
         if newest is not None:
             raise ask.StaleRequestError(newest)
 
         changed = ["phase_ready"] if pr.phase_ready != ready else []
-        if asked is not None:
+        noted = ask.noted(pr.asked, ["ready"], stage, asked)
+        if looking and asks:
+            noted = night_asks.noted(noted, True)
+        if asked is not None or noted != pr.asked:
             changed.append("asked")
         if changed:
             pr.phase_ready = ready
-            pr.asked = ask.noted(pr.asked, ["ready"], stage, asked)
-            pr.save(update_fields=[*changed, *readiness.note_life(game, pr)])
+            pr.asked = noted
+            was_gone = readiness.grace_is_over(game, pr.disconnected_at)
+            was_away = readiness.was_away(game, pr)
+            heard = readiness.note_life(game, pr)
+            pr.save(update_fields=[*changed, *heard])
+            if (was_gone and heard) or (was_away and not was_gone and ready):
+                readiness.first_one_back(game, user_id, once=not was_gone)
         progress = readiness.stage_progress(game)
         if progress is not None:  # looking or in the talk: both have a count
             if told is not None:
@@ -364,7 +363,6 @@ def set_ready(
                 [(f"game_{game.id}", {"type": "progress", **progress})]
             )
         _advance_if_counted_ready(game, progress)
-    return []
 
 
 def reveal_votes(game: Game, prs: list[PlayerRole] | None = None) -> None:

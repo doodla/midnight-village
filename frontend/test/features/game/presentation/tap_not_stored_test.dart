@@ -195,7 +195,7 @@ void main() {
       await s.settle(tester);
       for (var i = 0; i < 30; i++) {
         expect(plaqueOf(tester).phase, ButtonPhase.on);
-        if (buttonSays(BannerCopy.confirming)) {
+        if (buttonSays(BannerCopy.sending)) {
           expect(buttonSays(TalkCopy.takeBack), isTrue);
         } else {
           expect(buttonSays('1 of 5 ready'), isTrue);
@@ -204,7 +204,7 @@ void main() {
         await tester.pump(fingerFrame);
       }
       await tester.pump(const Duration(seconds: 1));
-      expect(buttonSays(BannerCopy.confirming), isTrue);
+      expect(buttonSays(BannerCopy.sending), isTrue);
       expect(buttonSays(TalkCopy.takeBack), isTrue);
       _meComes(s, me);
       await s.settle(tester);

@@ -26,9 +26,12 @@ from apps.core.presence import (  # noqa: F401  (re-exported)
     ensure_check_timer,
     heartbeat_loop,
     heartbeat_seconds,
+    locked,
     look_again,
     seconds_since_newest,
     stale_seconds,
+    sweep,
+    take_out,
 )
 from apps.core.presence import fresh_rows as lobby_rows
 

@@ -146,6 +146,30 @@
       "description": "The host's advance for a window that is over: nothing happens to the stage the game is in now."
     },
     {
+      "name": "http/game/asks_answered",
+      "kind": "http",
+      "method": "POST",
+      "path": "/onuw/games/{game_id}/asks/",
+      "status": 200,
+      "description": "It is answered: the same answer, whoever was waited for."
+    },
+    {
+      "name": "http/game/asks_bad_body",
+      "kind": "http",
+      "method": "POST",
+      "path": "/onuw/games/{game_id}/asks/",
+      "status": 400,
+      "description": "A word that is not true or false."
+    },
+    {
+      "name": "http/game/asks_open",
+      "kind": "http",
+      "method": "POST",
+      "path": "/onuw/games/{game_id}/asks/",
+      "status": 200,
+      "description": "The phone's \"Who's with you?\" is open: every phone says so whatever its card, and every one gets this answer."
+    },
+    {
       "name": "http/game/choose_already_chosen",
       "kind": "http",
       "method": "POST",
@@ -906,6 +930,14 @@
       "description": "/me/ in the talk: the werewolf_pack's night results, canonical names."
     },
     {
+      "name": "http/game/me_look_host_moves_on",
+      "kind": "http",
+      "method": "GET",
+      "path": "/onuw/games/{game_id}/me/",
+      "status": 200,
+      "description": "/me/ at a table whose host moves the game on (`host_moves_on`): the deadline is only shown, and `night_extra_seconds` is 0."
+    },
+    {
       "name": "http/game/me_look_practice",
       "kind": "http",
       "method": "GET",
@@ -1290,12 +1322,12 @@
       "description": "A player has looked at their card."
     },
     {
-      "name": "http/game/ready_look_false_refused",
+      "name": "http/game/ready_look_off",
       "kind": "http",
       "method": "POST",
       "path": "/onuw/games/{game_id}/ready/",
-      "status": 400,
-      "description": "Looking at your card cannot be undone."
+      "status": 200,
+      "description": "At the look a player may take their ready back."
     },
     {
       "name": "http/game/ready_stale",
@@ -2026,20 +2058,20 @@
       "description": "Joining a table with every seat taken."
     },
     {
-      "name": "http/lobby/join_full_seats",
-      "kind": "http",
-      "method": "POST",
-      "path": "/lobbies/{code}/join/",
-      "status": 400,
-      "description": "Joining a table with every seat it is set for taken."
-    },
-    {
       "name": "http/lobby/join_not_found",
       "kind": "http",
       "method": "POST",
       "path": "/lobbies/{code}/join/",
       "status": 404,
       "description": "Joining a table code that does not exist."
+    },
+    {
+      "name": "http/lobby/join_past_seats",
+      "kind": "http",
+      "method": "POST",
+      "path": "/lobbies/{code}/join/",
+      "status": 200,
+      "description": "Joining a table with every seat it is set for taken: the friend sits down and the number rises to eight, the automatic deck with it."
     },
     {
       "name": "http/lobby/join_takes_practice_seat",
@@ -2056,6 +2088,14 @@
       "path": "/lobbies/{code}/join/",
       "status": 200,
       "description": "A player joins the table."
+    },
+    {
+      "name": "http/lobby/leave_another_stay",
+      "kind": "http",
+      "method": "POST",
+      "path": "/lobbies/{code}/leave/",
+      "status": 400,
+      "description": "A leave held up on the way, by a player who has sat down again since: nothing changes."
     },
     {
       "name": "http/lobby/leave_game_dealt",
@@ -2362,6 +2402,14 @@
       "description": "A deck chip the server does not have."
     },
     {
+      "name": "http/lobby/settings_host_moves_on",
+      "kind": "http",
+      "method": "PATCH",
+      "path": "/lobbies/{code}/",
+      "status": 200,
+      "description": "The host switches on `host_moves_on`: the clock reaching zero ends nothing. `lengths` says what is played (no extra night time)."
+    },
+    {
       "name": "http/lobby/settings_in_game",
       "kind": "http",
       "method": "PATCH",
@@ -2432,6 +2480,38 @@
       "path": "/lobbies/{code}/",
       "status": 200,
       "description": "The host sets the deck."
+    },
+    {
+      "name": "http/lobby/take_off_in_game",
+      "kind": "http",
+      "method": "POST",
+      "path": "/lobbies/{code}/take-off/",
+      "status": 409,
+      "description": "A take-off while a game is on: nothing changes."
+    },
+    {
+      "name": "http/lobby/take_off_not_host",
+      "kind": "http",
+      "method": "POST",
+      "path": "/lobbies/{code}/take-off/",
+      "status": 403,
+      "description": "A take-off by someone who is not the host: nothing changes."
+    },
+    {
+      "name": "http/lobby/take_off_yourself",
+      "kind": "http",
+      "method": "POST",
+      "path": "/lobbies/{code}/take-off/",
+      "status": 400,
+      "description": "The host tries to take themself off (a practice player and a body with no proper `user_id` and `joined_at` are refused with the same code)."
+    },
+    {
+      "name": "http/lobby/taken_off",
+      "kind": "http",
+      "method": "POST",
+      "path": "/lobbies/{code}/take-off/",
+      "status": 200,
+      "description": "The host takes a friend off: the table's body without them, which every phone there hears as `lobby_update`, the friend's too. That stay again: the same answer, and nothing changes."
     },
     {
       "name": "http/observe/report",

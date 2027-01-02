@@ -273,10 +273,10 @@ void main() {
             tester.getRect(find.byType(SealedNote)).top,
           );
           final signs = _all(find.byType(WaitingMark));
-          final left = _all(find.text(CommonCopy.left));
+          final left = _all(find.text(CommonCopy.away));
           expect(left, hasLength(me.progress?.gone.length ?? 0));
           expect(signs, hasLength(players - left.length));
-          _inside(left, place, '"Left", between the deck and the note');
+          _inside(left, place, '"Away", between the deck and the note');
           _inside(names, place, 'the tags, between the deck and the note');
           _inside(signs, place, 'the hourglasses, between deck and note');
           if (!scrolls) {

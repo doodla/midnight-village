@@ -43,9 +43,9 @@ def read(game_id: Any, user: Any) -> MyRead:
     """``user``'s own view of ``game_id``, and the rows it shows. Raises
     ``NoSuchGameError`` or ``NotAPlayerError``.
 
-    On a socket that is opening, the player was just marked as here (``game_presence.
-    register_connection``), so ``opened_by_reading`` finds nothing to do and asks the
-    database nothing."""
+    On a socket that is opening, a player already marked as here (``game_presence.
+    register_connection``) costs nothing in ``opened_by_reading``. A socket that takes
+    actions reads first: there this read is what marks them."""
     try:
         game = Game.objects.select_related("lobby").get(id=game_id)
     except (Game.DoesNotExist, ValueError, ValidationError) as error:
@@ -55,9 +55,9 @@ def read(game_id: Any, user: Any) -> MyRead:
     except PlayerRole.DoesNotExist as error:
         raise NotAPlayerError from error
 
-    game_presence.opened_by_reading(game, player_role)
-
-    all_player_roles = list(game.player_roles.select_related("user").all())
+    all_player_roles = game_presence.opened_by_reading(game, player_role)
+    if all_player_roles is None:
+        all_player_roles = list(game.player_roles.select_related("user").all())
 
     # The lazy repair (``repair.py``: a lost practice move, a lost or unregistered
     # timer), also run by the game socket's heartbeat; this read shows the game

@@ -1,0 +1,4 @@
+{
+  "detail": "open must be true or false",
+  "code": "bad_request"
+}
