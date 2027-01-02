@@ -3,6 +3,8 @@ import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
 
+import '../../core/perf/perf_env.dart';
+
 /// A mounted decoration can keep its paint as pixels. Skwasm still replays
 /// every path of a retained Picture while composing an unrelated animation.
 /// Its Picture.toImageSync creates a deferred image on the drawing thread.
@@ -24,9 +26,21 @@ class PaperSurface {
   @visibleForTesting
   static bool enabled = kIsWasm;
 
-  /// Up to 12 MiB of RGBA pixels across all mounted paper. This includes
-  /// both screens during a transition. No store of past screens or sizes.
-  static const _limit = 3 * 1024 * 1024;
+  /// How many RGBA pixels all mounted paper may keep together, both screens
+  /// during a transition. No store of past screens or sizes. First come, first
+  /// served: a paper there is no room for is drawn as shapes, and never takes
+  /// the place of one that is kept, so papers on one screen cannot push each
+  /// other out in turns.
+  @visibleForTesting
+  static int limit = limitFor(deviceMemoryGb());
+
+  /// 32 MiB: a game of ten keeps at most 26 on a phone of 411 x 914 at 2.625,
+  /// and at 3 a few papers of nightfall find no room. 12 MiB on a phone with
+  /// less than 4 GB of memory, or one that does not say.
+  @visibleForTesting
+  static int limitFor(double? memoryGb) =>
+      (memoryGb != null && memoryGb >= 4 ? 8 : 3) * 1024 * 1024;
+
   static int _pixels = 0;
   static final _live = <PaperSurface>{};
   static int _generation = 0;
@@ -56,7 +70,7 @@ class PaperSurface {
     final top = (bounds.top * ratio).floorToDouble();
     final width = (bounds.right * ratio - left).ceil();
     final height = (bounds.bottom * ratio - top).ceil();
-    if (width > 4096 || height > 4096 || width * height > _limit) {
+    if (width > 4096 || height > 4096 || width * height > limit) {
       return null;
     }
     return PaperSurface._(
@@ -76,7 +90,7 @@ class PaperSurface {
   ui.Image? _make(ui.Picture picture) {
     final width = _bounds.width.toInt();
     final height = _bounds.height.toInt();
-    if (_planned != _generation || _pixels + width * height > _limit) {
+    if (_planned != _generation || _pixels + width * height > limit) {
       return null;
     }
     final recorder = ui.PictureRecorder();
