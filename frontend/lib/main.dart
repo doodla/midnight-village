@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_web_plugins/url_strategy.dart';
 
 import 'app.dart';
+import 'core/host/app_binding.dart';
 import 'core/perf/breakage.dart';
 import 'core/perf/on_glass.dart';
 import 'core/perf/vercel_insights.dart';
@@ -30,12 +31,14 @@ import 'design_system/skin_loader.dart';
 import 'design_system/teach/learned_store.dart';
 import 'features/game/presentation/table_screen.dart';
 import 'features/lobby/presentation/last_seat.dart';
+import 'features/settings/phone_settings.dart';
 import 'features/speed/speed_main.dart';
 
 Future<void> main() async => hearBreakage(_start);
 
 Future<void> _start() async {
-  WidgetsFlutterBinding.ensureInitialized().addObserver(ArtMemory());
+  AppBinding.ensureInitialized();
+  WidgetsBinding.instance.addObserver(ArtMemory());
   if (opensSpeedRun(Uri.base)) {
     return speedMain(Uri.base, SkinId.fallback.skin);
   }
@@ -57,6 +60,8 @@ Future<void> _start() async {
   startPerfField();
   // The cues this device has learned, before the first frame, so it is right.
   await restoreLearned();
+  // What this phone is set to (vibration, less movement), as early.
+  await restorePhoneSettings();
   // Whether this phone had gone on from the count, so a restart lands there.
   await restoreLocalSteps();
   runApp(const ProviderScope(child: App()));

@@ -14,6 +14,7 @@ import '../skin/skin_type.dart';
 import 'countdown.dart';
 import 'clock_candle.dart';
 import 'paper_banner.dart';
+import 'screen_head.dart';
 import 'screen_lantern.dart';
 import 'title_words.dart';
 import 'retained_art.dart';
@@ -142,9 +143,11 @@ class ClockBanner extends RetainedArt {
       previous.semanticLabel == semanticLabel;
 
   @override
-  Widget draw(BuildContext context) => MediaQuery.withClampedTextScaling(
-    maxScaleFactor: maxScale,
-    child: Builder(builder: _banner),
+  Widget draw(BuildContext context) => ScreenHead(
+    child: MediaQuery.withClampedTextScaling(
+      maxScaleFactor: maxScale,
+      child: Builder(builder: _banner),
+    ),
   );
 
   Widget _banner(BuildContext context) {

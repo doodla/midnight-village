@@ -99,7 +99,7 @@ however long the host then waits. The vote is the strings trembling; when HANGED
 lower until they are gone (nobody hanged: they fade). One file, let through differently (`Tone`), so a stage fetches nothing. It never
 begins, it goes on: its place is the phone's clock, so no game opens with the same bars as the last. Every cue is
 still to choose. **One phone plays it**,
-softly: the one that opened the table, and any whose player turns the switch on (02); off is remembered. It is fetched
+softly: the one that opened the table, and any whose player turns it on; off is remembered. It is fetched
 and decoded at a quiet moment (`TableSound`; the switch's own tap asks at once), and follows the stage the server names, never the screen drawn: a night
 board kept up past the dawn must not be heard.
 

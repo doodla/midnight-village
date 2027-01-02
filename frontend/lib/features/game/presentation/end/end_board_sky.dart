@@ -138,22 +138,43 @@ class _NightBanner extends StatelessWidget {
   }
 }
 
-/// The banner; in the reveal furled on the roof until its beat.
-Widget _unrolled(
-  BuildContext context,
-  Widget banner, {
-  required double width,
-  required double height,
-  required double restDrop,
-}) {
-  final driver = EndRevealScope.maybeOf(context);
-  return driver == null
-      ? banner
-      : revealUnroll(
-          driver,
-          banner,
-          width: width,
-          height: height,
-          restDrop: restDrop,
-        );
+/// The banner in its place, the screen's title ([ScreenHead]): its [height]
+/// is its words'; in the reveal furled on the roof until its beat.
+class _HungBanner extends StatelessWidget {
+  const _HungBanner({
+    required this.forms,
+    required this.red,
+    required this.width,
+    required this.height,
+    required this.restDrop,
+  });
+
+  final List<String> forms;
+  final bool red;
+  final double width;
+  final double height;
+  final double restDrop;
+
+  @override
+  Widget build(BuildContext context) {
+    final driver = EndRevealScope.maybeOf(context);
+    final words = EndRead.banner.part(
+      _NightBanner(
+        day: BannerSlice.sentences(forms: forms, minLines: 2, red: red),
+      ),
+    );
+    return LanternEdge(
+      child: ScreenHead(
+        child: driver == null
+            ? words
+            : revealUnroll(
+                driver,
+                words,
+                width: width,
+                height: height,
+                restDrop: restDrop,
+              ),
+      ),
+    );
+  }
 }

@@ -40,7 +40,7 @@ class ButtonWords extends StatelessWidget {
   /// The label's check hangs beside it, and the label keeps its room clear at
   /// each side ([ButtonLabel.sideOf]).
   final bool hangs;
-  final Widget child;
+  final ButtonLabel child;
 
   /// The most lines a label takes.
   static const lines = 2;
@@ -68,7 +68,7 @@ class ButtonWords extends StatelessWidget {
     final small = roomForAgain && !roomForDetail
         ? type.caption.copyWith(height: style.height)
         : type.caption;
-    final shown = detail == null
+    Widget shownAs(ButtonLabel child, [TextStyle? close]) => detail == null
         ? child
         : Column(
             mainAxisSize: MainAxisSize.min,
@@ -79,7 +79,7 @@ class ButtonWords extends StatelessWidget {
                 textAlign: TextAlign.center,
                 // A long name that took two lines as the label takes two here.
                 maxLines: roomForAgain ? lines : 1,
-                style: small.copyWith(color: ink),
+                style: (close ?? small).copyWith(color: ink),
               ),
             ],
           );
@@ -90,9 +90,13 @@ class ButtonWords extends StatelessWidget {
     final line = roomForDetail || roomForMark
         ? math.max(_lineOf(context, style), markOf(context, style))
         : 0.0;
-    Widget keep(double height) => ConstrainedBox(
+    Widget keep(double height, [ButtonLabel? label]) => ConstrainedBox(
       constraints: BoxConstraints(minHeight: height),
-      child: Align(widthFactor: 1, heightFactor: 1, child: shown),
+      child: Align(
+        widthFactor: 1,
+        heightFactor: 1,
+        child: shownAs(label ?? child),
+      ),
     );
     if (roomFor case final words?) {
       return LayoutBuilder(
@@ -110,6 +114,36 @@ class ButtonWords extends StatelessWidget {
                 width: width,
                 maxLines: lines,
               );
+          // On 06 words that need two lines are set smaller, as little as fits
+          // the button's own height: the cards laid out over it keep their
+          // places as one is picked. "Try again" over two lines of names is
+          // set close, all three in the button it was.
+          final least = size.primaryHeight - 2 * Space.sm;
+          if (roomForAgain &&
+              !roomForDetail &&
+              tall(words, style, label) > _lineOf(context, style) * 1.5) {
+            for (final step in [type.action, type.tag]) {
+              final firm = step.copyWith(height: style.height);
+              if (tall(words, firm, label) > least) continue;
+              final short = tall(words, small, label) < under * 1.5;
+              if (detail == null || short) {
+                return keep(
+                  short ? _lineOf(context, style) + under : least,
+                  child.text == words ? child.set(firm) : null,
+                );
+              }
+              return SizedBox(
+                height: least,
+                child: OverflowBox(
+                  maxHeight: size.primaryHeight,
+                  child: shownAs(
+                    child.set(type.tag.copyWith(height: 1)),
+                    small.copyWith(height: 1),
+                  ),
+                ),
+              );
+            }
+          }
           final asked = math.max(line, tall(words, style, label)) + under;
           final again = roomForAgain
               ? tall(BannerCopy.tryAgain, style, label) +
@@ -119,7 +153,7 @@ class ButtonWords extends StatelessWidget {
         },
       );
     }
-    return line == 0 ? shown : keep(line + under);
+    return line == 0 ? shownAs(child) : keep(line + under);
   }
 }
 
@@ -138,6 +172,15 @@ class ButtonLabel extends StatelessWidget {
 
   final String text;
   final TextStyle style;
+
+  /// The same, in [smaller] type and the same ink.
+  ButtonLabel set(TextStyle smaller) => ButtonLabel(
+    text,
+    style: smaller.copyWith(color: style.color),
+    checked: checked,
+    hangs: hangs,
+    lands: lands,
+  );
   final bool checked;
 
   /// On a button that stays down on this paper the words stand in the middle,

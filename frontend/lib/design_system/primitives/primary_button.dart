@@ -64,12 +64,12 @@ class PrimaryButton extends StatefulWidget {
     this.roomForDetail = false,
     this.roomForMark = false,
     this.againNames = false,
+    this.roomFor,
     this.tap = ButtonTap.rest,
     this.stays = false,
   }) : onLockedTap = null,
        reason = null,
        slot = false,
-       roomFor = null,
        tries = null,
        _phase = ButtonPhase.ready;
 
@@ -134,11 +134,11 @@ class PrimaryButton extends StatefulWidget {
     this.roomForDetail = false,
     this.roomForMark = false,
     this.againNames = false,
+    this.roomFor,
   }) : onPressed = null,
        reason = null,
        busy = false,
        rises = false,
-       roomFor = null,
        tap = ButtonTap.rest,
        tries = null,
        stays = false,
@@ -229,8 +229,8 @@ class PrimaryButton extends StatefulWidget {
   /// above does not move when the mark comes and goes.
   final bool roomForMark;
 
-  /// As tall as with these words, where they need two lines: the ones the
-  /// button asked with, once its answer is shorter.
+  /// As tall as with these words, where they need two lines: the longest that
+  /// may stand in its place, so nothing above it moves with its words.
   final Words? roomFor;
 
   /// Its words can take two lines under "Try again" too ("Vote for" and a

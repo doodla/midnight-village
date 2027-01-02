@@ -14,6 +14,7 @@ import '../../../design_system/layout/space.dart';
 import '../../../design_system/models/role.dart';
 import '../../../design_system/primitives/chips.dart';
 import '../../../design_system/primitives/fit_line.dart';
+import '../../../design_system/primitives/foot_row.dart';
 import '../../../design_system/primitives/notice.dart';
 import '../../../design_system/primitives/paper_scrap.dart';
 import '../../../design_system/primitives/nudge.dart';

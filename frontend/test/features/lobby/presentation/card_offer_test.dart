@@ -369,6 +369,8 @@ void main() {
       expect(_lifted(RoleId.villager), findsOneWidget);
 
       setup.http.answer('POST', setup.offerPath, offerUsed(setup.lobby!));
+      await tester.ensureVisible(_lifted(RoleId.villager));
+      await tester.pump();
       await pressLikeAFinger(tester, _lifted(RoleId.villager));
       await setup.settle(tester);
       expect(setup.offersSent, [
