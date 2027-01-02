@@ -87,6 +87,7 @@ class FieldBeacon {
       // flapping connection alone must not cause an upload per retry.
       (end != 'disconnect' && droppedSockets(recorder) > 0) ||
       recorder.hasTapCounts ||
+      recorder.errors.byScreen.isNotEmpty ||
       recorder.taps.any((t) => t.done) ||
       recorder.requests.any(
         (q) =>

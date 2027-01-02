@@ -23,6 +23,8 @@ const notAComponent = <String, String>{
       'part of screen_frame.dart: how the screen lays its body out',
   'primitives/art_picture.dart': 'draws a picture of the art set',
   'primitives/art_precache.dart': 'decodes art ahead; draws nothing',
+  'primitives/broken_part.dart':
+      'what stands where a widget broke: the ground and a LostSign',
   'primitives/retained_art.dart': 'reuses a drawing and has no look of its own',
   'primitives/asked_again.dart':
       'asks again for a picture that did not load; its caller draws it',

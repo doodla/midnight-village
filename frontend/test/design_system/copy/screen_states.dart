@@ -988,6 +988,7 @@ final spoken = [
   NightStoryCopy.cardUp,
   NightStoryCopy.cardDown,
   SpokenCopy.working,
+  SpokenCopy.broke,
   SpokenCopy.pickFirst,
   // A dimmed night card: a tap still switches the pick.
   NightCopy.switchesPick,
