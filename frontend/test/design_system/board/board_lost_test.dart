@@ -33,13 +33,7 @@ void main() {
     expect(find.byType(CenterSign), findsOneWidget);
     expect(find.byKey(BoldNight.ownKey), findsOneWidget);
     for (final seat in NightSeat.seatsOf(me)) {
-      if (seat.id != selfIn(me)) expect(find.text(seat.name), findsOneWidget);
-    }
-    // A piece is its picture or plain paper, never nothing.
-    for (final piece in tester.widgetList<PieceImage>(
-      find.byType(PieceImage),
-    )) {
-      expect(piece.image != null || piece.lost, isTrue);
+      if (seat.id != selfIn(me)) expect(findName(seat.name), findsOneWidget);
     }
   }
 
@@ -51,7 +45,17 @@ void main() {
           .length +
       tester
           .widgetList<PieceImage>(find.byType(PieceImage))
-          .where((piece) => piece.lost)
+          .where((piece) => piece.image == null)
+          .length +
+      tester
+          .widgetList<CustomPaint>(find.byType(CustomPaint))
+          .where(
+            (paint) => switch (paint.painter) {
+              TokenDisc(:final picture) => picture == null,
+              PlatePainter(:final image) => image == null,
+              _ => false,
+            },
+          )
           .length;
 
   for (final lost in const [

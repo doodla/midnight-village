@@ -43,6 +43,20 @@ void main() {
     expect(having('config/bold_board.dart'), [_screen]);
   });
 
+  test('the board alone sets words at a size of its own', () {
+    const type = 'board_type.dart';
+    const board = 'lib/design_system/board/';
+    final using = [
+      for (final file in libFiles())
+        if (file.text.contains(type)) file,
+    ];
+    expect(using, isNotEmpty);
+    for (final file in using) {
+      expect(file.path, startsWith(board), reason: 'imports $type');
+      expect(file.text, isNot(contains(RegExp("export '[^']*$type"))));
+    }
+  });
+
   test('no workflow, recipe or deploy file turns it on', () {
     final files = _recipes();
     expect(

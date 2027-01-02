@@ -244,7 +244,7 @@ void main() {
     expect(states[sheet.esme.name], TagState.gone);
     expect(states[sheet.dev.name], TagState.pending);
     expect(states[sheet.ben.name], TagState.done);
-    expect(find.text(CommonCopy.left), findsOneWidget);
+    expect(find.text(CommonCopy.away), findsOneWidget);
   });
 
   testWidgets('04 at five: a tag with the hourglass for each player still to '
@@ -541,43 +541,46 @@ void main() {
     expect(half, open);
   });
 
-  testWidgets('09: a player who left reads "Left" at their row\'s end, no '
-      'hourglass; with only yours to give there is none', (tester) async {
-    _phone(tester, _small);
-    await pumpVoteTenOneGone(tester);
-    final left = tester
-        .widgetList<VoteSlip>(find.byType(VoteSlip))
-        .singleWhere((s) => s.state == TagState.gone);
-    expect(left.name, sheet.tenNames[7].$1);
-    final row = find.byWidget(left);
-    expect(
-      find.descendant(of: row, matching: find.text(CommonCopy.left)),
-      findsOneWidget,
-    );
-    expect(
-      find.descendant(of: row, matching: find.byType(WaitingMark)),
-      findsNothing,
-    );
-    await tester.pumpWidget(const SizedBox());
-    await pumpVoteYouLast(tester);
-    expect(
-      find.descendant(
-        of: find.byType(SquareFoot),
-        matching: find.byType(WaitingMark),
-      ),
-      findsNothing,
-      reason: 'the button says it is your turn',
-    );
-  });
+  testWidgets(
+    '09: a player whose phone is away reads "Away" at their row\'s end, no '
+    'hourglass; with only yours to give there is none',
+    (tester) async {
+      _phone(tester, _small);
+      await pumpVoteTenOneGone(tester);
+      final left = tester
+          .widgetList<VoteSlip>(find.byType(VoteSlip))
+          .singleWhere((s) => s.state == TagState.gone);
+      expect(left.name, sheet.tenNames[7].$1);
+      final row = find.byWidget(left);
+      expect(
+        find.descendant(of: row, matching: find.text(CommonCopy.away)),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: row, matching: find.byType(WaitingMark)),
+        findsNothing,
+      );
+      await tester.pumpWidget(const SizedBox());
+      await pumpVoteYouLast(tester);
+      expect(
+        find.descendant(
+          of: find.byType(SquareFoot),
+          matching: find.byType(WaitingMark),
+        ),
+        findsNothing,
+        reason: 'the button says it is your turn',
+      );
+    },
+  );
 
-  // The server says who left, whatever their phone did before: one that never
-  // opened the game was never still to go here, and reads "Left" all the same.
+  // The server says whose phone is away, whatever their phone did before: one that never
+  // opened the game was never still to go here, and reads "Away" all the same.
   for (final (screen, sample) in [
     ('08', 'me_talk_ready'),
     ('09', 'me_voting_locked'),
   ]) {
     testWidgets('$screen: a player whose phone never opened the game reads '
-        '"Left" from the first frame, and is waited for if they come', (
+        '"Away" from the first frame, and is waited for if they come', (
       tester,
     ) async {
       _phone(tester, _small);
@@ -629,43 +632,44 @@ void main() {
       final without = await states(left: true);
       expect(without['Esme'], TagState.gone);
       expect(without['Dev'], TagState.pending);
-      expect(find.text(CommonCopy.left), findsOneWidget);
+      expect(find.text(CommonCopy.away), findsOneWidget);
       final back = await states(left: false);
       expect(back['Esme'], TagState.pending);
       await tester.pumpAndSettle();
-      expect(find.text(CommonCopy.left), findsNothing);
+      expect(find.text(CommonCopy.away), findsNothing);
     });
   }
 
   // The hourglass is a shape; a screen reader hears it.
-  testWidgets('a screen reader hears who is still to go and who left', (
-    tester,
-  ) async {
-    final handle = tester.ensureSemantics();
-    _phone(tester, _small);
-    await pumpTalkLastGone(tester);
-    String said(Widget w) => tester.getSemantics(find.byWidget(w)).value;
-    expect(
-      {for (final t in _tags(tester)) t.name: said(t)},
-      {
-        'Ana': NightCopy.you,
-        'Ben': '',
-        'Cleo': '',
-        'Dev': SpokenCopy.stillToGo,
-        'Esme': CommonCopy.left,
-      },
-    );
-    await tester.pumpWidget(const SizedBox());
-    await pumpVoteLastGone(tester);
-    final slips = {
-      for (final s in tester.widgetList<VoteSlip>(find.byType(VoteSlip)))
-        s.name: said(s),
-    };
-    expect(slips['Ben'], '');
-    expect(slips['Dev'], SpokenCopy.stillToGo);
-    expect(slips['Esme'], CommonCopy.left);
-    handle.dispose();
-  });
+  testWidgets(
+    'a screen reader hears who is still to go and whose phone is away',
+    (tester) async {
+      final handle = tester.ensureSemantics();
+      _phone(tester, _small);
+      await pumpTalkLastGone(tester);
+      String said(Widget w) => tester.getSemantics(find.byWidget(w)).value;
+      expect(
+        {for (final t in _tags(tester)) t.name: said(t)},
+        {
+          'Ana': NightCopy.you,
+          'Ben': '',
+          'Cleo': '',
+          'Dev': SpokenCopy.stillToGo,
+          'Esme': CommonCopy.away,
+        },
+      );
+      await tester.pumpWidget(const SizedBox());
+      await pumpVoteLastGone(tester);
+      final slips = {
+        for (final s in tester.widgetList<VoteSlip>(find.byType(VoteSlip)))
+          s.name: said(s),
+      };
+      expect(slips['Ben'], '');
+      expect(slips['Dev'], SpokenCopy.stillToGo);
+      expect(slips['Esme'], CommonCopy.away);
+      handle.dispose();
+    },
+  );
 
   group('TagPlan', () {
     final skin = SkinId.fallback.skin;

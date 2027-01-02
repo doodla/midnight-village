@@ -56,7 +56,7 @@ class VoteRows extends StatefulWidget {
   /// The practice players among [seats], tagged "Practice".
   final Set<int> practice;
 
-  /// Where each of [seats] is in the vote, by id: the hourglass or "Left" at
+  /// Where each of [seats] is in the vote, by id: the hourglass or "Away" at
   /// the row's end. A row is laid out the same in every state.
   final Map<int, TagState> states;
 

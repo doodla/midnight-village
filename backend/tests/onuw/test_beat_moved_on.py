@@ -41,7 +41,7 @@ def _both_paths(game_id: str, names: list[str]) -> dict:
     """The game's token as every socket's beat reads it, and as an opening
     socket reads it: all the same, or the test fails."""
     opened = beat.token(game_id)
-    beats = [beat.refresh(name, elect=False).token for name in names]
+    beats = [beat.refresh(name).token for name in names]
     assert beats == [opened] * len(names), "the two token paths disagree"
     assert opened is not None
     return opened
