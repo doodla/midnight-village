@@ -118,6 +118,25 @@ void main() {
     await s.close(tester);
   });
 
+  testWidgets('two fingers drumming past the vote\'s end: no new game for '
+      '1.5 s', (tester) async {
+    final (s, _) = await _voting(tester);
+    await _voteEnds(tester, s);
+    final again = tester.getRect(
+      find.descendant(
+        of: find.byType(EndBoardView),
+        matching: find.byType(PrimaryButton),
+      ),
+    );
+    for (var at = 0; at < Motion.tapsRunOn.inMilliseconds - 200; at += 120) {
+      final side = at % 240 == 0 ? -45.0 : 45.0;
+      await pressAtLikeAFinger(tester, again.center + Offset(side, 0));
+      await tester.pump(_ms * 24);
+      expect(_playedAgain(s), 0, reason: '$at ms');
+    }
+    await s.close(tester);
+  });
+
   testWidgets('half a second on, a touch there settles the reveal', (
     tester,
   ) async {

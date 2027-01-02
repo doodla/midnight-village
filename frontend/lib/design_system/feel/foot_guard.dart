@@ -133,15 +133,15 @@ class FootGuard with WidgetsBindingObserver {
   /// of those it let go.
   bool letsGo(Offset at) => asleep || _runsOn(at);
 
-  /// The last press of this change that was let go.
-  _LetGoPress? _before;
+  /// The presses of this change that were let go, the last on each spot: two
+  /// fingers that drum in turn each have their own.
+  final _before = <_LetGoPress>[];
 
   bool _runsOn(Offset at) {
-    final (before, began) = (_before, _began);
-    if (before == null || began == null) return false;
-    return (at - before.at).distance <= Sizes.finger &&
+    final began = _began;
+    return began != null &&
         began.elapsed - _Fingers.late < Motion.tapsRunOn &&
-        before.justNow;
+        _before.any((press) => press.near(at) && press.justNow);
   }
 
   bool _inFoot(RenderObject button) {
@@ -193,7 +193,7 @@ class FootGuard with WidgetsBindingObserver {
     final acted = _acted?.elapsed;
     final lifted = _lifted?.elapsed;
     _acted = null;
-    _before = null;
+    _before.clear();
     _seen = null;
     _frame = null;
     _glass = null;
@@ -285,7 +285,9 @@ class FootGuard with WidgetsBindingObserver {
     _letGo(event);
   }
 
-  void _letGo(PointerDownEvent event) => _before = _LetGoPress(event);
+  void _letGo(PointerDownEvent event) => _before
+    ..removeWhere((press) => press.near(event.position))
+    ..add(_LetGoPress(event));
 
   /// Whether a foot let [event]'s press go: whoever hears every touch on the
   /// screen asks this first (the foot hears it before they do).
@@ -300,6 +302,8 @@ class _LetGoPress {
   }
 
   final Offset at;
+
+  bool near(Offset other) => (at - other).distance <= Sizes.finger;
 
   /// Since its finger was heard to go, and how late that was heard.
   Stopwatch? _gone;
