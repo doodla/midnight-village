@@ -577,10 +577,6 @@ final screens = <String, Screen>{
         for (final label in _buttons(prompt))
           '$label, $key': [
             headline(prompt.title),
-            // Her copied role's own question.
-            if (key.startsWith('became ') &&
-                prompt.instruction != NightCopy.noChoice)
-              text(NightCopy.newRole),
             // The clock's number in its last minute.
             text(CommonCopy.seconds),
             text(NightCopy.you),

@@ -18,7 +18,6 @@ class NightFrame extends StatelessWidget {
     this.clock,
     required this.title,
     this.titleAtZero,
-    this.over,
     this.titleHeard,
     required this.countdown,
     this.stripExtra = 0,
@@ -36,9 +35,6 @@ class NightFrame extends StatelessWidget {
 
   /// What the banner says, aloud too, while the clock reads 0; null: [title].
   final String? titleAtZero;
-
-  /// [ClockBanner.over].
-  final String? over;
 
   /// [ClockBanner.titleHeard].
   final bool? titleHeard;
@@ -102,7 +98,6 @@ class NightFrame extends StatelessWidget {
             return ClockBanner(
               key: clock,
               title: late ?? title,
-              over: over,
               titleHeard: late != null ? true : titleHeard,
               countdown: countdown,
             );

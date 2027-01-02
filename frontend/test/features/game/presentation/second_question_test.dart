@@ -1,15 +1,12 @@
-import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/faces/held_face.dart';
 import 'package:midnight_village/design_system/faces/reading_time.dart';
-import 'package:midnight_village/design_system/layout/space.dart';
 import 'package:midnight_village/design_system/models/role.dart';
 import 'package:midnight_village/design_system/night/night_board.dart';
 import 'package:midnight_village/design_system/primitives/clock_banner.dart';
 import 'package:midnight_village/design_system/primitives/face_down_card.dart';
-import 'package:midnight_village/design_system/primitives/paper_pin.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/design_system/teach/learned_store.dart';
 
@@ -35,7 +32,13 @@ NightBoard _board(WidgetTester tester) =>
     tester.widget<NightBoard>(find.byType(NightBoard));
 String _title(WidgetTester tester) =>
     tester.widget<ClockBanner>(find.byType(ClockBanner)).title;
-Finder get _newRole => find.text(NightCopy.newRole);
+
+/// The clock's paper and every face-down card, as they lie.
+List<Rect> _laid(WidgetTester tester) => [
+  tester.getRect(find.byType(ClockBanner)),
+  for (final e in find.byType(FaceDownCard).evaluate())
+    tester.getRect(find.byWidget(e.widget)),
+];
 int? _clock(WidgetTester tester) => _board(tester).countdown?.secondsNow;
 Finder get _button => find.byType(PrimaryButton).last;
 
@@ -182,7 +185,7 @@ void main() {
         await _wait(tester, s, _second * 2);
         expect(_card, findsNothing);
       }
-      expect(_newRole, findsOneWidget);
+      expect(_title(tester), NightCopy.seerTitle);
       await s.close(tester);
     });
   }
@@ -199,7 +202,7 @@ void main() {
     me.releaseAll();
     await _wait(tester, s, _ms * 100);
     expect(_card, findsNothing);
-    expect(_newRole, findsOneWidget);
+    expect(_title(tester), NightCopy.seerTitle);
     await s.close(tester);
   });
 
@@ -320,92 +323,67 @@ void main() {
   }
 
   for (final role in _titles.keys) {
-    for (final (width, scale) in [(360.0, 1.0), (360.0, 2.0), (411.0, 1.0)]) {
-      testWidgets('${role.name}: her new role is said, not named, whole over '
-          'the question, at $width, text x$scale', (tester) async {
+    for (final (width, scale) in [
+      (360.0, 1.0),
+      (390.0, 1.0),
+      (411.0, 1.0),
+      (360.0, 2.0),
+    ]) {
+      testWidgets('${role.name}: nothing on the board moves as the question '
+          'comes, nor as she chooses, at $width, text x$scale', (tester) async {
         tester.view
           ..devicePixelRatio = 1
-          ..physicalSize = Size(width, 640);
+          ..physicalSize = Size(width, 740);
         addTearDown(tester.view.reset);
-        final semantics = tester.ensureSemantics();
-        final s = await _became(
-          tester,
-          role,
-          left: _second * 20,
-          textScale: scale,
-        );
-        await _wait(tester, s, _second * 11);
+        final s = await _looks(tester, left: _second * 20, textScale: scale);
+        final look = _laid(tester);
+        s.answerMe(roomToRead(lookAnswered(role)));
+        await pressLikeAFinger(tester, _button);
+        await _wait(tester, s, _second * 12);
         expect(_card, findsNothing);
-        final line = _newRole;
-        final title = find.text(_titles[role]!);
-        final banner = tester.getRect(find.byType(ClockBanner));
-        final small = tester.renderObject<RenderParagraph>(line);
-        expect(small.textSize.width, lessThanOrEqualTo(small.size.width));
-        expect(small.didExceedMaxLines, isFalse);
+        expect(_title(tester), _titles[role]);
+        expect(_laid(tester), look);
         expect(
-          small.textScaler.scale(small.text.style!.fontSize!),
-          greaterThanOrEqualTo(ReadingFloor.caption),
-        );
-        final clock = tester.getRect(find.byType(ClockFigure));
-        for (final words in [line, title]) {
-          final at = tester.getRect(words);
-          expect(banner.expandToInclude(at), banner);
-          expect(at.overlaps(clock), isFalse);
-        }
-        expect(
-          tester.getRect(line).bottom,
-          lessThanOrEqualTo(tester.getRect(title).top + 0.5),
-        );
-        expect(
-          find.bySemanticsLabel(
-            '${tester.widget<Text>(line).data}. ${_titles[role]}',
-          ),
-          findsOneWidget,
-        );
-        expect(find.textContaining(role.displayName), findsNothing);
-        expect(
-          find.bySemanticsLabel(RegExp(role.displayName)),
+          find.textContaining(role.displayName),
           findsNothing,
           reason: 'only the held card names it',
         );
-        for (final pin in find.byType(PaperPin).evaluate()) {
-          final at = tester.getRect(find.byElementPredicate((e) => e == pin));
-          expect(at.overlaps(tester.getRect(line)), isFalse);
-        }
-        expect(tester.takeException(), isNull);
-        semantics.dispose();
+        await pressLikeAFinger(tester, find.text(NightCopy.you).last);
+        await tester.pump();
+        await pressLikeAFinger(tester, _button);
+        await tester.pump();
+        await _wait(tester, s, _second);
+        expect(_laid(tester), look);
         await s.close(tester);
       });
     }
   }
 
-  testWidgets('the small line goes once she chose, and was not on her look', (
-    tester,
-  ) async {
-    final s = await _looks(tester, left: _second * 20);
-    expect(tester.widget<ClockBanner>(find.byType(ClockBanner)).over, isNull);
-    s.answerMe(roomToRead(lookAnswered(RoleId.drunk)));
+  testWidgets('a finger down before the question came picks nothing, also '
+      'where another put her card away first', (tester) async {
+    final s = await _looks(tester, left: _second * 30);
+    s.answerMe(roomToRead(lookAnswered(RoleId.robber)));
+    final post = s.http.hold(
+      method: 'POST',
+      path: '/onuw/games/${s.gameId}/action/',
+    );
     await pressLikeAFinger(tester, _button);
-    await _wait(tester, s, _second * 12);
-    expect(_newRole, findsOneWidget);
-    _windowTwo(s, _windowAfter(RoleId.drunk, HerTurn.acted));
+    await tester.pump();
+    final older = await holdDown(tester, find.text('Cleo').last);
+    post.releaseAll();
+    await _wait(tester, s, _ms * 600);
+    expect(_card, findsOneWidget);
+    final other = await tester.startGesture(const Offset(10, 300), pointer: 77);
+    await _wait(tester, s, _ms * 100);
+    await other.up();
     await _wait(tester, s, _second);
-    expect(_newRole, findsNothing);
+    expect(_card, findsNothing);
+    await older.up();
+    await _wait(tester, s, _second);
+    expect(find.text(NightCopy.chooseNone), findsOneWidget);
+    expect(s.posts('/action/'), 1);
     await s.close(tester);
   });
-
-  for (final role in ['seer', 'robber', 'villager', 'werewolf_pack']) {
-    testWidgets('no small line on the board of a $role', (tester) async {
-      final s = await ShellSetup.pump(
-        tester,
-        recordedMe('me_choose_prompt_$role'),
-        learned: Cue.values.toSet(),
-      );
-      await s.settle(tester);
-      expect(tester.widget<ClockBanner>(find.byType(ClockBanner)).over, isNull);
-      await s.close(tester);
-    });
-  }
 
   testWidgets('a screen reader hears the question once the card is put away', (
     tester,

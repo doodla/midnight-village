@@ -83,9 +83,6 @@ class OwnCardOpen {
   /// Something is told on it: it stays open until the next touch.
   void tell() => _told = true;
 
-  /// What was told belongs to a turn that is over.
-  void tellNoMore() => _told = false;
-
   /// A tap on it: open for as long as it [reads], or away again.
   void tap(Duration reads) {
     if (_putAway) return;

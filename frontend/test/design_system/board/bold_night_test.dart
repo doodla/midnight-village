@@ -29,6 +29,7 @@ import 'package:flutter/widgets.dart';
 
 import '../../helpers/finger.dart';
 import '../../helpers/pump_skinned.dart';
+import '../../helpers/sheet/became_samples.dart';
 import '../../helpers/sheet/sheet_data.dart';
 import 'bold_harness.dart';
 
@@ -256,6 +257,27 @@ void main() {
     await tester.pumpAndSettle();
     expect(_front, findsNothing);
     expect(board.keeps.last, BoardKeep.nothing);
+  });
+
+  testWidgets('a result that is open stays as the next window opens, until a '
+      'touch', (tester) async {
+    final board = BoldHarness(
+      lookAnswered(RoleId.seer),
+      hour: BoardHour.night,
+      told: false,
+    );
+    await board.pump(tester);
+    board.told = true;
+    await tester.pumpWidget(board.build());
+    await tester.pumpAndSettle();
+    expect(_front, findsOneWidget);
+    board.me = herWindowTwo(RoleId.seer, HerTurn.acted);
+    await tester.pumpWidget(board.build());
+    await tester.pumpAndSettle();
+    expect(_front, findsOneWidget);
+    await pressLikeAFinger(tester, _own);
+    await tester.pumpAndSettle();
+    expect(_front, findsNothing);
   });
 
   testWidgets('another card back is read, and the last one let go', (

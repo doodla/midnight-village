@@ -66,7 +66,7 @@ mixin _NightBoardButton
   bool? get _hears =>
       widget.became && !widget.prompt.sleeps ? _asksAgain && !_opened : null;
 
-  var _fingers = 0;
+  final _fingers = <int>{};
 
   /// One came down on the result while it was up: the board keeps until it
   /// lifts, so the dawn comes after the touch, not under the finger.
@@ -78,26 +78,25 @@ mixin _NightBoardButton
   /// The card should have made way ([_giveWay]) under a finger.
   var _due = false;
 
-  /// A finger was down before her question came: its lift chooses nothing.
-  var _older = false;
+  /// The fingers down before her question came: their lift chooses nothing.
+  var _older = <int>{};
 
   void _fingerDown(PointerDownEvent event) {
     _touches(event);
-    _fingers++;
+    _fingers.add(event.pointer);
     if (_opened) _lifting = true;
     if (_peeked) _resting = true;
   }
 
   void _fingerUp(PointerEvent event) {
     _leaves(event);
-    _fingers--;
+    _fingers.remove(event.pointer);
+    final older = _older.remove(event.pointer);
+    if (!mounted) return;
     final away = _resting || _lifting && _asksAgain;
     _resting = false;
-    if (_lifting && mounted) setState(() => _lifting = false);
-    if (_older && _fingers == 0) {
-      _older = false;
-      _passes();
-    }
+    if (_lifting) setState(() => _lifting = false);
+    if (older) _passes();
     if (away) return _putAway();
     if (_due) _giveWay();
   }
@@ -124,6 +123,7 @@ mixin _NightBoardButton
   /// question comes first, and she finds the card under "You". If it never
   /// comes, the card opens on the turn that did.
   void _tells({required bool opens, required bool turned}) {
+    if (turned && _asksAgain) _older = {..._fingers};
     if (opens || turned && _heldBack && !_asksAgain) {
       _heldBack = _willAsk && !_timeToRead;
       if (!_heldBack) return _open();
@@ -131,7 +131,6 @@ mixin _NightBoardButton
     }
     if (!turned || !_asksAgain) return;
     _heldBack = false;
-    _older = _fingers > 0;
     if (_opened && _read) _giveWay();
   }
 
@@ -155,7 +154,7 @@ mixin _NightBoardButton
   /// it stays until a touch.
   void _giveWay() {
     if (!_opened || !_asksAgain) return;
-    if (_fingers > 0) {
+    if (_fingers.isNotEmpty) {
       _due = true;
     } else {
       _coverItself();
