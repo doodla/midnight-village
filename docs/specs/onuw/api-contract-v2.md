@@ -152,9 +152,9 @@ time (with no timer, or with `host_moves_on`, until the answer). A phone that sa
 `open: false` is final for the night. `true` is taken in the look and the night, `false` in the night; else `409
 wrong_stage`.
 
-**The first phone back.** When everyone's phone was away and one comes back, everyone else gone past the grace who had
-opened the game (socket or read) gets it once more, whatever cards anyone holds; the look, both windows and the vote wait for those who
-still owe their part, never past the stage's own end. The night sends nothing.
+**The first phone back.** With nobody there, no stage goes on without a friend. When one comes back, everyone else who had
+opened the game (socket or read) gets the whole grace once more, whatever cards anyone holds; the stage waits for those who
+still owe their part, never past its own end. The night sends nothing.
 
 **Own results.** Role names are canonical; a center look names each card's place (`center_indices`); a default
 because nothing chosen meant anything carries `nothing_chosen`. **A settled result is listed before the close**,

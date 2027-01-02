@@ -201,9 +201,9 @@ def _stage_can_end(game: Game, prs: list[PlayerRole]) -> bool:
     if game.phase == Phase.VOTING:
         return readiness._votes_ready(game, prs)
     if in_look_stage(game):
-        return voting._counted_ready(readiness.look_progress(game, prs))
+        return voting._counted_ready(game, readiness.look_progress(game, prs), prs)
     if game.phase == Phase.DISCUSSION:
-        return voting._counted_ready(readiness.talk_progress(game, prs))
+        return voting._counted_ready(game, readiness.talk_progress(game, prs), prs)
     return (
         night_window.closes_when_done(game, game.current_wave)
         and night_asks.early_close_delay(game, prs) == 0

@@ -85,8 +85,8 @@ The engine (`engine/`) is pure Python with no Django; `backend/apps/onuw/engine/
   `voting_deadline`, core's `grace_expired`, `presence_check`, `host_handover`): a job queued by
   the previous build runs here. A new job is scheduled only when its setting is on (the `card_look`
   timer only when `card_look_seconds > 0`), so an old instance never gets one it cannot run.
-- **A stage every phone had left waits for those behind**, whoever owes what: at night a wait given only when needed
-  would tell a card (`readiness.first_one_back`; contract, section 5, "The first phone back").
+- **A stage every phone had left waits for those behind** (`readiness.nobody_here`, `first_one_back`), whoever owes what:
+  at night a wait given only when needed would tell a card (contract, section 5, "The first phone back").
 - **A finished grace period is dealt with once.** After its timer has fired and the count was
   sent, `PlayerRole.asked["gone"]` holds that drop's `disconnected_at`, and `ensure_timers` plans
   no timer for it again; a firing that was lost, failed or could not send leaves no such note and

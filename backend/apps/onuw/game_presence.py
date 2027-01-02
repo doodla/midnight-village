@@ -288,7 +288,8 @@ def _count_for_one_back(
     the talk: it waits for those who are not ready, and a vote that opens for them all."""
     count = readiness.talk_progress(game, prs)
     if (
-        voting._counted_ready(count) or readiness._nobody_else_here(game, user_id, prs)
+        voting._counted_ready(game, count, prs)
+        or readiness._nobody_else_here(game, user_id, prs)
     ) and readiness._wait_again_for_those_behind(game):
         prs = readiness._player_roles(game)
         count = readiness.talk_progress(game, prs)

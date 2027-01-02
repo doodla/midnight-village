@@ -13,9 +13,11 @@ See ``apps/core/presence.py`` for the design (rows with heartbeats, a durable
 from __future__ import annotations
 
 import logging
+from datetime import timedelta
 from typing import Any
 
-from django.db.models import Exists, OuterRef, QuerySet
+from django.db.models import Count, Exists, OuterRef, Q, QuerySet
+from django.db.models.functions import Now
 
 from apps.core.models import LobbyMember
 from apps.core.presence import (  # noqa: F401  (re-exported)
@@ -61,6 +63,19 @@ def online_sockets():
 def connected_user_ids(*, game_id: Any) -> set[int]:
     """Users with at least one fresh socket on the game."""
     return set(fresh_rows(game_id=game_id).values_list("user_id", flat=True))
+
+
+def silent_user_ids(*, game_id: Any) -> set[int]:
+    """Users whose sockets on the game have all missed two beats, stale or not yet."""
+    from .models import SocketPresence
+
+    heard = Q(last_seen__gte=Now() - timedelta(seconds=2 * heartbeat_seconds()))
+    rows = SocketPresence.objects.filter(game_id=game_id).values("user_id")
+    return set(
+        rows.annotate(heard=Count("pk", filter=heard))
+        .filter(heard=0)
+        .values_list("user_id", flat=True)
+    )
 
 
 def with_at_the_table(members: QuerySet[LobbyMember]) -> QuerySet[LobbyMember]:

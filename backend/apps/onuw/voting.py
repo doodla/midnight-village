@@ -275,21 +275,28 @@ def _stage_is_ready(game: Game) -> bool:
     period ended, a phone came back) and ``ensure_timers`` (the look timer was lost)
     all ask it, so what "everyone is ready" means cannot differ between them.
     """
-    return _counted_ready(readiness.stage_progress(game))
+    return _counted_ready(game, readiness.stage_progress(game))
 
 
-def _counted_ready(progress: dict[str, Any] | None) -> bool:
-    """``_stage_is_ready`` from a count already made (``readiness.stage_progress``)."""
+def _counted_ready(
+    game: Game,
+    progress: dict[str, Any] | None,
+    prs: list[PlayerRole] | None = None,
+) -> bool:
+    """``_stage_is_ready`` from a count already made (``readiness.stage_progress``).
+    It goes on without those who are gone only while somebody is here."""
     if progress is None or progress["stage"] == "vote":
         return False
-    return progress["needed"] >= 1 and progress["done"] == progress["needed"]
+    if progress["needed"] < 1 or progress["done"] != progress["needed"]:
+        return False
+    return not (progress["gone"] and readiness.nobody_here(game, prs))
 
 
 def _advance_if_counted_ready(game: Game, progress: dict[str, Any] | None) -> bool:
     """Move past the look stage (open the night) or the talk (open the vote) if the
     count says ``_stage_is_ready``. The caller holds the Game lock and made the count
     under it, after its own write. Returns whether it did."""
-    if not _counted_ready(progress):
+    if not _counted_ready(game, progress):
         return False
     if game.phase == Phase.DISCUSSION:
         end_discussion(game)
