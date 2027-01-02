@@ -9,6 +9,7 @@ import '../../core/router/back_policy.dart';
 import '../feel/foot_guard.dart';
 import '../feel/leaving.dart';
 import '../feel/phase_change.dart';
+import '../feel/watched.dart';
 import '../layout/space.dart';
 import '../skin/art_set.dart';
 import 'clock_candle.dart';
@@ -22,10 +23,12 @@ export '../feel/phase_change.dart' show PhaseChange;
 /// ([Motion.settle]); the nightfall and the dawn fold the leaving screen's
 /// parts away over their sky and stand the arriving one's up.
 ///
-/// A crossfade fades the new screen in over the old, which stays whole. A
-/// declared sky is drawn between the two; under both when parts fold. A
-/// change that names parts moves each part of a screen on its own and fades
-/// the rest (`PartedScreen`).
+/// A crossfade fades the new screen in over the old, which stays whole until
+/// it is covered, then is no longer painted, however long a card still flies;
+/// it stays in the tree, laid out, to the change's end. A declared sky is
+/// drawn between the two; under both when parts fold. A change that names
+/// parts moves each part of a screen on its own and fades the rest
+/// (`PartedScreen`).
 ///
 /// Nothing in here waits or blocks. A change's clock counts from when its
 /// first frame, which builds the whole arriving screen, was handed over, and
@@ -191,6 +194,8 @@ class _Run<T> {
     }
     if (change.beat(BeatKind.leave) case final leave?) {
       fromInk = ReverseAnimation(_span(change.span(leave)));
+    } else {
+      fromInk = Watched(toInk, (ink) => ink < 1 ? 1 : 0);
     }
   }
 

@@ -108,6 +108,8 @@ its line out.
   settles the change and is that control's press. Reduce motion: a cut (`act_time_test.dart`, `dawn_taps_test.dart`, `nightfall_taps_test.dart`).
 - A change moves only what is painted: a slide, a fold, one fade of a layer. No blur, filter, saveLayer, new
   full-screen layer, or clip, mask or path per frame; a fold never takes a picture of the screen.
+- A crossfade's arriving screen is opaque: once it has faded in, the one under it is no longer painted, though a card
+  still flies (`SceneSwitcher`, `night_covers_card_test.dart`); it stays laid out, and is painted again if the change runs back.
 - A carried card is face down in every frame; what a change brings is decoded while the screen before it is up (`ArtAhead`).
 - A screen marks its parts (`ChangePart`); the rest is the ground, faded in its own paint (`ScreenPart.ground`).
 - The dawn's sky takes the dawn's time and the paper stays quick: the sky's stretches are fractions of `Motion.dawn`.

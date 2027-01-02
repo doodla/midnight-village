@@ -41,6 +41,22 @@ class FramePixels {
     return (a << 24) | (r << 16) | (g << 8) | b;
   }
 
+  /// How many pixels are not as in [other], a frame of the same size.
+  int changedFrom(FramePixels other) {
+    final (mine, its) = (
+      _rgba.buffer.asUint32List(_rgba.offsetInBytes, width * height),
+      other._rgba.buffer.asUint32List(
+        other._rgba.offsetInBytes,
+        width * height,
+      ),
+    );
+    var changed = 0;
+    for (var i = 0; i < mine.length; i++) {
+      if (mine[i] != its[i]) changed++;
+    }
+    return changed;
+  }
+
   /// Every pixel with where it is, row by row.
   Iterable<(int, int, int)> get cells sync* {
     for (var y = 0; y < height; y++) {
