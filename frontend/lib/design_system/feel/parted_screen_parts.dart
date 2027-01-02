@@ -203,7 +203,7 @@ bool _paintPart(
       face == null) {
     return false;
   }
-  final size = part.mark.size;
+  final size = part.mark.place.size;
   final transform = Matrix4.translationValues(offset.dx, offset.dy, 0);
   if (part.twin case (final place, final k)) {
     final to = Rect.lerp(part.rect, place, k)!;
