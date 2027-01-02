@@ -164,6 +164,10 @@ function mvHintFonts() {
     window.mvWasmStartFailed = true;
     settings.config = MV_JS;
   }
+  // `/speed?renderer=js` (lib/features/speed) measures the JavaScript build: this visit only.
+  if (/^\/speed\/?$/.test(location.pathname) && /[?&]renderer=js(&|$)/.test(location.search)) {
+    settings.config = MV_JS;
+  }
   if (workers && workers.controller) {
     // A returning phone: Flutter's own check. When the worker is this
     // build's (the usual open), there is nothing to wait for; after a deploy

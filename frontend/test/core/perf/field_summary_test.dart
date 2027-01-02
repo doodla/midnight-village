@@ -4,6 +4,7 @@ import 'dart:ui' show FrameTiming;
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:midnight_village/core/perf/field_pacing.dart';
 import 'package:midnight_village/core/perf/field_recorder.dart';
 import 'package:midnight_village/core/perf/field_summary.dart';
 import 'package:midnight_village/core/perf/insights_route.dart';
@@ -127,6 +128,13 @@ void main() {
         rasterFinishWallTime: 70000,
       ),
     ]);
+    recorder.pacing
+      ..screens['talk'] = (PaceStats()
+        ..add(66.5, build: 3, raster: 60)
+        ..fill(PaceStats.sixty, 4))
+      ..changes['vote_opens'] = (PaceStats()
+        ..add(16.7, build: 3, raster: 6)
+        ..fill(PaceStats.sixty, 1));
 
     final text = fieldSummaryJson(recorder, commit: 'faf62a1', end: 'hidden')!;
     final summary = jsonDecode(text) as Map<String, Object?>;
@@ -303,6 +311,7 @@ void main() {
         final r = FieldRecorder(now: () => 0, controlAt: (_, _) => null);
         for (final last in [
           ends(DioExceptionType.connectionError),
+          ends(DioExceptionType.unknown),
           ends(DioExceptionType.badResponse, 503),
         ]) {
           final mark = r.httpQueued()!
@@ -314,7 +323,7 @@ void main() {
         }
 
         expect(fieldSummary(r, commit: 'faf62a1', end: 'hidden')!['failed'], {
-          'POST /api/onuw/games/·/vote/': {'no_answer': 1, 'server_error': 1},
+          'POST /api/onuw/games/·/vote/': {'no_answer': 2, 'server_error': 1},
         });
       },
     );
@@ -453,6 +462,22 @@ void main() {
         ..add(3, 5, 9, rest: false);
     }
     recorder.frames['vote'] = FrameStats()..add(10, 55, 70, rest: false);
+    for (final part in [recorder.pacing.screens, recorder.pacing.changes]) {
+      for (var i = 0; i < 11; i++) {
+        part['a_long_name_$i'] = PaceStats()
+          ..pictures = 36000
+          ..ms = 612345.6
+          ..late = 1234
+          ..over50 = 234
+          ..over100 = 123
+          ..worst = 1234.5
+          ..page = 234
+          ..drawing = 1000
+          ..slots[PaceStats.sixty] = (SlotCount()
+            ..due = 37000
+            ..missed = 2345);
+      }
+    }
     recorder.screen('talk');
     recorder.screen('vote');
     for (final control in ['vote_slip', 'main_button']) {

@@ -4,7 +4,7 @@
   "commit": "faf62a1",
   "end": "hidden",
   "env": {
-    "agent": "Mozilla/5.0 (Linux; Android 10; K) Chrome/131.0.0.0 Mobile",
+    "agent": "android chrome",
     "pixel_ratio": 2.625,
     "renderer": "canvaskit",
     "isolated": true,
@@ -43,6 +43,36 @@
       "over_100": 0,
       "worst": 70.0,
       "median": 70.0
+    }
+  },
+  "pace": {
+    "screens": {
+      "talk": {
+        "pictures": 1,
+        "ms": 66.5,
+        "late": 1,
+        "over_50": 1,
+        "over_100": 0,
+        "worst": 66.5,
+        "page": 0,
+        "drawing": 1,
+        "due": 4,
+        "missed": 3
+      }
+    },
+    "changes": {
+      "vote_opens": {
+        "pictures": 1,
+        "ms": 16.7,
+        "late": 0,
+        "over_50": 0,
+        "over_100": 0,
+        "worst": 16.7,
+        "page": 0,
+        "drawing": 0,
+        "due": 1,
+        "missed": 0
+      }
     }
   },
   "screens": {},

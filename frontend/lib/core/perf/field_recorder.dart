@@ -7,15 +7,12 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
+import 'breakage.dart';
+import 'field_pacing.dart';
 import 'perf.dart';
 import 'perf_records.dart';
 
 part 'field_marks.dart';
-
-/// Names what a finger went down on: a kind of control (`main_button`,
-/// `player_row`), or null when nothing there takes a tap. Never words from
-/// the screen.
-typedef ControlAt = String? Function(Offset position, int viewId);
 
 /// The recorder the live app runs quietly: everything is kept in memory on
 /// this phone, and leaves it only as a summary (`FieldBeacon`).
@@ -23,7 +20,8 @@ typedef ControlAt = String? Function(Offset position, int viewId);
 /// - A tap: from the pointer event's own time stamp to when the app handled
 ///   it, the first frame after, the request it made leaving and its answer,
 ///   the answer applied, and the frame after that.
-/// - Every frame (`FrameTiming`), counted per screen.
+/// - Every frame (`FrameTiming`), counted per screen, and the gaps between
+///   pictures while something moves ([FieldPacing]).
 /// - Every request, socket message and screen change.
 ///
 /// The first raster finish for a frame or its replacement updates the
@@ -79,10 +77,13 @@ class FieldRecorder implements PerfRecorder {
     counts[route.name] = (counts[route.name] ?? 0) + 1;
   }
 
-  /// The frames drawn while a change of screen moved, per declared change
-  /// (`PhaseChange.name`): kept here, not sent (the server's summary has no
-  /// place for them yet).
-  final moves = <String, FrameStats>{};
+  final errors = Broken();
+
+  late final pacing = FieldPacing(
+    now: now,
+    screenAt: _screenAt,
+    movesAt: _movesAt,
+  );
   final _moving = <({Object who, String name, double from, double? to})>[];
 
   /// When the app's first frame was drawn (ms since the page opened).
@@ -120,6 +121,7 @@ class FieldRecorder implements PerfRecorder {
     _installed = true;
     GestureBinding.instance.pointerRouter.addGlobalRoute(_onPointer);
     SchedulerBinding.instance.addTimingsCallback(_onTimings);
+    pacing.install();
     unawaited(
       WidgetsBinding.instance.waitUntilFirstFrameRasterized.then(
         (_) => firstFrameAt ??= now(),
@@ -133,21 +135,26 @@ class FieldRecorder implements PerfRecorder {
     _installed = false;
     GestureBinding.instance.pointerRouter.removeGlobalRoute(_onPointer);
     SchedulerBinding.instance.removeTimingsCallback(_onTimings);
+    pacing.uninstall();
   }
 
   /// A report only contains completed taps. A tap still in flight while
-  /// the tab hides belongs to the next report, like a pending request.
+  /// the tab hides belongs to the next report, like a pending request or a
+  /// change of screen still moving.
   void clear({bool keepPending = false}) {
     taps.removeWhere((t) => !keepPending || t.done);
-    if (!keepPending) _down.clear();
+    if (!keepPending) {
+      _down.clear();
+      _moving.clear();
+    }
     requests.removeWhere((q) => q.doneAt != null);
     sockets.clear();
     screens.clear();
     frames.clear();
     lostTaps.clear();
+    errors.byScreen.clear();
     voteRoutes.clear();
-    moves.clear();
-    _moving.clear();
+    pacing.clear();
   }
 
   // ---------------------------------------------------------------------------
@@ -183,6 +190,8 @@ class FieldRecorder implements PerfRecorder {
             ..downFrameAt ??= mark.at;
           _maybeFinish(tap);
         });
+      case PointerMoveEvent():
+        pacing.pointerMoved(event);
       case PointerUpEvent():
         final tap = _down.remove(event.pointer);
         if (tap == null) return;
@@ -315,6 +324,10 @@ class FieldRecorder implements PerfRecorder {
 
   @override
   void tapLanded(PlayerTap kind) => lostTaps.add(lostTaps.landed, kind);
+
+  @override
+  void broke(BrokeWhere where, BrokeWhat what) =>
+      errors.add(_screen, where, what);
 
   void _answered(HttpRecord record) {
     _activity(record.doneAt!);
@@ -466,6 +479,7 @@ class FieldRecorder implements PerfRecorder {
 
   void _timings(List<FrameTiming> timings) {
     _timed = true;
+    pacing.timings(timings);
     var added = 0;
     for (final timing in timings) {
       final start =
@@ -484,16 +498,6 @@ class FieldRecorder implements PerfRecorder {
             total,
             rest: rest,
           );
-      for (final change in _movesAt(start)) {
-        moves
-            .putIfAbsent(change, FrameStats.new)
-            .add(
-              timing.buildDuration.inMicroseconds / 1000,
-              timing.rasterDuration.inMicroseconds / 1000,
-              total,
-              rest: false,
-            );
-      }
       _recent.addLast((start, end, total, timing.frameNumber));
       if (_recent.length > _capacity) _recent.removeFirst();
       // Even an unusually large batch must be read before its first entries
@@ -590,10 +594,5 @@ class FieldRecorder implements PerfRecorder {
     _closeRest(at);
     _screenSince = at;
     if (_lastActivity + busyFor < at) _lastActivity = at - busyFor;
-  }
-
-  static void _keep<T>(List<T> list, T item, int most) {
-    list.add(item);
-    if (list.length > most) list.removeAt(0);
   }
 }
