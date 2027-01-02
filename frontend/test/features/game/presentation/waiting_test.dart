@@ -87,7 +87,7 @@ void main() {
     });
   });
 
-  group('a player who left', () {
+  group('a player whose phone is away', () {
     test('is gone on every phone the server told, whatever it heard', () {
       final told =
           [
@@ -140,7 +140,7 @@ void main() {
       expect(Waiting.stateOf(me, _id(me, sheet.dev.name)), TagState.pending);
     });
 
-    test('is nobody from a server that does not say who left', () {
+    test('is nobody from a server that does not say whose phone is away', () {
       final me = _me(esmeOut(told: false));
       expect(me.progress!.gone, isEmpty);
       expect(Waiting.stateOf(me, _id(me, sheet.esme.name)), TagState.done);

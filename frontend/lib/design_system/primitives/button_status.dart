@@ -43,7 +43,7 @@ mixin _ButtonStatus on State<PrimaryButton> {
   bool get _lost => widget.tap.again;
   Words get _tries => widget.tries ?? widget.label;
   Words get _title => _slow
-      ? BannerCopy.confirming
+      ? BannerCopy.sending
       : _lost
       ? BannerCopy.tryAgain
       : widget.label;
@@ -54,7 +54,7 @@ mixin _ButtonStatus on State<PrimaryButton> {
       : null;
 
   String? get _value => _slow
-      ? BannerCopy.confirming
+      ? BannerCopy.sending
       : widget.busy || widget.tap.held
       ? SpokenCopy.working
       : _PrimaryButtonState._staysDown(widget)

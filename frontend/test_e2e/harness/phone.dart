@@ -239,7 +239,7 @@ class Phone {
 
     // A lost lock can now recover before the slow-answer message appears.
     await tapButton(until: () => button.phase == ButtonPhase.done);
-    expect(text(BannerCopy.confirming), isFalse);
+    expect(text(BannerCopy.sending), isFalse);
     await api(
       () => pollUntil(
         () async => (await oracle())['vote_locked']['${alice.userId}'] == true,

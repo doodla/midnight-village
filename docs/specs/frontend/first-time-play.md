@@ -22,7 +22,8 @@ like is its picture (`just look <state>`, `just screens`); what it says is the c
    screen states facts ("Nobody got 2 or more votes.").
 6. **Gestures are never explained in text.** The one exception is the cue "Hold".
 7. **Reading floor.** 14 px for anything read to act (buttons 15, names 16; owner, 23 November 2026: sizes stay tight, and
-   the serif names stay); 12 px for captions, tags, badges. Contrast 4.5:1; a line that says something
+   the serif names stay); 12 px for captions, tags, badges. On the painted night board one long word in a name may go
+   down to 12, nothing else there under 14. Contrast 4.5:1; a line that says something
    true or is read to follow the game is in full ink (playtest, 21 November 2026: the small pale lines were missed). Counts a step
    larger (15, bold). No uppercase letter-spaced micro-labels. `just screens 390 strict` fails a breach.
 8. **Who is pending, never what.** Progress is "{d} of {n}", and at the look, the talk and the vote the names say who
@@ -31,13 +32,13 @@ like is its picture (`just look <state>`, `just screens`); what it says is the c
    (`WaitingMark`), whole on the paper at the end of the name's tag or row. Its shape says it, never colour alone;
    never red. It never covers a letter, and a name is never cut.
    - **08:** every player's tag (`NameTag`, `TagState`) lies on the board between the deck and My night. Still to go:
-     bright, raised, the hourglass at its end. Done: pressed flat and dimmed. Left (`progress.gone`): torn, dark,
-     `CommonCopy.left` at its end, smaller than the name. The lines are filled in seat order; to save a line, a
+     bright, raised, the hourglass at its end. Done: pressed flat and dimmed. Phone silent past the grace period
+     (`progress.gone`; most often locked, its player still there): dark and whole, never torn, `CommonCopy.away` at its end, smaller than the name. The lines are filled in seat order; to save a line, a
      short name goes up into an earlier gap. Where names need more room the deck's portraits are smaller, then My night is
      a lower note (`SealedNote.low`, whatever the role), then the tags are smaller; only then are the deck's cards
      names alone, and last the deck scrolls. The tags never scroll, fade or shrink under 14 px.
    - **04:** under the button, a tag for each player still to go.
-   - **09:** the row of a player still to vote ends in the hourglass, of one who left in `CommonCopy.left`. Your own
+   - **09:** the row of a player still to vote ends in the hourglass, of one whose phone is away in `CommonCopy.away`. Your own
      name is on no row, and the plaque asks for your vote. The rows never change places. Where they do not all
      fit, whoever is still to vote is on screen without a scroll:
      once you have voted, their tags stand over the plaque, from when they fit on two lines to the vote's end; one
@@ -56,7 +57,7 @@ like is its picture (`just look <state>`, `just screens`); what it says is the c
      ever means "not yet".
    - **Done is what the server has:** the check, the count, the red row, "Chosen", your own hourglass
      gone. Until then the button stays down with its words and takes no second tap. After one second,
-     `BannerCopy.confirming` appears above the full action in the same space. Lost, it says
+     `BannerCopy.sending` appears above the full action in the same space. Lost, it says
      `BannerCopy.tryAgain` over what it tries ("Vote for Cleo") until it lands. A lost taking back leaves Ready
      down with its check, over `TalkCopy.takeBack`.
    A practice player is done at once. No copy says whom anyone voted for before the end board; the night names no one.
@@ -360,7 +361,7 @@ The faces: `frontend/lib/design_system/faces/face_content.dart`.
   Tapping another name previews the change locally. Pressing `VoteCopy.changeTo` sends it immediately.
   A late answer to the earlier vote cannot replace the new choice.
   One seal, ever: a lost vote's lifts off and its name stays lifted. Only a lost pick is `BannerCopy.notSent`.
-- Who is still to vote is rule 8's. A player who left stays tappable. At rest the
+- Who is still to vote is rule 8's. A player whose phone is away stays tappable. At rest the
   plaque says the count, or `VoteCopy.voted` where there is none.
 - Pass: "Tap a name, then Vote for it."
 

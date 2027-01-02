@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:async';
 import 'dart:ui' as ui;
 
@@ -8,7 +9,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:midnight_village/design_system/board/board_host.dart';
 import 'package:midnight_village/design_system/board/board_hour.dart';
 import 'package:midnight_village/design_system/board/board_pictures.dart';
-import 'package:midnight_village/design_system/board/board_sign.dart';
+import 'package:midnight_village/design_system/board/board_title.dart';
 import 'package:midnight_village/design_system/board/bold_night.dart';
 import 'package:midnight_village/design_system/faces/night_report.dart';
 import 'package:midnight_village/design_system/night/choose_prompt.dart';
@@ -68,16 +69,33 @@ class BoldHarness {
   bool failing;
 
   bool offline;
+
+  /// The game the night is of; and the table on a screen with no board.
+  var game = 'first';
+  var away = false;
   var retries = 0;
 
   /// The pictures asked for, in order.
   final HeardBundle asked;
+
+  /// What the clock shows.
+  int seconds = 14;
+
   final keeps = <BoardKeep>[];
   var stills = 0;
   final sent = <List<NightPick>>[];
   late final container = ProviderContainer(
     overrides: learnedOverrides(Cue.values.toSet()),
   );
+
+  late StateSetter _again;
+
+  /// Something new is told ([me], [offline], ...): the night alone is handed it,
+  /// as in the app.
+  Future<void> tell(WidgetTester tester, VoidCallback what) async {
+    _again(what);
+    await tester.pump();
+  }
 
   Widget build() {
     return UncontrolledProviderScope(
@@ -93,15 +111,32 @@ class BoldHarness {
               padding: EdgeInsets.only(top: inset),
               textScaler: TextScaler.linear(textScale),
             ),
-            child: BoardHost(child: child!),
+            child: child!,
           ),
-          home: CardBackScope(back: back, child: waiting ? _wait() : _night()),
+          // Inside the page, as in the app: a page hides what lies under it
+          // from a screen reader.
+          home: BoardHost(
+            child: StatefulBuilder(
+              builder: (_, again) {
+                _again = again;
+                return CardBackScope(
+                  back: back,
+                  child: away
+                      ? const SizedBox()
+                      : waiting
+                      ? _wait()
+                      : _night(),
+                );
+              },
+            ),
+          ),
         ),
       ),
     );
   }
 
   Widget _wait() => BoldNight.waiting(
+    game: game,
     countdown: null,
     failing: failing,
     offline: offline,
@@ -112,6 +147,7 @@ class BoldHarness {
     final prompt = ChoosePrompt.fromMe(me);
     final report = NightReport.fromMe(me);
     return BoldNight(
+      game: game,
       seats: NightSeat.seatsOf(me),
       selfId: selfIn(me),
       prompt: prompt,
@@ -119,7 +155,7 @@ class BoldHarness {
       told: told ?? report.toldOn(prompt),
       onRetry: () => retries++,
       became: report.became,
-      countdown: Countdown.held(14),
+      countdown: Countdown.held(seconds),
       onChoose: (stage, picks) async {
         sent.add(picks);
         return ChooseAnswer.taken;
@@ -131,8 +167,8 @@ class BoldHarness {
     );
   }
 
-  /// The board up, every picture of it unpacked and drawn.
-  Future<void> pump(
+  /// The board's first frame, before any picture is in.
+  Future<void> first(
     WidgetTester tester, {
     Size size = const Size(411, 915),
     double ratio = 1,
@@ -144,7 +180,30 @@ class BoldHarness {
     // One an earlier test left behind never comes back from its zone.
     PictureReader.underway.clear();
     await tester.pumpWidget(build());
+  }
+
+  /// The board up, every picture of it unpacked and drawn.
+  Future<void> pump(
+    WidgetTester tester, {
+    Size size = const Size(411, 915),
+    double ratio = 1,
+  }) async {
+    await first(tester, size: size, ratio: ratio);
     await unpack(tester);
+  }
+
+  /// Draws a frame only once every picture asked for so far is read, until no
+  /// frame asks for more: a slow machine never spreads them over more frames
+  /// than a quick one.
+  Future<void> readTogether(WidgetTester tester) async {
+    bool reading() => PictureReader.underway.length > asked.waiting;
+    for (var i = 0; reading(); i++) {
+      if (i == _patience) fail('A picture is still on its way');
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 40)),
+      );
+      if (!reading()) await tester.pump();
+    }
   }
 
   /// Lets pictures be read for real: the test clock never waits for a file. It
@@ -193,6 +252,14 @@ class BoldHarness {
     await tester.pump();
   }
 }
+
+/// The name of [friend] on their sign, on however many lines.
+Finder findName(String friend) => find.byWidgetPredicate(
+  (widget) =>
+      widget is Text &&
+      widget.data?.replaceAll('\n', ' ').replaceAll('\u200B', '') == friend,
+  description: 'the sign of $friend',
+);
 
 /// Every file a widget asks for, in order.
 class HeardBundle extends CachingAssetBundle {
@@ -245,3 +312,18 @@ class HeardBundle extends CachingAssetBundle {
 /// The whole screen as pixels.
 Future<ui.Image> screenshot(WidgetTester tester) async =>
     (await tester.runAsync(() => captureImage(tester.binding.rootElement!)))!;
+
+/// Frames enough for pictures that have left to be let go of.
+Future<void> away(WidgetTester tester) async {
+  for (var i = 0; i < 60; i++) {
+    await tester.pump(const Duration(milliseconds: 20));
+  }
+}
+
+/// Every recorded turn of a night, by its file's name.
+List<String> recordedTurns() => [
+  for (final file in Directory('../contract_samples/http/game').listSync())
+    if (file.uri.pathSegments.last case final name
+        when name.startsWith('me_choose_'))
+      name.replaceAll('.json', ''),
+]..sort();
