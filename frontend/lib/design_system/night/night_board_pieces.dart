@@ -394,7 +394,7 @@ mixin _NightBoardPieces on ConsumerState<NightBoard> {
     );
     return ChangePart(
       name: _bandPart(layout),
-      child: KeyedSubtree(key: _mine, child: hold),
+      child: OwnCardAtDawn(key: _mine, link: widget.link, child: hold),
     );
   }
 }

@@ -247,6 +247,7 @@ class _TableShellState extends ConsumerState<TableShell>
     // The platform drops the lock in the background. (The game fetches
     // again on resume by itself: `appResumesProvider`.)
     if (state == AppLifecycleState.resumed) _keepAwake(_wakelock.enable(this));
+    if (state != AppLifecycleState.resumed) _turn.link.appLeft();
     if (_turn.gameId case final game?) {
       final live = ref.read(liveGameProvider(game).notifier);
       if (state == AppLifecycleState.resumed) live.cameBack();

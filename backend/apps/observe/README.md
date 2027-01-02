@@ -15,7 +15,7 @@ No game logic; imports `apps.core.throttles` and `apps.core.wire` only.
   hour enter the separate receipt table. Keyed requests prune receipts after 48 hours.
 - `summary.clean` accepts only known fields and labels in `vocabulary.py`. Requests have route templates.
   Device classes, renderer, isolation and fallback, tap and frame timings, failures, votes, late replies,
-  lost taps, disconnects, error counts, stalls and restarts can be measured without storing names,
+  lost taps, disconnects, error counts, stalls, restarts and `pace` can be measured without storing names,
   roles, targets, raw browser strings or exception text. Reports keep at most 16 samples per timing.
   Rows are stamped to the hour and pruned after 30 days or beyond the latest 2,000.
 - `GET /api/observe/report/?last=N[&commit=<hex>][&renderer=<name>][&groups=N]`
@@ -25,12 +25,15 @@ No game logic; imports `apps.core.throttles` and `apps.core.wire` only.
   90th percentile and worst, and `idle`; per phone the screens with most long frames and
   the screen changes timed from their cause (`uncaused` counts the rest); requests, with
   `setup`, `before` and `wait` where `Timing-Allow-Origin` allows; cold starts; `failed`, `lost_taps`, `errors`,
-  `stalls` and `restarts`; and `server`: the server's own counts over 30 days. `by` splits them per (commit,
+  `stalls` and `restarts`; `pace` (below); and `server`: the server's own counts over 30 days. `by` splits them per (commit,
   renderer, device, `isolated`, `fallback`; none is "unknown"), newest first, `groups=N` of them
   (6; at most 12), `groups_left_out` the rest. `commit` and `renderer` pick the summaries before
   `last`; a bad value is 400. Allowance: `field_report`, 60 an hour.
   `FIELD_REPORT_KEY=... just field-report [--commit P] [--renderer R] [--groups N]`
   prints it (`tool/field_report.py`).
+- `pace` (rules: `frontend/lib/core/perf/field_pacing.dart`) counts only while something moves. Its figure is `smooth`,
+  1 - `missed` / `due`: the share of 1/60 s slots a picture came in, on faster screens too; the rest is for hitches.
+  Low `smooth` with `pictures` near `due` means uneven drawing times, not missing pictures.
 - The evening's diary (`diary.py`): the events a whole table hears, as plain lines in Redis, 30 days
   from an evening's first line, then gone. People are letters, new ones each evening; an ALLOWED
   list (`_says`) names every event and field that may be in it: never a name, a code, an id, a card

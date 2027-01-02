@@ -9,7 +9,6 @@ import '../copy/copy.dart';
 import '../faces/face_content.dart';
 import '../faces/held_face.dart';
 import '../faces/reading_time.dart';
-import '../feel/motion_transform.dart';
 import '../feel/phase_change.dart';
 import '../layout/space.dart';
 import '../primitives/sealed_note.dart';
@@ -18,6 +17,7 @@ import '../skin/dress.dart';
 import '../skin/ground.dart';
 import '../skin/ground_scope.dart';
 import 'night_card_link.dart';
+import 'night_card_opens.dart';
 import 'night_frame.dart';
 
 /// What a phone's own night action told it, still to be read as the talk
@@ -31,6 +31,7 @@ class NightCard {
     this.opened,
     this.waits = false,
     this.finger,
+    this.onHold = false,
   });
 
   final FaceContent face;
@@ -44,13 +45,17 @@ class NightCard {
   /// The finger that was on the own card as the talk came
   /// ([NightCardLink.finger]): the card stays under it until it lifts.
   final NightFinger? finger;
+
+  /// Shut as the talk came: it opens as [finger]'s hold is reached, or never.
+  final bool onHold;
 }
 
 /// [card] over the talk, until it is in My night's envelope ([note]).
 ///
-/// A card already open stays in place above [foot]. New results open in
-/// the centre as dawn begins. Once the talk stands and the reading time
-/// has passed, the card tucks itself away. A [NightCard.waits] card stays
+/// A card already open stays in place above [foot]. New results open in the
+/// centre as dawn begins; a card whose hold began on the board opens there
+/// too, out of the finger still down. Once the talk stands and the reading
+/// time has passed, the card tucks itself away. A [NightCard.waits] card stays
 /// for the first touch. Lifting on the card or going Back sends it in.
 /// A finger resting on it keeps it, and so does a screen reader. A touch that
 /// comes down before the talk has stood for [firstMoment] was meant for the
@@ -158,7 +163,8 @@ class _NightCardOverState extends State<NightCardOver>
   /// The fingers that came down beside a card that waits, once it answers.
   final _besides = <int>{};
 
-  NightCard? get _card => _done ? null : _own;
+  HoldToCome? _toCome;
+  NightCard? get _card => _done || _toCome != null ? null : _own;
 
   @override
   void initState() {
@@ -166,6 +172,19 @@ class _NightCardOverState extends State<NightCardOver>
     WidgetsBinding.instance.addObserver(this);
     final card = _own;
     if (card == null) return;
+    card.onHold ? _toCome = HoldToCome(card.finger!, _holds) : _opens(card);
+  }
+
+  void _holds(bool reached) {
+    _toCome = null;
+    _done = !reached || _leaves;
+    if (_done) return;
+    setState(() => _opens(_own!));
+    _own!.finger!.opened();
+    _follows();
+  }
+
+  void _opens(NightCard card) {
     _opened = card.opened ?? widget.now();
     _portal.show();
     _held = card.finger?.value != null;
@@ -180,13 +199,17 @@ class _NightCardOverState extends State<NightCardOver>
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (_card == null) return;
-    final scope = ChangeScope.maybeOf(context);
-    if ((scope?.leaving ?? false) ||
-        ModalRoute.of(context)?.isCurrent == false) {
-      _gone();
-      return;
-    }
+    _leaves ? _gone() : _follows();
+  }
+
+  /// Another route covers it, or the screen goes.
+  bool get _leaves =>
+      (ChangeScope.maybeOf(context)?.leaving ?? false) ||
+      ModalRoute.of(context)?.isCurrent == false;
+
+  void _follows() {
     if (_stands) return;
+    final scope = ChangeScope.maybeOf(context);
     _change?.removeStatusListener(_changed);
     _change = scope?.change == null ? null : scope!.clock;
     _change?.addStatusListener(_changed);
@@ -247,6 +270,7 @@ class _NightCardOverState extends State<NightCardOver>
   void _gone({bool guards = false}) {
     if (_done) return;
     _done = true;
+    if (_toCome case final toCome?) return toCome.cancel();
     _read?.cancel();
     _first?.cancel();
     void hide() {
@@ -275,6 +299,7 @@ class _NightCardOverState extends State<NightCardOver>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _toCome?.cancel();
     _own?.finger?.removeListener(_letGo);
     _change?.removeStatusListener(_changed);
     _read?.cancel();
@@ -429,7 +454,8 @@ class _NightCardOverState extends State<NightCardOver>
           child: KeyedSubtree(
             key: _face,
             child: was == null
-                ? _Opens(
+                ? CardOpens(
+                    from: (card.finger?.at ?? within.center) - within.center,
                     duration: Motion.within(context, Motion.reveal),
                     child: picture,
                   )
@@ -511,39 +537,6 @@ class _NightCardOverState extends State<NightCardOver>
             ],
           ),
         );
-}
-
-/// One still to come: it grows to its size as it opens. Reduce motion: there.
-class _Opens extends StatefulWidget {
-  const _Opens({required this.duration, required this.child});
-
-  final Duration duration;
-  final Widget child;
-
-  @override
-  State<_Opens> createState() => _OpensState();
-}
-
-class _OpensState extends State<_Opens> with SingleTickerProviderStateMixin {
-  late final _open = AnimationController(vsync: this, duration: widget.duration)
-    ..forward();
-
-  @override
-  void dispose() {
-    _open.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => MotionTransform(
-    animation: _open,
-    alignment: Alignment.center,
-    matrix: (t) {
-      final scale = Motion.curve.transform(t);
-      return Matrix4.diagonal3Values(scale, scale, 1);
-    },
-    child: widget.child,
-  );
 }
 
 /// The card where the board had it, or in the middle of the talk's board
