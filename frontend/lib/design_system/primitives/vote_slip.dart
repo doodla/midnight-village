@@ -41,7 +41,7 @@ import 'you_tag.dart';
 ///   and its sigil and name dim alike.
 /// - [practice]: "Practice" after the name, on its line.
 /// - [state]: a player still to vote has the hourglass ([WaitingMark]) at the
-///   row's end, one who left the game "Left"; one who has voted, nothing. The
+///   row's end, one whose phone is away "Away"; one who has voted, nothing. The
 ///   room for either is kept in every row ([signRoomOf]), so no name moves
 ///   when one votes; No one and a practice player, whom the server plays, are
 ///   never waited for and have none.
@@ -109,10 +109,10 @@ class VoteSlip extends StatefulWidget {
   static double _signOf(PlayerRowSize size) =>
       math.max(_signLeast, size.token.size * _signShare);
 
-  static TextStyle _leftStyle(BuildContext context) =>
+  static TextStyle _awayStyle(BuildContext context) =>
       context.skin.typography.tag;
 
-  /// The room kept at a row's end for the hourglass or "Left", with the gap
+  /// The room kept at a row's end for the hourglass or "Away", with the gap
   /// before it.
   static double signRoomOf(
     BuildContext context,
@@ -120,8 +120,8 @@ class VoteSlip extends StatefulWidget {
     bool practice = false,
   }) {
     if (practice) return 0;
-    final left = SetWords.of(context, CommonCopy.left, _leftStyle(context));
-    final width = left.width.ceilToDouble();
+    final away = SetWords.of(context, CommonCopy.away, _awayStyle(context));
+    final width = away.width.ceilToDouble();
     return size.gap + math.max(width, _signOf(size));
   }
 
@@ -163,7 +163,7 @@ class _VoteSlipState extends State<VoteSlip> with TickerProviderStateMixin {
   bool get _tappable => widget.onTap != null && !widget.dimmed;
 
   /// The row's end: the hourglass, fading out as the vote is given, or
-  /// "Left".
+  /// "Away".
   Widget _sign(BuildContext context, Color ink) {
     final size = widget.size;
     return SizedBox(
@@ -173,10 +173,10 @@ class _VoteSlipState extends State<VoteSlip> with TickerProviderStateMixin {
         child: switch (widget.state) {
           TagState.plain => null,
           TagState.gone => Text(
-            CommonCopy.left,
+            CommonCopy.away,
             maxLines: 1,
             softWrap: false,
-            style: VoteSlip._leftStyle(context).copyWith(color: ink),
+            style: VoteSlip._awayStyle(context).copyWith(color: ink),
           ),
           TagState.pending || TagState.done => AnimatedOpacity(
             opacity: widget.state == TagState.pending ? 1 : 0,
@@ -199,7 +199,7 @@ class _VoteSlipState extends State<VoteSlip> with TickerProviderStateMixin {
     final said = [
       if (_yours) SpokenCopy.yourVote,
       if (widget.state == TagState.pending) SpokenCopy.stillToGo,
-      if (widget.state == TagState.gone) CommonCopy.left,
+      if (widget.state == TagState.gone) CommonCopy.away,
     ];
     return said.isEmpty ? null : said.join(', ');
   }

@@ -52,7 +52,7 @@ class PaperParts {
     this.againStamp = const Color(0xFF24492F),
     this.goneStamp = const Color(0xFF4B2B57),
     this.donePaper = const Color(0xFFA7A8BC),
-    this.gonePaper = const Color(0xFF3D4068),
+    this.awayPaper = const Color(0xFF3D4068),
     this.cardRim = const Color(0xFF080A1A),
     this.outSaturation = 0.15,
     this.holdBand = 0.07,
@@ -252,10 +252,10 @@ class PaperParts {
   /// the name in the paper's own ink still over 7:1 on it.
   final Color donePaper;
 
-  /// The paper of a player who left while the table waited: torn, night-blue
-  /// like the board it lies on and a step off it, the name in the night's own
-  /// text (over 7:1). Done is a pale tag lying flat; gone is a dark one.
-  final Color gonePaper;
+  /// The paper of a player whose phone is away while the table waits:
+  /// night-blue like the board it lies on and a step off it, the name in the
+  /// night's own text (over 7:1). Done is a pale tag; away is a dark one.
+  final Color awayPaper;
 
   /// The paper a face-down card's navy layer lies on: a darker indigo, never
   /// red (red is the Werewolf team's, on its tag, rows and markers, and

@@ -96,8 +96,8 @@ void main() {
     await s.close(tester);
   });
 
-  testWidgets('a friend the talk says has left keeps a dark window at the '
-      'dawn', (tester) async {
+  testWidgets('a friend whose phone is away at the talk keeps a low light at '
+      'the dawn, never an empty house', (tester) async {
     final s = await ShellSetup.pump(
       tester,
       recordedMe('me_choose_prompt_seer'),
@@ -110,7 +110,7 @@ void main() {
       ..answerMe(talk)
       ..resume();
     expect(await _homes(tester), [
-      for (final id in ids) id == ids[2] ? HouseLight.out : HouseLight.lit,
+      for (final id in ids) id == ids[2] ? HouseLight.dimmed : HouseLight.lit,
     ]);
     await s.close(tester);
   });
@@ -130,7 +130,7 @@ void main() {
     await s.settle(tester);
     List<HouseLight> homes() =>
         tester.widget<VillageScope>(find.byType(VillageScope)).homes;
-    expect(homes()[2], HouseLight.out);
+    expect(homes()[2], HouseLight.dimmed);
 
     final next = {...recordedMe('me_look_stage'), 'game_id': 'the-next-game'};
     s.http.answer('GET', '/onuw/games/the-next-game/me/', next);
@@ -158,7 +158,7 @@ void main() {
     await s.settle(tester);
     List<HouseLight> homes() =>
         tester.widget<VillageScope>(find.byType(VillageScope)).homes;
-    expect(homes()[2], HouseLight.out);
+    expect(homes()[2], HouseLight.dimmed);
 
     final code = s.me['lobby_code'] as String;
     _lobby(s, homes().length);
@@ -176,7 +176,7 @@ void main() {
     await s.settle(tester);
     await s.settle(tester);
     expect(find.byType(AtTableScreen), findsOneWidget);
-    expect(homes()[2], HouseLight.out);
+    expect(homes()[2], HouseLight.dimmed);
 
     final next = {...recordedMe('me_look_stage'), 'game_id': 'the-next-game'};
     s.http.answer('GET', '/onuw/games/the-next-game/me/', next);
@@ -193,7 +193,7 @@ void main() {
     expect(homes(), isEmpty);
     held.releaseAll();
     await s.settle(tester);
-    expect(homes(), isNot(contains(HouseLight.out)));
+    expect(homes(), everyElement(HouseLight.lit));
     await s.close(tester);
   });
 }
