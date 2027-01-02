@@ -42,6 +42,12 @@ void main() {
     return Hand(now: () => _slowClock(tester), onMoved: (_) {});
   }
 
+  // The finger comes down after one picture and is up after the next.
+  Future<void> touchAndLift(WidgetTester tester) async {
+    await tester.pump(const Duration(milliseconds: 16));
+    await tester.pump(const Duration(milliseconds: 16));
+  }
+
   testWidgets('a stroke over cards scrolls them on a very slow phone', (
     tester,
   ) async {
@@ -50,7 +56,7 @@ void main() {
       (part) => Offset(400, 420 - 240 * part * part),
       const Duration(milliseconds: 250),
     );
-    await tester.pump(const Duration(milliseconds: 16));
+    await touchAndLift(tester);
     await stroke;
     await tester.pumpAndSettle();
 
@@ -62,7 +68,7 @@ void main() {
     tester,
   ) async {
     final tap = (await overCards(tester)).tap(const Offset(400, 300));
-    await tester.pump(const Duration(milliseconds: 16));
+    await touchAndLift(tester);
     await tap;
     await tester.pumpAndSettle();
 

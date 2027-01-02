@@ -8,6 +8,11 @@ import 'page_stub.dart' if (dart.library.js_interop) 'page_web.dart';
 
 /// A finger on the real widgets: its touches go in where the phone's own do,
 /// with a move for every picture the screen could show.
+///
+/// Each touch is a task of its own between two turns of the screen, as a real
+/// one is heard before the turn that draws it. In the turn itself it is too
+/// late: a picture asked for there waits for the next one, and every second
+/// turn has none.
 class Hand {
   Hand({required this.now, required this.onMoved});
 
@@ -51,20 +56,24 @@ class Hand {
     final gestures = GestureBinding.instance;
     final pointer = _pointer++;
     final view = WidgetsBinding.instance.platformDispatcher.views.first.viewId;
-    final began = now();
     final whole = length.inMilliseconds;
     Duration time(double at) => Duration(microseconds: (at * 1000).round());
+    late final double began;
     var last = path(0);
-    var movedAt = began;
-    gestures.handlePointerEvent(
-      PointerDownEvent(
-        viewId: view,
-        timeStamp: time(began),
-        pointer: pointer,
-        kind: PointerDeviceKind.touch,
-        position: last,
-      ),
-    );
+    double? movedAt;
+    void down() {
+      began = movedAt = now();
+      gestures.handlePointerEvent(
+        PointerDownEvent(
+          viewId: view,
+          timeStamp: time(began),
+          pointer: pointer,
+          kind: PointerDeviceKind.touch,
+          position: last,
+        ),
+      );
+    }
+
     void moveAt(double moment) {
       final at = path((moment - began) / whole);
       final move = PointerMoveEvent(
@@ -81,12 +90,17 @@ class Hand {
       onMoved(move);
     }
 
-    eachPicture((_) {
+    /// The finger's next touch; false once it is up.
+    bool touch() {
+      if (movedAt == null) {
+        down();
+        return true;
+      }
       final at = now();
       final over = at - began >= whole;
       final until = over ? began + whole : at;
-      while (missedToo && until - movedAt > _beat * 1.5) {
-        moveAt(movedAt + _beat);
+      while (missedToo && until - movedAt! > _beat * 1.5) {
+        moveAt(movedAt! + _beat);
       }
       if (!over) {
         moveAt(at);
@@ -103,6 +117,20 @@ class Hand {
       );
       done.complete();
       return false;
+    }
+
+    var onGlass = true;
+    var waiting = false;
+    eachPicture((_) {
+      // A page too busy to have come to the last touch is given no second.
+      if (onGlass && !waiting) {
+        waiting = true;
+        Timer.run(() {
+          waiting = false;
+          onGlass = touch();
+        });
+      }
+      return onGlass;
     });
     return done.future;
   }

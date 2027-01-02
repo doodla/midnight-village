@@ -429,9 +429,18 @@ class _GroundInk extends Animatable<double> {
 /// board) moves on its own, and its face is drawn without it. [child] is
 /// drawn on a layer of its own, in a change or not, the same either way.
 class ChangePart extends StatelessWidget {
-  const ChangePart({super.key, required this.name, required this.child});
+  const ChangePart({
+    super.key,
+    required this.name,
+    this.air = 0,
+    required this.child,
+  });
 
   final Object name;
+
+  /// Under [child]'s picture, and none of it: no part takes its outline from
+  /// there.
+  final double air;
   final Widget child;
 
   /// The name of the innermost part [context] is in, or null.
@@ -441,6 +450,7 @@ class ChangePart extends StatelessWidget {
   @override
   Widget build(BuildContext context) => PartMark(
     name: name,
+    air: air,
     roll: ChangeScope.maybeOf(context)?.roll,
     guard: name == ScreenPart.foot ? FootGuardScope.of(context) : null,
     child: RepaintBoundary(

@@ -8,6 +8,9 @@ abstract final class SpeedCopy {
   static const start = Words._('Start');
 
   static const smooth = Template('Smooth {n} of 100.');
+
+  /// Beside every score: two are only comparable with the same number here.
+  static const test = Template('Test {n}.');
   static const firstFour = Template('First four: {n} of 100.');
   static const worst = Template(
     'Worst: {moment}, {n} of 100, longest pause {seconds} s.',
