@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/core/audio/sound_set.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/feel/sounds.dart';
+import 'package:midnight_village/design_system/perf/control_kind.dart';
 import 'package:midnight_village/design_system/primitives/setting_row.dart';
 import 'package:midnight_village/design_system/teach/learned_store.dart';
 import 'package:midnight_village/features/settings/presentation/settings_opener.dart';
@@ -54,6 +55,11 @@ void main() {
     await _settings(tester, s);
     expect(find.byType(SettingRow).first.evaluate(), _row.evaluate());
     _shows(tester, on: false);
+    expect(
+      controlAt(tester.getCenter(_row), tester.view.viewId),
+      'sound',
+      reason: 'its taps are counted by name',
+    );
 
     await pressLikeAFinger(tester, _row);
     await s.settle(tester);
