@@ -112,9 +112,10 @@ void main() {
   for (final size in const [Size(320, 568), Size(360, 640), Size(390, 664)]) {
     for (final textScale in [1.0, 2.0]) {
       final how = '04 at $size, ten full names, text x$textScale';
-      testWidgets('$how: half a name under the whole ones says that more '
+      testWidgets('$how: half a name at the edge says that more '
           'follow, and a swipe rests on whole rows', (tester) async {
         _phone(tester, size);
+        tester.view.padding = const FakeViewPadding(bottom: 34);
         final shell = await ShellSetup.pump(
           tester,
           _table(10),
@@ -134,6 +135,7 @@ void main() {
                 case final rect when rect.overlaps(view))
               view.intersect(rect).height / rect.height,
         ];
+        expect(view.bottom, closeTo(size.height, 0.01));
         expect(shares().last, closeTo(0.5, 0.15));
         expect(shares().first, 1);
 
@@ -147,6 +149,18 @@ void main() {
           final seen = shares();
           expect([seen.first, seen.last], contains(closeTo(1, 0.01)));
           expect(seen.where((share) => share > 0.99), isNotEmpty);
+          if (by == -400) {
+            final foot = find
+                .byType(NameTag)
+                .evaluate()
+                .map(
+                  (tag) => tester
+                      .getRect(find.byElementPredicate((e) => e == tag))
+                      .bottom,
+                )
+                .reduce((a, b) => a > b ? a : b);
+            expect(foot, lessThanOrEqualTo(size.height - 34));
+          }
         }
         await shell.close(tester);
       });

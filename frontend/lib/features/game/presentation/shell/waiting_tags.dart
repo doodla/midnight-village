@@ -203,21 +203,25 @@ class BoardTags extends StatelessWidget {
 
 /// 04: under the count, a small tag for each player still to look, yours too
 /// ([TagsToGo]). The room is the whole table's from the first frame, so the
-/// card above never changes size. Where that is more than [most] they scroll,
-/// the card keeps its room, and half a row under the whole ones that fit says
-/// that more follow.
+/// card above never changes size. Where that is more than [most] they scroll
+/// and the card keeps its room: they run on to the screen's edge, where half a
+/// row says that more follow. The last one comes to rest clear of the edge.
 class WaitingTags extends StatelessWidget {
   const WaitingTags(
     this.me, {
     super.key,
     required this.planner,
     required this.most,
+    required this.under,
   });
 
   final GameMe me;
 
   /// The tallest they may be.
   final double most;
+
+  /// From their foot to the screen's edge.
+  final double under;
 
   /// The screen's, which asks it for [heightOf] too.
   final TagPlanner planner;
@@ -243,11 +247,14 @@ class WaitingTags extends StatelessWidget {
     room: MediaQuery.sizeOf(context).height * _share,
   );
 
-  static double _height(TagPlan plan, double most) {
+  static double _height(TagPlan plan, double most, double under) {
     if (plan.height <= most) return plan.height;
     final half = NameTag.heightOf(plan.size) / 2;
-    final whole = (most - half) ~/ plan.step;
-    return whole < 1 ? plan.step : whole * plan.step + half;
+    final whole = math.min(
+      (most + under - half) ~/ plan.step,
+      plan.rows.length - 1,
+    );
+    return math.max(plan.step, whole * plan.step + half - under);
   }
 
   /// The height they take in [width], whoever is done: the card's reach goes
@@ -256,16 +263,17 @@ class WaitingTags extends StatelessWidget {
     BuildContext context,
     GameMe me,
     TagPlanner planner,
-    double width,
-    double most,
-  ) => _height(planOf(context, me.seats, planner, width), most);
+    double width, {
+    required double most,
+    required double under,
+  }) => _height(planOf(context, me.seats, planner, width), most, under);
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, box) {
       final plan = planOf(context, me.seats, planner, box.maxWidth);
       final tags = TagsToGo(me: me, plan: plan, width: box.maxWidth);
-      final height = _height(plan, most);
+      final height = _height(plan, most, under);
       if (height >= plan.height) return tags;
 
       // Only the names scroll. Count nonempty rows as TagsToGo does so
@@ -279,9 +287,13 @@ class WaitingTags extends StatelessWidget {
           .length;
       return SizedBox(
         height: height,
-        child: ClipRect(
+        child: OverflowBox(
+          alignment: Alignment.topCenter,
+          minHeight: height + under,
+          maxHeight: height + under,
           child: SingleChildScrollView(
             primary: false,
+            padding: EdgeInsets.only(bottom: under),
             physics: _RowScrollPhysics(plan.step),
             // The list closes up as the rows do: at its end, the names still
             // to go stay where they are as one above them finishes.

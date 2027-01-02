@@ -51,6 +51,11 @@ class CardFrame extends StatelessWidget {
             ScreenFrame.maxWidth;
   }
 
+  /// Between the [actions] and the screen's edge.
+  static double underFoot(BuildContext context) =>
+      (tight(context) ? Space.sm : Space.screenBottom) +
+      MediaQuery.paddingOf(context).bottom;
+
   /// How tall the [actions] may be for the [board] under [title] to keep
   /// [least].
   static double footMost(
@@ -59,10 +64,10 @@ class CardFrame extends StatelessWidget {
     required double least,
   }) {
     final margins = tight(context)
-        ? Space.xxs + Space.xs + Space.sm
-        : ScreenFrame.underSlot + ScreenFrame.overActions + Space.screenBottom;
+        ? Space.xxs + Space.xs
+        : ScreenFrame.underSlot + ScreenFrame.overActions;
     return MediaQuery.sizeOf(context).height -
-        MediaQuery.paddingOf(context).bottom -
+        underFoot(context) -
         ClockBanner.heightOf(context, title) -
         margins -
         least;

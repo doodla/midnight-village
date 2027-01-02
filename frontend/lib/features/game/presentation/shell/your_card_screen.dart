@@ -260,7 +260,12 @@ class _YourCardScreenState extends ConsumerState<YourCardScreen>
         children: [
           _button(me),
           if (WaitingTags.shows(me))
-            WaitingTags(me, planner: _tags, most: _tagsMost(context, me)),
+            WaitingTags(
+              me,
+              planner: _tags,
+              most: _tagsMost(context, me),
+              under: CardFrame.underFoot(context),
+            ),
         ],
       ),
     ),
@@ -308,7 +313,8 @@ class _YourCardScreenState extends ConsumerState<YourCardScreen>
       me,
       _tags,
       room.maxWidth,
-      _tagsMost(context, me),
+      most: _tagsMost(context, me),
+      under: CardFrame.underFoot(context),
     );
     final margin = tight ? 0.0 : Space.screenBottom - Space.sm;
     return math.min(
