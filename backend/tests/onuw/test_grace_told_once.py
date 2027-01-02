@@ -19,7 +19,7 @@ import pytest
 
 from apps.core import timers
 from apps.core.models import ScheduledTimer
-from apps.onuw import game_presence, recovery, voting
+from apps.onuw import game_presence, readiness, recovery, voting
 from apps.onuw.consumers import GameConsumer
 from apps.onuw.models import Game, Phase, PlayerRole
 from tests.onuw.test_look_stage import deal
@@ -411,7 +411,7 @@ def test_the_note_keeps_the_phones_taps_and_is_not_made_for_a_player_who_is_back
 
     PlayerRole.objects.filter(game=night.game).update(asked=taps)
     connect(night, GONE)
-    game_presence._note_drop_told(away)
+    game_presence._note_drop(away, readiness.GONE_TOLD)
     assert night.role_of(GONE).asked == taps
 
 

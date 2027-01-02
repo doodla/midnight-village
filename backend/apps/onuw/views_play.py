@@ -22,7 +22,12 @@ from rest_framework.views import APIView
 from apps.core import asked as ask
 
 from .basics import AlreadyActedError
-from .choose_night import CHOOSE_ERROR_CODES, submit_choose, submit_pick
+from .choose_night import (
+    CHOOSE_ERROR_CODES,
+    submit_asks,
+    submit_choose,
+    submit_pick,
+)
 from .knock import NoSuchTargetError, NotDoneError, knock
 from .models import Game, PlayerRole
 from .night_flow import advance_wave
@@ -37,7 +42,6 @@ from .protocol import (
 )
 from .view_helpers import MAX_NIGHT_RESULTS_SEEN, _bad_request, _stage_of, _wrong_stage
 from .voting import (
-    READY_ERROR_CODES,
     VOTE_ERROR_CODES,
     VOTE_GIVEN,
     end_discussion,
@@ -133,6 +137,39 @@ class NightActionView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
         return Response(answer)
+
+
+class NightAsksView(APIView):
+    """The phone's question "Who's with you?" is open or answered:
+    ``{"open": true | false}``. Every phone says so whatever its card, and the answer
+    is ``{"status": "ok"}`` for every one: it says nothing of who is waited for
+    (``night_asks``). 409 ``wrong_stage`` outside the look at the card (open only) and
+    the night."""
+
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request: Request, game_id: str) -> Response:
+        try:
+            game = Game.objects.get(id=game_id)
+        except Game.DoesNotExist, ValueError, ValidationError:
+            return Response(
+                {"detail": "Game not found."},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+        body = request.data if isinstance(request.data, dict) else {}
+        is_open = body.get("open")
+        if type(is_open) is not bool:
+            return _bad_request("open must be true or false")
+        if not PlayerRole.objects.filter(game=game, user=request.user).exists():
+            return Response(
+                {"detail": "You are not a player in this game."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+        try:
+            submit_asks(game, request.user.id, is_open)
+        except WrongStageError:
+            return _wrong_stage()
+        return Response({"status": "ok"})
 
 
 class NightResultsSeenView(APIView):
@@ -357,9 +394,12 @@ class VoteView(APIView):
 class ReadyView(APIView):
     """Tap "ready" at the stage that asks for it: ``{"ready": true | false}``.
 
-    In the talk it toggles "ready to vote"; when every present player is ready the
-    server ends the talk (what the host's button does). Answers
-    ``{"status": "ok", "ready": <stored>}``. 409 ``wrong_stage`` anywhere else.
+    It toggles at the look at the card and in the talk; when every present player is
+    ready the server opens the night or ends the talk (what the host's button does).
+    Answers ``{"status": "ok", "ready": <stored>, "progress": <the count>}``.
+    409 ``wrong_stage`` anywhere else.
+    A look at the card may carry ``"asks": true``: the phone will ask "Who's with
+    you?" in the night (``night_asks``); the answer does not mention it.
     """
 
     permission_classes = [IsAuthenticated]
@@ -377,6 +417,9 @@ class ReadyView(APIView):
         ready = body.get("ready")
         if type(ready) is not bool:
             return _bad_request("ready must be true or false")
+        asks = body.get("asks", False)
+        if type(asks) is not bool:
+            return _bad_request("asks must be true or false")
 
         if not PlayerRole.objects.filter(game=game, user=request.user).exists():
             return Response(
@@ -392,19 +435,11 @@ class ReadyView(APIView):
             return refusal
         told: dict[str, Any] = {}
         try:
-            errors = set_ready(game, request.user.id, ready, stage, asked, told)
+            set_ready(game, request.user.id, ready, stage, asked, told, asks=asks)
         except WrongStageError:
             return _wrong_stage()
         except ask.StaleRequestError as stale:
             return ask.stale_response(stale.newest)
-        if errors:
-            return Response(
-                {
-                    "detail": errors[0],
-                    "code": READY_ERROR_CODES.get(errors[0], "bad_request"),
-                },
-                status=status.HTTP_400_BAD_REQUEST,
-            )
         # The stored flag and the count the table was sent: the tapper's phone
         # shows both as the server holds them and reads nothing after its tap.
         return Response({"status": "ok", "ready": ready, **told})

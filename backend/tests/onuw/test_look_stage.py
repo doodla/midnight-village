@@ -3,7 +3,7 @@ The look stage: "everyone has looked at their card, then the night starts".
 
 With ``card_look_seconds`` > 0 the deal does not open a night window. The game sits
 in night, window 0, with a deadline and a ``card_look`` timer; every phone taps
-``POST .../ready/ {"ready": true}`` (looking is one way); when every player not gone
+``POST .../ready/ {"ready": true}``, or ``false`` to take it back; when every player not gone
 past the grace period has looked, or the backstop fires, or the host taps advance,
 the first window opens (``start_night_phase``, idempotent under the Game lock). The
 stage shows nothing about roles: it ends on taps, presence and the clock only.
@@ -16,7 +16,7 @@ from datetime import timedelta
 from typing import Any
 from unittest.mock import patch
 
-from django.db import connections
+from django.db import connection, connections, transaction
 from django.urls import reverse
 from django.utils import timezone
 
@@ -93,6 +93,24 @@ def host_advance(night: Night, body: dict[str, Any] | None = None) -> Any:
             staged(night, {} if body is None else body),
             format="json",
         )
+
+
+def until_waiting(count: int) -> None:
+    """Return once ``count`` connections wait for a lock of this one, in a row."""
+    with connection.cursor() as cursor:
+        for _ in range(1000):
+            cursor.execute(
+                "WITH RECURSIVE waiting(pid) AS ("
+                " SELECT pid FROM pg_locks WHERE NOT granted"
+                " AND pg_backend_pid() = ANY(pg_blocking_pids(pid))"
+                " UNION SELECT l.pid FROM pg_locks l JOIN waiting w"
+                " ON w.pid = ANY(pg_blocking_pids(l.pid)) WHERE NOT l.granted"
+                ") SELECT count(*) FROM waiting"
+            )
+            if (cursor.fetchone() or (0,))[0] >= count:
+                return
+            threading.Event().wait(0.01)
+    raise AssertionError(f"fewer than {count} waited for the game's row")
 
 
 def look_timers(night: Night) -> list[tuple[float, Any]]:
@@ -246,15 +264,64 @@ class TestTheStage:
         assert night.game.current_wave == 2
         assert night.windows_opened() == [2]
 
-    def test_look_ready_false_rejected(self, looking) -> None:
+    def test_a_ready_can_be_taken_back(self, looking) -> None:
         night = looking
+        look(night, "wolf")
         look(night, "seer")
 
         response = post_ready(night, "seer", {"ready": False})
 
-        assert response.status_code == status.HTTP_400_BAD_REQUEST
-        assert response.data["code"] == "bad_request"
-        assert night.role_of("seer").phase_ready is True  # looking is one way
+        count = {
+            "stage": "look",
+            "done": 1,
+            "needed": 5,
+            "pending": all_but(night, "wolf"),
+            "gone": [],
+        }
+        assert response.status_code == status.HTTP_200_OK
+        assert response.data == {"status": "ok", "ready": False, "progress": count}
+        assert night.role_of("seer").phase_ready is False
+        told = night.broadcasts("progress")[-1]
+        assert {key: told[key] for key in count} == count
+        assert me(night, "seer")["progress"] == count
+
+    def test_the_last_one_does_not_open_the_night_after_a_take_back(
+        self, looking
+    ) -> None:
+        night = looking
+        for name in ("wolf", "seer", "hunter", "robber"):
+            look(night, name)
+        post_ready(night, "wolf", {"ready": False})
+
+        look(night, "villager")
+
+        assert night.refresh().current_wave == 0
+        assert night.windows_opened() == []
+        look(night, "wolf")
+        assert night.refresh().current_wave == 2
+
+    def test_a_take_back_after_the_look_is_the_wrong_stage(self, looking) -> None:
+        night = looking
+        body = {"ready": False, "stage": current_stage(night.game.id)}
+        for name in ROLES:
+            look(night, name)
+        told = len(night.recorder.events)
+
+        response = post_ready(night, "seer", body)
+
+        assert response.status_code == status.HTTP_409_CONFLICT
+        assert response.data["code"] == "wrong_stage"
+        assert night.refresh().current_wave == 2
+        assert len(night.recorder.events) == told
+
+    def test_the_backstop_opens_the_night_after_a_take_back(self, looking) -> None:
+        night = looking
+        look(night, "wolf")
+        post_ready(night, "wolf", {"ready": False})
+
+        fire_look_timer(night)
+
+        assert night.windows_opened() == [2]
 
     def test_looking_twice_is_harmless(self, looking) -> None:
         night = looking
@@ -588,6 +655,49 @@ class TestHostAndRestart:
         assert codes in ([status.HTTP_200_OK], [status.HTTP_409_CONFLICT])
         assert night.refresh().current_wave == 2
         assert night.windows_opened() == [2]
+
+    @pytest.mark.django_db(transaction=True)
+    @pytest.mark.parametrize("first", ["the last ready", "the take-back"])
+    def test_the_last_ready_beside_a_take_back(self, looking, first) -> None:
+        """The night opens or the take-back counts, never both. Both wait for the
+        game's row, and Postgres gives it to them in the order they asked."""
+        night = looking
+        for name in ("wolf", "seer", "hunter", "robber"):
+            look(night, name)
+        taps = {"the last ready": ("villager", True), "the take-back": ("wolf", False)}
+        order = [first, *(tap for tap in taps if tap != first)]
+        url = reverse("onuw:ready", kwargs={"game_id": str(night.game.id)})
+        token = current_stage(night.game.id)
+        codes: dict[str, int] = {}
+
+        def send(tap: str) -> None:
+            who, value = taps[tap]
+            try:
+                client = APIClient()
+                client.force_authenticate(user=night.users[who])
+                body = {"ready": value, "stage": token}
+                codes[tap] = client.post(url, body, format="json").status_code
+            finally:
+                connections.close_all()
+
+        threads = [threading.Thread(target=send, args=(tap,)) for tap in order]
+        with transaction.atomic():
+            Game.objects.select_for_update().get(pk=night.game.pk)
+            for waiting, thread in enumerate(threads, start=1):
+                thread.start()
+                until_waiting(waiting)
+        for thread in threads:
+            thread.join(timeout=30)
+
+        night.refresh()
+        assert codes["the last ready"] == status.HTTP_200_OK
+        if first == "the last ready":
+            assert codes["the take-back"] == status.HTTP_409_CONFLICT
+            assert (night.game.current_wave, night.windows_opened()) == (2, [2])
+        else:
+            assert codes["the take-back"] == status.HTTP_200_OK
+            assert (night.game.current_wave, night.windows_opened()) == (0, [])
+            assert me(night, "wolf")["progress"]["pending"] == [night.users["wolf"].id]
 
 
 # ── the setting ──────────────────────────────────────────────────────────────

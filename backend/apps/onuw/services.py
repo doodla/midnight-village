@@ -18,50 +18,59 @@ from __future__ import annotations
 
 import functools
 import logging
+from collections.abc import Callable
 from typing import Any
 
 from apps.core import presence as core_presence
 from apps.core import timers
 from apps.core.models import Lobby
 
-from . import game_presence, night_flow, voting
+from . import basics, game_presence, night_flow, voting
 from .models import Game, Phase
 
 logger = logging.getLogger(__name__)
 
 
+def _end_stage(game_id: str, phase: str, end: Callable[[Game], None]) -> None:
+    """A stage's clock has run out: ``end`` it, if it is still open and a clock ends
+    this game's stages. A timer may be there all the same: a build that does not know
+    the switch sets one."""
+
+    def run(game: Game) -> None:
+        if basics.clock_ends_stages(game):
+            end(game)
+
+    game_presence.make_idempotent_callback(game_id, phase, run, reraise=True)()
+
+
 @timers.job("night_window")
 def _job_night_window(game_id: str, wave: int, deferred: bool = False) -> None:
-    game_presence.make_idempotent_callback(
-        game_id,
-        Phase.NIGHT,
-        functools.partial(
-            night_flow._auto_advance_wave, wave_number=wave, deferred=deferred
-        ),
-        reraise=True,
-    )()
+    close = functools.partial(
+        night_flow._auto_advance_wave, wave_number=wave, deferred=deferred
+    )
+    if deferred:
+        # Not a clock's end: everyone was done, and that is judged again.
+        game_presence.make_idempotent_callback(
+            game_id, Phase.NIGHT, close, reraise=True
+        )()
+    else:
+        _end_stage(game_id, Phase.NIGHT, close)
 
 
 @timers.job("discussion_deadline")
 def _job_discussion_deadline(game_id: str) -> None:
-    game_presence.make_idempotent_callback(
-        game_id, Phase.DISCUSSION, voting._auto_transition_to_voting, reraise=True
-    )()
+    _end_stage(game_id, Phase.DISCUSSION, voting._auto_transition_to_voting)
 
 
 @timers.job("voting_deadline")
 def _job_voting_deadline(game_id: str) -> None:
-    game_presence.make_idempotent_callback(
-        game_id, Phase.VOTING, voting._auto_reveal_votes, reraise=True
-    )()
+    _end_stage(game_id, Phase.VOTING, voting._auto_reveal_votes)
 
 
 @timers.job("card_look")
 def _job_card_look(game_id: str) -> None:
     """The look stage's backstop: open the night (a no-op if it already opened)."""
-    game_presence.make_idempotent_callback(
-        game_id, Phase.NIGHT, night_flow._open_night_after_look, reraise=True
-    )()
+    _end_stage(game_id, Phase.NIGHT, night_flow._open_night_after_look)
 
 
 @timers.job("grace_expired")
