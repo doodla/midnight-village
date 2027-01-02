@@ -303,6 +303,33 @@ void main() {
       expect(table.presses, ['last']);
     });
 
+    for (final apart in const [30.0, 60.0, 90.0]) {
+      testWidgets('so do two that drum in turn, $apart apart', (tester) async {
+        final table = await _changed(tester);
+        final button = tester.getCenter(table.button);
+        // Each finger about four times a second.
+        final clock = tester.binding.clock.stopwatch()..start();
+        for (var i = 0; clock.elapsed < Motion.tapsRunOn - _ms * 220; i++) {
+          final side = i.isEven ? -apart / 2 : apart / 2;
+          await table.press(button + Offset(side, 0));
+          await tester.pump(_ms * 100);
+          expect(table.presses, isEmpty, reason: 'tap ${i + 1}');
+        }
+      });
+    }
+
+    testWidgets('so do two that sway as they drum', (tester) async {
+      final table = await _changed(tester);
+      final button = tester.getCenter(table.button);
+      final clock = tester.binding.clock.stopwatch()..start();
+      const sway = [-20.0, 20.0, -30.0, 20.0];
+      for (var i = 0; clock.elapsed < Motion.tapsRunOn - _ms * 220; i++) {
+        await table.press(button + Offset(sway[i % sway.length], 0));
+        await tester.pump(_ms * 100);
+        expect(table.presses, isEmpty, reason: 'tap ${i + 1}');
+      }
+    });
+
     testWidgets('is heard a thumb further on', (tester) async {
       final table = await _changed(tester);
       final button = tester.getCenter(table.button);

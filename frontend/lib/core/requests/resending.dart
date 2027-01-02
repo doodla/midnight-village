@@ -296,7 +296,9 @@ abstract class Resending<R, O> {
       _onStuck();
       if (!isLast && (_owed || _quick || _sent == 1)) _send(onSign: _owed);
     } else if (_owed) {
-      _send(onSign: true);
+      // A queued tap takes this one's place here too.
+      _onStuck();
+      if (!isLast) _send(onSign: true);
     } else {
       _onStuck();
       if (offline) _setLost(true);
