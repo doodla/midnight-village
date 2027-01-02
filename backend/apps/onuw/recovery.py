@@ -233,6 +233,8 @@ def _drops_to_time(game: Game, prs: list[PlayerRole]) -> list[PlayerRole]:
         for pr in prs:
             # The attribute presence.annotate sets on a row.
             pr.is_connected = pr.disconnected_at is None  # ty: ignore[missing-attribute]
+            # Somebody reads or beats: the timer this plans asks again, under the lock.
+            pr.is_silent = False  # ty: ignore[missing-attribute]
         if _stage_can_end(game, prs):
             due = dropped
     return presence.annotate(due, game.id) if due else []

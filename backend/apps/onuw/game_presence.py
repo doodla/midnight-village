@@ -135,7 +135,8 @@ def _grace_expired(game_id: Any, user_id: int) -> None:
                     {"game_id": str(game_id), "user_id": user_id},
                 )
                 return
-            if readiness.nobody_here(game):
+            prs = readiness._player_roles(game)
+            if readiness.nobody_here(game, prs):
                 for drop in drops:
                     if not readiness._never_opened(game, drop):
                         _note_drop(drop, readiness.HELD)
@@ -143,6 +144,7 @@ def _grace_expired(game_id: Any, user_id: int) -> None:
             _evaluate_presence(
                 game,
                 announce=bool(untold),
+                prs=prs,
                 then=lambda: _note_drops_told(untold),
             )
     except Exception:
@@ -191,7 +193,7 @@ def register_connection(
         game, pr = _lock_game_and_player(game_id, user_id)
         if game is None or pr is None:
             return False
-        was_connected = presence.sweep(
+        newest = presence.sweep(
             SocketPresence.objects.filter(game=game, user_id=user_id)
         )
         # A reconnect should not hold the vote's game lock through a
@@ -213,7 +215,9 @@ def register_connection(
         basics._after_commit(
             lambda: presence.ensure_check_timer("game", game_id, user_id)
         )
-        if was_connected:
+        if newest is not None:
+            if newest > presence.silent_seconds():  # back before it was missed
+                _go_on_with(game, user_id, was_gone=False, was_away=True)
             return False
 
         was_gone = readiness.grace_is_over(game, pr.disconnected_at)
@@ -237,20 +241,25 @@ def register_connection(
                 )
             ]
         )
-        if game.phase in (Phase.NIGHT, Phase.VOTING) or (
-            game.phase == Phase.DISCUSSION and was_away
-        ):
-            try:
-                with transaction.atomic():  # a savepoint: never costs the connect
-                    if game.phase == Phase.DISCUSSION and was_gone:
-                        _back_at_the_talk(game, user_id)
-                    else:
-                        _back_at_a_stage(
-                            game, user_id, was_gone=was_gone, was_away=was_away
-                        )
-            except Exception:
-                logger.exception("Presence check failed for game %s", game_id)
+        _go_on_with(game, user_id, was_gone=was_gone, was_away=was_away)
         return True
+
+
+def _go_on_with(game: Game, user_id: int, *, was_gone: bool, was_away: bool) -> None:
+    """What the open stage makes of a phone whose socket just opened. Caller holds the
+    Game lock. A failure never costs the connect."""
+    if game.phase not in readiness.GRACE_PHASES or (
+        game.phase == Phase.DISCUSSION and not was_away
+    ):
+        return
+    try:
+        with transaction.atomic():  # a savepoint
+            if game.phase == Phase.DISCUSSION and was_gone:
+                _back_at_the_talk(game, user_id)
+            else:
+                _back_at_a_stage(game, user_id, was_gone=was_gone, was_away=was_away)
+    except Exception:
+        logger.exception("Presence check failed for game %s", game.id)
 
 
 def _back_at_a_stage(

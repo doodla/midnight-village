@@ -305,9 +305,10 @@ def register_lobby_connection(
         )
         if member is None:
             return False
-        was_connected = presence.sweep(
+        newest = presence.sweep(
             LobbySocket.objects.filter(lobby=lobby, user_id=user_id)
         )
+        was_connected = newest is not None
         # Whether the table shows this member as here right now (inside a grace
         # period counts): a return is announced only if it was shown as gone, so
         # a flapping phone sends nothing.
