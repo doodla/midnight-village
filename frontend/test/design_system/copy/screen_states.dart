@@ -638,7 +638,7 @@ final screens = <String, Screen>{
         headline(TalkCopy.headline),
         text(TalkCopy.myNight),
         text(TalkCopy.deckCount),
-        text(CommonCopy.left),
+        text(CommonCopy.away),
         text(CommonCopy.progress),
         button(TalkCopy.readyToVote),
       ],
@@ -687,7 +687,7 @@ final screens = <String, Screen>{
         headline(VoteCopy.headline),
         button(VoteCopy.voteFor),
         text(VoteCopy.progress),
-        text(CommonCopy.left),
+        text(CommonCopy.away),
         text(VoteCopy.noOne),
       ],
       // Practice players among the rows, each tagged.
