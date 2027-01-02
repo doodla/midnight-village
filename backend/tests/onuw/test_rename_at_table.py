@@ -323,7 +323,7 @@ class TestARunningGameElsewhere:
         assert answer(rename(ben, waiting, "Benno")) == ELSEWHERE
         assert name_of(table.ids[GUEST]) == before
 
-        table.finish_game(game_id)
+        table.finish_game(game_id, *([GUEST] if leaves_first else []))
         assert rename(ben, waiting, "Benno").status_code == 200
 
     def test_a_game_nobody_finished_does_not_hold_the_name_for_good(

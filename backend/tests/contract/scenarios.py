@@ -2860,6 +2860,7 @@ def record_all(run: Recording) -> None:
     from . import (
         asked_scenarios,
         knock_scenarios,
+        leave_scenarios,
         moved_scenarios,
         no_one_scenarios,
         offer_scenarios,
@@ -2882,3 +2883,4 @@ def record_all(run: Recording) -> None:
     takeoff_scenarios.takeoff_table(run)
     offer_scenarios.offer_table(run)
     socket_action_scenarios.action_samples(run)
+    leave_scenarios.leave_table(run)

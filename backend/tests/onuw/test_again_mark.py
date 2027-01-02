@@ -396,13 +396,21 @@ class TestLeavesAtTheEndBoard:
             {"type": "player.left", "player_id": table.ids[4]}
         ]
 
-    def test_a_leave_during_a_game_tells_the_game_nothing(self, table, sent):
+    def test_a_leave_during_a_game_tells_the_game_they_are_gone(self, table, sent):
         game_id = table.start().data["game_id"]
+        guest = table.ids[4]
 
         with sent():
             leave(table.clients[4], table.code)
 
-        assert sent.to(f"game_{game_id}") == []
+        assert sent.to(f"game_{game_id}") == [
+            {"type": "player.presence", "player_id": guest, "connected": False},
+            {
+                "type": "player.left_table",
+                "player_id": guest,
+                "lobby_code": table.code,
+            },
+        ]
 
     def test_a_leave_before_any_game_tells_only_the_lobby(self, table, sent):
         with sent():

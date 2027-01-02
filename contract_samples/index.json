@@ -658,6 +658,14 @@
       "description": "/me/ in the talk: a Villager who slept, beside the doppelganger werewolf."
     },
     {
+      "name": "http/game/me_discussion_beside_left",
+      "kind": "http",
+      "method": "GET",
+      "path": "/onuw/games/{game_id}/me/",
+      "status": 200,
+      "description": "/me/ in the same talk for another seat (a Villager): a phone that one is compared with."
+    },
+    {
       "name": "http/game/me_discussion_beside_minion_no_werewolves",
       "kind": "http",
       "method": "GET",
@@ -928,6 +936,14 @@
       "path": "/onuw/games/{game_id}/me/",
       "status": 200,
       "description": "/me/ in the talk: the werewolf_pack's night results, canonical names."
+    },
+    {
+      "name": "http/game/me_discussion_left",
+      "kind": "http",
+      "method": "GET",
+      "path": "/onuw/games/{game_id}/me/",
+      "status": 200,
+      "description": "/me/ for another player after that: `progress` is the same count."
     },
     {
       "name": "http/game/me_look_host_moves_on",
@@ -2042,6 +2058,14 @@
       "description": "Joining a table you are already at."
     },
     {
+      "name": "http/lobby/join_back_in_game",
+      "kind": "http",
+      "method": "POST",
+      "path": "/lobbies/{code}/join/",
+      "status": 200,
+      "description": "The one who left joins again while that game runs: the lobby body, and `game` as `GET /me/table/` gives it. The same seat and sign in the game. Anybody else gets `lobby_closed`."
+    },
+    {
       "name": "http/lobby/join_closed",
       "kind": "http",
       "method": "POST",
@@ -2104,6 +2128,14 @@
       "path": "/lobbies/{code}/leave/",
       "status": 409,
       "description": "A Leave tapped before the first deal that arrives after it (`after_game`, the game `/me/table/` named at the tap, is another one now): nothing changes."
+    },
+    {
+      "name": "http/lobby/leave_in_game",
+      "kind": "http",
+      "method": "POST",
+      "path": "/lobbies/{code}/leave/",
+      "status": 200,
+      "description": "A guest leaves while a game runs (here in the talk): gone for the game at once, and their lines at this table close with 4012."
     },
     {
       "name": "http/lobby/leave_not_found",
@@ -3039,6 +3071,22 @@
         "Fin"
       ],
       "description": "A phone dropped."
+    },
+    {
+      "name": "ws/game/progress_left",
+      "kind": "ws",
+      "socket": "game",
+      "type": "progress",
+      "group": "broadcast",
+      "recipients": [
+        "Ana",
+        "Ben",
+        "Cleo",
+        "Dev",
+        "Esme",
+        "Fin"
+      ],
+      "description": "The count after somebody left the table during the game: `left` names those of `gone` with no seat any more. The key is absent when nobody left."
     },
     {
       "name": "ws/game/progress_look",

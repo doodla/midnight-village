@@ -18,7 +18,8 @@ commit.
   8 December 2026: wherever readying or voting is a thing, everyone must see who is pending. Everyone looks,
   readies and votes, so the list tells no card; a pick or a changed vote does not show. Who left past the grace
   period, or has not opened the game that long after the deal (exactly when: `backend/apps/onuw/README.md`, "Rules that bite here"), is
-  `progress.gone` (likewise): leaving is seen by the whole table. The night has no `progress`.
+  `progress.gone` (likewise): leaving is seen by the whole table. Those of them who left the table are also in
+  `progress.left`, absent when empty. The night has no `progress`.
 - **A phone with a choice sends one `choose` per window** (only the Doppelganger may send a second in window 1); a
   phone with nothing to choose (prompt `kind` `none`) sends none and is not waited for to choose. Every answer has the
   same keys and status for every role; only the caller's own part differs. A window's close depends only on the
@@ -50,6 +51,9 @@ commit.
   `disconnect_grace_seconds`; then false for a phone that opened no line.
 - **One table at a time.** A member of another waiting table gets `409 already_at_table` with its code; anyone may
   leave a waiting table, so this never traps.
+- **Leaving during a game** (`backend/apps/core/leaving.py`). A guest may; the host gets `409`. They are gone at once,
+  whatever the grace period. Their card stays; what they tapped or voted counts. Their sockets here close with **4012**, and that game answers them `403`. While it runs, a join gives
+  them their seat and card back, with `game` (`contract_samples/http/lobby/join_back_in_game.json`).
 - **The table's number** (`settings.seats`; null or absent: open) is a target. A person who joins
   past it takes a practice player's seat; with none there, they sit down and `seats` becomes the number here. The
   answer and `lobby_update` carry it, with `deal.seats`, `seats_range` and the automatic deck for one more;
@@ -144,7 +148,8 @@ life, no earlier close.
 
 **Closing.** Window 2 closes when every present phone WITH a choice has chosen (one inside its grace holds it),
 never before the minimum, else when the table's extra night time (`night_extra_seconds`: 0 to 60, default 10) after
-its deadline is over; until then `deadline` stays and nothing is sent. Window 1 keeps its fixed length. The
+its deadline is over; until then `deadline` stays and nothing is sent. So a night that ends with a leave or a grace says
+they were still waited for: accepted. Window 1 keeps its fixed length. The
 host may close any window. With `host_moves_on` no deadline closes one (section 2).
 
 **A look at who is with you holds the early end.** `POST .../asks/` `{"open": true}` says the player has still to look,
@@ -245,8 +250,9 @@ socket costs one read, never a stuck screen. The work beside it, every 15 s, als
 
 **`player_left`:** on the game socket it carries `player_id`; on the lobby socket nothing.
 
-**A socket the server closes** says why. Lobby: `4001` not signed in, `4004` no seat at this table. Game: `4003` not a
-player of this game, `4011` not registered (dial again). Both: `4010` taken off by the host.
+**A socket the server closes** says why. Lobby: `4001` not signed in. Game: `4003` not a player of this game, `4011`
+not registered (dial again). Both: `4004` no seat at this table, `4010` taken off by the host, `4012` left during a
+game (section 2). `4010` and `4012` spare a player who sits there again by then.
 
 ### Private game commands
 

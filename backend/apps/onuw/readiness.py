@@ -146,6 +146,12 @@ def note_life(game: Game, pr: PlayerRole) -> list[str]:
     away_at = now + timedelta(seconds=presence.stale_seconds()) + beat
     if _only_read(pr) and away_at - pr.disconnected_at < beat:
         return []
+    return away_from(pr, away_at)
+
+
+def away_from(pr: PlayerRole, away_at: datetime) -> list[str]:
+    """Set on ``pr``, whose phone has no socket yet, that it is away from ``away_at`` on
+    if it reads no more; the fields to save."""
     pr.disconnected_at = away_at
     pr.asked = {**pr.asked, ONLY_READ: away_at.isoformat()}
     return ["disconnected_at", "asked"]
@@ -157,10 +163,11 @@ def _progress(
     is_done: Callable[[PlayerRole], bool],
     prs: list[PlayerRole] | None = None,
 ) -> dict[str, Any]:
-    """``{"stage", "done", "needed", "pending", "gone"}``: ``needed`` is the players not
-    gone past the grace period, ``done`` how many of them ``is_done``, ``pending`` the
-    ids of the others in seat order, practice players left out, ``gone`` the ids of
-    those who left (past the grace) in seat order. Everyone looks, readies and votes,
+    """``{"stage", "done", "needed", "pending", "gone"}``, and ``"left"`` when somebody
+    did: ``needed`` is the players not gone, ``done`` how many of them ``is_done``,
+    ``pending`` the ids of the others in seat order, practice players left out, ``gone``
+    the ids of those no longer waited for in seat order, ``left`` those of them with no
+    seat at the table any more. Everyone looks, readies and votes,
     so who is pending tells nothing of a card or a vote, and leaving is seen by the
     whole table; the night has no progress at all. ``prs``: the game's rows as ``_player_roles`` read them (seat
     order, ``user`` loaded), when the caller has."""
@@ -170,6 +177,7 @@ def _progress(
     now = timezone.now()
     gone = {pr.user_id for pr in prs if _is_gone(game, pr, grace, now)}
     present = [pr for pr in prs if pr.user_id not in gone]
+    left = [pr.user_id for pr in prs if pr.has_left]
     return {
         "stage": stage,
         "done": sum(1 for pr in present if is_done(pr)),
@@ -178,6 +186,7 @@ def _progress(
             pr.user_id for pr in present if not is_done(pr) and not is_practice(pr.user)
         ],
         "gone": [pr.user_id for pr in prs if pr.user_id in gone],
+        **({"left": left} if left else {}),
     }
 
 
@@ -295,7 +304,10 @@ def _seconds_disconnected(game: Game, pr: PlayerRole, now: Any) -> float | None:
 
 
 def _is_gone(game: Game, pr: PlayerRole, grace: int, now: Any) -> bool:
-    """True once the player has been disconnected for at least the grace period."""
+    """True once the player has been disconnected for at least the grace period, and
+    for one who left the table at once, whatever the grace period is."""
+    if pr.has_left:
+        return True
     if grace <= 0:
         return False
     away = _seconds_disconnected(game, pr, now)
@@ -406,7 +418,7 @@ def nobody_here(game: Game, prs: list[PlayerRole] | None = None) -> bool:
     be one that had done its part, and the others are seconds from coming back."""
     if prs is None:
         prs = _player_roles(game)
-    people = [pr for pr in prs if not is_practice(pr.user)]
+    people = [pr for pr in prs if not (is_practice(pr.user) or pr.has_left)]
     return bool(people) and _all_away(game, people)
 
 
@@ -495,7 +507,11 @@ def _schedule_grace_timers_after_commit(game: Game) -> None:
 def _nobody_else_here(game: Game, user_id: int, prs: list[PlayerRole]) -> bool:
     """Whether every other person's phone is away, one that left a moment ago too: a
     table lays its phones down one after another."""
-    others = [pr for pr in prs if pr.user_id != user_id and not is_practice(pr.user)]
+    others = [
+        pr
+        for pr in prs
+        if pr.user_id != user_id and not (is_practice(pr.user) or pr.has_left)
+    ]
     return bool(others) and _all_away(game, others)
 
 
@@ -512,7 +528,8 @@ def _wait_again_for_those_behind(
     behind = [
         pr
         for pr in game.player_roles.select_for_update().order_by("pk")
-        if not _never_opened(game, pr)
+        if not pr.has_left
+        and not _never_opened(game, pr)
         and pr.disconnected_at is not None
         and not heard_lately(pr, now)
         and (is_held(pr) or not held)

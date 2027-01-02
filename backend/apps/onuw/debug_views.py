@@ -51,7 +51,7 @@ class DebugStateView(APIView):
         # Caller must be a player in this game — same membership bar as every
         # other game endpoint, so the oracle is not reachable by an arbitrary
         # authenticated user even in DEBUG.
-        if not PlayerRole.objects.filter(game=game, user=request.user).exists():
+        if not PlayerRole.at_the_table().filter(game=game, user=request.user).exists():
             return Response(
                 {"detail": "You are not a player in this game."},
                 status=status.HTTP_403_FORBIDDEN,
@@ -93,7 +93,7 @@ class DebugFireTimerView(APIView):
                 status=status.HTTP_404_NOT_FOUND,
             )
 
-        if not PlayerRole.objects.filter(game=game, user=request.user).exists():
+        if not PlayerRole.at_the_table().filter(game=game, user=request.user).exists():
             return Response(
                 {"detail": "You are not a player in this game."},
                 status=status.HTTP_403_FORBIDDEN,

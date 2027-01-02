@@ -310,7 +310,7 @@ def acknowledge_night_results(game: Game, user_id: int, seen: int) -> int | None
     only ever raises the count (``GREATEST``): it takes no Game lock, a late or
     repeated ack changes nothing, and two phones cannot lower each other's.
     """
-    rows = PlayerRole.objects.filter(game=game, user_id=user_id)
+    rows = PlayerRole.at_the_table().filter(game=game, user_id=user_id)
     # At night a settled result of the open window counts too (one more read,
     # only then: the app acks in the talk).
     own = (

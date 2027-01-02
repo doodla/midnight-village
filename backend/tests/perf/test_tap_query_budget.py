@@ -11,7 +11,8 @@ every request, timer and socket opening. Two rules:
    row lock as long, and sends as many messages at ten seats as at three. One query
    per player (an account read per member, say) fails here, whatever the budget.
 2. **Nothing grows quietly.** At ten seats each kind of request costs exactly what
-   ``tap_budget.json`` says, and none more than ``CEILING`` round trips. A change
+   ``tap_budget.json`` says, and none more than ``CEILING`` round trips (a leave that
+   ends a stage: ``LAST_LEAVE_CEILING``). A change
    that adds a query fails with what grew; a change that removes one fails too, so
    the gain is written down and cannot be lost again unseen. Re-record with
    ``just tap-budget`` and review the diff, as with the contract samples.
@@ -28,7 +29,7 @@ import pytest
 
 from tests.contract.recorder import recording
 
-from .tap_costs import ME, ONE_GONE, SIZES, Cost, play, worst
+from .tap_costs import LEAVE, ME, ONE_GONE, SIZES, Cost, play, worst
 
 pytestmark = [pytest.mark.django_db, pytest.mark.uses_timers]
 
@@ -37,11 +38,21 @@ BUDGET_FILE = Path(__file__).with_name("tap_budget.json")
 # a full table (the costliest today, a game socket opening and the night's close,
 # are in the high thirties). Raising it is a decision, not a re-record.
 CEILING = 40
+# A leave that ends the stage is both in one transaction, once per goodbye.
+LAST_LEAVE_CEILING = 56
 MEASURES = ("queries", "lock_span", "sends", "redis_trips", "publishes", "own_views")
 # One per person by design (each player's own view as a stage opens): held by its
 # own rule below, not by "nothing grows with the table".
 PER_PERSON = ("own_views",)
 RERECORD = "Re-record with `just tap-budget` and review the diff of tap_budget.json."
+
+
+def _leave_ends_a_stage(label: str) -> bool:
+    return label.startswith(f"POST {LEAVE}") and label.endswith(" closes")
+
+
+def _ceiling(label: str) -> int:
+    return LAST_LEAVE_CEILING if _leave_ends_a_stage(label) else CEILING
 
 
 def _played(capture: Any) -> dict[int, dict[str, Cost]]:
@@ -51,6 +62,17 @@ def _played(capture: Any) -> dict[int, dict[str, Cost]]:
 
 def _measures(cost: Cost) -> dict[str, int]:
     return {name: getattr(cost, name) for name in MEASURES}
+
+
+def test_the_lock_span_is_the_longest_of_a_requests_transactions() -> None:
+    look = ["SAVEPOINT a", "SELECT 1 FOR UPDATE", "RELEASE SAVEPOINT a"]
+    change = ["SAVEPOINT b", "SELECT 1 FOR UPDATE", *["UPDATE x"] * 4]
+    undone = ["SAVEPOINT c", "ROLLBACK TO SAVEPOINT c", "RELEASE SAVEPOINT c"]
+    change += [*undone, "RELEASE SAVEPOINT b"]
+
+    for sql in (look + change, change + look):
+        cost = Cost("", 3, 200, sql, 0, 0, sends=0, publishes=0)
+        assert cost.lock_span == 9
 
 
 def test_no_request_costs_more_at_ten_seats_than_at_three(
@@ -71,13 +93,14 @@ def test_no_request_costs_more_at_ten_seats_than_at_three(
         "A request costs more round trips at a bigger table (a query per player?):\n"
         + "\n".join(grows)
     )
-    # Own views: exactly one per person when a stage opens, none otherwise (they
-    # ride in the stage's one batch, so they add no Redis round trip).
+    # Own views: exactly one per person when a stage opens (not for one whose leave
+    # opened it), none otherwise (they ride in the stage's one batch, so they add no
+    # Redis round trip).
     wrong = [
         f"{label} at {n}: {cost.own_views} own views"
         for n in SIZES
         for label, cost in by_size[n].items()
-        if cost.own_views not in (0, n)
+        if cost.own_views not in ((n - 1,) if _leave_ends_a_stage(label) else (0, n))
     ]
     assert not wrong, "A stage opening must tell each person once:\n" + "\n".join(wrong)
 
@@ -111,11 +134,11 @@ def test_every_request_costs_what_its_budget_says(
     at_ten = _played(django_capture_on_commit_callbacks)[SIZES[-1]]
     measured = {label: _measures(at_ten[label]) for label in sorted(at_ten)}
     over = [
-        f"{label}: {m['queries']} round trips"
+        f"{label}: {m['queries']} round trips, over {_ceiling(label)}"
         for label, m in measured.items()
-        if m["queries"] > CEILING
+        if m["queries"] > _ceiling(label)
     ]
-    assert not over, f"Over the ceiling of {CEILING} round trips:\n" + "\n".join(over)
+    assert not over, "Over the ceiling of round trips:\n" + "\n".join(over)
 
     if os.environ.get("UPDATE_TAP_BUDGET"):
         BUDGET_FILE.write_text(

@@ -305,6 +305,30 @@
       "publishes": 1,
       "own_views": 0
     },
+    "POST /lobbies/{code}/join/ [talk]": {
+      "queries": 37,
+      "lock_span": 25,
+      "sends": 3,
+      "redis_trips": 6,
+      "publishes": 2,
+      "own_views": 0
+    },
+    "POST /lobbies/{code}/join/ [vote]": {
+      "queries": 37,
+      "lock_span": 25,
+      "sends": 3,
+      "redis_trips": 6,
+      "publishes": 2,
+      "own_views": 0
+    },
+    "POST /lobbies/{code}/join/ [w2]": {
+      "queries": 37,
+      "lock_span": 25,
+      "sends": 2,
+      "redis_trips": 4,
+      "publishes": 2,
+      "own_views": 0
+    },
     "POST /lobbies/{code}/join/ [waiting]": {
       "queries": 23,
       "lock_span": 17,
@@ -313,19 +337,51 @@
       "publishes": 1,
       "own_views": 0
     },
+    "POST /lobbies/{code}/leave/ [look] closes": {
+      "queries": 54,
+      "lock_span": 36,
+      "sends": 6,
+      "redis_trips": 10,
+      "publishes": 1,
+      "own_views": 9
+    },
+    "POST /lobbies/{code}/leave/ [talk] closes": {
+      "queries": 51,
+      "lock_span": 31,
+      "sends": 7,
+      "redis_trips": 10,
+      "publishes": 1,
+      "own_views": 9
+    },
     "POST /lobbies/{code}/leave/ [vote]": {
-      "queries": 19,
-      "lock_span": 17,
-      "sends": 2,
-      "redis_trips": 4,
+      "queries": 29,
+      "lock_span": 22,
+      "sends": 6,
+      "redis_trips": 10,
       "publishes": 0,
       "own_views": 0
     },
+    "POST /lobbies/{code}/leave/ [vote] closes": {
+      "queries": 39,
+      "lock_span": 27,
+      "sends": 7,
+      "redis_trips": 10,
+      "publishes": 0,
+      "own_views": 9
+    },
+    "POST /lobbies/{code}/leave/ [w2] closes": {
+      "queries": 56,
+      "lock_span": 36,
+      "sends": 7,
+      "redis_trips": 10,
+      "publishes": 1,
+      "own_views": 9
+    },
     "POST /lobbies/{code}/leave/ naming its game [vote]": {
-      "queries": 20,
-      "lock_span": 18,
-      "sends": 2,
-      "redis_trips": 4,
+      "queries": 32,
+      "lock_span": 24,
+      "sends": 6,
+      "redis_trips": 10,
       "publishes": 0,
       "own_views": 0
     },

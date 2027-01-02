@@ -125,14 +125,17 @@ class Table:
             format="json",
         )
 
-    def finish_game(self, game_id: str) -> str:
-        """Close the night, end the talk, everyone votes: the game reaches results."""
+    def finish_game(self, game_id: str, *left: int) -> str:
+        """Close the night, end the talk, everyone votes but the seats that ``left`` the
+        table: the game reaches results."""
         while Game.objects.get(id=game_id).phase == Phase.NIGHT:
             reply = self.staged(self.host, "onuw:wave-advance", game_id)
             assert reply.status_code == 200, reply.data
         reply = self.staged(self.host, "onuw:end-discussion", game_id)
         assert reply.status_code == 200, reply.data
         for i, client in enumerate(self.clients):
+            if i in left:
+                continue
             target = self.ids[(i + 1) % len(self.ids)]
             reply = self.staged(
                 client, "onuw:vote", game_id, {"target_player_id": target, "lock": True}

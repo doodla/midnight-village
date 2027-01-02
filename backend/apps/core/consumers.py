@@ -31,6 +31,7 @@ AT_LENGTH = 32
 
 NO_SEAT = 4004
 TAKEN_OFF = 4010
+LEFT_THE_TABLE = 4012
 
 
 class TolerantJsonWebsocketConsumer(AsyncJsonWebsocketConsumer):
@@ -57,7 +58,7 @@ class TolerantJsonWebsocketConsumer(AsyncJsonWebsocketConsumer):
 
     _tidying: asyncio.Future[None] | None = None
     _heartbeat_task: asyncio.Future[None] | None = None
-    # The host took this player off the table: the end of this line is no drop.
+    # This player was taken off the table or left it: the end of this line is no drop.
     _taken_off = False
 
     def tidy_steps(self) -> list[TidyStep]:
@@ -154,14 +155,35 @@ class TolerantJsonWebsocketConsumer(AsyncJsonWebsocketConsumer):
 
     async def player_taken_off(self, event):
         """The host took a player off the table (``apps.core.leaving``): their own lines
-        there close. One who has sat down again since keeps theirs."""
+        there close."""
+        await self._gone_from_the_table(event, TAKEN_OFF)
+
+    async def player_left_table(self, event):
+        """A player left the table while its game runs (``apps.core.leaving``): their own
+        lines there close, the other phones' of the same account too."""
+        await self._gone_from_the_table(event, LEFT_THE_TABLE)
+
+    async def _gone_from_the_table(self, event, code: int) -> None:
+        """Close this line, and count it as no drop, if it is of the player ``event``
+        names. One who has sat down again since keeps theirs."""
         user = self.scope["user"]
         if user.id != event["player_id"]:
             return
         if await self._is_seated(event["lobby_code"], user.id):
             return
         self._taken_off = True
-        await self._end(TAKEN_OFF)
+        await self._end(code)
+
+    async def _tell_itself(self, why: str, lobby_code: str) -> None:
+        """Beside the line's own messages it was found that its player has left the
+        table: it sends itself the message that closes it. A beat and a registration do
+        not close it from where they run, as closing waits for both to end."""
+        event = {
+            "type": why,
+            "player_id": self.scope["user"].id,
+            "lobby_code": lobby_code,
+        }
+        await self.channel_layer.send(self.channel_name, event)
 
     @database_sync_to_async
     def _is_seated(self, code: str, user_id: int) -> bool:
@@ -362,12 +384,17 @@ class LobbyConsumer(TolerantJsonWebsocketConsumer):
         """One heartbeat's database work, beside its frame. Not thread-sensitive:
         a pool thread does it and releases its connection (nothing stays open
         between beats)."""
-        await database_sync_to_async(self._beat_work, thread_sensitive=False)()
+        has_left = await database_sync_to_async(
+            self._beat_work, thread_sensitive=False
+        )()
+        if has_left:
+            await self._tell_itself("player.left_table", self.lobby_code)
 
-    def _beat_work(self) -> None:
+    def _beat_work(self) -> bool:
         """This socket's row refreshed and the lobby's ``rev`` read, in one
         statement (``presence.lobby_beat``), and the lobby's unsent timers sent; a row
-        that is gone is registered again. Never fatal; the connection is closed at the end."""
+        that is gone is registered again. True when it is gone because its player left
+        the running game. Never fatal; the connection is closed at the end."""
         import logging
 
         from apps.core import host, presence, timers
@@ -384,14 +411,15 @@ class LobbyConsumer(TolerantJsonWebsocketConsumer):
                 host.register_lobby_connection(
                     self.lobby_code, self.scope["user"].id, self.channel_name
                 )
-                table = Lobby.objects.filter(code=self.lobby_code)
-                self._rev = table.values_list("rev", flat=True).first()
+                self._rev, status, is_seated = self._read_table()
+                return status == Lobby.Status.IN_GAME and not is_seated
         except Exception:
             logging.getLogger(__name__).exception(
                 "Lobby presence heartbeat failed for %s", self.lobby_code
             )
         finally:
             timers.release_connections()
+        return False
 
     def _read_table(self) -> tuple[int | None, str | None, bool]:
         """The table's ``rev`` and status, and whether this user sits there."""

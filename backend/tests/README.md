@@ -19,16 +19,13 @@ pass only). What each suite plays is in its module's docstring.
   seats a table straight into a game; `make_night` drives one through the real services. A test
   builds a `Game` by hand only where the builder cannot fit (one user at two tables, many games
   on one lobby, a game with no seats).
-- **Order and time**: pytest-randomly shuffles the tests; every run ends with the line
-  `shuffled: replay with --randomly-seed=N` (`says_failures.py`, since `-q` hides
-  pytest-randomly's own), and a failure that depends on the order replays with it
-  (`-p no:randomly` turns the shuffle off).
+- **Order and time**: pytest-randomly shuffles the tests; every run ends with the
+  `--randomly-seed=N` that replays its order (`-p no:randomly` turns the shuffle off).
   `random` is reseeded from that seed before every test, and a deal started with no seed draws
   from it (`backend/tests/seeded_deals.py`). pytest-timeout stops a test that hangs and prints
-  every thread's stack (`timeout` in `pyproject.toml`). A query cut off by it keeps running
-  on the database until it ends; a run's own database is dropped by the next run.
-  A forked process gets a fresh asgiref executor (`backend/tests/forks.py`); no test leaves a
-  connection open on its thread (`backend/tests/shared_thread.py`).
+  every thread's stack (`timeout` in `pyproject.toml`).
+  No test leaves a connection open on its thread
+  (`backend/tests/shared_thread.py`).
 
 ## Side effects after commit, and timers
 
@@ -42,8 +39,7 @@ calls them inside pytest's transaction uses `django_capture_on_commit_callbacks(
 - Real rows and threads need `@pytest.mark.uses_timers`; for the queue backend,
   `timers.set_queue_sender(fake)` and `queue_worker.handle_message(payload)`.
 - A test with real threads waits on the thread itself (`backend/tests/timer_threads.py`:
-  `settle(key)`, `join(thread)`), never a sleep and never the job's side effect (the job runs
-  inside the transaction that claims the row).
+  `settle(key)`, `join(thread)`), never a sleep and never the job's side effect.
 - A timer the test must cancel or replace first is scheduled far off (an hour).
 - `backend/tests/onuw/test_lock_order.py` has every `select_for_update` hold a row and fails
   on two transactions that lock in opposite order (its limits: `lock_order.py`).
@@ -52,8 +48,8 @@ calls them inside pytest's transaction uses `django_capture_on_commit_callbacks(
 
 - `backend/tests/perf/test_tap_query_budget.py`: nothing costs more at ten seats than at three,
   and at ten each kind of request costs exactly what `tap_budget.json` says (never over 40 round
-  trips). A change that adds or removes a query fails until `just tap-budget` re-records it:
-  review its diff as you would a sample's. With a player gone past the grace period (the hand
+  trips, 56 for a leave that ends the stage). A change that adds or removes a query fails until
+  `just tap-budget` re-records it: review its diff as you would a sample's. With a player gone past the grace period (the hand
   tagged `(one gone)`) a read or a beat costs exactly what it costs with everyone here. `just server-timing` prints the table.
 - `backend/tests/perf/test_header_hides_play.py`: the live `Server-Timing` header does not vary
   with what the caller cannot see, nor does `Server-Now` with how long the work took.

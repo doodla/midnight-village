@@ -50,10 +50,11 @@ def action(kind, body, number=1):
 
 
 async def send(socket, frame):
+    """The answer to ``frame``, whatever else the table says before it."""
     await socket.send_json_to(frame)
     while True:
         reply = await heard(socket)
-        if reply["type"] != "player_presence":
+        if reply["type"] in ("action_reply", "error", "pong"):
             return reply
 
 

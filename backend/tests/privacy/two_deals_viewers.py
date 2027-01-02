@@ -43,7 +43,7 @@ from apps.onuw.consumers import GameConsumer
 from apps.onuw.models import Game, PlayerRole
 from tests.contract.recorder import Recording, Table, recording
 from tests.privacy.plan import Place, Plan, reads
-from tests.privacy.sockets import ViewerSocket, come_back
+from tests.privacy.sockets import ViewerSocket, come_back, open_again
 
 ME = "/onuw/games/{game_id}/me/"
 ACTION = "/onuw/games/{game_id}/action/"
@@ -53,6 +53,9 @@ ASKS = "/onuw/games/{game_id}/asks/"
 VOTE = "/onuw/games/{game_id}/vote/"
 SEEN = "/onuw/games/{game_id}/night-results/seen/"
 RENAME = "/lobbies/{code}/rename/"
+JOIN = "/lobbies/{code}/join/"
+LEAVE = "/lobbies/{code}/leave/"
+MIN_WINDOW = 15  # seconds: more than a window's shortest length
 # Server-Timing's only noise: the measured times of the connection and of the whole answer
 TIMING_NOISE = re.compile(r"\b(connect|total);dur=[0-9.]+")
 # Requests a game refuses whoever sends them, at any stage: bodies of the wrong type,
@@ -215,13 +218,17 @@ class ViewerTable(Table):
         self.drain()
 
     def undone(self, method: str, path: str, body: Any) -> None:
-        """The viewer's write, answered, then undone."""
+        """The viewer's write, answered, then undone, and any line it closed opened
+        again. A leave is followed, before it is undone, by the way back in."""
         try:
             with transaction.atomic():
-                self.request(method, self.viewer, path, body)
+                status, _answer = self.request(method, self.viewer, path, body)
+                if path.endswith("/leave/") and status < 300:
+                    self.request("POST", self.viewer, JOIN)
                 raise _UndoError
         except _UndoError:
             pass
+        open_again(self)
 
     def sweep(self, *, every_method: bool = False) -> None:
         """A beat of each of the viewer's sockets, each opened again as after a dead line
@@ -321,6 +328,17 @@ def _act(t: ViewerTable, plan: Plan, seat: int) -> None:
             t.chose = body
 
 
+def _leaves_last(t: ViewerTable, plan: Plan) -> bool:
+    """``plan.leaver``, the one the open window still waits for, leaves the table once
+    it has been open as long as it must. Returns whether that closed it."""
+    who = plan.names[plan.leaver or 0]
+    prompt = (t.call("GET", who, ME) or {}).get("action_prompt") or {}
+    script_check(prompt.get("chooses_left"), f"{who} has no choice to leave behind")
+    t.clock.advance(MIN_WINDOW)
+    t.call("POST", who, LEAVE)
+    return Game.objects.get(id=t.game_id).phase != "night"
+
+
 def _facts(game_id: str) -> dict[str, Any]:
     game = Game.objects.get(id=game_id)
     roles = PlayerRole.objects.filter(game=game).order_by("user_id")
@@ -372,27 +390,36 @@ def play(run: Recording, plan: Plan) -> tuple[list[Any], dict[str, Any]]:
     t.sweep()
     for name in names:
         t.call("POST", name, READY, {"ready": True})
+    closed_by_leaving = None
+    here = [n for seat, n in enumerate(names) if seat != plan.leaver]
     for _ in range(8):
         game = Game.objects.get(id=t.game_id)
         if game.phase != "night":
             break
         wave = game.current_wave
+        leaves = plan.leaver is not None and wave == 2
         for seat in range(count):
             if seat == plan.viewer:
                 t.refused(night=True)
-            _act(t, plan, seat)
+            if not leaves or seat != plan.leaver:
+                _act(t, plan, seat)
         t.sweep()
+        if leaves:
+            closed_by_leaving = _leaves_last(t, plan)
+            t.sweep()
         game.refresh_from_db()
         if game.phase == "night" and game.current_wave == wave:
             t.call("POST", names[0], ADVANCE)
-    facts = _facts(t.game_id)
-    for name in names:
+    facts = {**_facts(t.game_id), "closed_by_leaving": closed_by_leaving}
+    for name in here:
         t.call("POST", name, SEEN, {"seen": 10})
     t.sweep()
-    for name in names:
+    for name in here:
         t.call("POST", name, READY, {"ready": True})
     t.sweep()
     for seat, name in enumerate(names):
+        if name not in here:
+            continue
         first = (seat + 1) % count
         if seat == plan.wavering:
             first = plan.viewer if plan.second else (seat + 2) % count
@@ -403,8 +430,8 @@ def play(run: Recording, plan: Plan) -> tuple[list[Any], dict[str, Any]]:
         )
     facts["first_votes"] = _facts(t.game_id)["votes"]
     t.sweep(every_method=True)
-    for seat, name in enumerate(names[:-1]):
-        target = t.pid(names[(seat + 1) % count])
+    for name in here[:-1]:
+        target = t.pid(names[(names.index(name) + 1) % count])
         t.call("POST", name, VOTE, {"target_player_id": target, "lock": True})
     t.sweep()
     facts["heard"] = t.heard
@@ -466,9 +493,15 @@ class Seat:
         *,
         cycles: tuple[tuple[Place, ...], ...] = (),
         wavering: int | None = None,
+        leaver: int | None = None,
     ) -> Plan:
         return Plan(
-            tuple(dealt), tuple(centre), self.seat, cycles=cycles, wavering=wavering
+            tuple(dealt),
+            tuple(centre),
+            self.seat,
+            cycles=cycles,
+            wavering=wavering,
+            leaver=leaver,
         )
 
     def told(self, dealt: tuple[str, ...], centre: tuple[str, ...]) -> list[Any]:
@@ -482,10 +515,12 @@ class Seat:
         *,
         cycles: tuple[tuple[Place, ...], ...] = (),
         wavering: int | None = None,
+        leaver: int | None = None,
     ) -> Seen:
         """The deal played twice, the second game with each of ``cycles``' cards moved
-        on by one place, or ``wavering``'s first vote moved onto the seat."""
-        plan = self.plan(dealt, centre, cycles=cycles, wavering=wavering)
+        on by one place, or ``wavering``'s first vote moved onto the seat. In both,
+        ``leaver`` leaves as the last the night waits for."""
+        plan = self.plan(dealt, centre, cycles=cycles, wavering=wavering, leaver=leaver)
         first, first_facts = told(self.capture, plan.first())
         second, second_facts = told(self.capture, plan.other())
         return Seen(first, second, first_facts, second_facts)
