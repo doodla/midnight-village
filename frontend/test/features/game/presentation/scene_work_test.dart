@@ -97,7 +97,7 @@ void main() {
         // the frame after its first to its header's first.
         final fromBoard = Motion.endStand + step;
         final untilBoard = Motion.endHeader;
-        expect(untilBoard - fromBoard, greaterThan(step * 9));
+        expect(untilBoard - fromBoard, greaterThan(step * 10));
         // The one frame that takes the set sun off the stage draws it anew.
         final sunGone = Motion.voteEnds * Motion.sunSets.end;
         var standing = 0;
@@ -155,7 +155,7 @@ void main() {
             }
           }
         }
-        if (turn == SkyTurn.dusk) expect(standing, greaterThan(8));
+        if (turn == SkyTurn.dusk) expect(standing, greaterThan(10));
         expect(
           letterPaints,
           lessThanOrEqualTo(1),

@@ -138,9 +138,11 @@ class PartRun {
   final double start;
   final double end;
 
-  /// The same stretch starting no earlier than [floor].
-  PartRun from(double floor) =>
-      floor <= start ? this : PartRun(beat, floor, floor + end - start);
+  /// The same stretch starting no earlier than [floor], and over with the
+  /// change: a part that comes late stands faster, and never jumps at its end.
+  PartRun from(double floor) => floor <= start
+      ? this
+      : PartRun(beat, floor, math.min(floor + end - start, 1));
 
   /// How far through its own stretch it is at [clock], 0 to 1.
   double at(double clock) {
