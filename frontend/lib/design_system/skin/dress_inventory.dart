@@ -271,7 +271,7 @@ const inventory = <PartEntry>[
     'primitives/sheet_scaffold.dart',
     plain: 'paper sheet with a lit strip along its top',
     paper:
-        'a torn sheet of paper, no lit strip; its Close is plain serif words (`SheetClose`)',
+        'a torn sheet of paper (navy under a field), no lit strip; its Close is plain serif words (`SheetClose`)',
   ),
   PartEntry(
     'Rule / SideRule',

@@ -202,7 +202,7 @@ void main() {
     // -------------------------------------------------------------------------
 
     testWithTimerControl(
-      'connectionState transitions: connecting→connected→disconnected→reconnecting→connected',
+      'an established connection is replaced without waiting or reading twice',
       (control) {
         final ws = _makeWs(
           tokenStorage: tokenStorage,
@@ -226,19 +226,14 @@ void main() {
         unawaited(createdChannels[0].close());
         control.flushMicrotasks();
 
-        expect(
-          states,
-          containsAll([
-            WebSocketConnectionState.disconnected,
-            WebSocketConnectionState.reconnecting,
-          ]),
-        );
-
-        // Reconnect after 1s
-        control.advanceBySeconds(1);
-        control.flushMicrotasks();
-
-        expect(states.last, equals(WebSocketConnectionState.connected));
+        expect(states, [
+          WebSocketConnectionState.connecting,
+          WebSocketConnectionState.connected,
+          WebSocketConnectionState.disconnected,
+          WebSocketConnectionState.connecting,
+          WebSocketConnectionState.connected,
+        ]);
+        expect(createdChannels, hasLength(2));
 
         ws.dispose();
       },
@@ -285,7 +280,7 @@ void main() {
     // -------------------------------------------------------------------------
 
     testWithTimerControl(
-      'backoff resets to initialBackoff after successful reconnection',
+      'a failed immediate retry waits, and rapid closes are throttled',
       (control) {
         // Factory: fails on attempt 2, succeeds otherwise.
         // Sequence: connect(success) → disconnect → attempt2(fail) → attempt3(success)
@@ -306,15 +301,13 @@ void main() {
         unawaited(ws.connect());
         control.flushMicrotasks(); // attempt 1: success (createdChannels[0])
 
-        // Disconnect → attempt 2 after 1s (fails) → attempt 3 after 2s (succeeds → reset)
         unawaited(createdChannels[0].close());
-        control.flushMicrotasks(); // disconnected, 1s timer set
-
-        control.advanceBySeconds(1);
-        control.flushMicrotasks(); // attempt 2: fails, 2s timer set
-
-        control.advanceBySeconds(2);
-        control.flushMicrotasks(); // attempt 3: succeeds → backoff reset to 1s
+        control.flushMicrotasks(); // attempt 2 fails immediately
+        expect(callCount, 2);
+        control.advanceBy(const Duration(milliseconds: 999));
+        expect(callCount, 2);
+        control.advanceBy(const Duration(milliseconds: 1));
+        expect(callCount, 3);
 
         expect(
           createdChannels,
@@ -341,6 +334,24 @@ void main() {
     // Dispose stops reconnection
     // -------------------------------------------------------------------------
 
+    testWithTimerControl('disposal from a connection listener is safe', (
+      control,
+    ) {
+      final ws = _makeWs(
+        tokenStorage: tokenStorage,
+        channelFactory: successFactory,
+      );
+      ws.connectionState.listen((state) {
+        if (state == WebSocketConnectionState.disconnected) ws.dispose();
+      });
+      unawaited(ws.connect());
+      control.flushMicrotasks();
+      unawaited(createdChannels.single.close());
+      control.advanceBySeconds(5);
+      expect(createdChannels, hasLength(1));
+      expect(ws.isClosed, isTrue);
+    });
+
     testWithTimerControl('dispose cancels pending reconnect timer', (control) {
       final ws = _makeWs(
         tokenStorage: tokenStorage,
@@ -351,14 +362,16 @@ void main() {
       control.flushMicrotasks();
 
       unawaited(createdChannels[0].close());
-      control.flushMicrotasks(); // 1s reconnect timer set
+      control.flushMicrotasks();
+      unawaited(createdChannels[1].close());
+      control.flushMicrotasks(); // repeated close waits
 
       ws.dispose();
 
       // Advance past reconnect interval — no new channel
       control.advanceBySeconds(5);
       control.flushMicrotasks();
-      expect(createdChannels, hasLength(1));
+      expect(createdChannels, hasLength(2));
 
       expect(ws.isClosed, isTrue);
     });

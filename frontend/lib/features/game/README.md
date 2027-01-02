@@ -19,7 +19,7 @@ bodies are `contract_samples/`. Each part's doc comments say how it works.
 | Back | `frontend/lib/core/router/back_policy.dart` | one policy for the whole app: a sheet closes first, then the open `BackHandler`, then the screen's rule |
 | A newer build | `frontend/lib/features/game/domain/reload_rule.dart` (`mayReloadNow`) | the one place that says when an open app may reload itself |
 | The shell | `frontend/lib/features/game/presentation/shell` | `TableShell`, its changes of screen (`table_changes.dart`), the waits (`waits.dart`), 04, 06, 08 (`talk_screen.dart`), 09 (`vote_screen.dart`), who is still to go on 04, 08 and 09 (`waiting_tags.dart`) |
-| End board | `frontend/lib/features/game/presentation/end`, `domain/end_*.dart`, `frontend/lib/features/game/domain/outcome_view.dart` | the plan, your own card's line (`own_line.dart`), the reveal (`end_reveal.dart`), "What happened" (`end_story.dart`, `end_night_view.dart`, `end_night_lift.dart`: where the center cards lie) |
+| End board | `frontend/lib/features/game/presentation/end`, `domain/end_*.dart`, `frontend/lib/features/game/domain/outcome_view.dart` | the plan, your own card's line (`own_line.dart`), the reveal (`end_reveal.dart`), "What happened" (`end_story.dart`, `end_night_view.dart`) |
 
 ## Rules that bite here
 
@@ -54,10 +54,12 @@ bodies are `contract_samples/`. Each part's doc comments say how it works.
 - `screen_table_test.dart` maps every recorded `/me/` to its screen;
   `requests_per_game_test.dart` counts what each phone asks in a whole game against
   `request_budget.json`; `end_night_sweep_test.dart` fails when a card of the night's step is
-  clipped, covered or off screen, or a center card lifted for it lies on anyone's.
+  clipped, covered or off screen.
 - The next screen's art is decoded while the screen before it is up, never waited for:
   each change of screen in `TableChanges` (`frontend/lib/features/game/presentation/shell/table_changes.dart`)
   names what it brings, and `ArtAhead` (`art_ahead.dart` beside it) decodes it, one a frame;
+  02 and 03 decode every emblem a friend may come with (`ArtAhead.table`, `friend_emblem_test.dart`),
+  their files asked for at once so that a silent one holds up no other (`precacheArt`'s `together`);
   09's is `EndBoardArt.warm`; `end_board_art_test.dart` fails a file 10 paints at rest that 09 left cold.
 
 A ready and a vote say when they were tapped (`asked`, always rising), so the server refuses a late

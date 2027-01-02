@@ -383,28 +383,50 @@ Rect? _placeIn(
     return true;
   }
 
-  bool free(Rect r) =>
-      edges.contains(r.topLeft) &&
-      edges.contains(r.bottomRight) &&
-      !actor.inflate(room - 0.5).overlaps(r) &&
-      !clearOf.any((t) => t.inflate(gap).overlaps(r)) &&
-      !names.any((n) => n.deflate(0.5).overlaps(r)) &&
-      (!mustReach || reaches(r));
+  // All a card keeps clear of, as far as it keeps from each.
+  final blocks = [
+    actor.inflate(room - 0.5),
+    for (final t in clearOf) t.inflate(gap),
+    for (final n in names) n.deflate(0.5),
+  ];
   for (final r in _beside(actor, size, room)) {
     final slid = _slidIn(window, r);
-    if (free(slid)) return slid;
+    if (edges.contains(slid.topLeft) &&
+        edges.contains(slid.bottomRight) &&
+        !blocks.any((b) => b.overlaps(slid)) &&
+        (!mustReach || reaches(slid))) {
+      return slid;
+    }
   }
   const stride = EndMetrics.clear / 2;
   final w = size.width, h = size.height;
   Rect? best;
   var nearest = double.infinity;
   for (var y = window.top; y + h <= window.bottom + 0.5; y += stride) {
-    for (var x = window.left; x + w <= window.right + 0.5; x += stride) {
+    if ((y + h / 2 - actor.center.dy).abs() >= nearest) continue;
+    // A row at a time, past each block in one step: every stride of a phone's
+    // board, for every card of ten players, was a picture missed.
+    final inRow = [
+      for (final b in blocks)
+        if (b.top < y + h && y < b.bottom) b,
+    ];
+    var x = window.left;
+    while (x + w <= window.right + 0.5) {
       final r = Rect.fromLTWH(x, y, w, h);
+      var past = x;
+      for (final b in inRow) {
+        if (b.overlaps(r)) past = math.max(past, b.right);
+      }
+      if (past > x) {
+        x += ((past - x) / stride).ceil() * stride;
+        continue;
+      }
       final far = (r.center - actor.center).distance;
-      if (far >= nearest || !free(r)) continue;
-      best = r;
-      nearest = far;
+      if (far < nearest && (!mustReach || reaches(r))) {
+        best = r;
+        nearest = far;
+      }
+      x += stride;
     }
   }
   return best;

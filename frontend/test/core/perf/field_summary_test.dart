@@ -4,6 +4,7 @@ import 'dart:ui' show FrameTiming;
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:midnight_village/core/perf/field_pacing.dart';
 import 'package:midnight_village/core/perf/field_recorder.dart';
 import 'package:midnight_village/core/perf/field_summary.dart';
 import 'package:midnight_village/core/perf/insights_route.dart';
@@ -99,6 +100,19 @@ Object? _shape(Object? value) => switch (value) {
 };
 
 void main() {
+  test('store only the same classification tokens as the server', () {
+    expect(
+      coarseAgent('Macintosh Mac OS X 10_15 Chrome/131 Safari'),
+      'mac os chrome',
+    );
+    expect(
+      coarseAgent('Linux Android 15 Pixel 7 Chrome SamsungBrowser/3'),
+      'android samsungbrowser',
+    );
+    expect(coarseAgent('iPhone like Mac OS X CriOS Safari'), 'iphone crios');
+    expect(coarseAgent('personal data'), 'other other');
+  });
+
   testWidgets('a summary holds a tap\'s legs by kind, its frames and its '
       'request, and no player name, role, card or id; the server keeps all '
       'of it', (tester) async {
@@ -114,6 +128,13 @@ void main() {
         rasterFinishWallTime: 70000,
       ),
     ]);
+    recorder.pacing
+      ..screens['talk'] = (PaceStats()
+        ..add(66.5, build: 3, raster: 60)
+        ..fill(PaceStats.sixty, 4))
+      ..changes['vote_opens'] = (PaceStats()
+        ..add(16.7, build: 3, raster: 6)
+        ..fill(PaceStats.sixty, 1));
 
     final text = fieldSummaryJson(recorder, commit: 'faf62a1', end: 'hidden')!;
     final summary = jsonDecode(text) as Map<String, Object?>;
@@ -135,7 +156,7 @@ void main() {
     final frames = summary['frames']! as Map<String, Object?>;
     expect(frames.values.whereType<Map<String, Object?>>().first['over_50'], 1);
     expect(summary['env'], {
-      'agent': 'Mozilla/5.0 (Linux; Android 10; K) Chrome/131.0.0.0 Mobile',
+      'agent': 'android chrome',
       'pixel_ratio': 2.625,
       'renderer': 'canvaskit',
       'isolated': true,
@@ -158,7 +179,7 @@ void main() {
       );
       expect(text, isNot(matches(word)), reason: secret);
     }
-    expect(text.length, lessThan(mostSummaryChars));
+    expect(utf8.encode(text).length, lessThan(mostSummaryBytes));
 
     // As the live app sends it: its requests go to `<origin>/api/...`.
     final live = jsonDecode(
@@ -306,6 +327,29 @@ void main() {
       },
     );
 
+    test(
+      'vote counters separate picks and locks and clear with the summary',
+      () async {
+        final r = FieldRecorder(now: () => 0, controlAt: (_, _) => null)
+          ..voteRoute(VoteRoute.socket, lock: false)
+          ..voteRoute(VoteRoute.accepted, lock: false)
+          ..voteRoute(VoteRoute.socket, lock: true)
+          ..voteRoute(VoteRoute.fallback, lock: true);
+        await ask(r, vote);
+        final counts = fieldSummary(
+          r,
+          commit: 'faf62a1',
+          end: 'hidden',
+        )!['vote_transport'];
+        r.clear();
+        expect(r.voteRoutes, isEmpty);
+        expect(counts, {
+          'pick': {'socket': 1, 'accepted': 1},
+          'lock': {'socket': 1, 'fallback': 1},
+        });
+      },
+    );
+
     test('a lost tap and one that landed later are counted by kind, then '
         'forgotten once sent', () async {
       final r = FieldRecorder(now: () => 0, controlAt: (_, _) => null)
@@ -362,11 +406,122 @@ void main() {
     }
     expect(
       jsonEncode(fieldSummary(recorder, commit: 'x', end: 'hidden')).length,
-      greaterThan(mostSummaryChars),
+      greaterThan(mostSummaryBytes),
       reason: 'as much as this would not fit whole',
     );
     final text = fieldSummaryJson(recorder, commit: 'x', end: 'hidden')!;
-    expect(text.length, lessThanOrEqualTo(mostSummaryChars));
+    expect(utf8.encode(text).length, lessThanOrEqualTo(mostSummaryBytes));
+  });
+
+  test('a game with cold starts, failed requests and many tap kinds '
+      'still reports its vote outcomes', () async {
+    final words = apiWords.take(10).toList();
+    final recorder = await recorderWithRequests(
+      [
+        for (var i = 0; i < 50; i++)
+          (
+            gap: 1400,
+            round: i < 10 ? 5214.7 : 1256.2,
+            total: 689.5,
+            connect: 102.3,
+          ),
+      ],
+      path: (i) =>
+          'https://api.example/api/onuw/games/7/${words[i % words.length]}/',
+    );
+    recorder.voteRoute(VoteRoute.accepted, lock: true);
+    for (final (i, q) in recorder.requests.indexed) {
+      final t = q.queuedAt;
+      q
+        ..status = 503
+        ..netSetup = 101.2
+        ..netRequestAt = t + 350
+        ..netFirstByteAt = t + 1225;
+      recorder.taps.add(
+        TapRecord(
+            screen: 'talk',
+            control: 'main_button',
+            downAt: t - 300,
+            heardDownAt: t - 300,
+          )
+          ..upAt = t - 123.2
+          ..heardUpAt = t
+          ..request = q
+          ..upFrameAt = t + 239.4
+          ..appliedAt = q.doneAt! + 101.4
+          ..shownAt = q.doneAt! + 256.6
+          ..done = true,
+      );
+      recorder.screen('screen_${i % 10}');
+    }
+    // The first ten screens all have more frames, taps and changes.
+    for (var i = 0; i < 10; i++) {
+      recorder.frames['screen_$i'] = FrameStats()
+        ..add(2, 4, 8, rest: false)
+        ..add(3, 5, 9, rest: false);
+    }
+    recorder.frames['vote'] = FrameStats()..add(10, 55, 70, rest: false);
+    for (final part in [recorder.pacing.screens, recorder.pacing.changes]) {
+      for (var i = 0; i < 11; i++) {
+        part['a_long_name_$i'] = PaceStats()
+          ..pictures = 36000
+          ..ms = 612345.6
+          ..late = 1234
+          ..over50 = 234
+          ..over100 = 123
+          ..worst = 1234.5
+          ..page = 234
+          ..drawing = 1000
+          ..slots[PaceStats.sixty] = (SlotCount()
+            ..due = 37000
+            ..missed = 2345);
+      }
+    }
+    recorder.screen('talk');
+    recorder.screen('vote');
+    for (final control in ['vote_slip', 'main_button']) {
+      recorder.taps.add(
+        TapRecord(
+            screen: 'vote',
+            control: control,
+            downAt: 1200,
+            heardDownAt: 1200,
+          )
+          ..upAt = 1250
+          ..upFrameAt = 1266
+          ..appliedAt = 1350
+          ..shownAt = 1380
+          ..done = true,
+      );
+    }
+    recorder.screen('end');
+    final previousLimit = fieldSummary(
+      recorder,
+      commit: 'faf62a1',
+      end: 'end_board',
+      values: 4,
+      entries: 8,
+    );
+    expect(jsonEncode(previousLimit).length, greaterThan(mostSummaryBytes));
+    final body = fieldSummaryJson(
+      recorder,
+      commit: 'faf62a1',
+      end: 'end_board',
+    )!;
+    expect(utf8.encode(body).length, lessThanOrEqualTo(mostSummaryBytes));
+    final report = jsonDecode(body) as Map;
+    expect(report['vote_transport'], {
+      'lock': {'accepted': 1},
+    });
+    final taps = report['taps'] as Map;
+    expect(taps, hasLength(4));
+    for (final control in ['vote_slip', 'main_button']) {
+      expect(taps['vote tap $control'], containsPair('total', [130.0]));
+    }
+    expect((report['frames'] as Map)['vote'], containsPair('worst', 70));
+    final changes = (report['screens'] as Map).keys.cast<String>();
+    expect(changes.any((s) => s.startsWith('talk > vote ')), isTrue);
+    expect(changes.any((s) => s.startsWith('vote > end ')), isTrue);
   });
 
   group('a path keeps only the server\'s own route words', () {

@@ -17,10 +17,8 @@ export 'package:midnight_village/core/websocket/websocket_channel.dart'
 ///   sends (checked against `contract_samples/`, see [checkSocketEvent]);
 ///   [addOffContractEvent] is for tests about malformed input.
 /// - **Simulate errors** — call [addServerError] to push an error event.
-/// - **No client messages** — the server's consumers refuse anything a
-///   client sends (game and lobby actions go through HTTP), so [send] fails
-///   the test, unless the mock was made with `acceptsSends: true` for a test
-///   of socket plumbing; [sentMessages] then records what was sent.
+/// - **Client messages** — opt into game commands with `acceptsSends: true`.
+///   [sentMessages] records the frames sent by those tests.
 /// - **Test close lifecycle** — call [close] and assert [isClosed].
 ///
 /// The underlying [StreamController] uses a broadcast strategy so multiple
@@ -54,7 +52,7 @@ class MockWebSocketChannel implements WebSocketChannelInterface {
   @override
   Future<void> get ready => _opens ?? Future<void>.value();
 
-  /// Whether [send] is allowed (socket plumbing tests only).
+  /// Whether [send] is allowed (game commands and socket tests).
   final bool acceptsSends;
 
   /// All messages that the code-under-test sent via [send], in order.
@@ -98,10 +96,7 @@ class MockWebSocketChannel implements WebSocketChannelInterface {
   @override
   void send(dynamic data) {
     if (!acceptsSends) {
-      throw StateError(
-        'The app sent $data on a socket: the server answers every client '
-        'message with an error (actions go through the HTTP API).',
-      );
+      throw StateError('This socket mock does not accept client messages.');
     }
     sentMessages.add(data);
   }

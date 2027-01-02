@@ -9,6 +9,7 @@ import '../../../../core/healing/healing.dart';
 import '../../../../design_system/copy/copy.dart';
 import '../../../../design_system/faces/reading_time.dart';
 import '../../../../design_system/feel/double_press.dart';
+import '../../../../design_system/feel/leaving.dart';
 import '../../../../design_system/feel/phase_change.dart';
 import '../../../../design_system/layout/space.dart';
 import '../../../../design_system/night/night_card.dart';
@@ -154,7 +155,7 @@ class _TalkViewState extends ConsumerState<TalkView> {
   /// How many times the flap has stirred: once as the talk opens while My
   /// night was never opened. Never the night: a role that woke and one that
   /// slept open alike.
-  late final _stirs = _learned || widget.card != null ? 0 : 1;
+  late final _stirs = _learned || widget.card?.onHold == false ? 0 : 1;
 
   /// The night's card is out of the envelope.
   late var _out = widget.card?.place != null;
@@ -248,8 +249,15 @@ class _TalkViewState extends ConsumerState<TalkView> {
   void _shown(bool shown) {
     if (shown == _held) return;
     setState(() => _held = shown);
-    if (!shown) _cover();
-    if (shown) widget.onMyNightSeen?.call();
+    if (!shown) return _cover();
+    widget.card?.finger?.noHold();
+    // A hold takes the board from the dawn card. Its onIn acknowledges
+    // both, and a slow lift must not reopen the report as a tap.
+    if (_out) {
+      _putAway = true;
+    } else {
+      widget.onMyNightSeen?.call();
+    }
   }
 
   @override
@@ -316,6 +324,7 @@ class _TalkViewState extends ConsumerState<TalkView> {
     return NightCardOver(
       card: widget.card,
       calls: _calls,
+      reading: _held,
       now: ref.read(clockProvider),
       note: _noteKey,
       room: _boardKey,
@@ -448,7 +457,7 @@ class _TalkViewState extends ConsumerState<TalkView> {
         box.maxHeight - _tagsGap - plan.height - under,
       );
       final rail = _railAtRest(context, me, deck);
-      if (_held) {
+      if (_held && !_out && !LeavingScope.of(context)) {
         // Drawn at rest, the order stays where it stood; else it has the
         // whole height.
         return _besideRail(

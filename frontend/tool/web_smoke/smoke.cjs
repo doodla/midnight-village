@@ -214,7 +214,7 @@ async function open(context, url, label) {
     if (window.top === window) window.mvHeldAtOpen = !!navigator.serviceWorker && navigator.serviceWorker.controller != null;
   });
   await page.goto(url);
-  // The launch mark goes on Flutter's first frame (web/flutter_bootstrap.js).
+  // The launch mark goes once Flutter has rasterized a picture (webFirstPicture).
   const painted = await page
     .waitForFunction(() => document.getElementById('launch') === null, null, { timeout: 30000 })
     .then(() => true, () => false);
@@ -579,6 +579,7 @@ async function liveBuild(page, want, ms = 30000) {
     check(taken && (await kept(waiting.page, () => [LATE], 'A')).get(LATE) === true,
       `a picture that arrives after the worker took the page is kept too (taken: ${taken})`);
     await slowly.close();
+    await require('./art.cjs').rows({ browser, url, open, check });
   } finally {
     await browser.close();
     server.close();
