@@ -3183,6 +3183,21 @@
       "description": "Deck changed."
     },
     {
+      "name": "ws/lobby/lobby_update_after_game",
+      "kind": "ws",
+      "socket": "lobby",
+      "type": "lobby_update",
+      "group": "broadcast",
+      "recipients": [
+        "Ana",
+        "Ben",
+        "Cleo",
+        "Dev",
+        "Esme"
+      ],
+      "description": "The host changes a setting between games: `settings.dealt` is the last game's cards."
+    },
+    {
       "name": "ws/lobby/lobby_update_auto_deck_5",
       "kind": "ws",
       "socket": "lobby",
