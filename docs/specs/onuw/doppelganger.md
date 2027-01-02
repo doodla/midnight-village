@@ -21,7 +21,6 @@ The Doppelganger is the most complex role in ONUW. This document specifies every
 | Follow-up action | Wakes with Werewolves, sees all other Werewolf players |
 
 **Detailed behavior:**
-- In Wave 1: Doppelganger peeks a player's card, sees "Werewolf"
 - Doppelganger closes eyes
 - In Wave 2 (Werewolf call): Doppelganger opens eyes along with real Werewolves
 - All Werewolves see each other (including Doppelganger-as-Werewolf)
@@ -44,7 +43,6 @@ The Doppelganger is the most complex role in ONUW. This document specifies every
 | Follow-up action | Sees all Werewolf players via thumb-up |
 
 **Detailed behavior:**
-- In Wave 1: Doppelganger peeks a player's card, sees "Minion"
 - Special narrator script: "If you are now a Minion, keep your eyes open. Otherwise, close them."
 - Werewolves extend thumbs (eyes closed)
 - Doppelganger-as-Minion sees which players are Werewolves
@@ -66,7 +64,6 @@ The Doppelganger is the most complex role in ONUW. This document specifies every
 | Follow-up action | Wakes with Masons, sees other Mason players |
 
 **Detailed behavior:**
-- In Wave 1: Doppelganger peeks a player's card, sees "Mason"
 - Doppelganger closes eyes
 - In Wave 2 (Mason call): Doppelganger opens eyes with real Mason(s)
 - Doppelganger and real Mason(s) see each other
@@ -89,7 +86,6 @@ The Doppelganger is the most complex role in ONUW. This document specifies every
 | Follow-up action | Peek one player's card OR two center cards |
 
 **Detailed behavior:**
-- In Wave 1: Doppelganger peeks a player's card, sees "Seer"
 - **Immediately** (still in the Doppelganger phase), the Doppelganger performs the Seer action:
   - Option A: Look at one other player's card
   - Option B: Look at two center cards
@@ -113,7 +109,6 @@ The real Seer acts at the start of Wave 3, also seeing the pre-swap state
 | Follow-up action | Swap own card with another player's, view new card |
 
 **Detailed behavior:**
-- In Wave 1: Doppelganger peeks a player's card, sees "Robber"
 - **Immediately**, the Doppelganger performs the Robber action:
   - Selects one other player
   - Swaps her Doppelganger card with that player's card
@@ -141,7 +136,6 @@ The real Seer acts at the start of Wave 3, also seeing the pre-swap state
 | Follow-up action | Swap two other players' cards (blind) |
 
 **Detailed behavior:**
-- In Wave 1: Doppelganger peeks a player's card, sees "Troublemaker"
 - **Immediately**, the Doppelganger performs the Troublemaker action:
   - Selects two other players
   - Swaps their cards without looking
@@ -163,7 +157,6 @@ The real Seer acts at the start of Wave 3, also seeing the pre-swap state
 | Follow-up action | Swap own card with a center card (blind) |
 
 **Detailed behavior:**
-- In Wave 1: Doppelganger peeks a player's card, sees "Drunk"
 - **Immediately**, the Doppelganger performs the Drunk action:
   - Selects one center card
   - Swaps her Doppelganger card with that center card
@@ -190,7 +183,6 @@ The real Drunk in Wave 3 swaps with a (potentially different) center card.
 | Follow-up action | Peek own card |
 
 **Detailed behavior:**
-- In Wave 1: Doppelganger peeks a player's card, sees "Insomniac"
 - Doppelganger closes eyes (no immediate action)
 - Waves 2 and 3 proceed normally (other roles may swap the Doppelganger's card)
 - In Wave 4: Real Insomniac wakes and peeks own card
@@ -212,10 +204,6 @@ Wave 4. This is the only way the Doppelganger can learn she was swapped.
 | Follow-up wave | None |
 | Follow-up action | None |
 
-**Detailed behavior:**
-- In Wave 1: Doppelganger peeks a player's card, sees "Villager"
-- Doppelganger closes eyes. No further action during the night.
-
 **Win condition:** Village team.
 
 ---
@@ -228,10 +216,6 @@ Wave 4. This is the only way the Doppelganger can learn she was swapped.
 | Follow-up wave | None |
 | Follow-up action | None |
 
-**Detailed behavior:**
-- In Wave 1: Doppelganger peeks a player's card, sees "Tanner"
-- Doppelganger closes eyes. No further action during the night.
-
 **Win condition:** whoever holds the Doppelganger card at the end wins **only** if eliminated. This is independent of other team wins.
 
 ---
@@ -243,10 +227,6 @@ Wave 4. This is the only way the Doppelganger can learn she was swapped.
 | Team becomes | Village |
 | Follow-up wave | None |
 | Follow-up action | None |
-
-**Detailed behavior:**
-- In Wave 1: Doppelganger peeks a player's card, sees "Hunter"
-- Doppelganger closes eyes. No further action during the night.
 
 **Win condition:** Village team. Additionally, if the holder of the Doppelganger card is eliminated, the player they voted for is too (Hunter's passive ability).
 
@@ -267,8 +247,6 @@ This scenario cannot occur in the base game (there is only one Doppelganger card
 The Doppelganger would see "Doppelganger" and do nothing further. No recursive copying.
 
 ---
-
-## Doppelganger Swap Interactions
 
 ## Team Resolution Rule
 
@@ -291,7 +269,6 @@ If the Robber targets the Doppelganger during Wave 3:
 - The Doppelganger's team for win conditions is **Village** (Robber card = Village team)
 - The Robber's team for win conditions **matches whatever the Doppelganger copied** (the Doppelganger card carries the copied role).
   If the Doppelganger copied Werewolf, the Robber is now on the Werewolf team.
-- The `doppelganger_copied_role` is a property of the **card**, not the player — it follows the card to whoever holds it
 
 ### Doppelganger Is Troublemaker'd
 
@@ -301,27 +278,9 @@ If the Troublemaker swaps the Doppelganger with another player:
 - The Doppelganger's **team for win conditions** is determined by whichever card is now in front of her (not the copied role)
 - The other player's **team for win conditions** is determined by the Doppelganger card they now hold — which means the **copied role's team**
   (e.g., if the Doppelganger copied Werewolf, the other player is now on the Werewolf team)
-- The **copied role information** (night actions, passive abilities) is a property of the Doppelganger card — it follows the card, not the original Doppelganger player
 
 ### Doppelganger-as-Robber Steals, Then Gets Robbed
 
 1. Wave 1: Doppelganger copies Robber, steals Alice's Werewolf card → Doppelganger now has Werewolf card, Alice has Doppelganger card (which carries copied role = Robber)
 2. Wave 3: Real Robber steals from Doppelganger → Robber gets Werewolf card, Doppelganger gets Robber card
 3. Final: Doppelganger holds Robber card → Village team. Robber holds Werewolf card → Werewolf team. Alice holds Doppelganger card (copied Robber) → Village team.
-
-## Summary Table
-
-| Copied Role | Team | Follow-up Timing | Follow-up Action | Gains Information? |
-|-------------|------|-------------------|------------------|--------------------|
-| Werewolf | Werewolf | Wave 2 | See teammates | Yes |
-| Minion | Werewolf | Wave 1 (special) | See Werewolves | Yes |
-| Mason | Village | Wave 2 | See Masons | Yes |
-| Seer | Village | Wave 1 (immediate) | Peek player/center | Yes |
-| Robber | Village→varies | Wave 1 (immediate) | Swap + peek | Yes |
-| Troublemaker | Village | Wave 1 (immediate) | Swap two others | No |
-| Drunk | Village→varies | Wave 1 (immediate) | Swap with center | No |
-| Insomniac | Village | Wave 4 | Peek own card | Yes |
-| Villager | Village | None | — | No (beyond initial peek) |
-| Tanner | Independent | None | — | No (beyond initial peek) |
-| Hunter | Village | None | — | No (beyond initial peek) |
-| Doppelganger | Village | None | — | No (beyond initial peek) |
