@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../copy/copy.dart';
 import '../feel/press.dart';
-import '../layout/set_words.dart';
 import '../layout/space.dart';
 import '../skin/art_set.dart';
 import '../skin/dress.dart';
@@ -15,6 +14,7 @@ import 'name_tag.dart';
 import 'paper_mark.dart';
 import 'paper_piece.dart';
 import 'paper_seal.dart';
+import 'phone_mark.dart';
 import 'player_row.dart';
 import 'player_token.dart';
 import 'vote_stamp.dart';
@@ -41,7 +41,8 @@ import 'you_tag.dart';
 ///   and its sigil and name dim alike.
 /// - [practice]: "Practice" after the name, on its line.
 /// - [state]: a player still to vote has the hourglass ([WaitingMark]) at the
-///   row's end, one whose phone is away "Away"; one who has voted, nothing. The
+///   row's end, one whose phone is silent a phone face down ([PhoneMark]); one
+///   who has voted, nothing. The
 ///   room for either is kept in every row ([signRoomOf]), so no name moves
 ///   when one votes; No one and a practice player, whom the server plays, are
 ///   never waited for and have none.
@@ -109,21 +110,13 @@ class VoteSlip extends StatefulWidget {
   static double _signOf(PlayerRowSize size) =>
       math.max(_signLeast, size.token.size * _signShare);
 
-  static TextStyle _awayStyle(BuildContext context) =>
-      context.skin.typography.tag;
+  /// The phone's height, as a share of the hourglass's.
+  static const _phoneShare = 1.1;
 
-  /// The room kept at a row's end for the hourglass or "Away", with the gap
+  /// The room kept at a row's end for the hourglass or the phone, with the gap
   /// before it.
-  static double signRoomOf(
-    BuildContext context,
-    PlayerRowSize size, {
-    bool practice = false,
-  }) {
-    if (practice) return 0;
-    final away = SetWords.of(context, CommonCopy.away, _awayStyle(context));
-    final width = away.width.ceilToDouble();
-    return size.gap + math.max(width, _signOf(size));
-  }
+  static double signRoomOf(PlayerRowSize size, {bool practice = false}) =>
+      practice ? 0 : size.gap + _signOf(size);
 
   @override
   State<VoteSlip> createState() => _VoteSlipState();
@@ -162,21 +155,21 @@ class _VoteSlipState extends State<VoteSlip> with TickerProviderStateMixin {
 
   bool get _tappable => widget.onTap != null && !widget.dimmed;
 
-  /// The row's end: the hourglass, fading out as the vote is given, or
-  /// "Away".
+  /// The row's end: the hourglass, fading out as the vote is given, or the
+  /// phone face down.
   Widget _sign(BuildContext context, Color ink) {
     final size = widget.size;
     return SizedBox(
-      width: VoteSlip.signRoomOf(context, size) - size.gap,
-      child: Align(
-        alignment: Alignment.centerRight,
+      width: VoteSlip._signOf(size),
+      child: Center(
         child: switch (widget.state) {
           TagState.plain => null,
-          TagState.gone => Text(
-            CommonCopy.away,
-            maxLines: 1,
-            softWrap: false,
-            style: VoteSlip._awayStyle(context).copyWith(color: ink),
+          TagState.gone => PhoneMark(
+            height: VoteSlip._signOf(size) * VoteSlip._phoneShare,
+            ink: ink,
+            paper: _yours
+                ? context.ground.danger
+                : PaperPiece.fillOf(context, PaperPart.scrap),
           ),
           TagState.pending || TagState.done => AnimatedOpacity(
             opacity: widget.state == TagState.pending ? 1 : 0,
@@ -199,7 +192,7 @@ class _VoteSlipState extends State<VoteSlip> with TickerProviderStateMixin {
     final said = [
       if (_yours) SpokenCopy.yourVote,
       if (widget.state == TagState.pending) SpokenCopy.stillToGo,
-      if (widget.state == TagState.gone) CommonCopy.away,
+      if (widget.state == TagState.gone) SpokenCopy.away,
     ];
     return said.isEmpty ? null : said.join(', ');
   }
