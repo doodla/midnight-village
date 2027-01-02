@@ -9,6 +9,7 @@ import '../../../../design_system/feel/foot_guard.dart';
 import '../../../../design_system/feel/haptics.dart';
 import '../../../../design_system/feel/phase_change.dart';
 import '../../../../design_system/feel/sounds.dart';
+import '../../../../design_system/feel/watched.dart';
 import '../../../../design_system/layout/space.dart';
 import '../../../../design_system/primitives/furled_scroll.dart';
 import '../../../../design_system/primitives/hanging_lantern.dart'
@@ -47,38 +48,20 @@ import '../shell/table_changes.dart' show TableChanges;
 
 part 'end_board_sky.dart';
 
-/// The end of the game, settled: a notice board in the village square at
-/// dawn, lit by one lantern (docs/specs/frontend/end-board.md). The banner
-/// says who was hanged and what that means for this phone's player; every
-/// player's card is pinned on the board (winners larger and in the light, the
-/// hanged with a black ribbon, the votes as name tags under the card they
-/// chose); at the foot are the line about this player's own card, the scraps
-/// and the one amber plaque. The board is the plan `planEndBoard` made: this
-/// measures the words, gives the plan the room there is, and draws it. When
-/// the board is taller than its window it scrolls between the fixed banner
-/// (the roof its eave) and the fixed foot, opening where the hanged are in
-/// view. No motion: the reveal and "What happened" are other pieces.
+/// The village notice board at dawn (docs/specs/frontend/end-board.md).
+/// [planEndBoard] places each player's card and votes between the fixed
+/// banner and controls. Tall boards open on the hanged players. Only the
+/// results, [viewerId], host information and available room determine the
+/// plan. Changes to [marks] leave the cards in place.
 ///
-/// Built from the results alone (what this phone's player may see is exactly
-/// what the results body gives), who this phone's player is ([viewerId]), and
-/// who is host. Who wants another game and who has left ([marks]) are worn
-/// on the cards and on this phone's "Play again"; they never move a card, so
-/// the plan is not made again for them.
+/// [reveal] plays the hanging and card turns once. A touch settles the
+/// board immediately. Screen readers and reduced motion get a fade, and
+/// players opening results later see the settled board without vibration.
 ///
-/// With [reveal] (the results arrived while this phone was in the game) the
-/// board plays its reveal once (`revealOf`, section 8 of the spec): face down
-/// in place, the hanged up big and stamped with the one knock, then every card
-/// turned and the board settled. A touch anywhere settles it at once (the
-/// controls work from the first frame); reduce motion or a screen reader gets
-/// the settled board, faded in. Without [reveal] (opened late, a second view)
-/// it is the settled board and nothing moves or vibrates.
-///
-/// "What happened" replays the night on the board itself ([EndNight]): the
-/// sky turns to night, every card turns to the face it was dealt, and each
-/// step of the night plays on a tap (a swipe left; a swipe right goes back),
-/// its twine tied between the cards and its words on a slip on the board's
-/// rail; the scrap becomes the way back, and the settled board comes back
-/// exactly as it was. Nothing vibrates and nothing advances by itself.
+/// “What happened” replays [EndNight] on the same board. Tap or swipe left
+/// to advance and swipe right to go back. Each step ties the cards together
+/// with twine and explains the action on the rail. Nothing advances on its
+/// own. Leaving the replay restores the original results.
 class EndBoardView extends StatefulWidget {
   const EndBoardView({
     super.key,
@@ -299,6 +282,7 @@ class _EndBoardViewState extends State<EndBoardView>
 
   (Object, double, double, List<String>)? _fit;
   (Object, EndBoardPlan)? _plan;
+  EndBoardWindow? _board;
   (Object, double)? _least;
   final _own = OwnLinePlan();
 
@@ -588,12 +572,17 @@ class _EndBoardViewState extends State<EndBoardView>
         if (mounted) _night.laidOut.value = plan.atNight;
       });
     }
-    // What holds still in the reveal is its own layer, painted once, and
-    // settled it keeps it.
-    return RepaintBoundary(
-      child: EndRead.board.part(
-        EndBoardWindow(plan: plan, scrollController: widget.scrollController),
-      ),
-    );
+    // A change in the controls need not rebuild every card. The window
+    // and its children listen to marks, reveal and night changes themselves.
+    final board = _board;
+    if (board == null ||
+        !identical(board.plan, plan) ||
+        !identical(board.scrollController, widget.scrollController)) {
+      _board = EndBoardWindow(
+        plan: plan,
+        scrollController: widget.scrollController,
+      );
+    }
+    return RepaintBoundary(child: EndRead.board.part(_board!));
   }
 }

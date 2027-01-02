@@ -20,7 +20,6 @@ import 'package:midnight_village/design_system/feel/upright.dart';
 import 'package:midnight_village/design_system/primitives/vote_slip.dart';
 import 'package:midnight_village/design_system/skin/card_back.dart';
 import 'package:midnight_village/design_system/skin/werewolf_portrait.dart';
-import 'package:midnight_village/design_system/skin/dress.dart';
 import 'package:midnight_village/design_system/skin/ground.dart';
 import 'package:midnight_village/design_system/skin/ground_scope.dart';
 import 'package:midnight_village/design_system/skin/skin_choice.dart';
@@ -29,7 +28,6 @@ import 'package:midnight_village/design_system/teach/learned_store.dart';
 import 'package:midnight_village/features/auth/domain/auth_state.dart';
 import 'package:midnight_village/features/auth/domain/user.dart';
 import 'package:midnight_village/features/auth/presentation/auth_notifier.dart';
-import 'package:midnight_village/features/game/data/game_service.dart';
 import 'package:midnight_village/features/game/presentation/card_back_provider.dart';
 import 'package:midnight_village/features/game/presentation/game_socket.dart';
 import 'package:midnight_village/features/game/presentation/shell/table_shell.dart';
@@ -37,7 +35,6 @@ import 'package:midnight_village/features/game/presentation/table_screen.dart';
 import 'package:go_router/go_router.dart';
 import 'package:midnight_village/features/lobby/presentation/deal_heard.dart';
 import 'package:midnight_village/features/lobby/data/home_service.dart';
-import 'package:midnight_village/features/lobby/data/lobby_service.dart';
 import 'package:midnight_village/features/game/domain/screen_table.dart'
     show AppScreen;
 import 'package:midnight_village/features/lobby/presentation/home_numbers.dart';
@@ -177,12 +174,6 @@ class ShellSetup {
   /// choice; only the screen gallery sets it (the lunge, as outside a game).
   static WerewolfPortrait? pinnedWerewolf;
 
-  /// The dress every screen of the app is shown in (`DressScope`): only the
-  /// paper-dress pictures (`test_screens/paper_dress_test.dart`) set it; a
-  /// test of the app never does, so it runs what players get (the screens the
-  /// owner chose dressed up are dressed by themselves).
-  static Dress? pinnedDress;
-
   /// The first `/me/`, held ([pump]'s `holdMe`).
   HeldReplies? meReplies;
 
@@ -202,15 +193,18 @@ class ShellSetup {
   }) {
     final client = AuthenticatedClient.forTesting(dio: http.dio);
     return ProviderScope(
+      // Each simulated phone owns its providers, including held requests.
+      key: ObjectKey(this),
       overrides: [
         devicePreferencesProvider.overrideWithValue(DevicePreferences()),
         learnedCuesProvider.overrideWith(() => SheetLearned(learned)),
         accountOf(
           AuthState.authenticated(User(id: userId, displayName: 'P$userId')),
         ),
-        authenticatedClientProvider.overrideWithValue(client),
-        gameServiceProvider.overrideWithValue(GameService(client: client)),
-        lobbyServiceProvider.overrideWithValue(LobbyService(client: client)),
+        authenticatedClientProvider.overrideWith((ref) {
+          ref.onDispose(client.close);
+          return client;
+        }),
         homeServiceProvider.overrideWithValue(
           HomeService(client: ApiClient(dio: http.dio)),
         ),
@@ -247,11 +241,9 @@ class ShellSetup {
             ),
             child: GroundScope(
               ground: GroundKind.night,
-              child: switch (pinnedDress) {
-                final dress? => DressScope(dress: dress, child: child!),
-                null when upright => LostFingers(child: Upright(child: child!)),
-                null => child!,
-              },
+              child: upright
+                  ? LostFingers(child: Upright(child: child!))
+                  : child!,
             ),
           );
           if (appRoutes) {

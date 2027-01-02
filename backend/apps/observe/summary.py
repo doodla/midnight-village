@@ -1,7 +1,7 @@
 """A phone's speed summary, cut to what may be kept.
 
 The app sends one (``frontend/lib/core/perf/field_summary.dart``) at the end of a game,
-and one of the play before its tab was hidden. This keeps only:
+and one on disconnect or tab hide. This keeps only:
 
 * the keys named here, at the depth named here; anything else is dropped;
 * labels made only of the closed lists' words (``vocabulary.py``): a label with any
@@ -23,7 +23,15 @@ and one of the play before its tab was hidden. This keeps only:
 * ``failed``: per request, how many got ``no_answer`` and how many a ``server_error``
   (5xx); ``lost_taps``: per kind of tap (``vocabulary.LOST_TAPS``), how many were
   ``lost`` and how many ``landed`` later by themselves (one lost in the summary before
-  may land in this one). Never what was picked.
+  may land in this one). ``vote_transport`` counts pick and lock messages by
+  transport and outcome. A late vote acknowledgement or a lost tap can be
+  the only measurement since the previous report. Never what was picked.
+* ``pace``: per screen and per declared change of screen (``vocabulary.CHANGES``), the
+  gaps between pictures while something moved: how many (``pictures``), their sum
+  (``ms``), the ``worst``, how many were ``late`` (over 25 ms), ``over_50`` and
+  ``over_100``, and of the late ones how many had a slow ``page`` or a slow
+  ``drawing``; and the 60-a-second slots that passed (``due``) and that no picture came
+  in (``missed``), which the first builds did not send. An entry that cannot be true is dropped whole;
 * ``errors``: per screen, how often the app broke there, by ``<where> <what>``
   (``vocabulary.ERROR_WHERE``, ``ERROR_WHAT``). Never the error's text. A summary of
   errors alone is kept: an app that breaks as it opens is tapped by nobody.
@@ -57,13 +65,27 @@ CHANGE_LEGS = ("first", "content")
 # setup: a new connection (DNS, TCP, TLS; 0 reused); before: the app sending it to the
 # request going, less setup (a CORS preflight, the queue); wait: to the first byte.
 REQUEST_LEGS = ("round", "server", "connect", "outside", "setup", "before", "wait")
-ENDS = ("end_board", "hidden")
+ENDS = ("end_board", "hidden", "disconnect")
 COLD_KINDS = ("boot", "db_wake")
 RENDERERS = ("canvaskit", "skwasm")
 FALLBACKS = ("wasm_start_failed",)
 RESTARTS = ("died", "reloaded", "discarded")
 STALL_COUNTS = ("tasks", "frames")
 FAILED_COUNTS = ("no_answer", "server_error")
+# The app sends the gaps to a tenth of a ms.
+PACE_ROUNDING = 0.05
+PACE_SLOTS = ("due", "missed")
+PACE_COUNTS = (
+    "pictures",
+    "late",
+    "over_50",
+    "over_100",
+    "page",
+    "drawing",
+    "due",
+    "missed",
+)
+VOTE_COUNTS = ("socket", "accepted", "fallback", "http")
 LOST_COUNTS = ("lost", "landed")
 ENV_NUMBERS = (
     "pixel_ratio",
@@ -146,20 +168,65 @@ def _errors(value: Any) -> dict[str, int]:
     )
 
 
-def _frames(value: Any) -> dict[str, Any] | None:
+def valid_frames(value: Any) -> bool:
+    """A missing counter cannot establish that all frames were fast."""
     if not isinstance(value, dict):
+        return False
+    frames, slow, severe = (value.get(k) for k in ("frames", "over_50", "over_100"))
+    if any(type(count) is not int for count in (frames, slow, severe)):
+        return False
+    return 0 < frames <= MOST_MS and 0 <= severe <= slow <= frames
+
+
+def _frames(value: Any) -> dict[str, Any] | None:
+    if not valid_frames(value):
         return None
-    frames = _count(value.get("frames"))
-    if not frames:
-        return None
-    kept: dict[str, Any] = {"frames": frames}
-    for name in ("over_50", "over_100"):
-        kept[name] = _count(value.get(name)) or 0
+    kept = {name: value[name] for name in ("frames", "over_50", "over_100")}
     for name in ("worst", "median"):
         number = _number(value.get(name))
         if number is not None:
             kept[name] = number
     return kept
+
+
+def _pace_entry(value: Any) -> dict[str, Any] | None:
+    """One screen's or change's gaps, or None when a count is missing or impossible."""
+    if not isinstance(value, dict):
+        return None
+    # The first builds to send gaps counted no slots: neither name, never one alone.
+    slots = any(name in value for name in PACE_SLOTS)
+    names = [name for name in PACE_COUNTS if slots or name not in PACE_SLOTS]
+    counts = {name: value.get(name) for name in names}
+    if any(type(n) is not int or not 0 <= n <= MOST_MS for n in counts.values()):
+        return None
+    ms, worst = _number(value.get("ms")), _number(value.get("worst"))
+    if not ms or not worst or worst > ms:
+        return None
+    late = counts["late"]
+    longest = worst + PACE_ROUNDING
+    if not (
+        0 < counts["pictures"]
+        and counts["over_100"] <= counts["over_50"] <= late <= counts["pictures"]
+        and counts["page"] <= late
+        and counts["drawing"] <= late
+        and (not slots or 0 <= counts["due"] - counts["missed"] <= counts["pictures"])
+        and (longest > 25 or not late)
+        and (longest > 50 or not counts["over_50"])
+        and (longest > 100 or not counts["over_100"])
+        and ms <= counts["pictures"] * longest + PACE_ROUNDING
+    ):
+        return None
+    return {**counts, "ms": ms, "worst": worst}
+
+
+def _pace(raw: Any) -> dict[str, Any]:
+    if not isinstance(raw, dict):
+        return {}
+    parts = {
+        "screens": _map(raw.get("screens"), vocabulary.screen, _pace_entry),
+        "changes": _map(raw.get("changes"), vocabulary.change, _pace_entry),
+    }
+    return {name: part for name, part in parts.items() if part}
 
 
 def _cold(raw: Any) -> list[dict[str, Any]]:
@@ -242,15 +309,32 @@ def clean(raw: Any) -> tuple[dict[str, Any], str] | None:
     }
     if failed := _map(raw.get("failed"), vocabulary.request, _tally(FAILED_COUNTS)):
         summary["failed"] = failed
+    if routes := _map(
+        raw.get("vote_transport"),
+        lambda name: name in ("pick", "lock"),
+        _tally(VOTE_COUNTS),
+    ):
+        summary["vote_transport"] = routes
     if lost := _map(raw.get("lost_taps"), vocabulary.lost_tap, _tally(LOST_COUNTS)):
         summary["lost_taps"] = lost
     if errors := _map(raw.get("errors"), vocabulary.screen, _errors):
         summary["errors"] = errors
+    if pace := _pace(raw.get("pace")):
+        summary["pace"] = pace
     if stalls := _stalls(raw.get("stalls")):
         summary["stalls"] = stalls
     if raw.get("restart") in RESTARTS:
         summary["restart"] = raw["restart"]
-    if not (summary["taps"] or summary["requests"] or errors):
+    # A vote acknowledgement or a late landing can follow the tab hiding
+    # and sending the interaction that started it.
+    if not (
+        summary["taps"]
+        or summary["requests"]
+        or errors
+        or routes
+        or lost
+        or summary["socket"]["dropped"]
+    ):
         return None
     agent = env.get("agent")
     return summary, device(agent if isinstance(agent, str) else "")

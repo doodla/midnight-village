@@ -10,8 +10,10 @@ from typing import Any
 from django.conf import settings
 from django.db.models import Exists, OuterRef
 
+from autobahn.exception import Disconnected
 from channels.consumer import get_handler_name
 from channels.db import database_sync_to_async
+from channels.exceptions import StopConsumer
 from channels.generic.websocket import (
     AsyncJsonWebsocketConsumer,
 )
@@ -43,7 +45,7 @@ class TolerantJsonWebsocketConsumer(AsyncJsonWebsocketConsumer):
     handlers still dispatch as usual.
 
     A frame the phone sent (``websocket.receive``) is handled inside
-    ``frames.received``: any database write it makes is refused (principle 7).
+    ``frames.received``: only an authenticated action view may write.
 
     However the connection ends (the phone leaves, an error, a cancelled task),
     ``tidy_steps`` run, once: Channels calls ``disconnect`` only for a phone that
@@ -63,8 +65,17 @@ class TolerantJsonWebsocketConsumer(AsyncJsonWebsocketConsumer):
         return []
 
     async def __call__(self, scope, receive, send):
+        async def to_phone(message):
+            # A group event can win dispatch just after the peer closed, before
+            # websocket.disconnect. Daphne raises Disconnected, ASGI 2.4 uses
+            # OSError. Only translate failures of the actual transport send.
+            try:
+                await send(message)
+            except (Disconnected, OSError) as error:
+                raise StopConsumer from error
+
         try:
-            return await super().__call__(scope, receive, send)
+            return await super().__call__(scope, receive, to_phone)
         except asyncio.CancelledError:
             hurry()
             raise

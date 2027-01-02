@@ -493,6 +493,20 @@ void main() {
       await s.close(tester);
     });
 
+    testWidgets('a tap on it as the talk comes was meant for the night: it '
+        'stays to be read', (tester) async {
+      final (s, held) = await _pressed(tester, _roles.first);
+      held.releaseAll();
+      await s.settle(tester);
+      _dawn(s, recordedMe(_roles.first.talk));
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.tapAt(tester.getCenter(_held.last));
+      await s.settle(tester);
+      await tester.pump(const Duration(seconds: 3));
+      expect(_letter, findsOneWidget);
+      await s.close(tester);
+    });
+
     testWidgets('a finger resting on it keeps it; the lift puts it in', (
       tester,
     ) async {
@@ -507,6 +521,45 @@ void main() {
       await tester.pump(NightCardOver.goesIn + fingerFrame);
       await tester.pump();
       expect(_held, findsNothing);
+      await s.close(tester);
+    });
+
+    testWidgets('a held card recentres after a resize and tucks into the '
+        'envelope at its new position', (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(360, 800);
+      addTearDown(tester.view.reset);
+      final s = await read(tester);
+      await tester.pump(NightCardOver.firstMoment);
+      final finger = await tester.startGesture(tester.getCenter(_letter));
+      await tester.pump(fingerFrame);
+
+      const larger = Size(412, 915);
+      tester.view.physicalSize = larger;
+      await tester.pump();
+      await tester.pump(Motion.reveal);
+      // Keep holding past the reading timer and the whole tuck.
+      await tester.pump(long);
+      await tester.pump(NightCardOver.goesIn);
+      final card = tester.getRect(_letter);
+      final note = tester.getRect(find.byType(SealedNote));
+      expect(card.width, closeTo(HeldFace.widthFor(larger.width), 0.01));
+      expect(card.center.dx, closeTo(larger.width / 2, 0.01));
+      expect(card.bottom, lessThan(note.top));
+
+      await finger.up();
+      await tester.pump();
+      // As the card slides behind the paper it straddles the mouth.
+      await tester.pump(NightCardOver.goesIn * 0.6);
+      final tucking = tester.getRect(_letter);
+      expect(tucking.width, lessThan(note.width));
+      expect(tucking.center.dx, closeTo(note.center.dx, 0.01));
+      expect(tucking.top, lessThan(note.top));
+      expect(tucking.bottom, greaterThan(note.top));
+      await tester.pump(NightCardOver.goesIn);
+      await tester.pump();
+      expect(_held, findsNothing);
+      expect(s.posts('/ready/'), 0);
       await s.close(tester);
     });
 

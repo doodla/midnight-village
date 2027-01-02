@@ -1,13 +1,6 @@
 {{flutter_js}}
 {{flutter_build_config}}
 
-// The launch mark in index.html stays under Flutter's view until the app's
-// first frame is painted, then goes (nothing is waited for).
-window.addEventListener('flutter-first-frame', function () {
-  var launch = document.getElementById('launch');
-  if (launch) launch.remove();
-}, { once: true });
-
 // Flutter's loader runs the WebAssembly build where the browser can and the
 // JavaScript one elsewhere. A WebAssembly build that fails to start, in its
 // load or in its engine's start, before its first picture, starts the
@@ -136,6 +129,30 @@ function mvLoad(settings, version) {
   _flutter.loader.load(settings).catch(fallBack);
 }
 
+// Both engines wait for the font manifest, then its fonts, before the
+// first frame. On a cold visit overlap those two trips with loading the app.
+// The engine uses fetch(), including for fonts, so the hints must match
+// its request mode and credentials. Leave room for the link's name page.
+function mvHintFonts() {
+  [
+    'FontManifest.json',
+    'fonts/MaterialIcons-Regular.otf',
+    'assets/fonts/gloock/Gloock-Regular.ttf',
+    'assets/fonts/figtree/Figtree-Regular.ttf',
+    'assets/fonts/figtree/Figtree-Medium.ttf',
+    'assets/fonts/figtree/Figtree-SemiBold.ttf',
+    'assets/fonts/figtree/Figtree-Bold.ttf',
+  ].forEach(function (asset) {
+    var hint = document.createElement('link');
+    hint.rel = 'preload';
+    hint.as = 'fetch';
+    hint.crossOrigin = 'anonymous';
+    hint.fetchPriority = 'low';
+    hint.href = 'assets/' + asset;
+    document.head.appendChild(hint);
+  });
+}
+
 // Flutter's service worker serves repeat visits from its cache. This script
 // is inlined in index.html (which the worker always fetches from the network
 // first), so it always knows this build's version.
@@ -145,6 +162,10 @@ function mvLoad(settings, version) {
   var settings = {};
   if (mvFailedBefore(version)) {
     window.mvWasmStartFailed = true;
+    settings.config = MV_JS;
+  }
+  // `/speed?renderer=js` (lib/features/speed) measures the JavaScript build: this visit only.
+  if (/^\/speed\/?$/.test(location.pathname) && /[?&]renderer=js(&|$)/.test(location.search)) {
     settings.config = MV_JS;
   }
   if (workers && workers.controller) {
@@ -162,6 +183,8 @@ function mvLoad(settings, version) {
   // first picture and the secrets' art: lib/core/web/start_done_web.dart
   // calls this), since its install would compete with that start.
   mvLoad(settings, version);
+  // Never hint through a returning phone's worker before its update check.
+  if (version) mvHintFonts();
   if (workers && version) {
     mvKeepVisit(workers);
     window.mvStarted = function () {

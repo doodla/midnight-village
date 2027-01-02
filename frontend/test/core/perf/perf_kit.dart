@@ -45,7 +45,7 @@ Set<String> quotedWords(String source, String name) {
     '$name = (?:frozenset\\(\\s*)?[({]([^)}]*)[)}]',
   ).firstMatch(code)!;
   return {
-    for (final m in RegExp(r'"([A-Za-z_]+)"').allMatches(found.group(1)!))
+    for (final m in RegExp(r'"([A-Za-z_0-9]+)"').allMatches(found.group(1)!))
       m.group(1)!,
   };
 }

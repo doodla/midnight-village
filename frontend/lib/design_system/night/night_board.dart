@@ -170,6 +170,11 @@ class NightBoard extends ConsumerStatefulWidget {
   /// How far this turn's choose has come, as the caller holds it.
   final ChooseState choose;
 
+  /// Room for two rows of seats and the table's band at large text. In
+  /// a shorter browser window the clock and board scroll together above
+  /// Choose, at the same height for every role.
+  static const leastBodyHeight = 320.0;
+
   /// The strip behind the title grows by [stripShare] of the height beyond
   /// [tallPhone], to at most [stripMost], at a table of [smallTable] seats.
   static const smallTable = 3;
@@ -186,8 +191,7 @@ class _NightBoardState extends ConsumerState<NightBoard>
   @override
   final _replay = CueReplay();
 
-  /// The clock banner, which a team told at waking and the card a
-  /// Doppelganger became never cover.
+  /// The clock banner, which no open card covers.
   @override
   final _clock = GlobalKey();
   @override
@@ -243,7 +247,8 @@ class _NightBoardState extends ConsumerState<NightBoard>
 
   @override
   void _shows(bool shown) {
-    shown ? widget.link?.finger.opened() : _putAway();
+    widget.link?.shows(shown);
+    if (!shown) _putAway();
     void show() {
       if (mounted && shown != _showing) setState(() => _showing = shown);
     }
@@ -483,6 +488,7 @@ class _NightBoardState extends ConsumerState<NightBoard>
           titleAtZero: _titleAtZero,
           countdown: widget.countdown,
           stripExtra: _stripExtra(context),
+          minBodyHeight: NightBoard.leastBodyHeight,
           body: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [

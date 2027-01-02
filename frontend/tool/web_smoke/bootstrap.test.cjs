@@ -34,7 +34,7 @@ function storage(blocked) {
 
 async function open({
   worker = false, launch = true, fails = 0, engine = 'starts', wasm = true, store = storage(), version = '1234',
-  phone = {}, opened = 'https://x.test/', loaded = [], tells = false, observes = true, namePage, then, beforeStart = () => {},
+  hints = [], phone = {}, opened = 'https://x.test/', loaded = [], tells = false, observes = true, namePage, at = '/', then, beforeStart = () => {},
 } = {}) {
   const told = [];
   let takesOver;
@@ -67,7 +67,7 @@ async function open({
         },
       },
     },
-    location: { origin: 'https://x.test' },
+    location: { origin: 'https://x.test', pathname: at.split('?')[0], search: at.slice(at.split('?')[0].length) },
     performance: {
       getEntriesByType: (type) => (type === 'navigation' ? [{ name: opened }] : [...list]),
     },
@@ -81,7 +81,11 @@ async function open({
       }
     } : undefined,
     URL,
-    document: { getElementById: (id) => (id === 'launch' && page.launch ? {} : null) },
+    document: {
+      getElementById: (id) => (id === 'launch' && page.launch ? {} : null),
+      createElement: (tag) => ({ tag }),
+      head: { appendChild: (link) => hints.push(link) },
+    },
     navigator: {
       serviceWorker: {
         controller: worker ? {} : null,
@@ -143,6 +147,26 @@ async function open({
 }
 
 const JS = { config: { renderer: 'canvaskit' } };
+
+test('the first load hints the fonts once, even on fallback, outside the worker cache', async () => {
+  const fonts = require('../release_assets.json').files.filter((name) => name.endsWith('.ttf'));
+  const files = ['FontManifest.json', 'fonts/MaterialIcons-Regular.otf', ...fonts];
+  for (const options of [{}, { fails: 1 }, { wasm: false }]) {
+    const hints = [];
+    await open({ ...options, hints });
+    assert.deepStrictEqual(hints.map((h) => h.href).sort(), files.map((f) => 'assets/' + f).sort());
+    for (const { href, ...link } of hints) {
+      assert.deepStrictEqual(link, {
+        tag: 'link', rel: 'preload', as: 'fetch', crossOrigin: 'anonymous', fetchPriority: 'low',
+      }, href);
+    }
+  }
+  for (const options of [{ worker: true }, { version: null }]) {
+    const hints = [];
+    await open({ ...options, hints });
+    assert.deepStrictEqual(hints, []);
+  }
+});
 
 test('a WebAssembly build that fails to load starts the JavaScript one, once', async () => {
   const { asked, started } = await open({ fails: 1 });
@@ -381,4 +405,15 @@ test('a return names nothing: its files came through the worker', async () => {
 
 test('nothing waits: no timer is set', () => {
   assert.doesNotMatch(BOOTSTRAP, /setTimeout|setInterval/);
+});
+
+test('/speed?renderer=js starts the JavaScript build for that visit alone', async () => {
+  const js = [{ renderer: 'canvaskit' }];
+  const store = storage();
+  for (const [at, config] of [
+    ['/speed?renderer=js', js], ['/speed/?auto=1&renderer=js', js], ['/speed?auto=1', [{}]], ['/?renderer=js', [{}]],
+  ]) {
+    assert.deepStrictEqual((await open({ at, store })).started, config, at);
+  }
+  assert.strictEqual(store.kept.size, 0);
 });

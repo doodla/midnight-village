@@ -14,12 +14,16 @@ const notAComponent = <String, String>{
       'geometry, nothing drawn: where a link between two cards is tied and how it bends; Twine paints it',
   'primitives/sound_shapes.dart':
       'the eight cut shapes and their spoken names, nothing drawn: SoundKey paints them',
+  'primitives/board_light.dart':
+      'the lantern\'s light of the end board, in a file of its own: its look and '
+      'sample are BoardLight\'s, listed with board_pieces.dart, which exports it',
   'primitives/swap_arrows.dart':
       'the mark of a swap, two cut arrows in the ink of the words beside them',
   'primitives/screen_frame_layout.dart':
       'part of screen_frame.dart: how the screen lays its body out',
   'primitives/art_picture.dart': 'draws a picture of the art set',
   'primitives/art_precache.dart': 'decodes art ahead; draws nothing',
+  'primitives/retained_art.dart': 'reuses a drawing and has no look of its own',
   'primitives/asked_again.dart':
       'asks again for a picture that did not load; its caller draws it',
   'primitives/card_back_paper.dart':
@@ -63,6 +67,7 @@ const notAComponent = <String, String>{
   'primitives/paper_grain.dart': 'the paper\'s grain tile',
   'primitives/paper_light.dart': 'the screen\'s one light',
   'primitives/paper_piece.dart': 'the body of every paper component',
+  'primitives/paper_surface.dart': 'the pixel cache for mounted torn paper',
   'primitives/scene_switcher.dart': 'a scene change',
   'primitives/until_touched.dart':
       'a mark, nothing drawn: a layer up until one touch puts it away',

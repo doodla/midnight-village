@@ -55,7 +55,8 @@ like is its picture (`just look <state>`, `just screens`); what it says is the c
      `CardCopy.nightNext` with the check. A given vote (09) is one line, a check and the count. The navy plate only
      ever means "not yet".
    - **Done is what the server has:** the check, the count, the red row, "Chosen", your own hourglass
-     gone. Until then the button stays down with its words and takes no second tap; lost, it says
+     gone. Until then the button stays down with its words and takes no second tap. After one second,
+     `BannerCopy.confirming` appears above the full action in the same space. Lost, it says
      `BannerCopy.tryAgain` over what it tries ("Vote for Cleo") until it lands. A lost taking back leaves Ready
      down with its check, over `TalkCopy.takeBack`.
    A practice player is done at once. No copy says whom anyone voted for before the end board; the night names no one.
@@ -355,7 +356,9 @@ The faces: `frontend/lib/design_system/faces/face_content.dart`.
 - **A given vote**: the seal is pressed on the row at the tap;
   the server has it: the row turns dried-blood red (owner, 22 November 2026, option B).
   A change takes seal and red off the old row at once.
-  Every other row stays tappable (#339): a tap asks `VoteCopy.changeTo`, which moves the seal.
+  Every other row stays tappable (#339), even while waiting for confirmation.
+  Tapping another name previews the change locally. Pressing `VoteCopy.changeTo` sends it immediately.
+  A late answer to the earlier vote cannot replace the new choice.
   One seal, ever: a lost vote's lifts off and its name stays lifted. Only a lost pick is `BannerCopy.notSent`.
 - Who is still to vote is rule 8's. A player who left stays tappable. At rest the
   plaque says the count, or `VoteCopy.voted` where there is none.

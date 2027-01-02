@@ -20,7 +20,6 @@ from django.db.models.functions import Now
 from django.utils import timezone
 
 from apps.core import timers
-from apps.core.practice import is_practice
 from apps.onuw import presence
 
 from . import basics, night_flow, readiness, voting
@@ -178,7 +177,7 @@ def register_connection(
     the player no longer holds the window open by being inside their grace period;
     in the talk only one who was gone changes who it waits for). The first one back at
     a table nobody was at gives everyone else their grace period again
-    (``_wait_again_for_those_behind``). Also makes sure a presence check is pending for
+    (``readiness._wait_again_for_those_behind``). Also makes sure a presence check is pending for
     this player. Returns True if the player just went from offline to online.
     """
     channel_name = channel_name or _new_channel_name()
@@ -189,14 +188,21 @@ def register_connection(
         was_connected = presence.sweep(
             SocketPresence.objects.filter(game=game, user_id=user_id)
         )
-        SocketPresence.objects.update_or_create(
-            channel_name=channel_name,
-            defaults={
-                "user_id": user_id,
-                "game": game,
-                "connected_at": Now(),
-                "last_seen": Now(),
-            },
+        # A reconnect should not hold the vote's game lock through a
+        # lookup, nested savepoints and an insert. Channel names are unique.
+        SocketPresence.objects.bulk_create(
+            [
+                SocketPresence(
+                    channel_name=channel_name,
+                    user_id=user_id,
+                    game=game,
+                    connected_at=Now(),
+                    last_seen=Now(),
+                )
+            ],
+            update_conflicts=True,
+            unique_fields=["channel_name"],
+            update_fields=["user", "game", "connected_at", "last_seen"],
         )
         basics._after_commit(
             lambda: presence.ensure_check_timer("game", game_id, user_id)
@@ -231,7 +237,7 @@ def register_connection(
             try:
                 with transaction.atomic():  # a savepoint: never costs the connect
                     if game.phase == Phase.DISCUSSION:
-                        _back_at_the_talk(game)
+                        _back_at_the_talk(game, user_id)
                     else:
                         _back_at_a_stage(
                             game, user_id, was_gone=was_gone, was_away=was_away
@@ -254,64 +260,39 @@ def _back_at_a_stage(
     prs = readiness._player_roles(game)
     waits = (
         was_away
-        and _nobody_else_here(game, user_id, prs)
-        and _wait_again_for_those_behind(game, once=not was_gone)
+        and readiness._nobody_else_here(game, user_id, prs)
+        and readiness._wait_again_for_those_behind(game, once=not was_gone)
     )
     if waits:
         prs = readiness._player_roles(game)
     _evaluate_presence(game, announce=was_gone or waits, prs=prs)
 
 
-def _nobody_else_here(game: Game, user_id: int, prs: list[PlayerRole]) -> bool:
-    """Whether every other person's phone is away, one that left a moment ago too: a
-    table lays its phones down one after another."""
-    others = [pr for pr in prs if pr.user_id != user_id and not is_practice(pr.user)]
-    return bool(others) and all(readiness.was_away(game, pr) for pr in others)
-
-
-def _back_at_the_talk(game: Game) -> None:
+def _back_at_the_talk(game: Game, user_id: int) -> None:
     """A phone that was gone from the talk is back: end it if everyone it waits for is
     ready, else tell the table the count. Caller holds the Game lock."""
-    count, _ = _count_for_one_back(game, readiness._player_roles(game))
+    count, _ = _count_for_one_back(game, user_id, readiness._player_roles(game))
     if not voting._advance_if_counted_ready(game, count):
         basics._send_after_commit([(f"game_{game.id}", {"type": "progress", **count})])
 
 
 def _count_for_one_back(
-    game: Game, prs: list[PlayerRole]
+    game: Game, user_id: int, prs: list[PlayerRole]
 ) -> tuple[dict[str, Any], list[PlayerRole]]:
     """The talk's count as a phone that was gone comes back, and the game's rows
     (``prs``, read again if they changed).
 
-    The first phone back at a talk every phone had left may already be ready, with
-    the others seconds behind it. So when that would end the talk, everyone gone who
-    had opened the game gets one more grace period first: the talk waits for those who
-    are not ready, and a vote that opens waits for them all."""
+    The first phone back at a talk every phone had left may already be ready, or tap
+    Ready at once, with the others seconds behind it. So everyone gone who had opened the
+    game gets one more grace period first, and so they do whenever this return would end
+    the talk: it waits for those who are not ready, and a vote that opens for them all."""
     count = readiness.talk_progress(game, prs)
-    if voting._counted_ready(count) and _wait_again_for_those_behind(game):
+    if (
+        voting._counted_ready(count) or readiness._nobody_else_here(game, user_id, prs)
+    ) and readiness._wait_again_for_those_behind(game):
         prs = readiness._player_roles(game)
         count = readiness.talk_progress(game, prs)
     return count, prs
-
-
-def _wait_again_for_those_behind(game: Game, *, once: bool = False) -> bool:
-    """Start the grace period again for everyone gone whose phone had opened the game;
-    with ``once``, not for one it was started again for since it left. Returns whether
-    there was anyone."""
-    now = timezone.now()
-    behind = [
-        pr
-        for pr in game.player_roles.select_for_update().order_by("pk")
-        if not readiness._never_opened(game, pr)
-        and readiness.grace_is_over(game, pr.disconnected_at)
-        and not (once and readiness.waited_again(pr))
-    ]
-    if behind:
-        for pr in behind:
-            readiness.wait_again(pr, now)
-        PlayerRole.objects.bulk_update(behind, ["disconnected_at", "asked"])
-        readiness._schedule_grace_timers_after_commit(game)
-    return bool(behind)
 
 
 def opened_by_reading(game: Game, pr: PlayerRole) -> list[PlayerRole] | None:
@@ -376,12 +357,12 @@ def _back_by_reading(
         if not (was_gone and heard):
             return prs
         if locked.phase == Phase.DISCUSSION:
-            count, prs = _count_for_one_back(locked, prs)
+            count, prs = _count_for_one_back(locked, pr.user_id, prs)
         else:
             if (
                 locked.phase in readiness.GRACE_PHASES
-                and _nobody_else_here(locked, pr.user_id, prs)
-                and _wait_again_for_those_behind(locked)
+                and readiness._nobody_else_here(locked, pr.user_id, prs)
+                and readiness._wait_again_for_those_behind(locked)
             ):
                 prs = readiness._player_roles(locked)
             count = readiness.stage_progress(locked, prs)
@@ -396,7 +377,8 @@ def _game_went_offline(game: Game, pr: PlayerRole, user_id: int) -> None:
     """The player has no fresh socket left: stamp it, tell the table, start the
     grace timer. The ONE code path for a clean last-socket disconnect and for a
     silent death noticed by the presence check. Caller holds the locks."""
-    pr.disconnected_at = timezone.now()
+    dropped_at = timezone.now()
+    pr.disconnected_at = dropped_at
     pr.save(update_fields=["disconnected_at"])
     basics._send_after_commit(
         [
@@ -408,12 +390,20 @@ def _game_went_offline(game: Game, pr: PlayerRole, user_id: int) -> None:
     )
     grace = readiness._grace_seconds(game)
     if game.phase in readiness.GRACE_PHASES and grace > 0:
-        basics._schedule_after_commit(
-            readiness._grace_timer_key(game.id, user_id),
-            grace,
-            "grace_expired",
-            {"game_id": str(game.id), "user_id": user_id},
-        )
+
+        def start_grace() -> None:
+            # Commit and the presence broadcast can take time. A reader may
+            # even have repaired the timer while the broadcast was in flight.
+            elapsed = max(0.0, (timezone.now() - dropped_at).total_seconds())
+            timers.schedule(
+                readiness._grace_timer_key(game.id, user_id),
+                max(0.0, grace - elapsed),
+                "grace_expired",
+                {"game_id": str(game.id), "user_id": user_id},
+                unless_sooner=True,
+            )
+
+        basics._after_commit(start_grace)
 
 
 def unregister_connection(

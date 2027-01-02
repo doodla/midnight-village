@@ -121,7 +121,7 @@ class PracticeTable:
         callbacks run (socket sends recorded, the practice players' drive)."""
         layer = type("Layer", (), {"group_send": self.recorder.group_send})()
 
-        def schedule(key, delay, job, params=None):
+        def schedule(key, delay, job, params=None, *, unless_sooner=False):
             self.scheduled.append(
                 (key, delay, functools.partial(timers.run_job_quietly, job, params))
             )
@@ -878,12 +878,22 @@ def test_nothing_a_person_gets_names_a_practice_players_card(table):
     # (the results on game.results, which show every card and the night's log to
     # everyone, and the views at the results are the only messages that hold it).
     assert t.log_of(b2)[0]["action_type"] == "swap_with_player"
-    before_end = [
-        e
-        for _, e in t.recorder.events
-        if e.get("type") != "game.results"
-        and not (e.get("type") == "own.view" and e["me"]["phase"] == "results")
-    ]
+    results = {
+        group: e["data"]
+        for group, e in t.recorder.events
+        if e.get("type") == "game.results"
+    }
+    before_end = []
+    for group, event in t.recorder.events:
+        if event.get("type") == "game.results":
+            continue
+        if event.get("type") == "own.view" and event["me"]["phase"] == "results":
+            continue
+        if event.get("type") == "vote.reveal":
+            # The consumer holds this copy for recovery and sends it as results.
+            assert event["final_data"] == results[group]
+            event = {k: v for k, v in event.items() if k != "final_data"}
+        before_end.append(event)
     assert not [e for e in before_end if "night_action" in json.dumps(e)]
 
 

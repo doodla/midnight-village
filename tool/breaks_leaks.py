@@ -346,10 +346,10 @@ LEAKS: tuple[Break, ...] = (
         " seat's view",
         edits=(
             Edit(
-                GAME_SOCKET,
-                "if not is_player:",
-                "if is_player is None:",
-                within="GameConsumer.connect",
+                "backend/apps/onuw/routing.py",
+                "User.objects.get(id=user_id, is_active=True, onuw_roles__game_id=game_id)",
+                "User.objects.get(id=user_id, is_active=True)",
+                within="GameAuth.lookup",
             ),
             Edit(
                 "backend/apps/onuw/me.py",

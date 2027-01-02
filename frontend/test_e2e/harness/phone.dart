@@ -21,18 +21,20 @@ import 'failure_report.dart';
 import 'live_table.dart';
 import 'time_budget.dart';
 import 'ui_harness.dart';
+import 'vote_wire.dart';
 
 /// Runs [script] on a fresh app at a phone's size, recording a failure with
 /// its filmstrip folder, and tears the app down whatever happens.
 Future<void> runPhone(
   WidgetTester tester,
   String name,
-  Future<void> Function(Phone r) script,
-) async {
+  Future<void> Function(Phone r) script, {
+  VoteWire? voteWire,
+}) async {
   tester.view.physicalSize = const Size(780, 1688);
   tester.view.devicePixelRatio = 2;
   addTearDown(tester.view.reset);
-  final ui = UiHarness(tester);
+  final ui = UiHarness(tester, voteWire: voteWire);
   final phone = Phone(tester, ui, name);
   try {
     await ui.pumpApp();
@@ -226,8 +228,18 @@ class Phone {
     );
     expect((await api(oracle))['vote_locked']['${alice.userId}'], isFalse);
     await shoot('vote-picked');
+    if (ui.voteWire case final wire? when wire.fault == VoteFault.pickReply) {
+      // Do not give the vote yet: it would supersede the lost pick.
+      await ui.pumpUntil(
+        () => wire.replayAnswered,
+        reason: 'HTTP replay of the unanswered pick',
+        rounds: 200,
+      );
+    }
 
+    // A lost lock can now recover before the slow-answer message appears.
     await tapButton(until: () => button.phase == ButtonPhase.done);
+    expect(text(BannerCopy.confirming), isFalse);
     await api(
       () => pollUntil(
         () async => (await oracle())['vote_locked']['${alice.userId}'] == true,
@@ -354,7 +366,8 @@ class Phone {
   /// [rest] (the rest of the table, through the API) ends the window. When
   /// the phone's Choose [broughtAResult], it is up by itself: inside the night
   /// the board stays with it until the player touches it away; the talk comes
-  /// under it, and a touch there puts it into My night.
+  /// under it, an early finger keeps it there and the next touch puts it into
+  /// My night.
   Future<void> tableMovesOn(
     Future<void> Function() rest, {
     required bool broughtAResult,
@@ -367,16 +380,22 @@ class Phone {
       reason: 'the table has moved on',
     );
     expect(resultUp, isTrue, reason: 'the result stays until touched');
-    await shoot('result-stays');
     if (boardKept) {
+      await shoot('result-stays');
       await tester.tapAt(tester.getCenter(find.byType(UntilTouched).first));
       return tester.pump();
     }
-    // A touch counts once the talk has stood a moment.
+    // By itself it goes once it was up for its reading time, which a slow
+    // machine spends before the talk stands: a finger keeps it here.
+    final card = tester.getCenter(find.byType(HeldFace).last);
+    final finger = await tester.startGesture(card);
+    await shoot('result-stays');
     await tester.pump(Motion.dawn);
     await tester.pump(NightCardOver.firstMoment);
     await tester.pump();
-    await tester.tapAt(tester.getCenter(find.byType(HeldFace)));
+    expect(find.byType(HeldFace), findsOneWidget, reason: 'under the finger');
+    await finger.up();
+    await tester.tapAt(card);
     await ui.pumpUntil(() => !resultUp, reason: 'the card in My night');
   }
 

@@ -71,9 +71,8 @@ imported or read off a tool loaded by its path (`tool/tool_imports.py`).
 
 **Python tools are Astral's.** uv runs every Python command, ruff lints and formats, ty checks types, at
 `backend/uv.lock`'s versions; one root `ruff.toml` and `ty.toml`, no baseline: fix every finding at its cause.
-A file loaded by its path goes through `tool/by_path.py`. The one exemption: the five art stages in
-`frontend/tool/layers` that `exec` the stage before them. A script outside the backend carries PEP 723
-metadata and a `uv run` shebang, and is executable. `tool/astral_only.py` fails a replaced tool named in a changed file.
+A file loaded by its path goes through `tool/by_path.py`. A script outside the backend carries PEP 723 metadata
+and a `uv run` shebang, and is executable. `tool/astral_only.py` fails a replaced tool named in a changed file.
 
 **Recorded breaks.** `just prove-guards` puts deliberate mistakes in a throwaway copy of the tree, one at a
 time; the test named for each must fail. They are kept for what a silent test would cost most: who learns which
@@ -85,6 +84,14 @@ Dart off PATH, so a guardrail test that needs them fails here too; a test that n
 The release tools' tests judge from a clone that holds only what a real one would (`release_repo.py`), so a missing fetch fails.
 The live watch's test reads the real `tool/deployed_check.py`, so a failure it words differently is still named, with each word `tool/deployed_deep.py` may add.
 Each step's line in the log ends with its seconds; what the watch is handed does not carry them.
+
+**Phone replays.** `test_phone_page.py`, `test_phone_waits.py`, `test_phone_report.py` and
+`test_phone_bar.py` cover guests, gaps and targets. `test_phone_link.py` covers API delay,
+`test_phone_runtime.py` browser errors, `test_held_content.py` holds and covers,
+`test_deck_scroll.py` drags, `test_tap_numbers.py` retries. `test_openings.py`,
+`test_chrome_bench.py` and `test_lab_vitals.py` check startup and presentation.
+`test_phone_field_samples.py` checks that the recorder probe stays local and counts retries once.
+`test_phone_field_ratio.py` and `test_speed_runs.py` check comparisons. See [Chrome](dev/chrome-performance.md).
 
 **A hold behind a switch.** `test_tap_hold_parts.py` wants every hold in the app touched by `just tap-hold`, also one that only a build
 with a switch on shows: its part in `tool/tap_hold/parts.py` names the switch, and `tool/tap_hold/run.sh` plays a second game on such a build. It releases nothing.
@@ -171,7 +178,6 @@ here. A spec, skill, agent or doc keeps each of the owner's rules in plain words
 | `frontend-code-reviewer` | opus, high | Read, Grep, Glob, Bash |
 | `frontend-developer` | opus, high | Read, Edit, Write, Grep, Glob, Bash |
 | `play-tester` | opus, high | Read, Glob |
-| `player-experience` | opus, high | Read, Grep, Glob, Bash, Write |
 | `researcher` | sonnet, medium | Read, Grep, Glob, Bash, WebFetch, WebSearch |
 | `worker` | sonnet, medium | Read, Edit, Write, Grep, Glob, Bash |
 <!-- end generated -->
@@ -180,6 +186,7 @@ Only these may be spawned. Each lists its tools, never `mcp__` or `Skill`: all t
 owner's connectors (about 70k tokens), `Skill` the account's whole skill listing. None lists
 `Agent`: only the lead starts one. An agent names a skill's file in the step that uses it and reads it then.
 What each reviewer may block for: `docs/dev/running-the-work.md`, "What blocks a piece", and only there.
+The play-tester's report is advice: whoever asked for it decides, and no check reads it.
 
 ## Skills (`.claude/skills/`)
 

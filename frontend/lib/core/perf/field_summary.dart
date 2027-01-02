@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'field_pacing.dart';
 import 'field_recorder.dart';
 import 'perf.dart';
 import 'perf_records.dart';
@@ -9,7 +10,7 @@ import 'perf_records.dart';
 /// (`POST /api/observe/summary/`; `backend/apps/observe/summary.py` keeps
 /// only this shape, and only the words of its closed lists). Kinds of tap,
 /// screens, paths without ids, times and counts, and a few coarse facts of
-/// the phone (the browser's name for itself, from which the server keeps
+/// the phone (the browser's name for itself reduced to
 /// only "android chrome" and the like): never a name, a role, a card, a
 /// vote, a code or an id.
 ///
@@ -19,12 +20,15 @@ import 'perf_records.dart';
 /// without every tap. A tap that started nothing is counted (`idle`), not
 /// timed; a screen change with no cause within `cause_within_ms` is
 /// `(none)`, counted, not timed.
+///
+/// `pace` holds, per screen and per declared change of screen, the gaps
+/// between pictures while something moved ([FieldPacing]).
 const fieldSummaryVersion = 1;
 const mostEntries = 16;
 const mostValues = 16;
 
 /// What a summary may weigh, as sent (the server refuses over 8 KB).
-const mostSummaryChars = 7000;
+const mostSummaryBytes = 7000;
 
 /// A request counts as a cold start when the time outside the server's own
 /// count (the round trip less `Server-Timing`'s `total`: the network, the
@@ -33,7 +37,7 @@ const mostSummaryChars = 7000;
 const coldBootOver = 700.0;
 const coldConnectOver = 250.0;
 
-/// The summary as JSON, or null when nothing was tapped or asked for.
+/// Return a bounded report of completed taps, requests and outcomes.
 /// [environment] stands in for the recorder's own (the quiet mode reads it
 /// only when a first summary is made, never at the app's start).
 String? fieldSummaryJson(
@@ -47,6 +51,7 @@ String? fieldSummaryJson(
     (mostValues, mostEntries),
     (8, mostEntries),
     (4, 8),
+    (2, 4), // Many tap kinds, failures and cold starts in the same game.
   ]) {
     final summary = fieldSummary(
       r,
@@ -58,7 +63,10 @@ String? fieldSummaryJson(
     );
     if (summary == null) return null;
     final text = jsonEncode(summary);
-    if (text.length <= mostSummaryChars) return text;
+    if (text.length <= mostSummaryBytes &&
+        utf8.encode(text).length <= mostSummaryBytes) {
+      return text;
+    }
   }
   return null;
 }
@@ -73,7 +81,10 @@ Map<String, Object?>? fieldSummary(
 }) {
   final done = r.taps.where((t) => t.done).toList();
   final asked = r.requests.where((q) => q.doneAt != null).toList();
-  if (done.isEmpty && asked.isEmpty) return null;
+  final drops = droppedSockets(r);
+  if (done.isEmpty && asked.isEmpty && !r.hasTapCounts && drops == 0) {
+    return null;
+  }
 
   Map<String, Object?> legs(int n, Map<String, Iterable<double?>> named) => {
     'n': n,
@@ -81,6 +92,13 @@ Map<String, Object?>? fieldSummary(
       if (spreadOf(of, values) case final v when v.isNotEmpty) name: v,
   };
 
+  final byTap = _grouped(done, (t) => t.kind);
+  final byScreen = r.frames.entries.where((e) => e.value.frames > 0).toList()
+    ..sort((a, b) => b.value.frames.compareTo(a.value.frames));
+  final byChange = _grouped(
+    r.screens,
+    (s) => '${s.from} > ${s.to} (${s.cause})',
+  );
   final env = environment ?? r.environment;
   final failed = asked.where((q) => q.unanswered || q.serverFailed);
   final lost = r.lostTaps;
@@ -90,8 +108,8 @@ Map<String, Object?>? fieldSummary(
     'commit': commit,
     'end': end,
     'env': {
+      if (env['agent'] case final String agent) 'agent': coarseAgent(agent),
       for (final key in const [
-        'agent',
         'pixel_ratio',
         'renderer',
         'isolated',
@@ -105,7 +123,12 @@ Map<String, Object?>? fieldSummary(
       if (r.firstFrameAt case final first?) 'first_frame_ms': first.round(),
     },
     'taps': {
-      for (final (kind, taps) in _grouped(done, (t) => t.kind).take(entries))
+      for (final (kind, taps) in _keepVotes(byTap, entries, (group) {
+        final tap = group.$2.first;
+        return tap.screen == 'vote' &&
+            !tap.hold &&
+            (tap.control == 'main_button' || tap.control == 'vote_slip');
+      }))
         kind: {
           ...legs(taps.length, {
             'heard': taps.map((t) => t.heard),
@@ -121,24 +144,26 @@ Map<String, Object?>? fieldSummary(
         },
     },
     'frames': {
-      for (final MapEntry(key: screen, value: f)
-          in (r.frames.entries.toList()
-                ..sort((a, b) => b.value.frames.compareTo(a.value.frames)))
-              .take(entries))
-        if (f.frames > 0)
-          screen: {
-            'frames': f.frames,
-            'over_50': f.over50,
-            'over_100': f.over100,
-            'worst': _r(f.worst),
-            if (median(f.totals) case final m?) 'median': _r(m),
-          },
+      for (final MapEntry(key: screen, value: f) in _keepVotes(
+        byScreen,
+        entries,
+        (e) => e.key == 'vote',
+      ))
+        screen: {
+          'frames': f.frames,
+          'over_50': f.over50,
+          'over_100': f.over100,
+          'worst': _r(f.worst),
+          if (median(f.totals) case final m?) 'median': _r(m),
+        },
     },
+    if (_pace(r.pacing, entries) case final pace when pace.isNotEmpty)
+      'pace': pace,
     'screens': {
-      for (final (change, list) in _grouped(
-        r.screens,
-        (s) => '${s.from} > ${s.to} (${s.cause})',
-      ).take(entries))
+      for (final (change, list) in _keepVotes(byChange, entries, (group) {
+        final change = group.$2.first;
+        return change.from == 'vote' || change.to == 'vote';
+      }))
         change: list.first.cause == 'none'
             ? {'n': list.length}
             : legs(list.length, {
@@ -182,12 +207,46 @@ Map<String, Object?>? fieldSummary(
           if (lost.lost[kind] != null || lost.landed[kind] != null)
             kind.name: {'lost': ?lost.lost[kind], 'landed': ?lost.landed[kind]},
       },
+    if (r.voteRoutes.isNotEmpty) 'vote_transport': {...r.voteRoutes},
     'cold': coldStarts(asked),
     'socket': {
       'events': r.sockets.where((s) => !s.state).length,
       'opened': r.sockets.where((s) => s.what == 'connected').length,
-      'dropped': r.sockets.where((s) => s.what == 'disconnected').length,
+      'dropped': drops,
     },
+  };
+}
+
+Map<String, Object?> _pace(FieldPacing pacing, int entries) {
+  Map<String, Object?> part(Map<String, PaceStats> all, Set<String> votes) {
+    final ranked = all.entries.toList()
+      ..sort((a, b) => b.value.pictures.compareTo(a.value.pictures));
+    return {
+      for (final MapEntry(key: name, value: p) in _keepVotes(
+        ranked,
+        entries,
+        (e) => votes.contains(e.key),
+      ))
+        name: {
+          'pictures': p.pictures,
+          'ms': _r(p.ms),
+          'late': p.late,
+          'over_50': p.over50,
+          'over_100': p.over100,
+          'worst': _r(p.worst),
+          'page': p.page,
+          'drawing': p.drawing,
+          'due': p.due,
+          'missed': p.missed,
+        },
+    };
+  }
+
+  final screens = part(pacing.screens, const {'vote'});
+  final changes = part(pacing.changes, const {'vote_opens', 'vote_ends'});
+  return {
+    if (screens.isNotEmpty) 'screens': screens,
+    if (changes.isNotEmpty) 'changes': changes,
   };
 }
 
@@ -248,6 +307,16 @@ List<double> spreadOf(Iterable<double?> values, int most) {
   ];
 }
 
+/// There may be just one pick and one lock in a game full of repeated
+/// actions. Keep their measurements when trimming the least frequent groups.
+Iterable<T> _keepVotes<T>(List<T> ranked, int limit, bool Function(T) vote) {
+  if (ranked.length <= limit) return ranked;
+  return ranked
+      .where(vote)
+      .followedBy(ranked.where((item) => !vote(item)))
+      .take(limit);
+}
+
 /// [items] grouped by [key], the biggest group first.
 List<(String, List<T>)> _grouped<T>(Iterable<T> items, String Function(T) key) {
   final groups = <String, List<T>>{};
@@ -259,3 +328,27 @@ List<(String, List<T>)> _grouped<T>(Iterable<T> items, String Function(T) key) {
 }
 
 double? _r(double? ms) => ms == null ? null : (ms * 10).round() / 10;
+
+int droppedSockets(FieldRecorder recorder) =>
+    recorder.sockets.where((s) => s.state && s.what == 'disconnected').length;
+
+/// Keep only the words used by observe.summary.device. No browser version,
+/// device model or other free text in a queued report.
+String coarseAgent(String agent) {
+  final lower = agent.toLowerCase();
+  return [
+    for (final group in const [
+      ['android', 'iphone', 'ipad', 'windows', 'mac os', 'cros', 'linux'],
+      [
+        'samsungbrowser',
+        'edg/',
+        'firefox',
+        'fxios',
+        'crios',
+        'chrome',
+        'safari',
+      ],
+    ])
+      group.firstWhere(lower.contains, orElse: () => 'other'),
+  ].join(' ');
+}

@@ -4,8 +4,8 @@ Who is here, who is gone, who is done.
 The reads that decide whether a stage may move on: a player's connection and how
 long it has been down, whether the night's window or the vote still waits for
 anyone, how far a stage has got (``stage_progress``), and when a dropped player's
-grace timer is due. Everything here reads; the one write is scheduling those grace
-timers after commit.
+grace timer is due. Everything here reads, but for scheduling those grace timers after commit
+and giving the grace period again (``_wait_again_for_those_behind``).
 """
 
 from __future__ import annotations
@@ -442,3 +442,38 @@ def _schedule_grace_timers_after_commit(game: Game) -> None:
             "grace_expired",
             {"game_id": str(game.id), "user_id": user_id},
         )
+
+
+def _nobody_else_here(game: Game, user_id: int, prs: list[PlayerRole]) -> bool:
+    """Whether every other person's phone is away, one that left a moment ago too: a
+    table lays its phones down one after another."""
+    others = [pr for pr in prs if pr.user_id != user_id and not is_practice(pr.user)]
+    return bool(others) and all(was_away(game, pr) for pr in others)
+
+
+def _wait_again_for_those_behind(game: Game, *, once: bool = False) -> bool:
+    """Start the grace period again for everyone gone whose phone had opened the game;
+    with ``once``, not for one it was started again for since it left. Returns whether
+    there was anyone."""
+    now = timezone.now()
+    behind = [
+        pr
+        for pr in game.player_roles.select_for_update().order_by("pk")
+        if not _never_opened(game, pr)
+        and grace_is_over(game, pr.disconnected_at)
+        and not (once and waited_again(pr))
+    ]
+    if behind:
+        for pr in behind:
+            wait_again(pr, now)
+        PlayerRole.objects.bulk_update(behind, ["disconnected_at", "asked"])
+        _schedule_grace_timers_after_commit(game)
+    return bool(behind)
+
+
+def first_one_back(game: Game, user_id: int) -> None:
+    """A tap is the first thing heard from a phone that was gone, its socket not open
+    yet: with nobody else here, those gone are waited for again before the tap is
+    counted, as when it reads or opens its socket. Caller holds the Game lock."""
+    if _nobody_else_here(game, user_id, _player_roles(game)):
+        _wait_again_for_those_behind(game)

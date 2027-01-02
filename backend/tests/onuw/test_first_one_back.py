@@ -207,6 +207,66 @@ class TestTheFirstOneBack:
         assert t.stage() == STAGES[stage][1]
 
 
+class TestATapIsTheFirstThingHeard:
+    """The phone's tap overtakes its read and its socket (one is still registering)."""
+
+    def taps(self, t: Slow, stage: str, *, lock: bool = True) -> None:
+        said: dict[str, Any] = {"stage": stage_token(Game.objects.get(id=t.gid))}
+        if stage == "vote":
+            said |= {"target_player_id": t.people["ben"].id, "lock": lock}
+        else:
+            said |= {"ready": True}
+        sent = t.post("ana", t.url("vote" if stage == "vote" else "ready"), said)
+        assert sent.status_code == 200, sent.data
+
+    @pytest.mark.parametrize("stage", ["look", "talk", "vote"])
+    def test_the_others_still_get_their_time(self, table: Any, stage: str) -> None:
+        t = slept(table, stage, reads=("ana",))
+
+        self.taps(t, stage)
+        assert t.stage() == STAGES[stage][0], "ended for everyone"
+        assert t.gone() == []
+        t.passes(GRACE - STEP)
+        assert t.stage() == STAGES[stage][0], "the others had no time to come back"
+
+        t.passes(2 * STEP)
+        assert t.stage() == STAGES[stage][1]
+
+    def test_a_pick_gives_it_too(self, table: Any) -> None:
+        t = slept(table, "vote", reads=("ana",))
+        self.taps(t, "vote", lock=False)
+        assert t.gone() == []
+
+    @pytest.mark.parametrize("stage", ["look", "talk", "vote"])
+    def test_beside_someone_who_is_here_it_gives_nothing(
+        self, table: Any, stage: str
+    ) -> None:
+        t = slept(table, stage, reads=("ana",))
+        t.open("ben")
+        t.passes(GRACE + STEP)
+        away = [t.people[name].id for name in ("cleo", "dov")]
+        assert sorted(t.gone()) == sorted([t.people["ana"].id, *away])
+
+        self.taps(t, stage)
+
+        assert sorted(t.gone()) == sorted(away)
+
+
+class TestReadyRightAfterComingBackToTheTalk:
+    @pytest.mark.parametrize("how", HOW)
+    def test_the_others_still_get_their_time(self, table: Any, how: str) -> None:
+        t = slept(table, "talk", reads=("ana",) if how == "read" else ())
+        back(t, "ana", how)
+
+        t.ready("ana")
+        assert t.stage() == STAGES["talk"][0], "ended for everyone"
+        t.passes(GRACE - STEP)
+        assert t.stage() == STAGES["talk"][0], "the others had no time to come back"
+
+        t.passes(2 * STEP)
+        assert t.stage() == STAGES["talk"][1]
+
+
 class TestTheOthersFollow:
     @pytest.mark.parametrize("stage", WAITS)
     def test_the_second_one_back_starts_nothing_anew(

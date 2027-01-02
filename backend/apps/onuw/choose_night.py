@@ -56,6 +56,7 @@ from __future__ import annotations
 import logging
 from typing import Any
 
+from django.contrib.postgres.expressions import ArraySubquery
 from django.db import transaction
 
 from apps.core import asked as ask
@@ -234,7 +235,13 @@ def submit_pick(
         game = Game.objects.select_for_update().get(id=game.id)
         require_stage(game, stage, expected=NIGHT_CHOOSE_STAGES)
         window = game.current_wave
-        pr = PlayerRole.objects.select_for_update().get(game=game, user_id=user_id)
+        # Read the seats with the caller's row, locking only the caller.
+        ids = PlayerRole.objects.filter(game=game).order_by().values("user_id")
+        pr = (
+            PlayerRole.objects.select_for_update()
+            .annotate(seat_ids=ArraySubquery(ids))
+            .get(game=game, user_id=user_id)
+        )
 
         chosen = turns.chose_count(pr, window)
         if answered > chosen:
@@ -244,7 +251,7 @@ def submit_pick(
         picks = parse_picks(
             raw_picks,
             own_id=user_id,
-            player_ids=set(game.player_roles.values_list("user_id", flat=True)),
+            player_ids=set(pr.seat_ids),  # ty: ignore[missing-attribute]
             center_count=len(game.center_cards),
         )
         if picks is None:

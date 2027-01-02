@@ -32,6 +32,7 @@ imports only the ones before it (`backend/tests/onuw/test_module_directions.py`)
 | `night_asks.py` | who with a team has still to look who is with them: the word every phone sends, and when window 2 waits for it |
 | `night_picks.py` | cards tapped and not confirmed: how picks are read and kept, and counted at the close |
 | `views.py` | HTTP: dealing a game, a player's own page (`GET /me/`), the timer sweep |
+| `socket_actions.py` | Game command allowlist, POST dispatch and private replies |
 | `views_play.py` | HTTP: what a player sends during a game (night choice, vote, ready, a knock, ...) |
 | `views_read.py` | HTTP: pages that only read (players, current and recent games, results) |
 | `view_helpers.py` | what the views share: the common refusals, reading the stage a request names |
@@ -90,9 +91,9 @@ The engine (`engine/`) is pure Python with no Django; `backend/apps/onuw/engine/
   the previous build runs here. A new job is scheduled only when its setting is on (the `card_look`
   timer only when `card_look_seconds > 0`), so an old instance never gets one it cannot run.
 - **A stage every phone had left waits for those behind.** The first phone back may owe nothing with friends seconds
-  behind it, so everyone gone who had opened the game first gets one more grace period (`game_presence`,
+  behind it, so everyone gone who had opened the game first gets one more grace period (`readiness`,
   `_wait_again_for_those_behind`): in the look, the night and the vote whoever owes what (at night a wait given only
-  when needed would tell a card), in the talk when it would end. A phone back inside its own grace period gives it only
+  when needed would tell a card), in the talk also when it would end. A phone back inside its own grace period gives it only
   once (`readiness.waited_again`). The host's handover still counts from when they left (`readiness.left_at`).
 - **A finished grace period is dealt with once.** After its timer has fired and the count was
   sent, `PlayerRole.asked["gone"]` holds that drop's `disconnected_at`, and `ensure_timers` plans

@@ -157,6 +157,7 @@ class WhatCountsAsToRead(unittest.TestCase):
         self.assertIn(".claude/skills/shared/SKILL.md", surface)
         caps = self.tool.skill_files()
         self.assertIn(f"skill file {lead}", caps)
+        self.assertIn("skill file .claude/skills/lead/notes.md", caps)
         self.assertEqual(caps[f"skill file {lead}"][1], self.tool.SKILL_LIMIT)
         problems = self.tool.judge(caps, {})
         self.assertEqual(len(problems), 1, problems)
@@ -179,7 +180,7 @@ class WhatCountsAsToRead(unittest.TestCase):
     def test_each_file_of_our_skills_is_measured(self):
         found = self.tool.measure()
         skill_files = [k for k in found if k.startswith("skill file ")]
-        self.assertIn("skill file .claude/skills/no-comments/sorter.md", skill_files)
+        self.assertIn("skill file .claude/skills/correct/SKILL.md", skill_files)
         for key in skill_files:
             self.assertEqual(found[key][1], self.tool.SKILL_LIMIT, key)
         surface = self.tool.surface()
