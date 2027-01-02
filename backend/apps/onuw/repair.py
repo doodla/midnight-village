@@ -76,7 +76,10 @@ def repair_on_beat(game_id: Any) -> None:
     the caller (``GameConsumer._beat_work`` closes it)."""
     try:
         game = Game.objects.select_related("lobby").filter(id=game_id).first()
-        if game is None or game.phase == Phase.RESULTS:
+        if game is None:
+            return
+        if game.phase == Phase.RESULTS:  # no stage to repair; the host may be gone
+            timers.sweep(timer_prefixes(game))
             return
         lazy_repair(game, list(game.player_roles.select_related("user").all()))
     except Exception:

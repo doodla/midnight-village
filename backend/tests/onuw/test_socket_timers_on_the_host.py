@@ -12,6 +12,7 @@ import json
 import logging
 import time
 from datetime import timedelta
+from typing import Any
 
 from django.utils import timezone
 
@@ -23,9 +24,10 @@ from vercel import headers as host_headers
 from vercel.oidc import token as host_library
 
 from apps.core import queue_send, timers
-from apps.core.host import refresh_lobby_connection
+from apps.core.consumers import LobbyConsumer
 from apps.core.models import Lobby, LobbySocket, ScheduledTimer
-from apps.onuw.models import Game, Phase, PlayerRole
+from apps.onuw.consumers import GameConsumer
+from apps.onuw.models import Game, Phase, PlayerRole, SocketPresence
 from apps.onuw.protocol import stage_token
 from config.asgi import application
 from tests import timer_threads
@@ -80,8 +82,8 @@ class Host:
 
 @pytest.fixture
 def sent(settings, monkeypatch):
-    """What reached the queue: (the token it was signed with, the timer's key). An empty
-    ``refuse`` set holds the tokens the queue turns away."""
+    """What reached the queue: (the token it was signed with, the timer's key).
+    ``refuse`` says which tokens the queue turns away, and with what."""
     settings.ONUW_TIMER_BACKEND = "vercel_queue"
     monkeypatch.setenv("VERCEL_REGION", "iad1")
     monkeypatch.setenv("VERCEL_DEPLOYMENT_ID", "dpl_test")
@@ -91,18 +93,18 @@ def sent(settings, monkeypatch):
     previous = timers.set_queue_sender(None)
 
     class Sent(list):
-        refuse: set = set()
+        refuse: dict
 
         def keys(self):
             return [key for _token, key in self]
 
     out = Sent()
-    out.refuse = set()
+    out.refuse = {}
 
     def network(request):
         token = request.headers["authorization"].removeprefix("Bearer ")
         if token in out.refuse:
-            return httpx2.Response(401, json={})
+            return httpx2.Response(out.refuse[token], json={})
         out.append((token, json.loads(request.content)["key"]))
         return httpx2.Response(201, json={"messageId": "m"})
 
@@ -276,14 +278,17 @@ async def test_a_gone_host_hands_on_in_the_lobby_with_or_without_a_token(token, 
     await hang_up(phones)
 
 
-async def test_whoever_sits_in_the_lobby_sends_a_gone_ones_timer(sent):
-    """The process that kept the gone host's handover is gone too: a friend's next beat,
-    on any server, sends it."""
+@pytest.mark.parametrize("place", ["lobby", "talk", "results"])
+async def test_whoever_is_here_sends_a_gone_hosts_handover(place, sent):
+    """The process that kept it is gone too: a friend's next beat, on any server, in the
+    lobby, in the game or at the end board."""
     host = Host(host_token(HOUR))
-    _, users, _ = await database_sync_to_async(seat_game)(ROLES, phase=Phase.RESULTS)
+    phase = Phase.DISCUSSION if place == "talk" else Phase.RESULTS
+    game, users, _ = await database_sync_to_async(seat_game)(ROLES, phase=phase)
     lobby = await Lobby.objects.aget()
     key = f"lobby:{lobby.id}:host"
-    ben = await dial(host, f"/ws/lobby/{lobby.code}/", users["Ben"])
+    where = f"lobby/{lobby.code}" if place == "lobby" else f"game/{game.id}"
+    ben = await dial(host, f"/ws/{where}/", users["Ben"])
     await ScheduledTimer.objects.acreate(
         key=key,
         token="left",
@@ -292,10 +297,17 @@ async def test_whoever_sits_in_the_lobby_sends_a_gone_ones_timer(sent):
         due_at=timezone.now() + timedelta(seconds=30),
         scheduled_at=timezone.now() - timedelta(seconds=6),
     )
-    channel = await LobbySocket.objects.values_list("channel_name", flat=True).aget()
+    sockets = LobbySocket if place == "lobby" else SocketPresence
+    consumer: Any = LobbyConsumer() if place == "lobby" else GameConsumer()
+    consumer.channel_name = await sockets.objects.values_list(
+        "channel_name", flat=True
+    ).aget()
+    consumer.scope = {"user": users["Ben"]}
+    consumer.user_id = users["Ben"].id
+    consumer.game_id = str(game.id)
+    consumer.lobby_code = lobby.code
 
-    beat = database_sync_to_async(refresh_lobby_connection)
-    await beat(lobby.code, users["Ben"].id, channel)
+    await database_sync_to_async(consumer._beat_work)()
 
     assert key in sent.keys()
     await ben.disconnect()
@@ -383,14 +395,16 @@ class TestTheKeptToken:
         assert sent == []
         assert timer_threads.armed("game:1:x")
 
-    def test_forged_ones_cost_a_table_nothing(self, sent):
+    @pytest.mark.parametrize("odd", ["\xe9", " ", "\r\n"])
+    def test_forged_ones_cost_a_table_nothing(self, odd, sent):
         """More of them than are kept, each said to outlast ours, which every other
         request brings again."""
         ours = host_token(HOUR)
         for n in range(20):
             forged = host_token(1000 * HOUR, f"forged {n}")
-            sent.refuse.add(forged)
+            sent.refuse[forged] = [400, 401, 403, 431][n % 4]
             queue_send.keep(forged)
+            queue_send.keep(forged + odd)
             queue_send.keep(ours)
 
         timers.schedule("game:1:x", 60, "presence_check", {})
@@ -398,6 +412,15 @@ class TestTheKeptToken:
         assert sent == [(ours, "game:1:x")]
         assert ScheduledTimer.objects.get().published_at is not None
         assert queue_send.newest() == ours
+
+    def test_a_busy_queue_costs_no_token(self, sent):
+        ours = host_token(HOUR)
+        queue_send.keep(ours)
+        for trouble in (429, 500, 503):
+            sent.refuse[ours] = trouble
+            timers.schedule("game:1:x", 60, "presence_check", {})
+            assert timer_threads.armed("game:1:x")
+            assert queue_send.newest() == ours
 
     def test_one_with_little_time_left_is_still_used(self, sent):
         """The library by itself gives up a quarter of an hour early."""
@@ -412,7 +435,7 @@ class TestTheKeptToken:
 
     def test_one_the_queue_refuses_is_let_go_and_named_nowhere(self, sent, caplog):
         refused = host_token(HOUR)
-        sent.refuse.add(refused)
+        sent.refuse[refused] = 401
         queue_send.keep(refused)
         caplog.set_level(logging.DEBUG)
 

@@ -39,8 +39,8 @@ set only after the queue send returned / the thread was armed). A row that was
 never published is kept by the process that tried (a thread of its own fires it,
 ``_arm``); that one, or one whose message evidently never ran it, is repaired by
 ``sweep`` (re-publishing the SAME token: a duplicate is harmless because of the
-claim), which ``/me/`` and a game's beat call for their game, a lobby's beat for
-its lobby and a platform cron for everything.
+claim), which ``/me/`` and a game's beat call for their game and its lobby, a lobby's
+beat for its lobby and a platform cron for everything.
 
 Key format: "{game_id}:discussion", "{game_id}:voting", "{game_id}:wave:{n}",
 "{game_id}:grace:{user_id}", "{game_id}:grace:deal",
@@ -65,7 +65,7 @@ from . import queue_send
 
 logger = logging.getLogger(__name__)
 
-# In-process threads of the memory backend (key -> Timer; the Timer's args hold
+# In-process threads, of the memory backend and of timers the queue did not take (key -> Timer; the Timer's args hold
 # (key, token)). Guarded by _lock.
 _registry: dict[str, threading.Timer] = {}
 _lock = threading.Lock()
@@ -226,7 +226,7 @@ def release_connections() -> None:
 
 
 def _thread_fire(key: str, token: str, attempt: int = 1) -> None:
-    """Entry point of a memory-backend timer thread.
+    """Entry point of a timer thread.
 
     A job that raises left its row in place (``fire`` rolled back): try again
     after a short delay, a capped number of times, so a permanently failing job

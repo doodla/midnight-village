@@ -19,6 +19,7 @@ import contextvars
 import json
 import math
 import os
+import re
 import threading
 import time
 from collections.abc import Iterable
@@ -28,6 +29,7 @@ HEADER = b"x-vercel-oidc-token"
 # One that ends sooner than this may run out on its way.
 SPARE_SECONDS = 5.0
 KEPT_AT_MOST = 8
+WELL_FORMED = re.compile(r"[A-Za-z0-9_=.-]+")
 
 _lock = threading.Lock()
 _kept: dict[str, float] = {}  # token: when it ends (unix time); the last to come, last
@@ -38,7 +40,8 @@ def keep(token: str) -> None:
     with _lock:
         ends = _kept.pop(token, None)
         if ends is None:
-            ends = _ends(token)
+            # A header's odd bytes would fail each send before it left.
+            ends = _ends(token) if WELL_FORMED.fullmatch(token) else 0.0
         if ends <= time.time():
             return
         _kept[token] = ends
@@ -89,7 +92,7 @@ def keep_from(headers: Iterable[tuple[bytes, bytes]]) -> None:
 def to_vercel(topic: str, payload: dict[str, Any], delay_seconds: float) -> None:
     """Send ``payload``, to arrive after the delay (the package is imported only here)."""
     from vercel.headers import get_headers, set_headers
-    from vercel.queue import ForbiddenError, QueueClient, UnauthorizedError
+    from vercel.queue import QueueClient, QueueError, RetryableError
 
     from .loop_calls import async_to_sync
 
@@ -98,12 +101,20 @@ def to_vercel(topic: str, payload: dict[str, Any], delay_seconds: float) -> None
         if name.lower().encode() == HEADER:
             keep(value)
     delay = max(0, math.ceil(delay_seconds))
+    refused: QueueError | None = None
     while token := newest():
         try:
             async_to_sync(QueueClient(token=token).send)(topic, payload, delay=delay)
             return
-        except UnauthorizedError, ForbiddenError:
+        except RetryableError:
+            raise  # the network, or too many at once: nothing the token did
+        except QueueError as error:
+            if (error.status_code or 0) >= 500:
+                raise
             let_go(token)
+            refused = error
+    if refused is not None:
+        raise refused
 
     def without_ours() -> None:
         # The library looks for one by itself, and says what it misses; but not in this

@@ -286,7 +286,6 @@ def beats(table: Seated, scope: str, who: str) -> None:
     consumer.scope = {"user": table.users[who]}
     consumer.game_id = str(table.game.id)
     consumer.lobby_code = table.game.lobby.code
-    consumer._at_results = table.game.phase == Phase.RESULTS
     consumer._beat_work()
 
 
