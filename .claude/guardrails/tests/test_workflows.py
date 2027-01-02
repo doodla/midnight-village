@@ -909,6 +909,8 @@ class TheDescriptionIsJudgedByOneLightCheck(unittest.TestCase):
                 f"the concurrency group {group} is {other}'s: an edit would cancel its run",
             )
         self.assertIn("pr-description", group)
+        # a merged pull request's ref is main's: by ref, an edit cancels main's own check
+        self.assertIn("github.event.pull_request.number || github.ref", group)
 
     def test_it_also_runs_on_main_so_the_required_check_exists_on_a_merged_commit(self):
         """tool/promote_live.py waits for every required check on the merge commit."""

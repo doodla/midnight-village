@@ -6,8 +6,10 @@ import 'package:midnight_village/design_system/board/bold_night.dart';
 import '../../helpers/sheet/sheet_data.dart';
 import 'bold_harness.dart';
 
-/// A layer that fades, tints or masks costs a browser one more surface as large
-/// as the screen in every picture, however small what it holds is.
+/// A layer that fades, tints or masks costs a browser one more surface in every
+/// picture, as large as what it holds: on the board that is most of the screen.
+/// A surface taken inside a painting (`saveLayer`) makes no layer, and is not
+/// seen here.
 void main() {
   List<String> surfaces(WidgetTester tester) {
     final found = <String>[];
@@ -19,6 +21,7 @@ void main() {
         ImageFilterLayer() ||
         BackdropFilterLayer() ||
         ShaderMaskLayer() => true,
+        ClipRectLayer(:final clipBehavior) ||
         ClipPathLayer(:final clipBehavior) ||
         ClipRRectLayer(
           :final clipBehavior,
@@ -41,29 +44,32 @@ void main() {
     return found;
   }
 
-  testWidgets('with ten friends no moment of the night takes a surface of its '
-      'own', (tester) async {
-    final me = tenLong(recordedMe('me_choose_prompt_seer'));
-    final board = BoldHarness(me, hour: BoardHour.dusk);
-    await board.pump(tester);
-    final found = <String, Set<String>>{};
-    Future<void> watch(String moment, int ms) async {
-      for (var t = 0; t <= ms; t += 16) {
-        await tester.pump(const Duration(milliseconds: 16));
-        final now = surfaces(tester);
-        if (now.isNotEmpty) (found[moment] ??= {}).addAll(now);
+  testWidgets(
+    'with ten friends the night, from dusk to the own card, takes a surface of its '
+    'own',
+    (tester) async {
+      final me = tenLong(recordedMe('me_choose_prompt_seer'));
+      final board = BoldHarness(me, hour: BoardHour.dusk);
+      await board.pump(tester);
+      final found = <String, Set<String>>{};
+      Future<void> watch(String moment, int ms) async {
+        for (var t = 0; t <= ms; t += 16) {
+          await tester.pump(const Duration(milliseconds: 16));
+          final now = surfaces(tester);
+          if (now.isNotEmpty) (found[moment] ??= {}).addAll(now);
+        }
       }
-    }
 
-    await watch('dusk', 400);
-    await board.tell(tester, () => board.hour = BoardHour.night);
-    await watch('nightfall', 3200);
-    final finger = await tester.startGesture(
-      tester.getCenter(find.byKey(BoldNight.ownKey)),
-    );
-    await watch('own card up', 1200);
-    await finger.up();
-    await watch('own card down', 1200);
-    expect(found, isEmpty);
-  });
+      await watch('dusk', 400);
+      await board.tell(tester, () => board.hour = BoardHour.night);
+      await watch('nightfall', 3200);
+      final finger = await tester.startGesture(
+        tester.getCenter(find.byKey(BoldNight.ownKey)),
+      );
+      await watch('own card up', 1200);
+      await finger.up();
+      await watch('own card down', 1200);
+      expect(found, isEmpty);
+    },
+  );
 }

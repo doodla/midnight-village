@@ -284,7 +284,7 @@ The faces: `frontend/lib/design_system/faces/face_content.dart`.
 **04 Your card**
 - Hold the card, or tap it. `CardCopy.ready` unlocks the moment the card has turned over; until then it says
   `CardCopy.readyLocked` (23 November 2026: a locked button says what unlocks it). Under its words stands
-  `CommonCopy.progress` (playtest: a bare count read as cards), and under the button, beside the cog, the tags of those still to go (rule 8), the button in one place in every state.
+  `CommonCopy.progress` (playtest: a bare count read as cards), and under the button the tags of those still to go (rule 8), the button in one place in every state.
   After Ready it stays pressed, and the title says what comes (rule 8). The tags' room is the whole table's from the first frame, so
   the card is one size before Ready and after, and its cream frame hugs it. A tag that is done fades and its row
   closes up; the rows keep their places. Too many tags scroll. The held face comes down to the button, and where the tags leave the card

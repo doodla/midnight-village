@@ -2,7 +2,9 @@ import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:midnight_village/design_system/feel/phase_change.dart';
 import 'package:midnight_village/design_system/layout/space.dart';
+import 'package:midnight_village/design_system/primitives/art_picture.dart';
 import 'package:midnight_village/design_system/primitives/hanging_lantern.dart';
 import 'package:midnight_village/design_system/primitives/sky_stage.dart';
 import 'package:midnight_village/design_system/teach/learned_store.dart';
@@ -433,7 +435,7 @@ void main() {
         _endVote(s, results);
         await _begun(tester, find.byType(EndWaiting));
         const roofs = Size(627, 533);
-        var looked = 0;
+        var looked = 0, suns = 0;
         for (var at = 0; at < Motion.voteEnds.inMilliseconds; at += 16) {
           final foot = [
             for (final e in find.byType(Image).evaluate())
@@ -445,6 +447,21 @@ void main() {
                   ).bottom,
           ].fold(0.0, math.max);
           expect(foot, greaterThan(0), reason: 'the roofs at $at ms');
+          for (final e in find.byType(ArtPicture).evaluate()) {
+            if (!(e.widget as ArtPicture).image.path.contains('/sun')) continue;
+            final box = e.renderObject! as RenderBox;
+            final sun = MatrixUtils.transformRect(
+              box.getTransformTo(null),
+              Offset.zero & box.size,
+            );
+            suns++;
+            if (foot >= size.height) continue;
+            expect(
+              sun.bottom,
+              lessThanOrEqualTo(foot),
+              reason: 'the sun under the village at $at ms',
+            );
+          }
           expect(
             tester
                 .widgetList<HangingLantern>(find.byType(HangingLantern))
@@ -473,6 +490,7 @@ void main() {
           await tester.pump(_ms * 16);
         }
         expect(looked, greaterThan(1000));
+        expect(suns, greaterThan(5));
         held.releaseAll();
         await _lands(
           tester,
@@ -482,6 +500,70 @@ void main() {
         await s.close(tester);
       });
     }
+
+    for (final late in const [560, 600, 640]) {
+      test('the results $late ms late: the board still stands up in even '
+          'steps, and is up as the change ends', () {
+        const length = Motion.voteEnds;
+        final run = TableChanges.voteEnds
+            .runs(const [ScreenPart.board], leaving: false)
+            .single!
+            .from(late / length.inMilliseconds);
+        expect(run.at(1), 1);
+        final step = 16 / length.inMilliseconds;
+        for (var at = run.start; at < 1; at += step) {
+          expect(run.at(at + step) - run.at(at), lessThan(0.09));
+        }
+        expect(run.at(1 - step), greaterThan(0.9));
+      });
+    }
+
+    for (final late in const [660, 740, 820]) {
+      testWidgets('the results $late ms late, as the change ends: no lantern '
+          'is let down for them any more', (tester) async {
+        final (s, results) = await _atVote(tester);
+        final held = s.http.hold(
+          method: 'GET',
+          path: '/onuw/games/${s.gameId}/results/',
+        );
+        _endVote(s, results);
+        await _begun(tester, find.byType(EndWaiting));
+        await tester.pump(_ms * late);
+        held.releaseAll();
+        for (var at = 0; at < 1000; at += 16) {
+          await tester.pump(_ms * 16);
+          expect(
+            tester
+                .widgetList<HangingLantern>(find.byType(HangingLantern))
+                .where((l) => l.down),
+            isEmpty,
+            reason: '$at ms after they came',
+          );
+        }
+        expect(find.byType(EndBoardView), findsOneWidget);
+        await s.close(tester);
+      });
+    }
+
+    testWidgets('the results very late: the lantern comes once the change is '
+        'over', (tester) async {
+      final (s, results) = await _atVote(tester);
+      final held = s.http.hold(
+        method: 'GET',
+        path: '/onuw/games/${s.gameId}/results/',
+      );
+      _endVote(s, results);
+      await _begun(tester, find.byType(EndWaiting));
+      await tester.pump(Motion.voteEnds + _ms * 20);
+      await tester.pump();
+      expect(
+        tester.widget<HangingLantern>(find.byType(HangingLantern)).down,
+        isTrue,
+      );
+      held.releaseAll();
+      await _lands(tester, find.byType(EndBoardView), find.byType(EndWaiting));
+      await s.close(tester);
+    });
 
     testWidgets('the results late: the scene lands on the end board\'s '
         'waiting frame, and the board stands up on it', (tester) async {

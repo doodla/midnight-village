@@ -65,7 +65,7 @@ Each moment lives in the code and its tests; these are the rulings a picture doe
 - **Vote (09):** a pick lifts its row. The seal starts landing at the tap.
   The whole row turns red as soon as the server confirms the vote.
   When others vote, the count changes and the hourglass leaves their row.
-- **Waiting:** nothing shows for the first `signAfter`, so nothing flashes; it delays the sign, never the loading.
+- **Waiting:** nothing shows for the first `signAfter` (after the last vote: for `Motion.voteEnds`), so nothing flashes; it delays the sign, never the loading.
   A failure is calm: no shake, no red, no vibration.
 - **A disabled tap** presses and returns as any does; its words say what is missing.
 - **Tap targets** are 48 px wherever 320 wide holds it, else 44 and named in the pass (22 November 2026).
@@ -99,7 +99,7 @@ however long the host then waits. The vote is the strings trembling; when HANGED
 lower until they are gone (nobody hanged: they fade). One file, let through differently (`Tone`), so a stage fetches nothing. It never
 begins, it goes on: its place is the phone's clock, so no game opens with the same bars as the last. Every cue is
 still to choose. **One phone plays it**,
-softly: the one that opened the table, and any whose player turns it on (02, the settings); off is remembered. It is fetched
+softly: the one that opened the table, and any whose player turns it on; off is remembered. It is fetched
 and decoded at a quiet moment (`TableSound`; the switch's own tap asks at once), and follows the stage the server names, never the screen drawn: a night
 board kept up past the dawn must not be heard.
 

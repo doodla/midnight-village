@@ -31,7 +31,7 @@ touch the thing its rule is about.
 - **Every place the app waits is `Waiting`, in the frame of the screen it waits for; lost is the lantern out (`LostSign`), a refusal one quiet line (`Notice`)**
   (`OpeningWait`, `EndWaiting`):
   never a bare ground.
-- No sign for the first 300 ms (`Motion.signAfter`), then a lantern let down, lit and swinging (`HangingLantern`), no words;
+- No sign for the first 300 ms (`Motion.signAfter`; after the last vote 850, `Motion.voteEnds`), then a lantern let down, lit and swinging (`HangingLantern`), no words;
   while a fetch fails it goes out beside a pinned "Try again". Nothing is held back for it.
 - Its cord starts at a real edge (`LanternEdge`); it never lies on a card, a name or a control (`lantern_rules.dart`).
 - Lost (not sent, out of reach) has no words: a `LostSign`, out, beside its "Try again"; else the screen's own lantern
