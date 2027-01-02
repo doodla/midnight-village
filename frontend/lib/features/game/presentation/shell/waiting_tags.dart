@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 
 import '../../../../design_system/layout/space.dart';
 import '../../../../design_system/night/night_pick.dart';
+import '../../../../design_system/primitives/foot_row.dart';
 import '../../../../design_system/primitives/name_tag.dart';
 import '../../../../design_system/primitives/paper_piece.dart';
 import '../../../../design_system/skin/dress.dart';
@@ -272,7 +273,19 @@ class WaitingTags extends StatelessWidget {
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, box) {
       final plan = planOf(context, me.seats, planner, box.maxWidth);
-      final tags = TagsToGo(me: me, plan: plan, width: box.maxWidth);
+      // They have the room at the cog's right; as far as the names leave
+      // some, they stand in the middle of the phone, under the button.
+      final beside = math.min(
+        FootRow.words - FootRow.edge,
+        math.max<double>(
+          0,
+          box.maxWidth - plan.rows.map(plan.rowWidth).fold(0, math.max),
+        ),
+      );
+      final tags = Padding(
+        padding: EdgeInsets.only(right: beside),
+        child: TagsToGo(me: me, plan: plan, width: box.maxWidth - beside),
+      );
       final height = _height(plan, most, under);
       if (height >= plan.height) {
         return Padding(

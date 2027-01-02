@@ -2,9 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/core/audio/sound_set.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/feel/sounds.dart';
-import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/design_system/primitives/setting_row.dart';
-import 'package:midnight_village/design_system/primitives/sound_switch.dart';
 import 'package:midnight_village/design_system/teach/learned_store.dart';
 import 'package:midnight_village/features/settings/presentation/settings_opener.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -14,7 +12,7 @@ import '../../helpers/finger.dart';
 import '../../helpers/shell_setup.dart';
 import '../../helpers/table_setup.dart';
 
-// "Sound" in the settings and the loudspeaker on 02 are one switch.
+// "Sound" in the settings is the one switch of this phone's sound.
 
 const _tune = SoundSet(
   theme: {
@@ -23,7 +21,6 @@ const _tune = SoundSet(
 );
 
 final _row = find.widgetWithText(SettingRow, SpokenCopy.sound);
-final _on02 = find.byType(SoundSwitch);
 
 /// The page opened (again): only what the phone kept is left of before.
 Future<TableSetup> _opened(WidgetTester tester, {bool atTable = true}) async {
@@ -42,48 +39,38 @@ Future<void> _settings(WidgetTester tester, TableSetup s) async {
   await s.settle(tester);
 }
 
-Future<void> _close(WidgetTester tester, TableSetup s) async {
-  await pressLikeAFinger(
-    tester,
-    find.widgetWithText(PrimaryButton, RoleSheetCopy.close),
-  );
-  await s.settle(tester);
-}
-
-void _bothShow(WidgetTester tester, {required bool on}) {
+void _shows(WidgetTester tester, {required bool on}) {
   expect(Sounds.on.value, on);
   expect(tester.widget<SettingRow>(_row).on, on);
-  expect(tester.widget<SoundSwitch>(_on02).on, on);
 }
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
-  testWidgets('turned in the settings or on 02, the other shows it, also '
-      'after a reload', (tester) async {
+  testWidgets('turned on and off at the table, it is kept after a reload', (
+    tester,
+  ) async {
     var s = await _opened(tester);
     await _settings(tester, s);
     expect(find.byType(SettingRow).first.evaluate(), _row.evaluate());
-    _bothShow(tester, on: false);
+    _shows(tester, on: false);
 
     await pressLikeAFinger(tester, _row);
     await s.settle(tester);
-    _bothShow(tester, on: true);
+    _shows(tester, on: true);
     await s.close(tester);
 
     s = await _opened(tester);
     await _settings(tester, s);
-    _bothShow(tester, on: true);
-    await _close(tester, s);
-    await tester.ensureVisible(_on02);
-    await pressLikeAFinger(tester, _on02);
-    await _settings(tester, s);
-    _bothShow(tester, on: false);
+    _shows(tester, on: true);
+    await pressLikeAFinger(tester, _row);
+    await s.settle(tester);
+    _shows(tester, on: false);
     await s.close(tester);
 
     s = await _opened(tester);
     await _settings(tester, s);
-    _bothShow(tester, on: false);
+    _shows(tester, on: false);
     await s.close(tester);
   });
 

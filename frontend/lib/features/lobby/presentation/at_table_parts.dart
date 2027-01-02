@@ -202,8 +202,7 @@ class _SetupPanel extends StatelessWidget {
       }
     }
 
-    // The panel's own room above and below the first line is the line's: the
-    // sound switch's reach lies in it, so it makes the panel no taller.
+    // The panel's own room above and below the first line is the line's.
     const reach = EdgeInsets.symmetric(vertical: Space.smPlus);
     return OutlinePanel(
       onTap: edit == null ? null : () => still() ? null : edit(),
@@ -238,7 +237,6 @@ class _SetupPanel extends StatelessWidget {
                       ),
                     );
               final ways = [
-                if (Sounds.available) const TableSoundSwitch(),
                 if (edit != null)
                   const Padding(
                     padding: reach,
