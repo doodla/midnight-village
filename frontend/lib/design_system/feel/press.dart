@@ -54,6 +54,7 @@ class Pressable extends StatefulWidget {
     this.held = false,
     this.onAgain,
     this.always = false,
+    this.outlives = false,
     this.contactEnabled = true,
     this.onContact,
   });
@@ -84,6 +85,10 @@ class Pressable extends StatefulWidget {
   /// No press of it is a mistake as the screen changes ([FootGuard]): it is
   /// in the same place on every screen, or shows a secret while it is held.
   final bool always;
+
+  /// A finger on it is not let go as its screen goes ([FootGuard.gone]): the
+  /// night's own card passes to the morning under it.
+  final bool outlives;
 
   /// Waiting controls still depress but don't start a new impression.
   /// The tap which made the control wait can finish showing its contact.
@@ -159,7 +164,9 @@ class _PressableState extends State<Pressable>
     if (_pointer != null || (widget.held && widget.onAgain == null)) return;
     _pointer = event.pointer;
     _from = event.position;
-    if (!widget.holds && !widget.always) _guard?.pressing.add(event.pointer);
+    if (!widget.holds && !widget.always && !widget.outlives) {
+      _guard?.pressing.add(event.pointer);
+    }
     if (widget.held) {
       widget.onAgain!(true);
       return;

@@ -41,6 +41,7 @@ mixin _NightBoardPieces on ConsumerState<NightBoard> {
         box is RenderBox &&
         box.hasSize &&
         box.size.contains(box.globalToLocal(event.position));
+    if (onMine) link.own = box.localToGlobal(Offset.zero) & box.size;
     final open = _opened || _peeked;
     if (!onMine && !(open && (link.place?.contains(event.position) ?? false))) {
       return;
@@ -368,6 +369,7 @@ mixin _NightBoardPieces on ConsumerState<NightBoard> {
       // The place presses under a finger on it; on the card, the card alone.
       cover: (teaching) => _ticks(
         Pressable(
+          outlives: true,
           builder: (context, press, child) => GestureDetector(
             onTap: pick,
             behavior: HitTestBehavior.opaque,
@@ -407,7 +409,7 @@ mixin _NightBoardPieces on ConsumerState<NightBoard> {
     );
     return ChangePart(
       name: _bandPart(layout),
-      child: KeyedSubtree(key: _mine, child: hold),
+      child: OwnCardAtDawn(key: _mine, link: widget.link, child: hold),
     );
   }
 

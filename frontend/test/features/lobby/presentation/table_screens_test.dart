@@ -856,8 +856,6 @@ void main() {
       await tester.pumpAndSettle();
       expect(setup.count('POST', '/lobbies/V9YC2J/leave/'), 0);
 
-      // Any sooner it is the second half of a double tap on Stay (FootGuard).
-      await tester.pump(const Duration(milliseconds: 300));
       await _tap(tester, setup, find.text(CommonCopy.leave));
       await tester.pumpAndSettle();
       setup.offTheTableOnceLeft('V9YC2J');

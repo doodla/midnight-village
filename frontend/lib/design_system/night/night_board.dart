@@ -206,8 +206,7 @@ class _NightBoardState extends ConsumerState<NightBoard>
   @override
   final _replay = CueReplay();
 
-  /// The clock banner, which a team told at waking and the card a
-  /// Doppelganger became never cover.
+  /// The clock banner, which no open card covers.
   @override
   final _clock = GlobalKey();
   @override
@@ -275,7 +274,8 @@ class _NightBoardState extends ConsumerState<NightBoard>
 
   @override
   void _shows(bool shown) {
-    shown ? widget.link?.finger.opened() : _putAway();
+    widget.link?.shows(shown);
+    if (!shown) _putAway();
     void show() {
       if (mounted && shown != _showing) setState(() => _showing = shown);
     }
