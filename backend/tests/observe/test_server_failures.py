@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import asyncio
 import importlib.util
+import json
 import threading
 import time
 from datetime import timedelta
 from pathlib import Path
+from typing import Any
 from unittest.mock import patch
 
 from django.db import InterfaceError, OperationalError, connections
@@ -24,6 +26,7 @@ from apps.core.consumers import TolerantJsonWebsocketConsumer
 from apps.observe import counts, report
 from apps.observe.models import ServerCount
 from apps.observe.vocabulary import SERVER_COUNTS
+from apps.onuw import socket_actions
 
 SCRIPT = Path(__file__).resolve().parents[3] / "tool" / "field_report.py"
 ONLINE = "/api/stats/online/"
@@ -232,6 +235,26 @@ class TestASocket:
             failures.failed.disconnect(hear)
         assert heard == ["socket_failed"]
         add.assert_called_once_with("socket_failed")
+
+
+def test_a_tap_over_the_game_socket_that_fails_counts_as_a_request() -> None:
+    told: list[tuple[str, BaseException]] = []
+    ours = RuntimeError("ours")
+    tap = {"type": "action", "id": 7, "kind": "ready", "body": {"asked": 1}}
+
+    def ask(answer: Any) -> Any:
+        with (
+            patch.object(socket_actions, "_post", side_effect=answer),
+            patch.object(failures, "tell_beside", lambda *what: told.append(what)),
+        ):
+            return asyncio.run(socket_actions.reply(json.dumps(tap), "game", "token"))
+
+    refused = ask([(409, {"code": "wrong_stage"})])
+    assert (refused["status"], told) == (409, []), "a refusal is no failure"
+
+    failed = ask(ours)
+    assert (failed["id"], failed["status"]) == (7, 500)
+    assert told == [("request_failed", ours)]
 
 
 @pytest.mark.django_db

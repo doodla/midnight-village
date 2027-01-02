@@ -38,6 +38,7 @@ mixin _NightBoardPieces on ConsumerState<NightBoard> {
         box is RenderBox &&
         box.hasSize &&
         box.size.contains(box.globalToLocal(event.position));
+    if (onMine) link.own = box.localToGlobal(Offset.zero) & box.size;
     final open = _opened || _peeked;
     if (!onMine && !(open && (link.place?.contains(event.position) ?? false))) {
       return;
@@ -394,7 +395,7 @@ mixin _NightBoardPieces on ConsumerState<NightBoard> {
     );
     return ChangePart(
       name: _bandPart(layout),
-      child: KeyedSubtree(key: _mine, child: hold),
+      child: OwnCardAtDawn(key: _mine, link: widget.link, child: hold),
     );
   }
 }

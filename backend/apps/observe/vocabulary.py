@@ -6,7 +6,9 @@ A label is built by the phone from the app's own names (``field_summary.dart``):
   (``talk tap main_button POST /api/onuw/games/·/ready/``);
 * a screen change: ``<screen> > <screen> (<cause>)``, the cause ``tap``, ``none`` or
   ``socket <event>`` (``talk > vote (socket phase_change)``);
-* a screen (frames): ``<screen>``;
+* a screen (frames, gaps between pictures): ``<screen>``;
+* a declared change of screen (gaps between pictures): its name (``vote_opens``), the
+  stage of the game that arrives, the same whoever plays and whatever they were dealt;
 * a request or a cold start: ``<METHOD> <path>``.
 
 Each part must be one of the words below, and a path must be one of this server's own
@@ -16,7 +18,7 @@ person typed or was dealt can be kept, whatever a phone sends.
 
 The lists are the app's (``frontend``'s tests check each against these, so a new screen,
 control or socket event is added on both sides at once): ``SCREENS`` are ``AppScreen``'s
-names and ``HomeGate``'s own places, ``CONTROLS`` ``control_kind.dart``'s kinds,
+names and ``HomeGate``'s own places, ``CHANGES`` every ``PhaseChange``'s name, ``CONTROLS`` ``control_kind.dart``'s kinds,
 ``SOCKET_EVENTS`` every event type the server sends (``tests/observe`` checks the
 recorded socket samples against it).
 """
@@ -44,6 +46,20 @@ SCREENS = frozenset(
         "opening",
         "elsewhere",
         "door",
+    }
+)
+CHANGES = frozenset(
+    {
+        "crossfade",
+        "nightfall",
+        "card_lands",
+        "night_falls",
+        "onto_board",
+        "dawn",
+        "vote_opens",
+        "vote_ends",
+        "board_lands",
+        "play_again",
     }
 )
 CONTROLS = frozenset(
@@ -235,6 +251,10 @@ def screen_change(label: str) -> bool:
 
 def screen(label: str) -> bool:
     return label in SCREENS
+
+
+def change(label: str) -> bool:
+    return label in CHANGES
 
 
 def lost_tap(label: str) -> bool:

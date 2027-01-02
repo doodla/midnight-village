@@ -159,6 +159,15 @@ def whole(key, **values):
     return words().whole(key, **values)
 
 
+def deck_edit():
+    """02's "Edit" on the deck, never the player's own row ("Edit your name")."""
+    return (
+        f"(?!{starts('SpokenCopy.changeName')})"
+        + starts("TableCopy.editDeck")
+        + r"(?:\s|$)"
+    )
+
+
 def ready_shows(table):
     """04 and 08 once this phone alone is ready: the button's count."""
     return [say("CommonCopy.progress", d=1, n=table.seats)]

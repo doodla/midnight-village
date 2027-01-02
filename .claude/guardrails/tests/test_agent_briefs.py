@@ -4,7 +4,7 @@ A builder starts from `just brief` and ends with `just handover`; a reviewer sta
 from the hand-over file and the brief, and a must-fix carries rerunnable evidence.
 No definition types a number the code holds (a width, a phone count) or tells its
 reader to open every picture: those went stale or cost the most context before.
-A skill a definition names (`` `no-comments` skill``) is one of ours that its agent can
+A skill a definition names (`` `correct` skill``) is one of ours that its agent can
 load: the definition gives the skill's file (or preloads it with `skills:`) and the agent has
 Read. No agent lists `Skill`: that tool brings the account's whole skill listing (about 7,300
 tokens measured 28 Nov 2026, against 560-720 for the one skill it uses).

@@ -32,7 +32,7 @@ from apps.core.wire import wire_time
 from .models import FieldSummary, ServerCount
 
 TRIED = (2, 3, 5)
-COUNTED_FROM = datetime(2026, 12, 26, tzinfo=UTC)
+COUNTED_FROM = datetime(2027, 1, 3, tzinfo=UTC)
 DAYS = 30  # UTC dates, today's among them; both are kept as long
 
 
