@@ -24,6 +24,7 @@ hand. It uses only public addresses (no Vercel, database or Redis account):
 5. with `--sockets` (GitHub passes it): three guests sit at a table, two listen on
    its socket, the host deals, plays the game through and plays again, and both
    must hear the deal and the restart within seconds (tool/deployed_sockets.py).
+   The last "Ready" goes over a game socket, and the clock it sets must ring.
    Nothing else opens a socket against the live server, and the deal and a restart
    reach the other phones no other way;
    With `--timings <file>` every request of this step is timed and a few reads and

@@ -76,6 +76,8 @@ class TheSocketLeg(ChannelsLiveServerTestCase):
 
         heard = [line for line in said if "heard" in line]
         assert len(heard) == 4, said  # two listeners: the deal, then the restart
+        rang = [line for line in said if "set over the game's socket rang" in line]
+        assert len(rang) == 1, said
         assert Lobby.objects.count() == 0
         names = sorted(get_user_model().objects.values_list("display_name", flat=True))
         assert names == sorted(deployed_sockets.GUEST_NAMES)
@@ -128,4 +130,14 @@ class TheSocketLeg(ChannelsLiveServerTestCase):
             deployed_sockets.Listener.hear = original
 
         # the abandoned game ended by its own short timers, and the guests left
+        assert Lobby.objects.count() == 0
+
+    def test_a_clock_set_over_the_games_socket_that_does_not_ring_fails(self):
+        original = deployed_sockets.LATE
+        deployed_sockets.LATE = -3.0  # gives up before its time
+        try:
+            with pytest.raises(deployed_check.Failed, match="did not ring"):
+                deployed_check.deal_is_heard(self.live_server_url, say=lambda _: None)
+        finally:
+            deployed_sockets.LATE = original
         assert Lobby.objects.count() == 0
