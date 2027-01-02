@@ -10,11 +10,11 @@ import '../../core/perf/perf_env.dart';
 import '../../core/wakelock/wakelock_service.dart';
 import '../../design_system/copy/copy.dart';
 import '../../design_system/primitives/board_pieces.dart';
+import '../../design_system/primitives/small_picture.dart';
 import 'hand.dart';
 import 'page_stub.dart' if (dart.library.js_interop) 'page_web.dart';
 import 'recorded_table.dart';
 import 'recording.dart';
-import 'small_picture.dart';
 import 'speed_result.dart';
 import 'speed_scope.dart';
 import 'speed_script.dart';
@@ -41,6 +41,11 @@ class SpeedDone extends SpeedState {
   final SpeedResult result;
 }
 
+/// The trial loads the page again for its next game.
+class SpeedLoading extends SpeedState {
+  const SpeedLoading();
+}
+
 class SpeedTrialDone extends SpeedState {
   const SpeedTrialDone();
 }
@@ -61,6 +66,8 @@ class SpeedRun extends ValueNotifier<SpeedState> with WidgetsBindingObserver {
     this.now = perfNow,
     this.pacing = FieldPacing.new,
     this.trial,
+    required this.letters,
+    this.effects = drawEffects,
   }) : wakelock = wakelock ?? PluginWakelockService(),
        super(switch (trial) {
          SpeedTrial(brokenOff: true) => const SpeedBroken(
@@ -97,6 +104,24 @@ class SpeedRun extends ValueNotifier<SpeedState> with WidgetsBindingObserver {
 
   /// `/speed?trial=1` in place of the whole run.
   final SpeedTrial? trial;
+
+  /// The names' letters on the table, which the small picture draws too.
+  final TextStyle letters;
+
+  /// The trial's small picture.
+  final Future<List<double>> Function({
+    required TextStyle letters,
+    required double Function() now,
+    required bool Function() held,
+    required void Function() halted,
+  })
+  effects;
+
+  /// From one point on, each game of the trial rests this long before its table.
+  static const restsFor = Duration(seconds: 3);
+
+  /// The small picture is given up after this, and the trial with it.
+  static const effectsWithin = Duration(seconds: 30);
 
   static const loadWithin = Duration(seconds: 10);
 
@@ -165,7 +190,7 @@ class SpeedRun extends ValueNotifier<SpeedState> with WidgetsBindingObserver {
   }
 
   Future<void> start() async {
-    if (_on) return;
+    if (_on || (trial?.leaving ?? false)) return;
     _on = true;
     _halt = null;
     _held = _orientation;
@@ -223,22 +248,38 @@ class SpeedRun extends ValueNotifier<SpeedState> with WidgetsBindingObserver {
   /// From Start, loads the page again for the first game; in a page loaded for a
   /// game, plays it.
   Future<void> _try(SpeedTrial trial) async {
-    if (!trial.due) return trial.begin();
+    if (!trial.due) {
+      trial.begin();
+      value = const SpeedLoading();
+      return;
+    }
     trial.play();
     final recording = await _recorded();
     await picturesReady;
     final period = await _ownPeriod();
     final visit = visitFacts();
+    final began = now();
     steppedBoardShadows = trial.changed;
     final pieces = trial.changed
-        ? await drawEffects(
+        ? await effects(
+            letters: letters,
             now: now,
             held: () => _down.isNotEmpty,
             halted: () {
               if (_halt case final halt?) throw halt;
             },
+          ).timeout(
+            effectsWithin,
+            onTimeout: () =>
+                throw _halt ??
+                    const SpeedHalt(SpeedCopy.stuck, where: 'small picture'),
           )
         : const <double>[];
+    final rest = restsFor.inMilliseconds - (now() - began);
+    if (rest > 0) {
+      await Future<void>.delayed(Duration(milliseconds: rest.ceil()));
+    }
+    final waited = now() - began;
     final round = await _game(recording, period, rest: false);
     final asked = MediaQueryData.fromView(
       WidgetsBinding.instance.platformDispatcher.views.first,
@@ -246,12 +287,16 @@ class SpeedRun extends ValueNotifier<SpeedState> with WidgetsBindingObserver {
     trial.played(
       round,
       period: period,
+      waited: waited,
       pieces: pieces,
       visit: visit,
       reducedMotion: asked.disableAnimations,
       textScale: asked.textScaler.scale(1),
     );
-    if (!trial.over) return;
+    if (!trial.over) {
+      value = const SpeedLoading();
+      return;
+    }
     tellPage(jsonEncode(trial.toJson()));
     value = const SpeedTrialDone();
   }

@@ -1,9 +1,11 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/core/perf/field_pacing.dart';
+import 'package:midnight_village/core/update/build_id.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/models/role.dart';
 import 'package:midnight_village/design_system/primitives/board_pieces.dart';
@@ -18,6 +20,7 @@ import 'package:midnight_village/features/speed/speed_scope.dart';
 import 'package:midnight_village/features/speed/speed_script.dart';
 import 'package:midnight_village/features/speed/speed_trial.dart';
 
+import '../../helpers/finger.dart';
 import '../../helpers/pump_skinned.dart';
 import 'speed_pump.dart';
 
@@ -55,6 +58,7 @@ void _played(SpeedTrial trial) => trial.played(
     touched: const [false],
   ),
   period: 1000 / 60,
+  waited: 3000,
   pieces: const [3, 1.26],
   visit: const {},
   reducedMotion: false,
@@ -110,13 +114,85 @@ void main() {
     expect((next.brokenOff, next.due, next.on), (false, false, false));
   });
 
-  test('games of two versions of the app are never one trial', () {
-    final page = _Page();
-    SpeedTrial(page: page).begin();
-    page.tab.updateAll(
-      (_, text) => jsonEncode({...jsonDecode(text) as Map, 'commit': 'other'}),
+  for (final (what, kept) in [
+    (
+      'of another version',
+      (String text) => text.replaceFirst(jsonEncode(BuildId.mine), '"another"'),
+    ),
+    ('cut short', (String text) => text.substring(0, text.length ~/ 2)),
+    ('of another shape', (String _) => '[1]'),
+  ]) {
+    test('a trial $what is forgotten, due or finished', () {
+      final due = _Page(), finished = _Page();
+      SpeedTrial(page: due).begin();
+      _whole(finished);
+      for (final page in [due, finished]) {
+        page.tab.updateAll((_, text) => kept(text));
+        final trial = SpeedTrial(page: page);
+        expect((trial.due, trial.on, trial.over), (false, false, false));
+        expect(trial.brokenOff, isFalse);
+        expect(page.tab, isEmpty);
+      }
+    });
+  }
+
+  for (final finished in [false, true]) {
+    testWidgets(
+      'a second tap on ${finished ? 'Run again' : 'Start'} changes nothing',
+      (tester) async {
+        asAPhone(tester);
+        await storeInMemory();
+        final page = _Page();
+        if (finished) _whole(page);
+        final loads = page.loads;
+        final run = speedRun(tester, trial: SpeedTrial(page: page));
+        await tester.pumpWidget(SpeedApp(run: run));
+        final button = tester.getCenter(
+          find.text(finished ? SpeedCopy.again : SpeedCopy.start),
+        );
+        for (final wait in const [0, 150, 400, 800]) {
+          await tester.pump(Duration(milliseconds: wait));
+          await pressAtLikeAFinger(tester, button);
+          await run.start();
+        }
+        await tester.pump();
+
+        expect(
+          find.text(SpeedCopy.game.fill({'n': 1, 'all': SpeedTrial.count})),
+          findsOneWidget,
+        );
+        expect(page.loads, loads + 1);
+        final next = SpeedTrial(page: page);
+        expect((next.due, next.brokenOff, next.place), (true, false, 1));
+      },
     );
-    expect(SpeedTrial(page: page).brokenOff, isTrue);
+  }
+
+  testWidgets('a small picture without an answer ends the trial', (
+    tester,
+  ) async {
+    asAPhone(tester);
+    await storeInMemory();
+    final page = _Page()..phone['speed-trial-first'] = 'today';
+    SpeedTrial(page: page).begin();
+    final trial = SpeedTrial(page: page);
+    expect(trial.changed, isTrue);
+    final run = speedRun(
+      tester,
+      trial: trial,
+      effects:
+          ({required letters, required now, required held, required halted}) =>
+              Completer<List<double>>().future,
+    );
+    await tester.pumpWidget(SpeedApp(run: run));
+    final over = run.start();
+    await pumpSpeedUntil(tester, () => run.value is SpeedBroken);
+    await over;
+    await tester.pump();
+
+    expect(find.text(SpeedCopy.stuck), findsOneWidget);
+    expect(find.text(SpeedCopy.start), findsOneWidget);
+    expect(page.tab, isEmpty);
   });
 
   testWidgets('a browser that keeps nothing is told at Start', (tester) async {
@@ -168,6 +244,14 @@ void main() {
     for (final game in trial.games) {
       expect(game.pieces, hasLength(game.changed ? 32 : 0));
       expect(
+        game.json['waited_ms'],
+        // The small picture is drawn outside the test's clock: it may take more.
+        inInclusiveRange(
+          SpeedRun.restsFor.inMilliseconds,
+          game.changed ? double.infinity : 3100,
+        ),
+      );
+      expect(
         (game.json['moments']! as Map).keys,
         Moment.firstFour.map((moment) => moment.name),
       );
@@ -185,6 +269,15 @@ void main() {
     expect(find.text(SpeedCopy.copyResult), findsOneWidget);
     expect(find.text('1 today'), findsOneWidget);
     expect(find.text('2 new'), findsOneWidget);
+    expect(page.tab, isNotEmpty);
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (_) async => null,
+    );
+    await pressLikeAFinger(tester, find.text(SpeedCopy.copyResult));
+    await tester.pump(const Duration(seconds: 1));
+    expect(page.tab, isEmpty);
+    expect(find.text('1 today'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 1));
   });

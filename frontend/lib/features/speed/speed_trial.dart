@@ -46,11 +46,14 @@ class TrialGame {
 /// The copied text:
 /// - `games`, in the order played, each with its `place` and its `kind`.
 ///   `today`: the app as players have it. `new`: the small picture is drawn to
-///   its end before the table stands (`small_picture.dart`), and the board casts
+///   its end before the table stands (`drawEffects`), and the board casts
 ///   the stepped paper shadow (`steppedBoardShadows`). Of two trials begun one
 ///   after the other, the second is the other way round.
 /// - `moments`: in the order of `columns` (`SpeedResult.toJson`).
 ///   `longest_gap_ms` is the worst picture.
+/// - `waited_ms`: how long the page rested before the table stood, the same for
+///   both kinds (`SpeedRun.restsFor`), so that a better deal is not the rest's.
+///   The small picture is drawn inside it; more than that is what it took.
 /// - `pieces_ms`: each effect of the small picture, in order. The longest is the
 ///   most a tap would have waited, before its own screen is drawn. No real tap is
 ///   made: the table's only one opens 03, whose effects the deal would then have.
@@ -62,19 +65,29 @@ class TrialGame {
 ///   later game may find them ready. Set the first game beside the fourth, which
 ///   is of the same kind: where the fourth is much faster, only the first tells
 ///   of a phone new to the game, and the next trial begins with the other kind.
+/// - On the JavaScript build (`?renderer=js`) `new` is no fair test of the small
+///   picture: its effects are built on another surface than the screen's.
 class SpeedTrial {
   SpeedTrial({this.page = const TrialPage()}) {
     final text = page.kept(_key);
     if (text == null) return;
-    final kept = jsonDecode(text) as Map<String, Object?>;
-    _first = kept['first']! as String;
-    _facts = (kept['facts'] as Map?)?.cast();
-    games.addAll([
-      for (final game in kept['games']! as List)
-        TrialGame((game as Map).cast<String, Object?>()),
-    ]);
-    due = kept['due'] == true && kept['commit'] == BuildId.mine;
-    on = due;
+    try {
+      final kept = jsonDecode(text) as Map<String, Object?>;
+      if (kept['commit'] != BuildId.mine) {
+        end();
+        return;
+      }
+      _first = kept['first']! as String;
+      _facts = (kept['facts'] as Map?)?.cast();
+      games.addAll([
+        for (final game in kept['games']! as List)
+          TrialGame((game as Map).cast<String, Object?>()),
+      ]);
+      on = due = kept['due']! as bool;
+    } catch (_) {
+      end();
+      return;
+    }
     brokenOff = !due && !over;
     if (brokenOff) end();
   }
@@ -97,6 +110,9 @@ class SpeedTrial {
 
   /// A game is being played, or is due.
   var on = false;
+
+  /// The page is being loaded again: nothing more starts in this one.
+  var leaving = false;
 
   /// The page was opened again in the middle of a game.
   var brokenOff = false;
@@ -129,6 +145,7 @@ class SpeedTrial {
   void played(
     SpeedRound round, {
     required double period,
+    required double waited,
     required List<double> pieces,
     required Map<String, Object?> visit,
     required bool reducedMotion,
@@ -148,6 +165,7 @@ class SpeedTrial {
         'visit': visit,
         'touched': round.touched.contains(true),
         'pictures_ready_before_deal': round.picturesReady,
+        'waited_ms': waited.round(),
         if (pieces.isNotEmpty)
           'pieces_ms': [for (final ms in pieces) (ms * 10).round() / 10],
         'moments': {
@@ -165,8 +183,11 @@ class SpeedTrial {
   void end() {
     due = on = false;
     games.clear();
-    page.keep(_key, null);
+    forget();
   }
+
+  /// The tab keeps the trial no more; this page still shows it.
+  void forget() => page.keep(_key, null);
 
   bool get reducedMotion => _facts?['reduced_motion'] == true;
 
@@ -181,6 +202,7 @@ class SpeedTrial {
   void _next() {
     due = on = true;
     _keep();
+    leaving = true;
     page.loadAgain();
   }
 

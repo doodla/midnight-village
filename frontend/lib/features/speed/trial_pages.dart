@@ -38,6 +38,7 @@ class _TrialPagesState extends State<TrialPages> {
     await Clipboard.setData(
       ClipboardData(text: jsonEncode(widget.trial.toJson())),
     );
+    widget.trial.forget();
     if (mounted) setState(() => _copied = true);
   }
 

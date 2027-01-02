@@ -146,8 +146,8 @@ void main() {
       'lib/design_system/primitives/cut_title.dart': 2,
       // Tries smaller sizes inside one kept answer.
       'lib/design_system/primitives/fit_line.dart': 1,
-      // Paints two letters once, to have their effect built.
-      'lib/features/speed/small_picture.dart': 1,
+      // Paints one word once, to have their effect built.
+      'lib/design_system/primitives/small_picture.dart': 1,
     };
     expect(
       {

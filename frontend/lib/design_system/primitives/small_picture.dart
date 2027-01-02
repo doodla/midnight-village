@@ -1,19 +1,21 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:math' as math;
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
-import '../../design_system/primitives/deckle.dart';
+import '../copy/copy.dart';
+import 'deckle.dart';
 
 /// Draws each effect the deal and the card turn need once, small and off the
 /// page: a browser builds an effect as it is first drawn, and the picture waits.
 /// One at a time, only while nothing moves and [held] says no finger is down;
 /// [halted] throws to end it. Gives the ms each took: the longest is the most a
-/// tap could have waited.
+/// tap could have waited. [letters] are those of the names on the table.
 Future<List<double>> drawEffects({
+  required TextStyle letters,
   required double Function() now,
   required bool Function() held,
   required void Function() halted,
@@ -21,7 +23,7 @@ Future<List<double>> drawEffects({
   await _read;
   final scheduler = SchedulerBinding.instance;
   final took = <double>[];
-  for (final effect in _effects) {
+  for (final effect in _effects(letters)) {
     do {
       if (held()) {
         await Future<void>.delayed(const Duration(milliseconds: 50));
@@ -78,9 +80,37 @@ ui.Image _imageOf(void Function(Canvas) paint, int size) {
 /// another way.
 late final ui.Image _art;
 final Future<void> _read = () async {
-  const png =
-      'iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAAK0lEQVR42u3NQQEAQAQAMC65CCKIeiX4bQWW1ROXXhwTCAQCgUAgEAgEWz4D6gHwyCHa6gAAAABJRU5ErkJggg==';
-  final codec = await ui.instantiateImageCodec(base64Decode(png));
+  // A PNG of 32 x 32, four of its bytes to a number.
+  const png = [
+    0x474e5089,
+    0x0a1a0a0d,
+    0x0d000000,
+    0x52444849,
+    0x20000000,
+    0x20000000,
+    0x00000208,
+    0xed18fc00,
+    0x000000a3,
+    0x4144492b,
+    0xedda7854,
+    0x000141cd,
+    0x30000440,
+    0x2208b92e,
+    0xf8257a88,
+    0xd596056d,
+    0x1c5e9713,
+    0x02040813,
+    0x10204081,
+    0x3e5b0408,
+    0xf001ea03,
+    0xeada21c8,
+    0x00000000,
+    0x444e4549,
+    0x826042ae,
+  ];
+  final codec = await ui.instantiateImageCodec(
+    Uint32List.fromList(png).buffer.asUint8List(),
+  );
   _art = (await codec.getNextFrame()).image;
 }();
 
@@ -187,18 +217,18 @@ void Function(Canvas) _glow(int count) =>
         ], _stops(count)),
     );
 
-void _words(Canvas canvas) {
+void Function(Canvas) _words(TextStyle style) => (canvas) {
   final words = TextPainter(
-    text: const TextSpan(
-      text: 'Ab',
-      style: TextStyle(fontSize: 14, color: _ink),
+    text: TextSpan(
+      text: NightCopy.you,
+      style: style.copyWith(color: _ink),
     ),
     textDirection: TextDirection.ltr,
   )..layout();
   words
     ..paint(canvas, const Offset(10, 10))
     ..dispose();
-}
+};
 
 void _faded(Canvas canvas) {
   canvas.saveLayer(_box, Paint());
@@ -240,11 +270,11 @@ void Function(Canvas) _on(
   paint(canvas);
 };
 
-final _effects = <void Function(Canvas)>[
+List<void Function(Canvas)> _effects(TextStyle letters) => [
   _on(_half, _glow(3)),
   _on(_flat, _sky(6)),
   _on(_half, _sky(6)),
-  _on(_deep, _words),
+  _on(_deep, _words(letters)),
   _on(_deep, _image(_picture()..filterQuality = FilterQuality.low)),
   _on(_deep, _image(_picture(smooth: false))),
   _on(_deep, _image(_picture(smooth: false)), _torn),

@@ -32,6 +32,7 @@ Future<void> speedMain(Uri page, Skin skin) async {
   final trial = page.queryParameters['trial'] == '1' ? SpeedTrial() : null;
   final run = SpeedRun(
     trial: trial,
+    letters: skin.typography.nameSmall,
     load: () async => Recording.parse(
       await rootBundle.loadString(Recording.asset, cache: false),
     ),

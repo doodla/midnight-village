@@ -10,7 +10,9 @@ copied numbers mean: `SpeedResult.toJson` in `speed_result.dart`.
 `/speed?trial=1` tries two changes before players get them: the small picture that makes the
 effects ready before the table stands, and stepped board shadows. One Start plays four short
 games (deal to dawn) as today and with the changes in turn, loads the page again before each,
-and gives one result to copy. What it means: `SpeedTrial` in `speed_trial.dart`.
+and gives one result to copy. What it means: `SpeedTrial` in `speed_trial.dart`. It keeps two
+keys: `speed-trial` in the tab, until the result is copied or the tab closed, and
+`speed-trial-first` on the phone, the kind the last trial began with.
 
 - `just speed-record` (`record.py`) remakes `frontend/assets/speed_run/ten.json`: one
   phone's answers and socket messages, step by step, from a game of ten on a local server.

@@ -67,7 +67,8 @@ abstract final class SpeedCopy {
   /// loaded again before each.
   static const trialTitle = Words._('Speed trial');
   static const trialLede = Template(
-    '{n} short games, about two minutes. Start, then put the phone down.',
+    '{n} short games, about two minutes. The page reloads between them. '
+    'Start, then put the phone down.',
   );
   static const game = Template('Game {n} of {all}');
 
@@ -81,10 +82,10 @@ abstract final class SpeedCopy {
   static const changed = Words._('new');
   static const kindOf = Template('{n} {kind}');
   static const readCells = Words._(
-    'Longest pause in ms, late of all pictures.',
+    'Longest pause in ms, late pictures of all.',
   );
   static const late = Template('{ms} ms\n{late} of {pictures}');
   static const pieces = Template(
-    'Game {n} pieces: {longest} ms longest, {middle} middle.',
+    'Getting ready, game {n}. Longest step {longest} ms, usual {middle} ms.',
   );
 }
