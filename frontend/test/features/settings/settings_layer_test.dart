@@ -203,7 +203,10 @@ void main() {
           expect(close.left - cog.right, greaterThanOrEqualTo(15.9));
           // The end board's foot ends lower on a low phone: its cards need it.
           // The others end at one of the kit's two edges, 4 px apart.
-          if (screen != AppScreen.end) {
+          // 04's stands over the names, and Close where they were.
+          if (screen == AppScreen.yourCard) {
+            expect(close.top, greaterThanOrEqualTo(own.bottom));
+          } else if (screen != AppScreen.end) {
             const apart = Space.screenBottom - SquareFoot.edge;
             expect(close.bottom - own.bottom, inInclusiveRange(-0.1, apart));
           }
@@ -235,8 +238,8 @@ void main() {
   }
 
   for (final phone in _phones) {
-    testWidgets('04 with ten long names: all of them over the button, clear '
-        'of the cog, ${phone.width.toInt()}', (tester) async {
+    testWidgets('04 with ten long names: all of them under the button, whole, '
+        'clear of the cog, ${phone.width.toInt()}', (tester) async {
       _phone(tester, phone);
       final s = await ShellSetup.pump(
         tester,
@@ -247,12 +250,18 @@ void main() {
       await s.settle(tester);
       final button = _buttons(tester).single;
       final cog = tester.getRect(_cog);
-      final names = find.byType(NameTag).hitTestable();
+      final names = find.byType(NameTag);
       expect(names, findsNWidgets(10));
-      for (final name in names.evaluate()) {
-        final tag = tester.getRect(find.byWidget(name.widget));
-        expect(tag.bottom, lessThanOrEqualTo(button.top));
-        expect(tag.overlaps(cog), isFalse);
+      for (final name in tester.widgetList(names).toList()) {
+        final found = find.byWidget(name);
+        // On a low phone they scroll beside the cog, never behind it.
+        await tester.ensureVisible(found);
+        await tester.pump();
+        expect(found.hitTestable(), findsOneWidget);
+        final tag = tester.getRect(found);
+        expect((Offset.zero & phone).intersect(tag), tag);
+        expect(tag.top, greaterThanOrEqualTo(button.bottom));
+        expect(tag.left, greaterThanOrEqualTo(cog.right));
       }
       await s.close(tester);
     });

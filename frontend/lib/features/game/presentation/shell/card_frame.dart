@@ -21,9 +21,9 @@ class CardFrame extends StatelessWidget {
     required this.countdown,
     required this.board,
     this.boardAt = Alignment.center,
-    this.overFoot,
     this.actionGap = Space.mdPlus,
     this.actions = const [],
+    this.underActions,
   });
 
   /// `ScreenFrame.dress`; null: as the screen above it.
@@ -42,10 +42,12 @@ class CardFrame extends StatelessWidget {
   /// Where in that room the [board] is.
   final Alignment boardAt;
 
-  /// `ScreenFrame.overFoot`, `ScreenFrame.actionGap`.
-  final Widget? overFoot;
+  /// `ScreenFrame.actionGap`.
   final double actionGap;
   final List<Widget> actions;
+
+  /// `ScreenFrame.underActions`: it brings [underFoot] itself.
+  final Widget? underActions;
 
   // The game's column is wider than it is tall, even after limiting
   // its width. Give the card the spare margins without moving it into
@@ -55,6 +57,28 @@ class CardFrame extends StatelessWidget {
     return window.width > window.height &&
         window.height - MediaQuery.paddingOf(context).vertical <
             ScreenFrame.maxWidth;
+  }
+
+  /// Between the [actions] and the screen's edge.
+  static double underFoot(BuildContext context) =>
+      (tight(context) ? Space.sm : Space.screenBottom) +
+      MediaQuery.paddingOf(context).bottom;
+
+  /// How tall the [actions] may be for the [board] under [title] to keep
+  /// [least].
+  static double footMost(
+    BuildContext context, {
+    required Words title,
+    required double least,
+  }) {
+    final margins = tight(context)
+        ? Space.xxs + Space.xs
+        : ScreenFrame.underSlot + ScreenFrame.overActions;
+    return MediaQuery.sizeOf(context).height -
+        underFoot(context) -
+        ClockBanner.heightOf(context, title) -
+        margins -
+        least;
   }
 
   @override
@@ -74,8 +98,9 @@ class CardFrame extends StatelessWidget {
         child: ChangePart(name: ScreenPart.board, child: board(context, room)),
       ),
     ),
-    overFoot: overFoot,
     actionGap: actionGap,
     actions: actions,
+    underActions: underActions,
+    actionsAir: underActions == null ? null : underFoot(context),
   );
 }

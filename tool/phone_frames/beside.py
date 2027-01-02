@@ -11,7 +11,7 @@ drawn twice, so a burst within the noise is a page or two, not ten. Its "Meant t
 pull request's intent (`--intent`): a difference it names is judged against the
 screen's spec, every other one against main's. `changed.json` keeps the `--moments`
 words (`moments_asked`) and each frame's time into its moment (`ms`, `main_ms`): a sure
-fault in a burst names main's frame at that time or later (play_verdict.py).
+fault in a burst names main's frame at that time or later.
 
 The rule, for a still (the screen at rest) and a burst (the frames of a moment that
 moves) alike: each frame of one film is matched with the nearest frame of the same
@@ -37,7 +37,6 @@ import os
 
 import film
 import play_rules
-import play_verdict
 import strip
 
 SAME = film.SAME
@@ -82,12 +81,38 @@ JUDGED = (
     " tool reports it), and in a SLOWED burst anything but what is drawn at each step"
     " (its durations and clock are the slowed clock's).\n\n"
 )
+SHAPE = """\
+FAULTS: 1
+
+1. moment: g1 Drunk: 09 pick Bea
+   change: #380, #381
+   main: #371
+   sees: Bea's row does not lift when picked; main's lifts with its paper mark
+   main_later: #373
+   rule: "your own name is never listed; the pick lifts with the paper mark;"
+   certainty: sure
+
+NOTES:
+What you sorted as noise or meant, and why, for the lead.
+"""
+FIELD_WORDS = (
+    "`moment`: its name as the read-me writes it. `change`: every frame (`#n`) that"
+    " shows it; `main`: main's nearest. `main_later`, for a sure fault in a"
+    " burst: a frame of main's at the change frame's `+ms` or later that draws it right."
+    " `sees`: what a player sees, the missing"
+    " thing named. `rule`: one rule of rules.md copied exactly, in double quotes: the whole rule, or six"
+    " of its words or more in a row."
+    " `certainty`: `sure` when the frames show it plainly and main's beside shows it right"
+    " (in a burst: still so at its last frame);"
+    " `unsure` when it could be the camera's instant or the frame is too small to read."
+    " `NOTES:` ends the report: everything under it is for the lead."
+)
 REPORT = (
     "\n## The report\n\n`CLEAN`, or `FAULTS: <n>` and one block per fault; then"
     " `NOTES:` and what you sorted, for the lead:\n\n```\n"
-    + play_verdict.SHAPE
+    + SHAPE
     + "```\n\n"
-    + play_verdict.FIELD_WORDS
+    + FIELD_WORDS
     + "\n"
 )
 
@@ -189,23 +214,6 @@ class Pictures:
             with open(k, "rb") as f:
                 self.grey[k] = film.grey(f.read())
         return self.grey[k]
-
-
-def timed(judged, change, main):
-    """`judged` with each frame's time into its moment (`ms`, `main_ms`) read from the
-    two films: for facts judged before they carried it."""
-    when = [
-        {x["n"]: x.get("ms") for _, ls in film.read(str(f)) for x in ls}
-        for f in (change, main)
-    ]
-    return [
-        {
-            **f,
-            "ms": [when[0].get(n) for n in f["frames"]],
-            "main_ms": [when[1].get(n) for n in f["main_frames"]],
-        }
-        for f in judged
-    ]
 
 
 def blank(picture, boxes, pad=CLOCK_PAD):

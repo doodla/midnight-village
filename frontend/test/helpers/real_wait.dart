@@ -1,6 +1,4 @@
-import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:midnight_village/design_system/primitives/mood.dart';
 
 /// How long a test waits, on the real clock, for something real to finish (a
 /// picture decoding, a file read). Generous on purpose: a passing test never
@@ -29,22 +27,3 @@ Future<void> untilReal(
     await tester.pump();
   }
 }
-
-/// Waits until every [Mood] on screen shows its finished picture (its layers
-/// decode on real I/O; before that it paints the bare ground).
-Future<void> untilMoodsArePainted(WidgetTester tester) => untilReal(
-  tester,
-  () => find
-      .byType(Mood)
-      .evaluate()
-      .every(
-        (mood) => find
-            .descendant(
-              of: find.byElementPredicate((e) => e == mood),
-              matching: find.byType(RawImage),
-            )
-            .evaluate()
-            .isNotEmpty,
-      ),
-  what: 'every mood on screen to show its finished picture',
-);

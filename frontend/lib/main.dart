@@ -8,9 +8,12 @@ import 'package:flutter_web_plugins/url_strategy.dart';
 
 import 'app.dart';
 import 'core/host/app_binding.dart';
+import 'core/perf/breakage.dart';
 import 'core/perf/on_glass.dart';
 import 'core/perf/vercel_insights.dart';
 import 'core/storage/refused_storage.dart';
+import 'core/update/page_stub.dart'
+    if (dart.library.js_interop) 'core/update/page_web.dart';
 import 'core/web/name_page_stub.dart'
     if (dart.library.js_interop) 'core/web/name_page_web.dart';
 import 'core/web/start_done_stub.dart'
@@ -18,6 +21,7 @@ import 'core/web/start_done_stub.dart'
 import 'design_system/art_memory.dart';
 import 'design_system/feel/sounds.dart';
 import 'design_system/perf/field_start.dart';
+import 'design_system/primitives/broken_part.dart';
 import 'design_system/skin/card_back.dart';
 import 'design_system/skin/ground.dart';
 import 'design_system/skin/skin_id.dart';
@@ -28,10 +32,16 @@ import 'design_system/teach/learned_store.dart';
 import 'features/game/presentation/table_screen.dart';
 import 'features/lobby/presentation/last_seat.dart';
 import 'features/settings/phone_settings.dart';
+import 'features/speed/speed_main.dart';
 
-Future<void> main() async {
+Future<void> main() async => hearBreakage(_start);
+
+Future<void> _start() async {
   AppBinding.ensureInitialized();
   WidgetsBinding.instance.addObserver(ArtMemory());
+  if (opensSpeedRun(Uri.base)) {
+    return speedMain(Uri.base, SkinId.fallback.skin);
+  }
   // A table's link is `<origin>/join/<code>`, with no `#` (nothing changes on
   // other platforms). The web host serves the app for it (`vercel.json`).
   usePathUrlStrategy();
@@ -44,6 +54,7 @@ Future<void> main() async {
   );
   registerFontLicences();
   mindRefusedStorage();
+  drawBrokenParts(startOver);
   // The field recorder: quiet on the live app (a summary per game to the
   // server); off in a local run and the tests.
   startPerfField();
@@ -85,6 +96,18 @@ Future<void> main() async {
         .whenComplete(Sounds.start),
   );
 }
+
+/// The app from its beginning, at the player's seat (`/me/table/`): the page
+/// again on the web, elsewhere everything it held let go of. So too in a
+/// browser that keeps nothing ([storageRefused]): the page again would lose
+/// the sign-in, and the seat with it.
+@visibleForTesting
+void startOver({
+  bool onWeb = kIsWeb,
+  Future<void> Function() reload = reloadPage,
+}) => onWeb && !storageRefused
+    ? unawaited(reload())
+    : runApp(ProviderScope(key: UniqueKey(), child: const App()));
 
 /// The bundled fonts and their OFL licence texts (assets/fonts/).
 const _fontLicences = [

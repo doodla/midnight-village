@@ -19,6 +19,11 @@ one; without one there, the report answers 404 to everyone). It prints:
   the next Flutter frame mark. Total runs from the start to that mark or the first
   frame. Taps that started nothing are counted separately.
 * per device class, the screens with the most long frames;
+* per device class, how steadily pictures came while something moved (an animation, a
+  finger), per screen and per declared change of screen, the most missed first: how
+  smooth (the share of a 60-a-second screen's slots that a picture came in), pictures a
+  second, and the hitches: how many came late (over 25 ms after the one before), the
+  worst gap, and of the late ones how many had a slow page or slow drawing;
 * per device class, the slowest screen changes, timed from their cause (a tap or socket
   message within a second before); apart, the count of those with no recent cause,
   and of those from older builds, which took any last input as the cause;
@@ -33,13 +38,14 @@ one; without one there, the report answers 404 to everyone). It prints:
 
 Then the same window split per build, renderer and phone (`by`: "build 14ac810 ·
 skwasm (own thread) · android chrome: 3 summaries ..."), newest group first, each with
-its screens and taps, so a change shipped in one build, or one renderer against the
+its screens, movement and taps, so a change shipped in one build, or one renderer against the
 other, can be read apart. A build from before the renderer was recorded is "unknown".
 At the top and per group: how many summaries reported a freeze of a second or more (of those
 that measured it) and the worst, and how many came back after the page died, was
 reloaded or was dropped by the browser mid-game; then the requests that failed and the
-taps that were lost, by kind; first of all, where the app itself broke. Under it: whether anything got clearly slower with the
-newest release (tool/field_since_release.py).
+taps that were lost, by kind; first of all, where the app itself broke. Under it:
+whether anything got clearly slower, or failed more, with the newest release
+(tool/field_since_release.py).
 
 usage: FIELD_REPORT_KEY=... tool/field_report.py [--last N] [--commit PREFIX]
        [--renderer skwasm|canvaskit|unknown] [--groups N] [--api ORIGIN] [--json]
@@ -218,6 +224,49 @@ def trouble(part: dict[str, Any]) -> list[str]:
     return out
 
 
+SERVER = {
+    "request_failed": "requests answered with a server error",
+    "timer_failed": "timers that failed (each try)",
+    "socket_failed": "sockets that died of a server error",
+    "repair_failed": "repairs that failed",
+}
+
+
+def server_text(server: dict[str, Any]) -> list[str]:
+    """What the server counted of its own failures."""
+    day, month = server.get("last_day") or {}, server.get("last_30_days") or {}
+    lines = [
+        f"  {what}: {day.get(word, 0)} in the last day, {month[word]} in 30 days"
+        for word, what in SERVER.items()
+        if month.get(word)
+    ]
+    return ["", "The server's own failures:", *(lines or ["  none in 30 days"])]
+
+
+def rung_text(rung: dict[str, Any]) -> list[str]:
+    """On how many days an alarm raised by play would have rung; it told nobody."""
+    if not rung:  # a server from before it
+        return []
+
+    def days(n: int) -> str:
+        return f"{n} day{'' if n == 1 else 's'}"
+
+    return [
+        "",
+        f"An alarm that is only tried out (it tells nobody), all builds and phones since "
+        f"{rung['since'][:10]} (UTC days). A game ended on {days(rung['days_played'])}, "
+        f"{rung['summaries_at_game_end']} summaries (about one per phone in each game).",
+        *(
+            f"  {n} or more in one hour: it would have rung on {days(at['days'])} "
+            f"(the server's own failures: {days(at['server'])}; phones that got a "
+            f"server error: {days(at['requests'])}). Not in it, lost taps: "
+            f"{days(at['lost_taps'])}"
+            for n, at in rung["at"].items()
+        ),
+        "  A lost tap may be one bad line, or a last vote that did arrive.",
+    ]
+
+
 def heading(group: dict[str, Any]) -> str:
     ends = f" ({group['at_game_end']} at game end)"
     n = group["summaries"]
@@ -226,6 +275,33 @@ def heading(group: dict[str, Any]) -> str:
         f"{group['device']}: {_many(n, 'summary')}{ends}, "
         f"{_span(group['first'], group['last'])} (UTC)"
     )
+
+
+def movement(part: dict[str, Any], *, group: bool = False) -> list[str]:
+    """The gaps between pictures, or nothing for builds that measured none."""
+    pace = part.get("pace") or {}
+    rows = [(r["screen"], r) for r in pace.get("screens") or []]
+    rows += [(f"change {r['change']}", r) for r in pace.get("changes") or []]
+    if not rows:
+        return []
+    indent = "  " if group else ""
+    out = [
+        f"{indent}Movement: smooth (the 60-a-second slots a picture came in), pictures a "
+        "second; hitches: late (over 25 ms after the one before), over 50 ms, over 100 ms, "
+        "worst; of the late, slow page, slow drawing (or a page too busy to take it back). "
+        "Low smooth with pictures near due means uneven drawing times, not missing pictures"
+    ]
+    for title, r in rows:
+        smooth = "-" if r["smooth"] is None else f"{r['smooth']:.1%}"
+        out.append(
+            f"{indent}  {title}{'' if group else _on(r)}: {smooth} smooth "
+            f"({r['missed']} missed; {r['pictures']} pictures / {r['due']} due), "
+            f"{r['per_second']} a second; "
+            f"late {r['late']}, {r['over_50']}, "
+            f"{r['over_100']}, {_ms(r['worst'])} ms; page {r['page']}, "
+            f"drawing {r['drawing']}"
+        )
+    return out
 
 
 def group_text(group: dict[str, Any]) -> list[str]:
@@ -240,6 +316,7 @@ def group_text(group: dict[str, Any]) -> list[str]:
             f"    {s['screen']}: {s['frames']}, {s['over_50']}, {s['over_100']}, "
             f"{_ms(s['worst'])} ms"
         )
+    out.extend(movement(group, group=True))
     return out
 
 
@@ -273,9 +350,14 @@ def text(report: dict[str, Any]) -> str:
     out: list[str] = []
     rows = report.get("summaries", 0)
     if not rows:
-        if report.get("filter"):
-            return f"Field report: no summaries match{_filtered(report)}."
-        return "Field report: no summaries yet."
+        why = (
+            f"no summaries match{_filtered(report)}."
+            if report.get("filter")
+            else "no summaries yet."
+        )
+        server = server_text(report.get("server") or {})
+        rung = rung_text(report.get("would_have_rung") or {})
+        return "\n".join([f"Field report: {why}", *server, *rung])
     out.append(
         f"Field report: {_many(rows, 'summary')} ({report['at_game_end']} at a game's end, the "
         f"rest before disconnect or tab hide), {report['first'][:13]}h to "
@@ -304,6 +386,8 @@ def text(report: dict[str, Any]) -> str:
             f"  {s['screen']}{_on(s)}: {s['frames']}, {s['over_50']}, {s['over_100']}, "
             f"{_ms(s['worst'])} ms"
         )
+    if moved := movement(report):
+        out.extend(["", *moved])
     out.append("")
     out.append(
         "Screen changes, slowest first, from their cause (a tap or socket message "
@@ -354,6 +438,8 @@ def text(report: dict[str, Any]) -> str:
             f"{one['path']}, round trip {_ms(one.get('round'))} ms, server "
             f"{_ms(one.get('server'))} ms, connect {_ms(one.get('connect'))} ms{quiet}"
         )
+    out.extend(server_text(report.get("server") or {}))
+    out.extend(rung_text(report.get("would_have_rung") or {}))
     out.extend(groups_text(report))
     return "\n".join(out)
 

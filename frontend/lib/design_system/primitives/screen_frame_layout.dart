@@ -265,7 +265,7 @@ class _RenderSlotThenRest extends RenderBox
       defaultHitTestChildren(result, position: position);
 }
 
-/// The foot: the actions in their row, and what stands over it.
+/// The foot: the actions in their row, and what stands over and under it.
 extension _Foot on ScreenFrame {
   bool get _hasFoot => actions.isNotEmpty || overFoot != null;
 
@@ -280,13 +280,19 @@ extension _Foot on ScreenFrame {
         children: actions,
       ),
     );
-    if (over == null) return row;
+    final under = underActions;
+    if (over == null && under == null) return row;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: actionGap,
       children: [
-        UntilFootTaken(child: over),
+        if (over != null) UntilFootTaken(child: over),
         row,
+        if (under != null)
+          Padding(
+            padding: const EdgeInsets.only(left: FootRow.words - FootRow.edge),
+            child: UntilFootTaken(child: under),
+          ),
       ],
     );
   }

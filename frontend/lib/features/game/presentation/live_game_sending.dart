@@ -65,6 +65,10 @@ mixin _LiveGameSending on _$LiveGameNotifier {
   /// The newest tap time sent ([_tapTime]).
   int _lastAsked = 0;
 
+  /// The newest tap time the server answered it holds (`newest`): another
+  /// phone of this player's, its clock ahead.
+  int _newestHeld = 0;
+
   /// When a tap was made, by the phone's clock, always above the one before
   /// it (contract, section 9): with it a late copy of an older tap cannot
   /// land over a newer one.
@@ -73,21 +77,34 @@ mixin _LiveGameSending on _$LiveGameNotifier {
     _lastAsked + 1,
   );
 
+  /// Nothing of the tapped cards is sent or waited for any more. What the
+  /// server holds of them is not known until a `/me/` read from now on says
+  /// it ([LiveGame.pickHeld]).
+  void _dropPicks() {
+    _sendings.remove(OutboxLane.pick)?.drop(DeclineReason.replaced);
+    final last = _game.outbox.shown(OutboxLane.pick);
+    final box = _game.outbox.without(OutboxLane.pick);
+    final told = _game.server.prompt?.picks != null;
+    _setOutbox(last != null && told ? box.withCurrent(_notStored(last)) : box);
+  }
+
   /// Sends [request] for [lane] now, or queues it as the latest behind the
   /// one in flight (replacing an older queued tap) until that one is answered
-  /// or stuck. A new tap takes the place of any other of its lane.
+  /// or stuck; at once if it never [waits]. A new tap takes the place of any
+  /// other of its lane.
   Future<TapOutcome> _submit(
     OutboxLane lane,
     String key,
-    StageRequest request,
-  ) async {
+    StageRequest request, {
+    bool waits = true,
+  }) async {
     final item = OutboxItem(
       id: ref.read(gamePlaceProvider(gameId)).nextTapId(),
       lane: lane,
       key: key,
       request: request,
       asked: switch (request) {
-        ReadyRequest() || VoteRequest() => _tapTime(),
+        PickRequest() || ReadyRequest() || VoteRequest() => _tapTime(),
         ChooseRequest() || AckRequest() => null,
       },
       leg: Leg.queued,
@@ -97,7 +114,8 @@ mixin _LiveGameSending on _$LiveGameNotifier {
     // delayed pick cannot undo a lock and an older lock cannot undo a
     // newer one, even when the socket and HTTP requests cross.
     final confirms = request is VoteRequest && request.lock;
-    if (!confirms &&
+    if (waits &&
+        !confirms &&
         box.current(lane)?.leg == Leg.inFlight &&
         !(_sendings[lane]?.stuck ?? true)) {
       _setOutbox(box.withQueued(item));
@@ -116,10 +134,10 @@ mixin _LiveGameSending on _$LiveGameNotifier {
           .withoutQueued(lane),
     );
     var asked = tap.asked;
-    var raised = false;
+    var raised = asked != null && asked <= _newestHeld;
+    if (raised) asked = _tapTime();
     var unread = true;
-    final socket = _actions.available ? _actions : null;
-    var first = true;
+    VoteRoute? firstRoute;
     var triedHttp = false;
     void countVote(VoteRoute route) {
       if (tap.request case VoteRequest(:final lock)) {
@@ -127,8 +145,11 @@ mixin _LiveGameSending on _$LiveGameNotifier {
       }
     }
 
-    final sending = TapSending(
-      socket: socket,
+    late final TapSending sending;
+    sending = TapSending(
+      // The server takes a tapped card over HTTP alone: its socket refuses any
+      // action but a choose, and a refused card would be lost in silence.
+      socket: lane == OutboxLane.pick ? null : _actions,
       id: tap.id,
       request: tap.request,
       timing: _timing,
@@ -137,33 +158,25 @@ mixin _LiveGameSending on _$LiveGameNotifier {
           ? const []
           : [...before.unanswered, before.request],
       post: () async {
-        while (true) {
+        for (var viaSocket = sending.viaSocket; ; viaSocket = false) {
           final views = _viewsApplied;
           _readsBefore[lane] = _sentFetches;
           final sentAs = asked;
-          final viaSocket = first && socket != null;
           final reply = await playerRequest((door) {
             if (viaSocket) {
-              countVote(VoteRoute.socket);
-              first = false;
-              return socket.send(door, tap.id, tap.request, sentAs);
+              if (firstRoute == null) countVote(firstRoute = VoteRoute.socket);
+              return _actions.send(door, tap.id, tap.request, sentAs);
             }
-            final firstVoteCopy = !triedHttp && tap.request is VoteRequest;
             if (!triedHttp) {
               triedHttp = true;
-              countVote(socket == null ? VoteRoute.http : VoteRoute.fallback);
+              countVote(
+                firstRoute == null ? VoteRoute.http : VoteRoute.fallback,
+              );
+              firstRoute ??= VoteRoute.http;
             }
-            // The socket may still answer before the HTTP copy. Both
-            // carry the same vote. The first definitive answer ends the tap.
-            if (tap.request is! VoteRequest) socket?.cancel(tap.id);
-            final copy = _service.send(
-              door,
-              gameId,
-              tap.request,
-              asked: sentAs,
-            );
-            if (firstVoteCopy) socket?.probeAfterVote(tap.id);
-            return copy;
+            // The socket may still answer before the HTTP copy. Both carry
+            // the same tap. The first definitive answer ends it.
+            return _service.send(door, gameId, tap.request, asked: sentAs);
           });
           if (tap.request case final VoteRequest vote
               when reply.answer == ChooseAnswer.taken &&
@@ -174,7 +187,9 @@ mixin _LiveGameSending on _$LiveGameNotifier {
               viaSocket ? ChooseAnswer.notSent : ChooseAnswer.stale,
             );
           }
-          if (viaSocket && reply.answer == ChooseAnswer.taken) {
+          if (viaSocket &&
+              firstRoute == VoteRoute.socket &&
+              reply.answer == ChooseAnswer.taken) {
             countVote(VoteRoute.accepted);
           }
           unread = views == _viewsApplied;
@@ -183,11 +198,15 @@ mixin _LiveGameSending on _$LiveGameNotifier {
           // A copy from before the tap time was raised: its stale answer says
           // nothing of the tap, which goes again as raised.
           if (sentAs != asked) continue;
-          if (raised) return reply;
+          _newestHeld = math.max(_newestHeld, newest);
+          _lastAsked = math.max(_lastAsked, newest);
+          // Only the newest tapped cards go again: those waiting, if any.
+          final waits =
+              lane == OutboxLane.pick && _game.outbox.queued(lane) != null;
+          if (raised || waits) return reply;
           // This tap is this phone's newest, so what the server holds came
           // from another phone of this player's, its clock ahead.
           raised = true;
-          _lastAsked = math.max(_lastAsked, newest);
           asked = ++_lastAsked;
         }
       },
@@ -205,6 +224,7 @@ mixin _LiveGameSending on _$LiveGameNotifier {
   void _answered(OutboxItem item, StageReply reply, {required bool unread}) {
     _sendings.remove(item.lane);
     if (!ref.mounted) return;
+    if (item.lane == OutboxLane.pick) return _pickAnswered(item, reply);
     final box = _game.outbox;
     switch (reply.answer) {
       case ChooseAnswer.taken:
@@ -241,11 +261,7 @@ mixin _LiveGameSending on _$LiveGameNotifier {
         _setOutbox(box.withCurrent(_confirming(item)));
         unawaited(refresh());
       case ChooseAnswer.stale:
-        _setOutbox(
-          box.withCurrent(
-            item.copyWith(leg: Leg.notStored, confirmAfter: _sentFetches + 1),
-          ),
-        );
+        _setOutbox(box.withCurrent(_notStored(item)));
         _settleHeard(item.lane);
         unawaited(refresh());
       case ChooseAnswer.refused:
@@ -254,6 +270,17 @@ mixin _LiveGameSending on _$LiveGameNotifier {
       case ChooseAnswer.notSent:
         assert(false, 'no answer is not an answer');
     }
+    _next(item.lane);
+  }
+
+  /// The answer to a tapped card. Nothing is said or read for one refused:
+  /// Choose stands as it did. The next tap is sent as ever: refused or not,
+  /// the server may still hold an older one.
+  void _pickAnswered(OutboxItem item, StageReply reply) {
+    final taken = reply.answer == ChooseAnswer.taken;
+    _setOutbox(
+      _game.outbox.withCurrent(taken ? _confirming(item) : _notStored(item)),
+    );
     _next(item.lane);
   }
 
@@ -311,6 +338,9 @@ mixin _LiveGameSending on _$LiveGameNotifier {
   OutboxItem _confirming(OutboxItem item) =>
       item.copyWith(leg: Leg.confirming, confirmAfter: _sentFetches + 1);
 
+  OutboxItem _notStored(OutboxItem item) =>
+      item.copyWith(leg: Leg.notStored, confirmAfter: _sentFetches + 1);
+
   /// The queued tap of [lane] goes out once the one before it is answered or
   /// stuck; one asking for what was just confirmed is not sent again.
   void _next(OutboxLane lane, {bool onSign = false}) {
@@ -339,6 +369,10 @@ mixin _LiveGameSending on _$LiveGameNotifier {
   static bool _landed(StageRequest request, GameMe server) => switch (request) {
     ChooseRequest(:final stage, :final chosen) =>
       server.prompt?.stage == stage && server.prompt!.chosen > chosen,
+    PickRequest(:final stage, :final chosen, :final picks) =>
+      server.prompt?.stage == stage &&
+          server.prompt!.chosen == chosen &&
+          listEquals(server.prompt!.picks, picks),
     ReadyRequest(:final ready) => server.ready == ready,
     VoteRequest(:final targetId, :final lock) =>
       server.myVote == MyVote.local(targetId, locked: lock),

@@ -1,5 +1,7 @@
 import 'package:dio/dio.dart';
 
+import 'breakage.dart';
+
 /// The field recorder: where a tap's time goes on a real phone (quiet on
 /// the live app, `lib/design_system/perf/field_start.dart`).
 ///
@@ -58,6 +60,10 @@ abstract interface class PerfRecorder {
   /// The server has a tap that was lost, by itself or by "Try again": once.
   void tapLanded(PlayerTap kind);
 
+  /// Something in the app broke (`breakage.dart`): where it was heard and what
+  /// kind of error it is, from the closed lists there. Never its words.
+  void broke(BrokeWhere where, BrokeWhat what);
+
   /// A message arrived on the socket at [url] (never recorded: only its
   /// kind, lobby or game).
   void socketMessage(String url, Object? message);
@@ -73,8 +79,8 @@ abstract interface class PerfRecorder {
   void waitingGone();
 
   /// A change of screen started moving in [who] (its declared name), or
-  /// settled there (null): the frames drawn meanwhile are also counted under
-  /// its name. Each switcher is its own [who].
+  /// settled there (null): the gaps between the pictures drawn meanwhile are
+  /// also counted under its name. Each switcher is its own [who].
   void moving(Object who, String? change);
 }
 
@@ -116,6 +122,9 @@ final class PerfOff implements PerfRecorder {
 
   @override
   void tapLanded(PlayerTap kind) {}
+
+  @override
+  void broke(BrokeWhere where, BrokeWhat what) {}
 
   @override
   void socketMessage(String url, Object? message) {}
@@ -178,6 +187,10 @@ final class GuardedRecorder implements PerfRecorder {
 
   @override
   void tapLanded(PlayerTap kind) => quietly(() => inner.tapLanded(kind));
+
+  @override
+  void broke(BrokeWhere where, BrokeWhat what) =>
+      quietly(() => inner.broke(where, what));
 
   @override
   void socketMessage(String url, Object? message) =>

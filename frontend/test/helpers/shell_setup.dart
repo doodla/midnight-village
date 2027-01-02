@@ -20,7 +20,6 @@ import 'package:midnight_village/design_system/feel/upright.dart';
 import 'package:midnight_village/design_system/primitives/vote_slip.dart';
 import 'package:midnight_village/design_system/skin/card_back.dart';
 import 'package:midnight_village/design_system/skin/werewolf_portrait.dart';
-import 'package:midnight_village/design_system/skin/dress.dart';
 import 'package:midnight_village/design_system/skin/ground.dart';
 import 'package:midnight_village/design_system/skin/ground_scope.dart';
 import 'package:midnight_village/design_system/skin/skin_choice.dart';
@@ -180,12 +179,6 @@ class ShellSetup {
   /// choice; only the screen gallery sets it (the lunge, as outside a game).
   static WerewolfPortrait? pinnedWerewolf;
 
-  /// The dress every screen of the app is shown in (`DressScope`): only the
-  /// paper-dress pictures (`test_screens/paper_dress_test.dart`) set it; a
-  /// test of the app never does, so it runs what players get (the screens the
-  /// owner chose dressed up are dressed by themselves).
-  static Dress? pinnedDress;
-
   /// The first `/me/`, held ([pump]'s `holdMe`).
   HeldReplies? meReplies;
 
@@ -254,11 +247,9 @@ class ShellSetup {
             ),
             child: GroundScope(
               ground: GroundKind.night,
-              child: switch (pinnedDress) {
-                final dress? => DressScope(dress: dress, child: child!),
-                null when upright => LostFingers(child: Upright(child: child!)),
-                null => child!,
-              },
+              child: upright
+                  ? LostFingers(child: Upright(child: child!))
+                  : child!,
             ),
           );
           Widget builder(BuildContext context, Widget? child) =>

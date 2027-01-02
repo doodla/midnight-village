@@ -33,6 +33,7 @@ def test_only_the_closed_words_and_a_count_are_kept() -> None:
                 "async other": "Ana is the Seer",
             },
             "Ana": {"widgets type": 1},
+            "K7QX9P": {"widgets type": 1},
             "talk": {"K7QX9P type": 1, "async request": 1},
             "end": {"rendering flutter": MOST_FAILED + 5},
         }

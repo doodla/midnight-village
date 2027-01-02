@@ -42,12 +42,11 @@ class FrameMark extends InheritedWidget {
 
 /// A whole screen, laid out as a stack.
 ///
-/// Design brief section 3, rule 6: an optional top (a picture behind the body's start, or a band in
-/// [topSlot]), the [body] (scrolling when it does not fit, with the ground
-/// fading in over its lower edge while there is more below), and [actions]
-/// pinned to the bottom. Each part starts where the one above ends, so larger
-/// text pushes things down instead of overlapping. On a wide screen the phone
-/// layout is centred and the ground fills the rest.
+/// Design brief section 3, rule 6: an optional top (a picture behind the
+/// body's start, or a band in [topSlot]), the [body] (scrolling when it does
+/// not fit, the ground fading in over its lower edge while more is below), and
+/// [actions] pinned to the bottom. Each part starts where the one above ends,
+/// so larger text pushes down. On a wide screen the phone layout is centred.
 ///
 /// Screens never build their own Scaffold: anything that must run edge to
 /// edge at the top (the sun, the vote's band, the count's band) goes in
@@ -60,6 +59,7 @@ class ScreenFrame extends StatelessWidget {
     this.actions = const [],
     this.aside,
     this.overFoot,
+    this.underActions,
     this.topArt,
     this.topScene,
     this.topSceneFrom,
@@ -80,6 +80,7 @@ class ScreenFrame extends StatelessWidget {
     this.actionsFollow = false,
     this.footAir = 0,
     this.actionsUnderKeyboard = false,
+    this.actionsAir,
     this.bodyOver = false,
     this.tightMargins = false,
   }) : assert(
@@ -102,17 +103,18 @@ class ScreenFrame extends StatelessWidget {
   final GroundKind ground;
   final Widget body;
 
-  /// Stacked at the bottom, as wide as every screen's big button
-  /// ([FootRow]), primary action first (or the progress line under it, as the
-  /// mocks have).
+  /// Stacked at the bottom, as wide as every screen's big button ([FootRow]),
+  /// primary action first (or the progress line under it).
   final List<Widget> actions;
 
   /// In the corner at the right of the last of the [actions] ("Leave").
   final Widget? aside;
 
-  /// Over the [actions], or alone in their place, as wide as the phone's
-  /// column: what does not fit in their width (the names on 04, 01's lines).
+  /// Over the [actions], or alone in their place, as wide as the phone's column.
   final Widget? overFoot;
+
+  /// Under the [actions], right of the settings' cog (04's names).
+  final Widget? underActions;
 
   /// A picture across the top, under the status bar, fading into the ground.
   final ArtImage? topArt;
@@ -121,8 +123,7 @@ class ScreenFrame extends StatelessWidget {
   /// was cut from; a scene that brings the screen in moves its layers.
   final LayeredSceneId? topScene;
 
-  /// With [topScene] as a strip: the canvas row it starts at
-  /// ([LayeredArt.from]).
+  /// With [topScene] as a strip: the row it starts at ([LayeredArt.from]).
   final double? topSceneFrom;
 
   /// A picture taller than its layout by this much (the body does not move):
@@ -199,33 +200,32 @@ class ScreenFrame extends StatelessWidget {
   final MoodLight moodLight;
 
   /// The body runs edge to edge under the [topSlot] and down to the screen's
-  /// foot (08's square: the board, and the cobbles under its button): no
-  /// gutters, no gap under the band, no margin at the foot. Such a body keeps
-  /// clear of the navigation bar itself.
+  /// foot (08's square): no gutters, no gap under the band, no margin at the
+  /// foot. Such a body keeps clear of the navigation bar itself.
   final bool bleed;
 
-  /// With [TopArtLayout.fill]: the [actions] are not pinned but follow the
-  /// body inside the scroll, at the foot of the page when it all fits and
-  /// below the body, reached by scrolling, when it does not (01's numbers and
-  /// "Get the app": quiet lines that must never take the room a button
-  /// needs on a short phone or above the keyboard).
+  /// With [TopArtLayout.fill]: the [actions] follow the body in the scroll, at
+  /// the foot of the page when it all fits (01's quiet lines, which never take
+  /// the room a button needs).
   final bool actionsFollow;
 
-  /// The air the foot's last line brings under its own words (a line
-  /// with a 48 px reach): with [actionsFollow] it counts as part of the
-  /// margin at the foot, so the reach costs the page no height and the
-  /// picture stands where it did.
+  /// The air the foot's last line brings under its own words (a line with a
+  /// 48 px reach): with [actionsFollow] it is part of the margin at the foot,
+  /// so the reach costs the page no height.
   final double footAir;
 
-  /// With [actionsFollow]: the keyboard comes up over the [actions], which
-  /// are reached by scrolling, and moves the body only when it reaches it.
+  /// With [actionsFollow]: the keyboard comes up over the [actions].
   final bool actionsUnderKeyboard;
+
+  /// The air [underActions] brings under it, down to the screen's edge: a list
+  /// there is touched that far. Null: the frame's.
+  final double? actionsAir;
+  double get _footMargin => tightMargins ? Space.sm : Space.screenBottom;
 
   /// Between the foot of a body that [fitsHeight] and the [actions].
   static const overActions = Space.md + Space.xs;
 
-  /// A short, fixed layout (04). Keep the horizontal gutters and safe
-  /// areas, but spend less height on the gaps around the body and foot.
+  /// A short, fixed layout (04): less height on the gaps round body and foot.
   final bool tightMargins;
 
   /// The body is painted over the [actions], where a part of it comes down
@@ -527,14 +527,19 @@ class ScreenFrame extends StatelessWidget {
       if (_hasFoot && !(actionsFollow && topArtLayout == TopArtLayout.fill))
         SafeArea(
           top: false,
+          bottom: actionsAir == null,
           child: Padding(
             padding: EdgeInsets.fromLTRB(
               FootRow.edge,
               Space.xs,
               FootRow.edge,
-              tightMargins ? Space.sm : Space.screenBottom,
+              actionsAir != null ? 0 : _footMargin,
             ),
-            child: ChangePart(name: ScreenPart.foot, child: _actions),
+            child: ChangePart(
+              name: ScreenPart.foot,
+              air: actionsAir ?? 0,
+              child: _actions,
+            ),
           ),
         ),
     ];

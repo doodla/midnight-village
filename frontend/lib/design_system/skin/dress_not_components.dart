@@ -20,12 +20,17 @@ const notAComponent = <String, String>{
       'geometry, nothing drawn: where a link between two cards is tied and how it bends; Twine paints it',
   'primitives/sound_shapes.dart':
       'the eight cut shapes and their spoken names, nothing drawn: SoundKey paints them',
+  'primitives/board_light.dart':
+      'the lantern\'s light of the end board, in a file of its own: its look and '
+      'sample are BoardLight\'s, listed with board_pieces.dart, which exports it',
   'primitives/swap_arrows.dart':
       'the mark of a swap, two cut arrows in the ink of the words beside them',
   'primitives/screen_frame_layout.dart':
       'part of screen_frame.dart: how the screen lays its body out',
   'primitives/art_picture.dart': 'draws a picture of the art set',
   'primitives/art_precache.dart': 'decodes art ahead; draws nothing',
+  'primitives/broken_part.dart':
+      'what stands where a widget broke: the ground and a LostSign',
   'primitives/retained_art.dart': 'reuses a drawing and has no look of its own',
   'primitives/asked_again.dart':
       'asks again for a picture that did not load; its caller draws it',
@@ -51,6 +56,8 @@ const notAComponent = <String, String>{
   'primitives/deckled_paper.dart':
       'the paper decoration helper `PaperPiece` uses',
   'primitives/drawn.dart': 'the allow-list of drawings',
+  'primitives/small_picture.dart':
+      'the look\'s effects drawn once off the page, for the trial of `/speed` alone; no player sees it',
   'primitives/fit_line.dart': 'text fitting; draws only words',
   'primitives/finger_hold.dart':
       'a hold timed from the finger; a gesture, draws nothing',

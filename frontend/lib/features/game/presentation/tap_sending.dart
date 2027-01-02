@@ -26,6 +26,8 @@ class TapSending extends Resending<StageReply, TapOutcome> {
   static CountedTap? _countedOf(StageRequest request, TapSending? before) =>
       switch (request) {
         ChooseRequest() => CountedTap(PlayerTap.choose),
+        // Nobody is told of a lost one: Choose says all of it again.
+        PickRequest() => null,
         // A stored pick counts at the reveal, given or not: a pick and the
         // vote for the same name are one vote, lost or landed once.
         VoteRequest(:final stage, :final targetId) => switch (before) {
@@ -44,6 +46,31 @@ class TapSending extends Resending<StageReply, TapOutcome> {
 
   final int id;
   final StageRequest request;
+
+  /// How often one tapped card is sent at most: a table left open all night
+  /// with the line coming and going stops asking.
+  static const mostPicks = 20;
+
+  bool get _spent => request is PickRequest && sent >= mostPicks;
+
+  /// A tapped card the player would have been told is lost has no timer of its
+  /// own any more: it rests while nothing is answered, and each sign of the
+  /// server ([heard], [lineIsBack]) brings one more copy, [mostPicks] in all.
+  @override
+  bool get onlyWhenHeard => request is PickRequest && wasLost;
+
+  @override
+  bool goesAgain(StageReply reply) => !onlyWhenHeard && !_spent;
+
+  @override
+  void heard() {
+    if (!_spent) super.heard();
+  }
+
+  @override
+  void lineIsBack({required bool sure}) {
+    if (!_spent) super.lineIsBack(sure: sure);
+  }
 
   /// Older taps of its lane that never had an answer: one may still reach the
   /// server.
@@ -70,35 +97,69 @@ class TapSending extends Resending<StageReply, TapOutcome> {
 
   /// Its stage or turn is over, a newer tap took its place, or the game is
   /// left: it is not sent again. What is still out says how it ended.
-  void drop(DeclineReason reason) => dropWith(Declined(reason));
+  void drop(DeclineReason reason) {
+    _replaced = reason == DeclineReason.replaced;
+    dropWith(Declined(reason));
+  }
 
   // A vote can hang for 20 seconds on the web with no event to wake it.
   // Copies keep the stage and tap time, so a late one cannot move a newer vote.
   @override
-  bool get retryOnSilence => request is VoteRequest || socket != null;
+  bool get retryOnSilence => request is VoteRequest || _offer != null;
 
   // Give a lock priority over a tentative pick. A missing pick may be
   // superseded by the player's confirmation before we need to replay it.
   @override
-  Duration get firstWait {
-    if (request case VoteRequest(:final lock) when socket != null) {
+  Duration get quickWait {
+    if (request case VoteRequest(:final lock)) {
       final limit = lock
           ? HealTiming.voteLockFallback
           : HealTiming.votePickFallback;
-      if (limit < super.firstWait) return limit;
+      if (limit < super.quickWait) return limit;
     }
-    return super.firstWait;
+    return super.quickWait;
   }
 
-  /// The first sending alone may use the game socket. The outbox owns
-  /// fallback and timing, so a queued tap still takes precedence.
+  /// Each connection that offers actions is given the tap once, up to
+  /// [_mostOffers]: the ballot's own pings would otherwise dial a slow server
+  /// again for as long as it is slow. The outbox owns fallback and timing, so
+  /// a queued tap still takes precedence.
   final SocketActions? socket;
+  static const _mostOffers = 3;
+  int? _offer;
+  int _offersUsed = 0;
 
   @override
-  bool get fallbackOnFailure => socket != null;
+  bool takesQuickWay() {
+    final offer = socket?.offer;
+    if (offer == null || offer == _offer || _offersUsed == _mostOffers) {
+      return false;
+    }
+    _offer = offer;
+    _offersUsed++;
+    return true;
+  }
 
+  bool get viaSocket => quick;
+
+  /// The line is checked as the HTTP copy leaves, once for each tap: a slow
+  /// server is dialled again at most once for it.
   @override
-  void ended() => socket?.cancel(id);
+  void quickWayHangs() {
+    if (_checked) return;
+    _checked = true;
+    socket?.check(id);
+  }
+
+  bool _checked = false;
+  bool _replaced = false;
+
+  /// A vote's check goes on after HTTP has answered it: the ballot finds a
+  /// dead line soon. So does that of a tap replaced before any answer.
+  @override
+  void ended() => request is VoteRequest || _replaced
+      ? socket?.cancel(id)
+      : socket?.settled(id);
 
   @override
   bool isAnswer(StageReply reply) => reply.answer != ChooseAnswer.notSent;

@@ -8,6 +8,7 @@ import io
 import re
 import subprocess
 import sys
+import tempfile
 import unittest
 import unittest.mock
 from pathlib import Path
@@ -182,6 +183,59 @@ class WhoElse(unittest.TestCase):
         ):
             self.assertEqual(tool.others_in(set()), {})
         self.assertIn("GitHub did not answer", said.getvalue())
+
+    def test_every_branch_is_compared_with_the_branch_it_was_cut_from(self):
+        """In a real repository: a ticket that takes out what its spec added differs from
+        the spec and not from main. Only tickets are asked where they were cut from."""
+        tool, asked = load(), []
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+
+            def git(*args):
+                who = ["-c", "user.name=t", "-c", "user.email=t@t"]
+                subprocess.run(
+                    ["git", "-C", folder, *who, *args], check=True, capture_output=True
+                )
+
+            def branch(name, start, files):
+                git("checkout", "-q", "-B", "work", start)
+                for file, text in files.items():
+                    (root / file).unlink() if text is None else (
+                        root / file
+                    ).write_text(text)
+                git("add", "-A")
+                git("commit", "-q", "--allow-empty", "-m", name)
+                git("update-ref", f"refs/remotes/origin/{name}", "HEAD")
+
+            git("init", "-q", "-b", "start")
+            git("commit", "-q", "--allow-empty", "-m", "first")
+            branch("main", "start", {"a.py": "1", "b.py": "1"})
+            branch("spec/one", "origin/main", {"new.py": "1"})
+            branch("undoes", "origin/spec/one", {"new.py": None})
+            branch("builds", "origin/spec/one", {"b.py": "2"})
+            branch("plain", "origin/main", {"a.py": "2"})
+            branch("release/1-2-on-x", "origin/main", {"a.py": "3"})
+            real = tool.base_ref
+
+            def base_ref(where, ref):
+                asked.append(ref)
+                return real(where, ref)
+
+            with (
+                unittest.mock.patch.object(tool, "ROOT", root),
+                unittest.mock.patch.object(tool, "base_ref", base_ref),
+            ):
+                found = tool.others_in({"a.py", "b.py", "new.py"})
+        self.assertEqual(
+            found,
+            {
+                "builds": ["b.py"],
+                "plain": ["a.py"],
+                "spec/one": ["new.py"],
+                "undoes": ["new.py"],
+            },
+        )
+        self.assertNotIn("origin/plain", asked)
 
 
 class TheScreensBrief(unittest.TestCase):

@@ -36,7 +36,7 @@ like is its picture (`just look <state>`, `just screens`); what it says is the c
      short name goes up into an earlier gap. Where names need more room the deck's portraits are smaller, then My night is
      a lower note (`SealedNote.low`, whatever the role), then the tags are smaller; only then are the deck's cards
      names alone, and last the deck scrolls. The tags never scroll, fade or shrink under 14 px.
-   - **04:** over the button, a tag for each player still to go.
+   - **04:** under the button, a tag for each player still to go.
    - **09:** the row of a player still to vote ends in the hourglass, of one who left in `CommonCopy.left`. Your own
      name is on no row, and the plaque asks for your vote. The rows never change places. Where they do not all
      fit, whoever is still to vote is on screen without a scroll:
@@ -116,14 +116,14 @@ quote in this section that repeats a key's words. Words with no key (a pass line
   by itself (section 7).
 - **Window 2** always runs; it closes when every present phone with a choice has chosen once (never before the
   table's minimum), else when the table's extra night time after the deadline is over (the clock stays at zero). Cards
-  tapped by then count unconfirmed; a Drunk who tapped none gets the seeded swap. Then every phone goes to 08.
+  tapped by then count unconfirmed (each tap is sent, silently; a reload keeps them); a Drunk who tapped none gets the seeded swap. Then every phone goes to 08.
 - **Extra time** (`DeckCopy.nightExtra`, the host's length on 03): at window 2's deadline those who still owe a choice
   get it, and the window closes as soon as the last has chosen. The deadline does not move: the clock stays at 0, taps
   and Choose go on. The title of a phone that owes a choice becomes `NightCopy.momentLeft` with what is missing
   (`NightCopy.momentNone`, `NightCopy.momentTwo` where every pick is two cards, `NightCopy.momentCards` where picks
-  differ in size; then `NightCopy.momentMore`; nothing after a whole pick); every other phone stays as it is. The
-  phone reads the length from its own `/me/` (`night_extra_seconds`, always sent): at 0
-  no line shows and the window closes at the deadline. A server without this length has no row on 03.
+  differ in size; then `NightCopy.momentMore`; nothing after a whole pick); every other phone stays as it is. A whole
+  pick the server has says `NightCopy.cardCounts` (`NightCopy.cardsCount` for two) instead. At length 0 no line
+  shows and the window closes at the deadline.
 - **Drops and missed closes.** A lost socket puts out that phone's lantern; no other phone changes or
   names it; a stage waits the grace period only for a phone that still owes it something. Back in the same
   window: the same screen, picks kept. Back after a close: the current phase (08 sealed; the end board settled).
@@ -280,11 +280,11 @@ The faces: `frontend/lib/design_system/faces/face_content.dart`.
 **04 Your card**
 - Hold the card, or tap it. `CardCopy.ready` unlocks the moment the card has turned over; until then it says
   `CardCopy.readyLocked` (23 November 2026: a locked button says what unlocks it). Under its words stands
-  `CommonCopy.progress` (playtest: a bare count read as cards), and over the button the tags of those still to go (rule 8), the button in one place in every state.
+  `CommonCopy.progress` (playtest: a bare count read as cards), and under the button, beside the settings' cog, the tags of those still to go (rule 8), the button in one place in every state.
   After Ready it stays pressed, and the title says what comes (rule 8). The tags' room is the whole table's from the first frame, so
   the card is one size before Ready and after, and its cream frame hugs it. A tag that is done fades and its row
-  closes up; the rows keep their places. The held face comes down to the foot, and where the tags leave the card
-  low (a small phone, a big table) into the tags' and the button's room as far as reading needs: one height whatever
+  closes up; the rows keep their places. Too many tags scroll. The held face comes down to the button, and where the tags leave the card
+  low (a small phone, a big table) into the button's and the tags' room as far as reading needs: one height whatever
   the role. While the card is held, the button, every tag and the settings' cog are out of sight and take no press, on
   every phone; let go, they are back at once, and nothing on the page has moved.
 - The host has no "Don't wait": the backstop covers it.

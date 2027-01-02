@@ -9,6 +9,9 @@ abstract final class SpokenCopy {
   /// answer.
   static const working = Words._('Working');
 
+  /// A screen that broke, beside its "Try again".
+  static const broke = Words._('Something broke');
+
   /// Ready, pressed down (04, 08), before the count it carries.
   static const isPressed = Words._('Pressed');
   static const pressedWith = Template('Pressed, {count}');

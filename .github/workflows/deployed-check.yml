@@ -87,8 +87,8 @@ jobs:
         with:
           version: "0.13.12"
 
-      # Each only when what it serves changed, once main is green. tool/release.py reads this
-      # step by its name: nobody merges while it runs.
+      # Each only when what it serves changed, once main is green. tool/release.py lets
+      # nobody merge before this whole run has ended.
       - name: Move the live branches
         id: live
         env:

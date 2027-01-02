@@ -76,7 +76,7 @@ void main() {
       'between the names and Ready',
       (t) => Offset(
         t.getCenter(_button).dx,
-        (t.getRect(find.byType(WaitingTags)).bottom + t.getRect(_button).top) /
+        (t.getRect(_button).bottom + t.getRect(find.byType(WaitingTags)).top) /
             2,
       ),
     ),

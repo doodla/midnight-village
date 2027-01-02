@@ -6,8 +6,8 @@
 """Whether the live game is tried after this release: not after every one.
 
 Run by .github/workflows/deployed-check.yml after the live branches moved. The try is due
-once `DUE_AFTER` changes went into main since the last one (tool/live_proof.py; at `AT_MOST`
-`just release` waits for it, so newer merges cannot put it off for ever). It is also due:
+once `DUE_AFTER` changes went into main since the last one (tool/live_proof.py);
+`just release` merges nothing while it runs, so newer merges cannot put it off. It is also due:
 
 - while the last try, or the release itself, failed: until one passes;
 - when a person starts the workflow by hand;

@@ -22,7 +22,7 @@ from pathlib import Path
 # - A plain `flutter test` only reads what the others write, so such runs of one worktree
 #   share its folders; one that writes a report, coverage or goldens holds them.
 FLUTTER = re.compile(
-    r"(^|/)(flutter|dart)$|(run_harness|tap_hold/run|phone_timing/run|phone_frames/run"
+    r"(^|/)(flutter|dart)$|(run_harness|tap_hold/run|phone_frames/run"
     r"|web_smoke/run|check_release_has_no_debug|web_build_cached)\.sh$"
     r"|(piece_screens|play_through|handover_pictures)\.py$"
 )

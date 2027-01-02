@@ -7,6 +7,7 @@ import 'package:midnight_village/design_system/skin/skin_theme.dart';
 import 'package:midnight_village/features/game/domain/game_outcome.dart';
 import 'package:midnight_village/features/game/presentation/end/end_board_view.dart';
 import 'package:midnight_village/features/settings/presentation/settings_layer.dart';
+
 import 'text_scale.dart';
 
 /// The end board on the results [results], for the player in seat [viewer]
@@ -29,8 +30,6 @@ Future<void> pumpEndBoardOn(
   VoidCallback? onLeave,
   EndMarks? marks,
   VoidCallback? onMark,
-  bool stepTaught = false,
-  VoidCallback? onStepTaught,
   EndAct? busy,
   RequestFailure? failure,
   bool hostLeft = false,
@@ -67,8 +66,6 @@ Future<void> pumpEndBoardOn(
             onMark: onMark,
             scrollController: controller,
             reveal: reveal,
-            stepTaught: stepTaught,
-            onStepTaught: onStepTaught,
             busy: busy,
             failure: failure,
             onTryAgain: () {},

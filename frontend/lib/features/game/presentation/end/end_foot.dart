@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 import '../../../../design_system/layout/set_words.dart';
 import '../../../../design_system/primitives/pending.dart' show RequestFailure;
 import '../../../../design_system/copy/copy.dart';
+import '../../../../design_system/feel/double_press.dart';
 import '../../../../design_system/layout/space.dart';
 import '../../../../design_system/models/role.dart';
 import '../../../../design_system/primitives/board_pieces.dart';
@@ -20,7 +21,6 @@ import '../../domain/end_story.dart';
 import '../../domain/night_timeline.dart';
 import '../../domain/own_line.dart';
 
-import 'end_marked_again.dart';
 import 'end_night.dart';
 import 'end_night_foot.dart';
 import 'end_own_line.dart';
@@ -31,7 +31,7 @@ import 'end_words.dart';
 // the night did to this player's own card, on one line (`EndOwnLine`); "What
 // happened" and the three cards nobody held on a row; then "Leave" and "Play
 // again" on every phone, Play again the amber plaque (a guest's sets their
-// mark, and once set lies as a tag of paper that clears it), a guest's with
+// mark and stays pressed down; a later tap clears it), a guest's with
 // who starts the next game on a slip above them. Its rows are as tall as what
 // is in them, measured at the phone's text size, and its air is less on a short
 // phone; the board's window is what is left above it, and where that is too
@@ -141,7 +141,8 @@ class EndFootBand extends StatelessWidget {
           right: 0,
           top: -EndMetrics.lip,
           bottom: 0,
-          child: BoardFoot(height: double.infinity),
+          // No touch is theirs: it goes to the page under them.
+          child: IgnorePointer(child: BoardFoot(height: double.infinity)),
         ),
         Padding(
           padding: EdgeInsets.fromLTRB(
@@ -185,14 +186,6 @@ class EndFootBand extends StatelessWidget {
             ),
           ),
         ),
-        // The first time the night plays, the cue that it goes on: on the
-        // board's lower edge, over the lip.
-        const Positioned(
-          left: 0,
-          right: 0,
-          top: -EndMetrics.lip / 2,
-          child: Center(child: NightCue()),
-        ),
       ],
     );
   }
@@ -209,15 +202,28 @@ class EndFootBand extends StatelessWidget {
     required double over,
   }) {
     final cards = _MiddleCards(roles: centre);
-    final fitted = FittedBox(fit: BoxFit.scaleDown, child: cards);
+    final fitted = IgnorePointer(
+      child: FittedBox(fit: BoxFit.scaleDown, child: cards),
+    );
     // While the night plays the same scrap leads back to the result: as wide
     // as the wider of its two labels, so nothing beside it moves.
     double wide(String day) => math.max(
       _scrapWidth(context, day),
       _scrapWidth(context, nightBackOf(day)),
     );
+    const one = EndCopy.whatHappened, two = EndCopy.whatHappenedTwoLines;
+    final room = width - Space.xs - cards.widthIn(context);
+    final beside = [
+      if (foot.whatHappened) ...[one, two],
+    ].where((label) => wide(label) <= room).firstOrNull;
+    final under = foot.whatHappened && beside == null;
+    final taken = beside == null ? 0.0 : lift;
+    final slip = _slip();
+    final taller = foot.host ? 0.0 : _taller(context);
+    // Under the cards it stands on the taller button, so that much higher.
+    final raised = under ? math.max(0.0, lift - taller) : lift;
     Widget lifted(Widget child) => Padding(
-      padding: EdgeInsets.only(bottom: lift),
+      padding: EdgeInsets.only(bottom: raised),
       child: child,
     );
     Widget scrap(Words label) => lifted(
@@ -230,14 +236,6 @@ class EndFootBand extends StatelessWidget {
         ),
       ),
     );
-    const one = EndCopy.whatHappened, two = EndCopy.whatHappenedTwoLines;
-    final room = width - Space.xs - cards.widthIn(context);
-    final beside = [
-      if (foot.whatHappened) ...[one, two],
-    ].where((label) => wide(label) <= room).firstOrNull;
-    final under = foot.whatHappened && beside == null;
-    final taken = beside == null ? 0.0 : lift;
-    final slip = _slip();
     final paired =
         under &&
         slip != null &&
@@ -267,7 +265,7 @@ class EndFootBand extends StatelessWidget {
         ),
         if (under) ...[
           // Clear of the turned scrap's corners.
-          SizedBox(height: Space.md - lift),
+          SizedBox(height: Space.md - raised - taller),
           EndRead.foot.part(
             Row(
               children: [
@@ -280,7 +278,7 @@ class EndFootBand extends StatelessWidget {
             ),
           ),
         ],
-        SizedBox(height: between),
+        SizedBox(height: between - (under ? 0 : taller)),
         if (slip != null && !paired) ...[
           EndRead.foot.part(slip),
           SizedBox(height: between),
@@ -288,6 +286,20 @@ class EndFootBand extends StatelessWidget {
         EndRead.foot.part(foot.host ? _hostRow() : _guestRow()),
       ],
     );
+  }
+
+  /// How much taller a guest's Play again is than the host's, because it can
+  /// lie down: out of the air under the cards, so the board has the same room.
+  static double _taller(BuildContext context) {
+    const size = ButtonSize.large;
+    final words = SetWords.of(
+      context,
+      EndCopy.playAgain,
+      size.label(context.skin.typography),
+    ).lineHeight;
+    final plain = math.max(size.primaryHeight, words + 2 * Space.sm);
+    final sunk = context.ground.elevation.primary.edge;
+    return math.max(0, size.heightOf(sunk: sunk) - plain);
   }
 
   /// "Leave" for the host's phone and this phone's alike: the table goes on
@@ -301,7 +313,7 @@ class EndFootBand extends StatelessWidget {
     busy: busy == EndAct.leave,
   );
 
-  /// "Play again": amber, and for a guest who has marked it, the tag of paper;
+  /// "Play again": amber, and for a guest who has marked it, pressed down;
   /// "Leave" in the corner at its right. While Leave is on its way "Play again"
   /// stays as it is (the screen takes no second request).
   Widget _row(Widget playAgain) => FootRow(aside: _leave(), child: playAgain);
@@ -318,13 +330,23 @@ class EndFootBand extends StatelessWidget {
   Widget _guestRow() {
     final mark = onMark ?? () {};
     return _row(
-      marked
-          ? MarkedAgain(onTap: mark)
-          : PrimaryButton(
-              label: EndCopy.playAgain,
-              onPressed: mark,
-              size: ButtonSize.large,
-            ),
+      DoublePressOnce(
+        child: marked
+            ? PrimaryButton.on(
+                label: EndCopy.playAgain,
+                onPressed: mark,
+                size: ButtonSize.large,
+                roomForMark: true,
+                tries: TalkCopy.takeBack,
+              )
+            : PrimaryButton(
+                label: EndCopy.playAgain,
+                onPressed: mark,
+                size: ButtonSize.large,
+                roomForMark: true,
+                stays: true,
+              ),
+      ),
     );
   }
 
@@ -504,7 +526,7 @@ class _MiddleCards extends StatelessWidget {
   ) {
     final before = night.before.centre, after = night.after.centre;
     // The step's middle cards: lifted onto the board, or kept here raised
-    // where no lift leaves every name clear (end_night_foot.dart).
+    // where the window is too low (end_night_foot.dart).
     final raised = nightFootRaised(night);
     final lifted = {
       for (final p in night.current?.places ?? const <CardPlace>[])
@@ -553,7 +575,7 @@ class _MiddleCards extends StatelessWidget {
         children: [
           for (var i = 0; i < roles.length; i++)
             if (lifted.contains(i))
-              // Lifted onto the board beside the one who acted, for the step
+              // Lifted onto the board under the one who acted, for the step
               // (`NightBoard`): its place here stands empty.
               SizedBox.fromSize(size: sizes[i])
             else
