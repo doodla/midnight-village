@@ -668,7 +668,7 @@ final screens = <String, Screen>{
       for (final label in [VoteCopy.voteFor, VoteCopy.changeTo])
         'waiting for $label': [
           headline(VoteCopy.headline),
-          button(BannerCopy.confirming),
+          button(BannerCopy.sending),
           text(label),
           text(VoteCopy.noOne),
         ],

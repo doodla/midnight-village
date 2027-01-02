@@ -56,7 +56,7 @@ like is its picture (`just look <state>`, `just screens`); what it says is the c
      ever means "not yet".
    - **Done is what the server has:** the check, the count, the red row, "Chosen", your own hourglass
      gone. Until then the button stays down with its words and takes no second tap. After one second,
-     `BannerCopy.confirming` appears above the full action in the same space. Lost, it says
+     `BannerCopy.sending` appears above the full action in the same space. Lost, it says
      `BannerCopy.tryAgain` over what it tries ("Vote for Cleo") until it lands. A lost taking back leaves Ready
      down with its check, over `TalkCopy.takeBack`.
    A practice player is done at once. No copy says whom anyone voted for before the end board; the night names no one.
