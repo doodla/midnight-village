@@ -1,7 +1,6 @@
 # The type scale (the owner's choice, 23 November 2026)
 
-The owner found the text too large, especially around the names: 16 sizes, and one name drawn at 18 to 26 depending on
-the screen. Their choice: **the Tight sizes, with the serif names kept.**
+The owner's choice: **the Tight sizes, with the serif names kept.**
 
 ## The scale (one home: the skin's roles in `frontend/lib/design_system/skin/skins/shadow_paper.dart`)
 
@@ -19,7 +18,7 @@ G = Gloock (display serif), F = Figtree (text face). A mock's number is never co
 | **name** | G | **16** | every player's name, in every row (the serif kept) |
 | nameSmall | G | 14 | a name under a card on the night board |
 | buttonLabel (large, regular, small) | F 700 | 15 | primary button words |
-| timer | G | **40** | the one clock, on the `ClockBanner` of every timed screen (the talk's size, owner, 23 November 2026; one clock, 28 November 2026); `timerVote` and `timerSmall` are gone |
+| timer | G | **40** | the one clock, on the `ClockBanner` of every timed screen (the talk's size, owner, 23 November 2026; one clock, 28 November 2026) |
 | bodyLarge / bodyStrong | F 500 / 700 | 15 | a role's text, a count read across the table, a lead word |
 | lede, body, action | F | 14 | ordinary text, secondary buttons, chips |
 | code / cue | F 700 | 15 / 16 | the typed code, "Hold" |
@@ -30,7 +29,7 @@ Distinct sizes besides the timers and your role: 12, 14, 15, 16, 20, 24, 28, 32,
 The layout that follows the type (the plain value on its enum, no options): player rows 38 (table),
 48 (the vote's fallback), 52 (vote, count); tokens 26 (table), 32, 38 (vote), 34 (count); buttons
 48 (50 the big one); the name and code fields 48. Touch targets are never under 48 (the table's rows
-are not buttons). The room the smaller type freed is **not** used yet: a design round follows.
+are not buttons).
 
 ## The rules that changed with it
 
@@ -40,7 +39,7 @@ are not buttons). The room the smaller type freed is **not** used yet: a design 
   contrast (7:1), full ink for true words, no uppercase micro-labels, one amber fill and every name whole
   stay.
 - The night board's title is the role's 24 at any width and text size (never under 0.8 of it, on two
-  lines at most), tested in `board_sweep_test.dart`; the old "no smaller than main drew it" table is gone.
+  lines at most), tested in `board_sweep_test.dart`.
 
 ## The guard
 

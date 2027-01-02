@@ -65,45 +65,29 @@ one illustrator tidies the set so they look like one hand made them.
 
 ## 4. Decisions that shape the screens
 
-- **Voting.** Pick a player, then tap "Lock in". Votes are revealed when everyone has locked in. The timer is only a backstop.
 - **"My night" box.** One identical press-and-hold box for every player during the talk.
   It shows your dealt card, what you saw, and who your teammates were.
-  A player who had no action sees "You slept." Progress is a count and the names still to go (`first-time-play.md`, copy rule 8).
-- **Play again.** The host taps it and everyone still connected returns to the lobby with the same players and the same deck. Anyone else taps "Leave".
+  A player who had no action sees "You slept."
+- **Play again.** The host's is the only way to restart: everyone still connected returns to the lobby with the same
+  players and the same deck. A guest's marks that they want to (`end-board.md`). There is no "I'm staying" button.
 - **The Doppelganger is in version 1.** It needs its own versions of screen 6 and of the "My night" pages for each role it can copy, and its result must say what it became.
 - **Home screen extras.** Online count and recent games are in version 1. Photo avatars are last.
 
 ### Decided in the second mock round (19 November 2026)
 
-- **Pictures over lists.** Wherever a player picks a card or a person, they tap a picture:
-  role cards in the deck builder, face-down cards with the owner's token at night, token rows in the vote.
-  Names always stay visible.
+- **Pictures over lists.** Wherever a player picks a card or a person, they tap a picture. Names always stay visible.
 - **Build the deck** is a grid of the 12 role portraits.
   Tap adds or removes; chosen cards are lit with a count, the rest dimmed.
-  **Press and hold a role card** to open a sheet that explains it (portrait, team, what it does, how it wins).
-- **Pace** lives on the deck screen: talk, vote, night and Copy (the Doppelganger window) lengths;
-  every length is the table's setting (`first-time-play.md`).
-  The server already takes these as table settings.
-- **Night, your action** shows the other players' face-down cards and the three center cards; the player taps the card to look at or swap.
-- **No explanatory copy.** Screens say what to do in a few words. Lines that explain the design to the player are cut.
+- **No explanatory copy.** Lines that explain the design to the player are cut.
 - **Type scale:** `docs/design/type-audit.md` (the owner's choice of 23 November 2026). Every skin is held to it.
 
 ## 5. How the night runs
 
 **Decided: one shared window.** Every length below is the table's setting.
 
-1. **Doppelganger window**, only if that card is in the deck.
-   The Doppelganger looks at a player, copies the role, and if that role acts (Seer, Robber, Troublemaker, Drunk) does the action straight away.
-   This window always lasts the same time, whatever she does and even if the card is in the center, so its length gives nothing away.
-   If she has tapped nobody when it closes, the server makes her look (a seeded pick).
-2. **Shared window.** Everyone with a choice chooses at once, from the same board (`first-time-play.md`).
-   - When the window closes the server works through the choices in the official order: team views, Seer, Robber, Troublemaker, Drunk.
-   - Each player is shown their result (Werewolves, Minion and Masons their team, a lone Werewolf the center card they
-     picked, the Seer what they looked at, the Robber the card they took) as soon as nothing earlier in the window can
-     change it, so most see it on their choose (`settled_at_choose`, `api-contract-v2.md` section 5).
-     A team is shown when the window opens (`first-time-play.md`).
-   - A window never closes sooner than the table's minimum after it opens, even if everyone has chosen, and it always runs, even if nobody at the table has a choice.
-3. **Dawn.** The Insomniac (and a Doppelganger who copied it) is shown their own card. Every phone goes to the talk (8) at once, so theirs does not stand out.
+The Doppelganger's own window comes first, only if that card is in the deck; then everyone with a choice chooses at
+once, from the same board. How the windows open and close: `first-time-play.md`, "The night, second by second".
+The order the choices resolve in, and when a player learns their result: `../onuw/night-phase.md`.
 
 Who wakes as a Werewolf or Mason is decided by the card a player was **dealt**, plus a Doppelganger who copied that role.
 A player who was handed a Werewolf card during the night does not wake as one, and a player whose Werewolf card was taken still does.
@@ -137,11 +121,3 @@ The Daybreak expansion is not covered. Some of its roles put something on the ta
 - Tablet and landscape layouts.
 - A settings screen for the app (volume and the like).
 - Remote play as a designed mode. It may work, but nothing is built for it.
-
-## 9. Decided
-
-Decided on 18 November 2026:
-
-- **After a game** the host's "Play again" is the only way to restart. There is no "I'm staying" button.
-- The Tanner-and-Minion ruling (`../onuw/voting-and-resolution.md`, "Minion Special Rules"), the Drunk who runs
-  out of time (`../onuw/night-phase.md`) and Vercel hosting (`docs/dev/deploy-vercel.md`).

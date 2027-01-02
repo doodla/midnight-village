@@ -195,8 +195,7 @@ If the Troublemaker swapped a known Werewolf with a Villager, the former Werewol
 
 **Special rules:**
 - The Drunk's action is **mandatory** — they must swap with a center card.
-  A Drunk who has tapped no center card by the close, phone dropped or not, is swapped by the server with a center card picked from the game seed and
-  logged as made by the server. They are told nothing different, and no "skip" is offered
+  With none tapped by the close the server makes the swap, and no "skip" is offered (`night-phase.md`, Action Optionality)
 - The Drunk acts **last** in Wave 3 (after Seer, Robber, and Troublemaker)
 - The Drunk's original card goes to the center
 - The Drunk's new role (from the center) determines their team at end of game, but they don't know what it is
@@ -250,7 +249,6 @@ If they see a different role (e.g., Werewolf), they know they were targeted by t
 **Special rules:**
 - Masons **always** come in pairs in the card set — you cannot use just one Mason card
 - If a Mason's card is swapped during Wave 3, they are no longer a Mason at the end of the game (but they still have the information from Wave 2)
-- Masons and Werewolves are in the same wave but do **not** see each other — they wake in separate calls
 
 **Strategy:** Masons have a confirmed mutual alibi, which is extremely powerful for the village.
 Two Masons who trust each other immediately narrow the suspect pool.
@@ -273,10 +271,8 @@ However, they should be cautious about revealing too quickly — a Werewolf may 
 
 **Special rules:**
 - **Passive ability:** If the Hunter is eliminated (dies from voting), the player the Hunter **voted for** is also eliminated, regardless of how many votes that target received
-- The Hunter's kill is applied during resolution, after vote tallying
 - The Hunter's vote target is the player they pointed at during voting (not a separate choice)
 - This ability belongs to the **card**, not the player. If the Hunter card was swapped to a different player, that player (not the original Hunter) has the ability
-- If the Hunter dies in a tie, the ability still triggers
 
 **Strategy:** The Hunter provides a deterrent — voting for the Hunter is risky because they'll take someone with them.
 A smart Hunter who suspects a Werewolf should vote for that Werewolf, ensuring the Werewolf dies even if the village accidentally eliminates the Hunter.
@@ -300,12 +296,7 @@ A smart Hunter who suspects a Werewolf should vote for that Werewolf, ensuring t
 
 **Special rules:**
 - The Tanner wins **only** if they are eliminated
-- The Tanner's win is evaluated **independently** — Tanner can win alongside the Village team (if both Tanner and a Werewolf die).
-  However, Tanner dying **does** block the Werewolf team from winning (see voting-and-resolution.md)
-- If the Tanner is eliminated AND a Werewolf is also eliminated (e.g., in a tie): Tanner wins AND Village wins. Werewolves lose.
-- If the Tanner is eliminated AND no Werewolves are eliminated:
-  Tanner wins only. Village loses. Werewolves do **not** win (official rule: "If the Tanner dies and no Werewolves die, the Werewolves do not win").
-- If no Werewolves are in play (all in center) and the Tanner is eliminated: Tanner wins, Village loses (village needed no one to die to win)
+- Who wins beside the Tanner, and that a Tanner's death blocks the Werewolf win: `voting-and-resolution.md`, Tanner Special Interactions
 - The Tanner is on the **Independent** team (labeled `NEUTRAL` in the codebase) — not on the Village or Werewolf team for win conditions
 
 **Strategy:** The Tanner wants to be voted out.
@@ -337,15 +328,9 @@ The Doppelganger's physical card stays as "Doppelganger" in front of them. The c
 - Then the results of whatever follow-up action the copied role grants
 
 **Special rules:**
-- Always acts first (Wave 1)
 - The look is **mandatory**: with no other player tapped when the window closes, or confirming none, she is given a seeded look by the server
   (`night-phase.md`); a follow-up then times out as its role does
-- Team changes immediately upon copying
-- For wave-3 copied roles (Seer, Robber, Troublemaker, Drunk): the Doppelganger performs the action **immediately** during the Doppelganger phase, before any other role wakes
-- For wave-2 copied roles (Werewolf, Mason): the Doppelganger wakes again during that wave to participate; a copied Minion sees the Werewolves at once
-- For wave-4 copied role (Insomniac): the Doppelganger wakes after the real Insomniac
-- For roles with no night action (Villager, Tanner, Hunter): no follow-up
-- Win conditions match the copied role entirely
+- When she acts on each copied role, and how she wins: `doppelganger.md`
 
 **Strategy:** The Doppelganger is the most complex role.
 They have full information about one player's role plus whatever their copied action reveals.
