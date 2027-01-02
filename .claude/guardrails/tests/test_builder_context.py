@@ -198,7 +198,7 @@ class Reading(Builder):
             "backend/CLAUDE.md",
             "docs/specs/onuw/index.md",
             ".claude/agents/builder-notes.md",
-            ".claude/skills/no-comments/SKILL.md",
+            ".claude/skills/correct/SKILL.md",
             "scratch/handover/cheaper-helpers.md",
             "scratch/review/piece.md",
             "scratch/piece-review.md",
