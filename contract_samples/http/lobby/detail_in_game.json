@@ -10,6 +10,15 @@
   "status": "in_game",
   "max_players": 10,
   "settings": {
+    "dealt": {
+      "Seer": 1,
+      "Hunter": 1,
+      "Robber": 1,
+      "Villager": 2,
+      "Werewolf": 2,
+      "Insomniac": 1,
+      "Troublemaker": 1
+    },
     "roles": {
       "Seer": 1,
       "Hunter": 1,

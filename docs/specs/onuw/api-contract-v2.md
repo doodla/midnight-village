@@ -87,8 +87,8 @@ commit.
 - **The cards the game offers (`deal.offer`).** While the table waits with an own set that does not fit: `{"seats",
   "out", "in"}`, the cards to take out or put in so that the deal is accepted, else null. For the table's number,
   or who is here at an open table; with fewer here than the number but enough to play, for them, and `seats` is that
-  count. Never a Werewolf, nor one Mason alone; cards the host put in one by one go last (`settings.by_hand`, the
-  server's own note; a phone never sends it).
+  count. Never a Werewolf, nor one Mason alone; cards the host put in one by one go
+  last. `settings.by_hand` and `settings.dealt` (the last game's cards) are the server's own notes; no phone sends them.
 - **Using the offer.** `POST /lobbies/<code>/use-offer/`, `{"offer", "asked"}`, the offer as it was shown (the app always
   sends `asked`), host-only: all of it is applied if the game still offers the same. Answers the lobby body.
   `409 offer_moved` (another offer now, or none), `409 lobby_in_game`, `409 stale_request`, `400 bad_request`, `403`,
@@ -149,7 +149,7 @@ host may close any window. With `host_moves_on` no deadline closes one (section 
 
 **A look at who is with you holds the early end.** `POST .../asks/` `{"open": true}` says the player has still to look,
 `{"open": false}`, once and final, that they did; in the look stage the same word is `"asks": true` in `POST .../ready/`
-(a look ended by its timer: `open: true` as window 2 opens). Every phone says both, whatever its card; the answer is
+(a look ended by its timer: `open: true` as window 2 opens). Neither names a stage. Every phone says both, whatever its card; the answer is
 always `200 {"status": "ok"}`, and nothing anywhere says who has a look open or is waited for.
 With every choice made, window 2 still waits for an open look of a Mason, the Minion, a werewolf who is not alone or a
 Doppelganger who became one: until the answer, the end of that phone's grace or `deadline`, never into the extra night

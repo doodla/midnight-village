@@ -11,9 +11,11 @@ class ObserveConfig(AppConfig):
 
         from apps.core.channel_layer import BatchingRedisChannelLayer
         from apps.core.failures import failed
+        from apps.core.timers import register_job_module
 
         from . import counts, diary
 
+        register_job_module("apps.observe.storage")
         failed.connect(counts.on_failure, dispatch_uid="observe.failed")
         got_request_exception.connect(
             counts.on_request_exception, dispatch_uid="observe.request"

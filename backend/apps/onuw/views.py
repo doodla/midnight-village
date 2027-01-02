@@ -33,6 +33,7 @@ from .deal import NOT_WAITING, deal_refusal, dealt_settings, players_here
 from .debug import ForcedAssignmentError, parse_forced_assignment
 from .engine.assignment import assign_roles
 from .engine.decks import auto_deck
+from .engine.validation import cards_in
 from .models import Game, Phase
 from .night_flow import begin_night
 from .serializers import (
@@ -148,7 +149,9 @@ class GameStartView(APIView):
         # Everything is validated: from here on the deal writes (same transaction).
         ensure_tokens(lobby, members)  # a member made before tokens existed
         clear_marks(members)
-        set_in_game(lobby)
+        # Face up at the table until the next deal: each phone tells which cards went.
+        dealt = cards_in(game_settings["roles"])
+        set_in_game(lobby, {**lobby.settings, "dealt": dealt})
 
         # A seeded deal names its game's id too: the id is the game's look on every
         # phone (the card back), so two plays of one seeded table look alike.

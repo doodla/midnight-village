@@ -107,7 +107,15 @@ class TestAStoredTableOutOfTodaysRange:
         assert "night_wave_seconds" not in game.settings  # the default length
         assert "night_doppelganger_window_seconds" not in game.settings
         assert game.settings["discussion_seconds"] == 0  # the day may be untimed
-        assert Lobby.objects.get(code=code).settings == STORED  # the row is kept
+        # The row is kept; the deal only notes its cards beside it.
+        dealt = {
+            "Werewolf": 2,
+            "Seer": 1,
+            "Robber": 1,
+            "Troublemaker": 1,
+            "Villager": 3,
+        }
+        assert Lobby.objects.get(code=code).settings == {**STORED, "dealt": dealt}
 
 
 class TestClampNightTiming:

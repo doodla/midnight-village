@@ -24,12 +24,7 @@ Map<String, Object?> perfEnvironment() {
   final nav = web.window.navigator;
   read('agent', () => nav.userAgent);
   read('cores', () => nav.hardwareConcurrency);
-  read(
-    'memory_gb',
-    () => (nav as JSObject)
-        .getProperty<JSNumber?>('deviceMemory'.toJS)
-        ?.toDartDouble,
-  );
+  read('memory_gb', deviceMemoryGb);
   read('pixel_ratio', () => web.window.devicePixelRatio);
   read(
     'screen',
@@ -59,6 +54,18 @@ Map<String, Object?> perfEnvironment() {
         .round();
   });
   return env;
+}
+
+/// The phone's memory as Chrome rounds it (0.25 to 8 on a phone); null where
+/// the browser does not say.
+double? deviceMemoryGb() {
+  try {
+    return (web.window.navigator as JSObject)
+        .getProperty<JSNumber?>('deviceMemory'.toJS)
+        ?.toDartDouble;
+  } catch (_) {
+    return null;
+  }
 }
 
 /// Lets the browser keep a record of every request of a long game (it keeps

@@ -52,6 +52,17 @@ Future<Uint8List> _capture(ui.Picture picture) async {
   }
 }
 
+/// Has its papers painted again at each tick.
+class _Ticking extends CustomPainter {
+  _Ticking(Listenable tick) : super(repaint: tick);
+
+  @override
+  void paint(Canvas canvas, Size size) {}
+
+  @override
+  bool shouldRepaint(_Ticking old) => false;
+}
+
 void main() {
   final normally = PaperSurface.enabled;
   final originalEdge = DeckleBorder.whole;
@@ -204,6 +215,64 @@ void main() {
     ArtMemory().didHaveMemoryPressure();
     _frame(waiting, size: large).dispose();
     expect(PaperSurface.pixels, 0, reason: 'pressure cancels pending images');
+  });
+
+  test('a phone with little memory keeps less paper', () {
+    const mib = 1024 * 1024 ~/ 4;
+    for (final gb in [null, 0.25, 1.0, 2.0]) {
+      expect(PaperSurface.limitFor(gb), 12 * mib, reason: '$gb GB');
+    }
+    for (final gb in [4.0, 8.0, 32.0]) {
+      expect(PaperSurface.limitFor(gb), 48 * mib, reason: '$gb GB');
+    }
+  });
+
+  testWidgets('papers on a full screen never push each other out in turns', (
+    tester,
+  ) async {
+    final usual = PaperSurface.limit;
+    PaperSurface.limit = 300 * 1000; // Room for two or three of the eight.
+    final created = ui.Image.onCreate;
+    var images = 0;
+    ui.Image.onCreate = (image) {
+      created?.call(image);
+      images++;
+    };
+    addTearDown(() {
+      PaperSurface.limit = usual;
+      ui.Image.onCreate = created;
+    });
+    final tick = ValueNotifier(0);
+    addTearDown(tick.dispose);
+    await tester.pumpWidget(
+      Directionality(
+        textDirection: TextDirection.ltr,
+        child: Column(
+          children: [
+            for (var i = 0; i < 8; i++)
+              CustomPaint(
+                painter: _Ticking(tick),
+                child: DecoratedBox(
+                  decoration: _paper,
+                  child: SizedBox.fromSize(size: _box),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+    final kept = PaperSurface.pixels;
+    final first = images;
+    final drawn = TornPaper.drawnCount;
+    expect(first, inInclusiveRange(1, 7), reason: 'some are refused');
+    for (var i = 1; i <= 30; i++) {
+      tick.value = i;
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    expect(images, first, reason: 'nothing is made again');
+    expect(PaperSurface.pixels, kept, reason: 'and nothing is let go');
+    expect(TornPaper.drawnCount, drawn, reason: 'the shapes are kept too');
+    await tester.pumpWidget(const SizedBox.shrink());
   });
 
   test('a soft shadow is always painted directly', () {
