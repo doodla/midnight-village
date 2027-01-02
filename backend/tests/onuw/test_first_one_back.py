@@ -188,7 +188,8 @@ class TestATapBeforeTheSocketOfOneAwayForAMoment:
             assert t.post("ana", t.url("ready"), sent).status_code == 200
         t.passes(2 * STEP)
         assert t.clock >= GRACE
-        t.open("ana")  # it goes on once somebody is there
+        t.open("ana")  # she has to be there too: it goes on once her friends had time
+        t.passes(GRACE + STEP)
         assert t.stage() == STAGES["talk"][1]
 
     def test_the_night_waits_as_well(self, table: Any) -> None:

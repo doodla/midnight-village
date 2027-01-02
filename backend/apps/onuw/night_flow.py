@@ -139,7 +139,7 @@ def _auto_advance_wave(game: Game, wave_number: int, deferred: bool = False) -> 
         ends_at = basics.stage_ends_at(game)
         end_reached = ends_at is not None and timezone.now() >= ends_at
         if not end_reached:
-            prs = readiness._player_roles(game)
+            prs = readiness.settle(game, readiness._player_roles(game))
             may_close = night_window.closes_when_done(game, wave_number)
             if not may_close or not readiness._night_ready_to_close(game, prs):
                 night_window._restore_deadline_timer(game)
@@ -208,6 +208,7 @@ def _advance_if_ready(
     sleeper's phone could tell from a table where somebody still chooses."""
     if prs is None:
         prs = readiness._player_roles(game)
+    prs = readiness.settle(game, prs)
     if not readiness._night_ready_to_close(game, prs):
         return
     if changed or not night_asks.asking(game, prs):

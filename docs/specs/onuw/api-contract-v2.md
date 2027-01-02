@@ -153,7 +153,7 @@ time (with no timer, or with `host_moves_on`, until the answer). A phone that sa
 wrong_stage`.
 
 **The first phone back.** With nobody there, no stage goes on without a friend. When one comes back, everyone else who had
-opened the game (socket or read) gets the whole grace once more, whatever cards anyone holds; the stage waits for those who
+opened the game (socket or read) gets the whole grace again (three times at most), whatever cards anyone holds; the stage waits for those who
 still owe their part, never past its own end. The night sends nothing.
 
 **Own results.** Role names are canonical; a center look names each card's place (`center_indices`); a default

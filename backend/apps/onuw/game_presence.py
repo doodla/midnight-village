@@ -50,12 +50,13 @@ def _evaluate_presence(
     """
     if prs is None:
         prs = readiness._player_roles(game)
+    prs = readiness.settle(game, prs)
     count = None
     if game.phase == Phase.NIGHT and game.current_wave in NIGHT_WINDOWS:
         night_flow._advance_if_ready(game, prs)
     elif in_look_stage(game) or game.phase == Phase.DISCUSSION:
         progress = readiness.stage_progress(game, prs)
-        if not voting._advance_if_counted_ready(game, progress):
+        if not voting._advance_if_counted_ready(game, progress, prs):
             count = progress
     elif game.phase == Phase.VOTING:
         if readiness._votes_ready(game, prs):
@@ -80,21 +81,22 @@ def _asked_with(entry: dict[str, str]) -> CombinedExpression:
     )
 
 
-def _note_drop_told(pr: PlayerRole) -> None:
-    """Remember that this drop's grace period is dealt with, so ``ensure_timers``
-    does not plan its timer again. One statement on one row, no Game lock: it adds
+def _note_drop(pr: PlayerRole, mark: str) -> None:
+    """Remember of this drop that its grace period is dealt with (``GONE_TOLD``), so
+    ``ensure_timers`` does not plan its timer again, or ran out with nobody there
+    (``HELD``). One statement on one row, no Game lock: it adds
     its key and leaves the phone's taps in ``asked``, and writes nothing when the
     player came back meanwhile."""
     if pr.disconnected_at is None:
         return
     PlayerRole.objects.filter(pk=pr.pk, disconnected_at=pr.disconnected_at).update(
-        asked=_asked_with(readiness.drop_mark(pr.disconnected_at))
+        asked=_asked_with({mark: pr.disconnected_at.isoformat()})
     )
 
 
 def _note_drops_told(drops: list[PlayerRole]) -> None:
     for pr in drops:
-        _note_drop_told(pr)
+        _note_drop(pr, readiness.GONE_TOLD)
 
 
 def _grace_expired(game_id: Any, user_id: int) -> None:
@@ -133,6 +135,10 @@ def _grace_expired(game_id: Any, user_id: int) -> None:
                     {"game_id": str(game_id), "user_id": user_id},
                 )
                 return
+            if readiness.nobody_here(game):
+                for drop in drops:
+                    if not readiness._never_opened(game, drop):
+                        _note_drop(drop, readiness.HELD)
             untold = [pr for pr in drops if not readiness.drop_is_told(pr)]
             _evaluate_presence(
                 game,
@@ -345,7 +351,7 @@ def _back_by_reading(
         locked = Game.objects.select_for_update().filter(id=game.id).first()
         if locked is None:
             return None
-        prs = list(locked.player_roles.select_related("user"))
+        prs = list(presence.with_silent(locked.player_roles.select_related("user")))
         for row in prs:
             # Under the Game lock a row with a stamp has no socket.
             row.is_connected = row.disconnected_at is None
