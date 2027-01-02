@@ -70,9 +70,6 @@ abstract final class BoardPictures {
   static ArtImage back(ArtSet art, CardBack back) =>
       PieceShape.card.art(art, back.fileName);
 
-  /// The blank front of the viewer's own card.
-  static ArtImage front(ArtSet art) => PieceShape.card.art(art, 'front');
-
   /// The paper of the viewer's own sign, and of a friend's in [shape].
   static ArtImage own(ArtSet art) => PieceShape.signs.first.art(art, 'own');
   static ArtImage sign(ArtSet art, PieceShape shape) => shape.art(art, 'sign');
@@ -80,7 +77,6 @@ abstract final class BoardPictures {
   /// The board's own pieces, the same on every evening and every stage: always
   /// there, no stage names them.
   static List<ArtImage> stock(ArtSet art) => [
-    front(art),
     own(art),
     for (final shape in PieceShape.signs) sign(art, shape),
   ];
@@ -209,15 +205,14 @@ abstract final class BoardAhead {
   /// Done once every picture of the night on a [screen] of this size is
   /// decoded: dusk's and night's light, the next one's, which
   /// the night reads while it stands, every paper, the [back] of the game's
-  /// cards, the friends' [tokens] and the [faces] the own card will show. A
-  /// picture that does not come is an error, not a wait, and asking again
-  /// reads only what is still missing.
+  /// cards and the friends' [tokens]. What the own card shows is every
+  /// secret's (`secretArt`, by `precacheArt`). A picture that does not come is
+  /// an error, not a wait, and asking again reads only what is still missing.
   static Future<void> night(
     ArtSet art, {
     required Size screen,
     required CardBack back,
     required Iterable<TokenId> tokens,
-    required Iterable<ArtImage> faces,
     required AssetBundle bundle,
   }) => Future.wait([
     for (final picture in {
@@ -232,7 +227,6 @@ abstract final class BoardAhead {
       for (final shape in PieceShape.titles) shape.art(art, 'title'),
       BoardPictures.back(art, back),
       for (final token in tokens) art.token(token),
-      ...faces,
     })
       _asked[picture.path] ??= _ahead(picture, bundle),
   ]);

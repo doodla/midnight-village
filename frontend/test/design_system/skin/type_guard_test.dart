@@ -87,11 +87,15 @@ const _sites = [
     'the board clock\'s figure scaled down to its paper, as ClockFigure\'s',
   ),
   _Site(
-    'design_system/board/board_card.dart',
-    'child: FittedBox(',
-    'the open card\'s words where even the role\'s own size is too long for the '
-        'paper: whole and smaller, never cut (board_card_test.dart holds every '
-        'recorded turn over the reading floor)',
+    'design_system/faces/held_face.dart',
+    'return larger == 1 ? own : TextScaler.linear(own.scale(1) * larger);',
+    'the held card\'s words on a paper wider than today\'s: larger with it, '
+        'never smaller (HeldFace.larger)',
+  ),
+  _Site(
+    'design_system/faces/held_face.dart',
+    ').copyWith(textScaler: _scaler(context, larger)),',
+    'that same scale, handed to the words',
   ),
   _Site(
     'design_system/primitives/clock_banner.dart',

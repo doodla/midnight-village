@@ -130,22 +130,17 @@ void main() {
     final papers = (order['papers'] as List).cast<Map<String, dynamic>>();
     _agree(papers);
     await tester.runAsync(() async {
-      for (final back in [
-        if (only.contains('cards')) ...[null, ...CardBack.values],
-      ]) {
+      for (final back in [if (only.contains('cards')) ...CardBack.values]) {
         const shape = PieceShape.card;
-        ui.Image? art;
-        if (back != null) {
-          final codec = await ui.instantiateImageCodec(
-            File(
-              'assets/skins/shadow_paper/scenes/'
-              'card_back_${back.fileName}.webp',
-            ).readAsBytesSync(),
-          );
-          art = (await codec.getNextFrame()).image;
-        }
+        final codec = await ui.instantiateImageCodec(
+          File(
+            'assets/skins/shadow_paper/scenes/'
+            'card_back_${back.fileName}.webp',
+          ).readAsBytesSync(),
+        );
+        final art = (await codec.getNextFrame()).image;
         await _save(
-          shape.file(back?.fileName ?? 'front'),
+          shape.file(back.fileName),
           shape.size,
           (canvas) => _card(canvas, shape.size, art),
           margin: shape.margin,

@@ -101,11 +101,11 @@ APP: tuple[Break, ...] = (
         edits=(
             Edit(
                 BOARD_PIECES,
-                "mixin _NightBoardPieces on ConsumerState<NightBoard> {\n",
+                "mixin _NightBoardPieces\n",
                 "final _startedAt = Expando<bool>();\n"
                 "bool _startedLarge(Object board, BuildContext c) => _startedAt[board] ??="
                 " MediaQuery.textScalerOf(c).scale(1) > 1.2;\n\n"
-                "mixin _NightBoardPieces on ConsumerState<NightBoard> {\n",
+                "mixin _NightBoardPieces\n",
             ),
             Edit(
                 BOARD_PIECES,

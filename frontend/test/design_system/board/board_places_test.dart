@@ -150,8 +150,21 @@ List<String> problems(BoardPlaces p, [List<double>? written]) {
     apart({'the center paper': paper}, cards);
     if (paper.intersect(screen) != paper) out.add('the center paper leaves');
   }
+  final words = {for (var i = 0; i < 3; i++) 'word $i': p.centerWords.at(i)};
+  apart(words, words);
+  apart(words, signs);
+  if (p.centerSign case final paper?) apart(words, {'the center paper': paper});
+  if (p.centerWords.size < 12) out.add('center word ${p.centerWords.size}');
   if (p.centerAt(1).width < 20) out.add('center card ${p.centerAt(1).size}');
-  if (p.hand.top < p.title.foot) out.add('the open card covers the title');
+  for (final least in [0.0, 300.0, 400.0, 900.0]) {
+    final hand = p.hand(least);
+    if (hand.top < p.title.foot) out.add('the open card covers the title');
+    if (hand.bottom > p.size.height - p.foot) out.add('it lies on the button');
+    for (final e in {...signs, 'the center paper': ?p.centerSign}.entries) {
+      final whole = hand.intersect(e.value) == e.value;
+      if (hand.overlaps(e.value) && !whole) out.add('it cuts ${e.key}');
+    }
+  }
   if (p.names.size < BoardPlaces.leastWhole) out.add('name ${p.names.size}');
   if (p.card.width < 28) out.add('card ${p.card.width}');
   final touches = {
@@ -426,7 +439,7 @@ void main() {
           greaterThan(_edge(places, rises.dx)),
           reason: 'seen at dusk',
         );
-        expect(places.hand.top, greaterThan(places.title.foot));
+        expect(places.hand(400).top, greaterThan(places.title.foot));
       });
     }
   }

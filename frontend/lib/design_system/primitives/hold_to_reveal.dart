@@ -27,19 +27,16 @@ enum _Shown { held, activated, opened }
 /// shows until the player presses; [face] is drawn as a role card
 /// ([HeldFace]). [inPlace] (04, the card in your hand): the card turns over
 /// where it is, filling the cover's own frame, like a piece of paper
-/// ([PaperFlip]: a cut with reduce motion; product owner: a friendly game,
-/// the card flips under the thumb), with a light vibration as the face
-/// lands. Otherwise the face is drawn above the touch point,
-/// as large as fits there (below it, clear of the thumb, when above has
-/// less room).
+/// ([PaperFlip]: a cut with reduce motion), with a light vibration as the face
+/// lands. Otherwise the face is drawn above the touch point, as large as fits
+/// there (below it, clear of the thumb, when above has less room).
 ///
 /// - The face shows [holdDelay] after the press and hides on release, however
 ///   long it is held (no cap: spec section 8); let go of before it was ever
 ///   drawn (a busy phone), it is drawn, up for a moment, and goes.
 /// - [onRevealed] fires the moment the face shows: a reveal counts then (it
-///   learns the `hold` cue and opens gates), with no minimum time up (owner,
-///   8 December 2026: once they see it, allow them to ready up). The face is
-///   timed from the finger, by the pointer events' own times
+///   learns the `hold` cue and opens gates), with no minimum time up. The
+///   face is timed from the finger, by the pointer events' own times
 ///   ([FingerTimedLongPress], [fingerTime]): a busy phone that handles the
 ///   landing late still shows it, and counts it, for a hold of [holdDelay].
 ///   The hold is the first finger's: another touching the card meanwhile
@@ -78,6 +75,7 @@ class HoldToReveal extends StatefulWidget {
     this.faceKey,
     this.asked = false,
     this.onSlowTap,
+    this.slide,
   });
 
   /// The face is up by itself, on its first page, while this is true, drawn
@@ -99,6 +97,9 @@ class HoldToReveal extends StatefulWidget {
   /// A press let go of within [slowTap] was a tap, though the face showed:
   /// true keeps it up, [open].
   final bool Function()? onSlowTap;
+
+  /// Slides a tall face that the screen draws itself ([away]).
+  final HoldSlide? slide;
 
   final Widget cover;
 
@@ -150,7 +151,7 @@ class HoldToReveal extends StatefulWidget {
 class _HoldToRevealState extends State<HoldToReveal>
     with WidgetsBindingObserver {
   final _portal = OverlayPortalController();
-  final _slide = HoldSlide();
+  late final _slide = widget.slide ?? HoldSlide();
   _Shown? _shown;
 
   /// Where the face is drawn above: the touch point as a share of the
@@ -224,7 +225,7 @@ class _HoldToRevealState extends State<HoldToReveal>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _stay();
-    _slide.dispose();
+    if (widget.slide == null) _slide.dispose();
     super.dispose();
   }
 

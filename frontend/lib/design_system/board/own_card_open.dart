@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
+import '../faces/reading_time.dart';
 import '../night/night_board.dart' show BoardKeep;
 import 'board_card.dart';
 
@@ -29,12 +30,26 @@ class OwnCardOpen {
   /// A finger or a key is on it.
   final held = ValueNotifier(false);
 
+  /// It is open with no finger on it: it takes the next one itself.
+  final lies = ValueNotifier(false);
+
   /// Reduced motion: it is there in one step.
   var still = false;
+
+  /// A result of this turn may still come: the board stays for it.
+  var coming = false;
 
   var _tapped = false;
   var _told = false;
   Timer? _reading;
+
+  /// The card a tap opened was read while a finger rested on the board: it
+  /// goes as that one lifts.
+  var _resting = false;
+  var _read = false;
+
+  /// Runs while a touch is still meant for the card that went by itself.
+  Timer? _late;
 
   /// The finger that is down put away what was told.
   var _putAway = false;
@@ -43,8 +58,13 @@ class OwnCardOpen {
 
   bool get wanted => held.value || _tapped || _told;
 
+  /// A finger that lifts now was not meant for the board: it put away what was
+  /// told, or came for a card that has just gone by itself.
+  bool get stray => _told || _putAway || (_late?.isActive ?? false);
+
   void turn() {
     _tellKeep();
+    lies.value = wanted && !held.value;
     final to = wanted ? 1.0 : 0.0;
     if (wanted) faced.value = true;
     if (still) {
@@ -61,6 +81,8 @@ class OwnCardOpen {
         ? BoardKeep.open
         : _putAway
         ? BoardKeep.lifting
+        : coming
+        ? BoardKeep.coming
         : BoardKeep.nothing;
     if (keep == _keep) return;
     _keep = keep;
@@ -77,7 +99,7 @@ class OwnCardOpen {
 
   void _putBack() {
     _reading?.cancel();
-    _tapped = _told = false;
+    _tapped = _told = _read = false;
   }
 
   /// Something is told on it: it stays open until the next touch.
@@ -86,16 +108,22 @@ class OwnCardOpen {
   /// What was told belongs to a turn that is over.
   void tellNoMore() => _told = false;
 
-  /// A tap on it: open for as long as it [reads], or away again.
-  void tap(Duration reads) {
-    if (_putAway) return;
+  /// A tap on it: open for as long as it [reads], null until it is put away,
+  /// or away again.
+  void tap(Duration? reads) {
+    if (stray) return;
     final open = wanted;
     _putBack();
     _tapped = !open;
     turn();
-    if (open) return;
+    if (open || reads == null) return;
     _reading = Timer(HandCard.way + reads, () {
+      if (_resting) {
+        _read = true;
+        return;
+      }
       _tapped = false;
+      _late = Timer(lateTouch, () {});
       turn();
     });
   }
@@ -103,6 +131,7 @@ class OwnCardOpen {
   /// A finger anywhere puts a card that opened by itself away; the board keeps
   /// until it lifts, so the dawn does not come under it.
   void touched() {
+    _resting = true;
     _putAway = _told;
     if (!_told) return;
     _putBack();
@@ -110,6 +139,11 @@ class OwnCardOpen {
   }
 
   void lifted() {
+    _resting = false;
+    if (_read) {
+      leave();
+      _late = Timer(lateTouch, () {});
+    }
     if (!_putAway) return;
     // The tap this finger makes is decided first.
     scheduleMicrotask(() {
@@ -118,7 +152,7 @@ class OwnCardOpen {
     });
   }
 
-  /// The app left for another, or the phone put away: so is the card.
+  /// The app left for another, the phone put away, or the card touched: it goes.
   void leave() {
     _putBack();
     turn();
@@ -128,15 +162,17 @@ class OwnCardOpen {
   void reset() {
     _putBack();
     way.value = 0;
-    held.value = faced.value = false;
+    held.value = faced.value = lies.value = false;
     _tellKeep();
   }
 
   void dispose() {
     _gone = true;
     _reading?.cancel();
+    _late?.cancel();
     way.dispose();
     faced.dispose();
     held.dispose();
+    lies.dispose();
   }
 }

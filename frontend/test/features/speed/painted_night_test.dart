@@ -8,10 +8,10 @@ import 'package:midnight_village/design_system/board/board_pictures.dart';
 import 'package:midnight_village/design_system/board/bold_night.dart';
 import 'package:midnight_village/design_system/load_once_bundle.dart';
 import 'package:midnight_village/design_system/night/night_board.dart';
+import 'package:midnight_village/design_system/primitives/art_precache.dart';
 import 'package:midnight_village/design_system/skin/art_set.dart';
 import 'package:midnight_village/design_system/skin/card_back.dart';
 import 'package:midnight_village/design_system/skin/skin_id.dart';
-import 'package:midnight_village/design_system/models/role.dart';
 import 'package:midnight_village/features/game/presentation/shell/talk_screen.dart';
 import 'package:midnight_village/features/speed/recorded_table.dart';
 import 'package:midnight_village/features/speed/recording.dart';
@@ -65,11 +65,18 @@ void main() {
               screen: tester.view.physicalSize / tester.view.devicePixelRatio,
               back: CardBack.forGame(game),
               tokens: TokenId.people,
-              faces: [art.role(RoleId.robber)],
               bundle: appAssets,
             ),
           );
           addTearDown(BoardAhead.letGo);
+          // What the own card shows is every secret's: read at the app's start.
+          await tester.runAsync(
+            () => precacheArt(
+              secretArt(SkinId.fallback.skin, back: CardBack.forGame(game)),
+              devicePixelRatio: tester.view.devicePixelRatio,
+              bundle: appAssets,
+            ),
+          );
           expect(read.where((path) => path.contains('/board/')), isNotEmpty);
         }
         read.clear();

@@ -68,7 +68,7 @@ class BoardTitle extends StatelessWidget {
         (places.titleWidest - 2 * before - clock - 1) / wide,
       );
       final one = fits(wide.whole);
-      final two = math.min(fits(wide.line), (height - Space.sm) / 2.2);
+      final two = math.min(fits(wide.line), (height - Space.xxs) / 2.2);
       if (math.max(one, two) >= size) {
         (size, lines, grown) = (math.max(one, two), one >= two ? 1 : 2, scale);
       }

@@ -8,11 +8,14 @@ import '../models/role.dart';
 import '../primitives/art_picture.dart';
 import '../primitives/balanced_text.dart';
 import '../primitives/fit_line.dart';
+import '../primitives/face_down_card.dart';
 import '../primitives/paper_card.dart';
 import '../primitives/screen_lantern.dart';
 import '../skin/dress.dart';
 import '../skin/ground.dart';
 import '../skin/ground_scope.dart';
+import '../skin/card_back_scope.dart';
+import '../skin/art_set.dart';
 import '../skin/skin.dart';
 import '../skin/werewolf_portrait.dart';
 import 'face_content.dart';
@@ -66,6 +69,8 @@ class HeldFace extends StatelessWidget {
     this.announce = false,
     this.fill = false,
     this.slide,
+    this.larger = 1,
+    this.bare = false,
   });
 
   final FaceContent content;
@@ -83,6 +88,12 @@ class HeldFace extends StatelessWidget {
 
   /// Slides a role's card that is taller than its room.
   final ScrollController? slide;
+
+  /// Its words are this much larger than the phone's text size.
+  final double larger;
+
+  /// Without its paper: the screen has laid [sheet] under it.
+  final bool bare;
 
   /// The widest a face drawn over the screen gets (a tablet).
   static const maxWidth = 420.0;
@@ -205,12 +216,11 @@ class HeldFace extends StatelessWidget {
     FaceContent content,
     Size size, {
     required bool fill,
+    double larger = 1,
   }) {
     final steps = content.pages.first.steps;
     if (steps == null || size.width <= padding.horizontal) return;
-    final scaler = MediaQuery.textScalerOf(
-      context,
-    ).clamp(maxScaleFactor: maxTextScale);
+    final scaler = _scaler(context, larger);
     final width = size.width - padding.horizontal;
     final room = math.max(0.0, size.height - padding.vertical);
     RoleStepsPlan.of(
@@ -230,14 +240,62 @@ class HeldFace extends StatelessWidget {
     return Size(width, width * portraitShape);
   }
 
+  Widget _paper(Widget content) => bare
+      ? GroundScope(
+          ground: GroundKind.paper,
+          child: Padding(padding: padding, child: content),
+        )
+      : PaperCard(lift: PaperLift.heroSlab, padding: padding, child: content);
+
+  /// The face's paper with nothing on it, as large as its box.
+  static Widget sheet() => const GroundScope(
+    ground: GroundKind.night,
+    child: PaperCard(
+      lift: PaperLift.heroSlab,
+      padding: EdgeInsets.zero,
+      child: SizedBox.expand(),
+    ),
+  );
+
+  /// The pictures on [content]'s first page, each with the box it is decoded
+  /// for there.
+  static List<(ArtImage, Size)> pictures(
+    BuildContext context,
+    FaceContent content,
+  ) {
+    final page = content.pages.first;
+    return [
+      if (page.portrait is MoonFacePortrait)
+        (context.skin.art.sleepingVillage, portraitBox),
+      for (final role in page.steps?.shows ?? const <RoleId?>{})
+        if (role == null)
+          (context.cardBack, FaceDownSize.board.mock)
+        else
+          (context.roleArt(role), portraitBox),
+      if (page.portrait case RoleFacePortrait(
+        :final role,
+      ) when page.steps == null)
+        (context.roleArt(role), portraitBox),
+    ];
+  }
+
+  static TextScaler _scaler(BuildContext context, double larger) {
+    final own = MediaQuery.textScalerOf(
+      context,
+    ).clamp(maxScaleFactor: maxTextScale);
+    return larger == 1 ? own : TextScaler.linear(own.scale(1) * larger);
+  }
+
   @override
   Widget build(BuildContext context) {
     final shown = content.pages.first;
     final more = content.pages.skip(1).toList();
     final card = GroundScope(
       ground: GroundKind.night,
-      child: MediaQuery.withClampedTextScaling(
-        maxScaleFactor: maxTextScale,
+      child: MediaQuery(
+        data: MediaQuery.of(
+          context,
+        ).copyWith(textScaler: _scaler(context, larger)),
         child: LayoutBuilder(
           builder: (context, constraints) {
             final width = constraints.hasBoundedWidth
@@ -248,10 +306,8 @@ class HeldFace extends StatelessWidget {
               height: fill && constraints.hasBoundedHeight
                   ? constraints.maxHeight
                   : null,
-              child: PaperCard(
-                lift: PaperLift.heroSlab,
-                padding: padding,
-                child: _Content(
+              child: _paper(
+                _Content(
                   page: shown,
                   more: more,
                   height: constraints.maxHeight - padding.vertical,

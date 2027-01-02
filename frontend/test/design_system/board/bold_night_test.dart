@@ -22,9 +22,12 @@ import 'package:midnight_village/design_system/night/choose_prompt.dart';
 import 'package:midnight_village/design_system/night/night_board.dart'
     show BoardKeep;
 import 'package:midnight_village/design_system/layout/space.dart';
+import 'package:midnight_village/design_system/primitives/art_precache.dart';
 import 'package:midnight_village/design_system/primitives/hanging_lantern.dart';
+import 'package:midnight_village/design_system/primitives/paper_grain.dart';
 import 'package:midnight_village/design_system/primitives/screen_lantern.dart';
 import 'package:midnight_village/design_system/skin/card_back.dart';
+import 'package:midnight_village/design_system/skin/skin_id.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../helpers/finger.dart';
@@ -34,8 +37,12 @@ import 'bold_harness.dart';
 
 Map<String, dynamic> _seer() => tenLong(recordedMe('me_choose_prompt_seer'));
 
+/// A player asked nothing: a tap on the own card only looks at it.
+Map<String, dynamic> _asleep() =>
+    tenLong(recordedMe('me_choose_prompt_villager'));
+
 final _own = find.byKey(BoldNight.ownKey);
-final _front = find.byType(CardFront);
+final _front = find.byType(OwnFront);
 
 FaceContent _face(Map<String, dynamic> me) =>
     NightReport.fromMe(me).you(ChoosePrompt.fromMe(me));
@@ -77,7 +84,7 @@ void main() {
   testWidgets('a tap opens it for its reading time, then it goes by itself', (
     tester,
   ) async {
-    final board = BoldHarness(_seer(), hour: BoardHour.night);
+    final board = BoldHarness(_asleep(), hour: BoardHour.night);
     await board.pump(tester);
     await pressLikeAFinger(tester, _own);
     await tester.pump();
@@ -133,7 +140,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 200));
     await tester.pump(HandCard.way);
     expect(
-      find.descendant(of: _front, matching: find.textContaining('Drunk\n')),
+      find.descendant(of: _front, matching: find.text('Drunk')),
       findsOneWidget,
     );
     await finger.up();
@@ -141,7 +148,7 @@ void main() {
   });
 
   testWidgets('the app put away takes the card with it', (tester) async {
-    final board = BoldHarness(_seer(), hour: BoardHour.night);
+    final board = BoldHarness(_asleep(), hour: BoardHour.night);
     await board.pump(tester);
     await pressLikeAFinger(tester, _own);
     await tester.pump();
@@ -198,12 +205,14 @@ void main() {
           .places;
       final image = await screenshot(tester);
       final bytes = (await tester.runAsync(image.toByteData))!;
-      // The title says what the role is asked: its paper and shadow end here.
+      // The title and the button say what the role is asked, as on today's
+      // board: its paper and shadow end here, and the button begins there.
       final under = (places.title.foot.ceil() + 10) * image.width * 4;
+      final foot = (places.size.height - places.foot).floor() * image.width * 4;
       image.dispose();
       await tester.pumpWidget(const SizedBox());
       await away(tester);
-      return (bytes.buffer.asUint8List(under), board.asked.board);
+      return (bytes.buffer.asUint8List(under, foot - under), board.asked.board);
     }
 
     final (seer, asked) = await drawn('me_choose_prompt_seer', BoardHour.night);
@@ -221,7 +230,7 @@ void main() {
 
   testWidgets('a hold lets a tap\'s reading go, and so does the end of the '
       'night', (tester) async {
-    final board = BoldHarness(_seer(), hour: BoardHour.night);
+    final board = BoldHarness(_asleep(), hour: BoardHour.night);
     await board.pump(tester);
     await pressLikeAFinger(tester, _own);
     await tester.pump();
@@ -288,6 +297,8 @@ void main() {
       tester.view.physicalSize = const Size(411, 915);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
+      await _appHas(tester, board);
+      live.clear();
       await tester.pumpWidget(board.build());
       for (var i = 0; i < steps; i++) {
         await tester.runAsync(
@@ -311,7 +322,6 @@ void main() {
     '/moon.',
     '/lamp_dusk.',
     '/night_',
-    '/front_',
     '/own_',
   ]) {
     testWidgets('$late lands when the board is gone and nothing asks for a '
@@ -323,6 +333,8 @@ void main() {
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       addTearDown(board.container.dispose);
+      await _appHas(tester, board);
+      live.clear();
       await tester.pumpWidget(board.build());
       for (var i = 0; board.asked.waiting == 0; i++) {
         if (i == 60) fail('$late was never asked for');
@@ -402,7 +414,7 @@ void main() {
     tester,
   ) async {
     final handle = tester.ensureSemantics();
-    final board = BoldHarness(_seer(), waiting: true);
+    final board = BoldHarness(_asleep(), waiting: true);
     await board.pump(tester);
     expect(find.text(CommonCopy.nightTitle), findsOneWidget);
     expect(find.byType(BoardSign), findsNothing);
@@ -495,6 +507,19 @@ void main() {
 }
 
 /// The pictures in memory from here on.
+/// What the app has before any board: every secret's pictures, read at its
+/// start, and the grain of its papers. It keeps them; they are not the board's.
+Future<void> _appHas(WidgetTester tester, BoldHarness board) async {
+  PaperGrain.tileImage;
+  await tester.runAsync(
+    () => precacheArt(
+      secretArt(SkinId.fallback.skin, back: board.back ?? CardBack.fallback),
+      devicePixelRatio: 1,
+      bundle: board.asked,
+    ),
+  );
+}
+
 Set<ui.Image> _livePictures() {
   final live = <ui.Image>{};
   final (created, gone) = (ui.Image.onCreate, ui.Image.onDispose);

@@ -55,13 +55,11 @@ void main() {
   });
 
   for (final (hangs, night) in const [
-    ('board/front_80x100', true),
     ('board/moon_80x100', true),
     ('board/own_', true),
     ('board/sign_100x30', true),
     ('board/title_', true),
     ('/tokens/', true),
-    ('/roles/seer', true),
     ('board/moon.', true),
     ('board/dusk_411x915', true),
     ('board/roofs_dusk_411x915', true),
@@ -87,7 +85,7 @@ void main() {
       final finger = await tester.startGesture(hand.center);
       await tester.pump(const Duration(milliseconds: 200));
       await tester.pump(const Duration(seconds: 1));
-      expect(find.byType(CardFront), findsOneWidget);
+      expect(find.byType(OwnFront), findsOneWidget);
       await finger.up();
       await tester.pump(const Duration(seconds: 1));
 
@@ -124,11 +122,11 @@ void main() {
       for (var i = 0; i < 20; i++) {
         await tester.pump(const Duration(milliseconds: 50));
       }
-      expect(find.byType(CardFront), findsOneWidget);
+      expect(find.byType(OwnFront), findsOneWidget);
       expect(find.byType(HangingLantern), findsOneWidget);
       int order(Finder of) =>
           tester.allElements.toList().indexOf(of.evaluate().first);
-      for (final part in [find.byType(BoardTitle), find.byType(CardFront)]) {
+      for (final part in [find.byType(BoardTitle), find.byType(OwnFront)]) {
         expect(order(find.byType(HangingLantern)), lessThan(order(part)));
       }
       expect(find.bySemanticsLabel(SpokenCopy.working), findsNothing);

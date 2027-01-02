@@ -13,8 +13,7 @@ import 'package:midnight_village/design_system/board/board_title.dart';
 import 'package:midnight_village/design_system/board/bold_night.dart';
 import 'package:midnight_village/design_system/faces/night_report.dart';
 import 'package:midnight_village/design_system/night/choose_prompt.dart';
-import 'package:midnight_village/design_system/night/night_board.dart'
-    show BoardKeep;
+import 'package:midnight_village/design_system/night/night_board.dart';
 import 'package:midnight_village/design_system/night/night_pick.dart';
 import 'package:midnight_village/design_system/primitives/countdown.dart';
 import 'package:midnight_village/design_system/skin/card_back.dart';
@@ -70,6 +69,9 @@ class BoldHarness {
 
   bool offline;
 
+  /// The board players have today, told the same.
+  var today = false;
+
   /// The game the night is of; and the table on a screen with no board.
   var game = 'first';
   var away = false;
@@ -84,6 +86,13 @@ class BoldHarness {
   final keeps = <BoardKeep>[];
   var stills = 0;
   final sent = <List<NightPick>>[];
+
+  /// The picks told to the server as they were tapped, and how far a choose is.
+  final tapped = <List<NightPick>>[];
+  ChooseState choose = ChooseState.none;
+  Set<NightPick>? took;
+  int extraSeconds = 0;
+  bool held = false;
   late final container = ProviderContainer(
     overrides: learnedOverrides(Cue.values.toSet()),
   );
@@ -125,6 +134,8 @@ class BoldHarness {
                       ? const SizedBox()
                       : waiting
                       ? _wait()
+                      : today
+                      ? _today()
                       : _night(),
                 );
               },
@@ -143,6 +154,31 @@ class BoldHarness {
     onRetry: () => retries++,
   );
 
+  Widget _today() {
+    final prompt = ChoosePrompt.fromMe(me);
+    final report = NightReport.fromMe(me);
+    return NightBoard(
+      seats: NightSeat.seatsOf(me),
+      selfId: selfIn(me),
+      prompt: prompt,
+      face: report.you(prompt),
+      told: told ?? report.toldOn(prompt),
+      became: report.became,
+      countdown: Countdown.held(seconds),
+      took: took,
+      extraSeconds: extraSeconds,
+      held: held,
+      choose: choose,
+      onPick: (stage, picks) => tapped.add(picks),
+      onChoose: _choose,
+    );
+  }
+
+  Future<ChooseAnswer> _choose(String stage, List<NightPick> picks) async {
+    sent.add(picks);
+    return ChooseAnswer.taken;
+  }
+
   Widget _night() {
     final prompt = ChoosePrompt.fromMe(me);
     final report = NightReport.fromMe(me);
@@ -156,10 +192,12 @@ class BoldHarness {
       onRetry: () => retries++,
       became: report.became,
       countdown: Countdown.held(seconds),
-      onChoose: (stage, picks) async {
-        sent.add(picks);
-        return ChooseAnswer.taken;
-      },
+      took: took,
+      extraSeconds: extraSeconds,
+      held: held,
+      choose: choose,
+      onPick: (stage, picks) => tapped.add(picks),
+      onChoose: _choose,
       onKeep: keeps.add,
       hour: hour,
       onStill: () => stills++,

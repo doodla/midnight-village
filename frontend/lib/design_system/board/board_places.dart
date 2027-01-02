@@ -362,6 +362,8 @@ class BoardPlaces {
   /// The middle of the cards Left, Middle and Right.
   List<Offset> get centers => _trio?.centers ?? const [];
 
+  CenterWords get centerWords => CenterWords(centers, card, textScale);
+
   /// The paper that says "Center" once for the three cards, wholly under them;
   /// null where it has no room.
   Rect? get centerSign => _trio?.paper;
@@ -528,43 +530,43 @@ class BoardPlaces {
     height: math.max(card.height, leastTap),
   );
 
-  /// Where a card held up to its player stands: high over the board, so the
-  /// center cards its words may speak of and the viewer's own place stay in
-  /// sight. Under the title and over the first names if it can be read there;
-  /// else down to the center cards at most, no wider than its words need: a
-  /// larger text has a larger card there.
-  Rect get hand {
-    final top = title.foot + (big ? 10 : 6);
-    double wide(double foot) =>
-        math.min(size.width * 0.56, (foot - top) * _handShape);
-    final first = [
-      for (var i = 0; i < friends.length - 1; i++) signAt(i, 0).top,
-    ].fold(size.height, math.min);
-    var width = wide(first - signsApart);
-    if (width < _handLeast) {
-      final foot = centers.isEmpty
-          ? friends.last.dy - card.height / 2
-          : centerAt(1).top;
-      width = math.min(
-        wide(foot - signsApart),
-        math.max(_handLeast, size.width * 0.5) * textScale.clamp(1, _handGrows),
-      );
-    }
-    return Rect.fromLTWH(
-      (size.width - width) / 2,
-      top,
-      width,
-      width / _handShape,
+  /// How far a picked card comes up: its sign still holds its foot.
+  double get lift => _tuck(big) - 1;
+
+  /// Where a card held up to its player stands: under the title, over the names
+  /// from side to side, and down to the first place where it cuts through none
+  /// with [least] points for its words; where no place is so far down, to the
+  /// last there is. It is the same whatever the card says.
+  Rect hand(double least) {
+    final top = title.foot + (big ? 6 : 3);
+    final papers = [
+      for (var i = 0; i < friends.length; i++) signAt(i, planned(i)),
+      ?centerSign,
+    ];
+    bool whole(double foot) => papers.every(
+      (paper) => foot <= paper.top - _clear || foot >= paper.bottom + _clear,
     );
+    final feet = [
+      for (final paper in papers) ...[
+        paper.top - _clear,
+        paper.bottom + _clear,
+      ],
+    ].where((foot) => foot > top && whole(foot)).toList()..sort();
+    final foot = feet.firstWhere(
+      (foot) => foot - top >= least,
+      orElse: () => feet.last,
+    );
+    return Rect.fromLTRB(_handEdge, top, size.width - _handEdge, foot);
   }
 
-  static const _handShape = 0.8;
+  /// How much larger the words on the open card are than the phone's own: as
+  /// much as it is wider than a card that holds them well.
+  static double larger(Rect hand) => math.max(1, hand.width / _holdsWell);
+  static const _holdsWell = 350.0;
 
-  /// How much wider a larger text makes a card that lies over names already.
-  static const _handGrows = 1.4;
-
-  /// Narrower than this an open card's words are too many lines.
-  static const _handLeast = 164.0;
+  /// Nearer to the sides than any sign ([signEdge]), so none looks out.
+  static const _handEdge = 5.0;
+  static const _clear = 4.0;
 
   /// The angle a card hangs at, in turns of the board's own hand: [friend] as
   /// in [friends], a center card after the last of ten.

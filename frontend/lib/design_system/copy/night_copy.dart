@@ -86,6 +86,7 @@ abstract final class NightCopy {
   // with the face covered, it says which cards, how many and from where, in
   // words a card or label on the board also carries.
   static const seerTitle = Words._('Look at cards');
+  static const seerWhole = Words._("See 1 player's card or 2 center cards");
   static const robberTitle = Words._('Swap with 1 player');
   static const troublemakerTitle = Words._("Swap 2 other players' cards");
   static const drunkTitle = Words._('Swap with a center card');

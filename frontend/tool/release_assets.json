@@ -1,5 +1,7 @@
 {
-  "removedOnPurpose": {},
+  "removedOnPurpose": {
+    "assets/skins/shadow_paper/board/front_80x100.webp": "2027-01-02: the painted night's blank card front. Its switch has never been on, so no open app asks for it; the held card uses the torn paper of every secret."
+  },
   "files": [
     "assets/fonts/figtree/Figtree-Bold.ttf",
     "assets/fonts/figtree/Figtree-Medium.ttf",

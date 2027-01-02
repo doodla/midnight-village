@@ -198,6 +198,18 @@ class RoleSteps {
     _ => const CardPiece(RoleId.werewolf, label: RoleCopy.player, dead: true),
   };
 
+  /// Every role a picture on the card shows; null: a card face down.
+  Set<RoleId?> get shows => {
+    role,
+    winCard.role,
+    for (final piece in act)
+      ...switch (piece) {
+        CardPiece(:final role) => [role],
+        CenterPiece(:final cards) => cards,
+        LookPiece() || SwapPiece() || MoonPiece() || WordPiece() => const [],
+      },
+  };
+
   /// Every word on the card, in reading order, for a screen reader.
   List<String> get spoken => [
     ?over,
