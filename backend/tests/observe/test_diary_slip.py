@@ -17,11 +17,13 @@ COPY = Path(__file__).resolve().parents[3] / (
 )
 SET, PARTS = (
     "The roles and times you set.",
-    "How long each part took, except the night.",
+    "How long each part took. Not the night, not the vote.",
 )
 HOST, AGAIN = "Who hosted,", "and who wanted another game."
 AWAY, LONG = "Whose phone was away.", "Who took long."
 LETTER = "You are a letter, not a name."
+# Written beside the diary, by the phones' own speed reports (``apps.observe.summary``).
+SPEED = "How fast the app was. What kind of phone."
 # Where the slip tells each thing the diary can write: an event of ``_says``, or a word
 # of the table's line. A new one fails here until the slip tells it too.
 TOLD = {
@@ -73,7 +75,7 @@ def test_the_slip_tells_all_that_the_diary_writes_and_nothing_else():
     kept = _slip()["kept"]
     assert {said for said in TOLD.values() if said not in kept} == set()
     unwritten = kept
-    for said in (*TOLD.values(), "New letters every evening."):
+    for said in (*TOLD.values(), "New letters every evening.", SPEED):
         unwritten = unwritten.replace(said, "")
     assert unwritten.strip() == "", "the slip says what the diary does not write"
 
@@ -83,3 +85,7 @@ def test_the_days_it_names_are_the_days_it_is_kept():
     days = diary.KEEP_SECONDS // (24 * 3600)
     assert f"for {days} days" in slip["line"]
     assert f"Deleted after {days} days" in slip["why"]
+
+
+def test_the_slip_tells_what_the_speed_reports_write():
+    assert SPEED in _slip()["kept"]
